@@ -1,0 +1,5768 @@
+{
+  "schema": 1,
+  "source_sha256": {
+    "species": "eae8ce9159df34f9280f2b507c5286711b3891d6c4d79e3d2acff32cbd242837",
+    "moves": "1d73c6dffb3827c5c124f67abb754885777318939a891227be1d6d6825735c8a",
+    "abilities": "40815baa739c6660d16cb565a4516e3ea4a98d4e099552f0e63b6e5eb35dd721",
+    "items": "bd2aea16c8cc6f003c9f175c5eca30c2188122621a5f410f218304ebc9ac0745"
+  },
+  "tables": {
+    "species": {
+      "CATERPIE": {
+        "$class": "GameData::Species",
+        "id": "CATERPIE",
+        "species": "CATERPIE",
+        "form": 0,
+        "real_name": "绿毛虫",
+        "real_form_name": null,
+        "real_category": "虫宝宝",
+        "real_pokedex_entry": "或许是想要尽快长大，它的食欲非常旺 盛，每天能吃掉１００片叶子。",
+        "pokedex_form": 0,
+        "types": [
+          "BUG"
+        ],
+        "base_stats": {
+          "HP": 45,
+          "ATTACK": 30,
+          "DEFENSE": 35,
+          "SPECIAL_ATTACK": 20,
+          "SPECIAL_DEFENSE": 20,
+          "SPEED": 45
+        },
+        "evs": {
+          "ATTACK": 5,
+          "HP": 0,
+          "DEFENSE": 0,
+          "SPECIAL_ATTACK": 0,
+          "SPECIAL_DEFENSE": 0,
+          "SPEED": 0
+        },
+        "base_exp": 39,
+        "growth_rate": "Medium",
+        "gender_ratio": "Female50Percent",
+        "catch_rate": 255,
+        "happiness": 50,
+        "moves": [
+          [
+            1,
+            "STRINGSHOT"
+          ],
+          [
+            1,
+            "TACKLE"
+          ],
+          [
+            9,
+            "BUGBITE"
+          ]
+        ],
+        "tutor_moves": [
+          "TERABLAST",
+          "BUGBITE",
+          "ELECTROWEB",
+          "STRINGSHOT"
+        ],
+        "egg_moves": [
+          "BIDE",
+          "MORNINGSUN",
+          "NIGHTMARE",
+          "PSYWAVE",
+          "RAGE",
+          "RAZORWIND",
+          "SWEETSCENT"
+        ],
+        "abilities": [
+          "SHIELDDUST"
+        ],
+        "hidden_abilities": [
+          "RUNAWAY"
+        ],
+        "wild_item_common": [],
+        "wild_item_uncommon": [],
+        "wild_item_rare": [],
+        "egg_groups": [
+          "Bug"
+        ],
+        "hatch_steps": 3840,
+        "incense": null,
+        "offspring": [],
+        "evolutions": [
+          [
+            "METAPOD",
+            "Level",
+            7,
+            false
+          ]
+        ],
+        "height": 3,
+        "weight": 29,
+        "color": "Green",
+        "shape": "Insectoid",
+        "habitat": "Forest",
+        "generation": 1,
+        "flags": [],
+        "mega_stone": null,
+        "mega_move": null,
+        "unmega_form": 0,
+        "mega_message": 0,
+        "no_dynamax": false,
+        "gmax_height": null,
+        "real_gmax_name": null,
+        "real_gmax_dex": null
+      },
+      "METAPOD": {
+        "$class": "GameData::Species",
+        "id": "METAPOD",
+        "species": "METAPOD",
+        "form": 0,
+        "real_name": "铁甲蛹",
+        "real_form_name": null,
+        "real_category": "蛹",
+        "real_pokedex_entry": "壳里面是黏糊糊的液体。为了准备迎接 进化，正在不断地更新体内的细胞。",
+        "pokedex_form": 0,
+        "types": [
+          "BUG"
+        ],
+        "base_stats": {
+          "HP": 50,
+          "ATTACK": 20,
+          "DEFENSE": 55,
+          "SPECIAL_ATTACK": 25,
+          "SPECIAL_DEFENSE": 25,
+          "SPEED": 30
+        },
+        "evs": {
+          "ATTACK": 5,
+          "HP": 0,
+          "DEFENSE": 0,
+          "SPECIAL_ATTACK": 0,
+          "SPECIAL_DEFENSE": 0,
+          "SPEED": 0
+        },
+        "base_exp": 72,
+        "growth_rate": "Medium",
+        "gender_ratio": "Female50Percent",
+        "catch_rate": 120,
+        "happiness": 50,
+        "moves": [
+          [
+            0,
+            "HARDEN"
+          ]
+        ],
+        "tutor_moves": [
+          "TERABLAST",
+          "BUGBITE",
+          "ELECTROWEB",
+          "IRONDEFENSE",
+          "STRINGSHOT"
+        ],
+        "egg_moves": [
+          "BIDE",
+          "MORNINGSUN",
+          "NIGHTMARE",
+          "PSYWAVE",
+          "RAGE",
+          "RAZORWIND",
+          "SWEETSCENT"
+        ],
+        "abilities": [
+          "SHEDSKIN"
+        ],
+        "hidden_abilities": [],
+        "wild_item_common": [],
+        "wild_item_uncommon": [],
+        "wild_item_rare": [],
+        "egg_groups": [
+          "Bug"
+        ],
+        "hatch_steps": 3840,
+        "incense": null,
+        "offspring": [],
+        "evolutions": [
+          [
+            "BUTTERFREE",
+            "Level",
+            10,
+            false
+          ],
+          [
+            "CATERPIE",
+            "Level",
+            7,
+            true
+          ]
+        ],
+        "height": 7,
+        "weight": 99,
+        "color": "Green",
+        "shape": "Serpentine",
+        "habitat": "Forest",
+        "generation": 1,
+        "flags": [],
+        "mega_stone": null,
+        "mega_move": null,
+        "unmega_form": 0,
+        "mega_message": 0,
+        "no_dynamax": false,
+        "gmax_height": null,
+        "real_gmax_name": null,
+        "real_gmax_dex": null
+      },
+      "BUTTERFREE": {
+        "$class": "GameData::Species",
+        "id": "BUTTERFREE",
+        "species": "BUTTERFREE",
+        "form": 0,
+        "real_name": "巴大蝶",
+        "real_form_name": null,
+        "real_category": "蝴蝶",
+        "real_pokedex_entry": "翅膀上覆盖着的鳞粉有剧毒。如果发现 有鸟宝可梦要袭击绿毛虫，就会撒出鳞 粉将它赶跑。",
+        "pokedex_form": 0,
+        "types": [
+          "BUG",
+          "FLYING"
+        ],
+        "base_stats": {
+          "HP": 60,
+          "ATTACK": 45,
+          "DEFENSE": 50,
+          "SPECIAL_ATTACK": 90,
+          "SPECIAL_DEFENSE": 80,
+          "SPEED": 70
+        },
+        "evs": {
+          "ATTACK": 11,
+          "HP": 0,
+          "DEFENSE": 0,
+          "SPECIAL_ATTACK": 0,
+          "SPECIAL_DEFENSE": 0,
+          "SPEED": 0
+        },
+        "base_exp": 198,
+        "growth_rate": "Medium",
+        "gender_ratio": "Female50Percent",
+        "catch_rate": 45,
+        "happiness": 50,
+        "moves": [
+          [
+            0,
+            "GUST"
+          ],
+          [
+            1,
+            "TACKLE"
+          ],
+          [
+            1,
+            "STRINGSHOT"
+          ],
+          [
+            1,
+            "BUGBITE"
+          ],
+          [
+            1,
+            "HARDEN"
+          ],
+          [
+            4,
+            "SUPERSONIC"
+          ],
+          [
+            8,
+            "CONFUSION"
+          ],
+          [
+            12,
+            "POISONPOWDER"
+          ],
+          [
+            12,
+            "STUNSPORE"
+          ],
+          [
+            12,
+            "SLEEPPOWDER"
+          ],
+          [
+            16,
+            "PSYBEAM"
+          ],
+          [
+            20,
+            "WHIRLWIND"
+          ],
+          [
+            24,
+            "AIRSLASH"
+          ],
+          [
+            28,
+            "SAFEGUARD"
+          ],
+          [
+            32,
+            "BUGBUZZ"
+          ],
+          [
+            36,
+            "TAILWIND"
+          ],
+          [
+            40,
+            "RAGEPOWDER"
+          ],
+          [
+            44,
+            "QUIVERDANCE"
+          ]
+        ],
+        "tutor_moves": [
+          "TERABLAST",
+          "ACROBATICS",
+          "AERIALACE",
+          "AIRCUTTER",
+          "AIRSLASH",
+          "ATTRACT",
+          "BATONPASS",
+          "BUGBITE",
+          "BUGBUZZ",
+          "CAPTIVATE",
+          "CONFIDE",
+          "DEFOG",
+          "DOUBLEEDGE",
+          "DOUBLETEAM",
+          "DRAININGKISS",
+          "DREAMEATER",
+          "DUALWINGBEAT",
+          "ELECTROWEB",
+          "ENDURE",
+          "ENERGYBALL",
+          "FACADE",
+          "FLASH",
+          "FRUSTRATION",
+          "GIGADRAIN",
+          "GIGAIMPACT",
+          "HIDDENPOWER",
+          "HURRICANE",
+          "HYPERBEAM",
+          "INFESTATION",
+          "IRONDEFENSE",
+          "MIMIC",
+          "NATURALGIFT",
+          "OMINOUSWIND",
+          "POLLENPUFF",
+          "PROTECT",
+          "PSYCHIC",
+          "PSYCHUP",
+          "RAINDANCE",
+          "REST",
+          "RETURN",
+          "ROOST",
+          "ROUND",
+          "SAFEGUARD",
+          "SECRETPOWER",
+          "SHADOWBALL",
+          "SIGNALBEAM",
+          "SILVERWIND",
+          "SKILLSWAP",
+          "SLEEPTALK",
+          "SNORE",
+          "SOLARBEAM",
+          "STRINGSHOT",
+          "STRUGGLEBUG",
+          "SUBSTITUTE",
+          "SUNNYDAY",
+          "SWAGGER",
+          "SWIFT",
+          "TAILWIND",
+          "THIEF",
+          "TWISTER",
+          "UTURN",
+          "VENOSHOCK"
+        ],
+        "egg_moves": [
+          "BIDE",
+          "MORNINGSUN",
+          "NIGHTMARE",
+          "PSYWAVE",
+          "RAGE",
+          "RAZORWIND",
+          "SWEETSCENT"
+        ],
+        "abilities": [
+          "COMPOUNDEYES"
+        ],
+        "hidden_abilities": [
+          "TINTEDLENS"
+        ],
+        "wild_item_common": [],
+        "wild_item_uncommon": [
+          "SILVERPOWDER"
+        ],
+        "wild_item_rare": [],
+        "egg_groups": [
+          "Bug"
+        ],
+        "hatch_steps": 3840,
+        "incense": null,
+        "offspring": [],
+        "evolutions": [
+          [
+            "METAPOD",
+            "Level",
+            10,
+            true
+          ]
+        ],
+        "height": 11,
+        "weight": 320,
+        "color": "White",
+        "shape": "MultiWinged",
+        "habitat": "Forest",
+        "generation": 1,
+        "flags": [],
+        "mega_stone": null,
+        "mega_move": null,
+        "unmega_form": 0,
+        "mega_message": 0,
+        "no_dynamax": false,
+        "gmax_height": 170,
+        "real_gmax_name": "超极巨化的巴大蝶",
+        "real_gmax_dex": "超极巨化的能量结晶构成了它闪闪发光 的鳞粉，其毒性极强。"
+      },
+      "PIDGEY": {
+        "$class": "GameData::Species",
+        "id": "PIDGEY",
+        "species": "PIDGEY",
+        "form": 0,
+        "real_name": "波波",
+        "real_form_name": null,
+        "real_category": "小鸟",
+        "real_pokedex_entry": "因为方向感非常好，所以无论离自己的 巢穴多远，都能毫不迷路地飞回来。",
+        "pokedex_form": 0,
+        "types": [
+          "NORMAL",
+          "FLYING"
+        ],
+        "base_stats": {
+          "HP": 40,
+          "ATTACK": 45,
+          "DEFENSE": 40,
+          "SPECIAL_ATTACK": 35,
+          "SPECIAL_DEFENSE": 35,
+          "SPEED": 56
+        },
+        "evs": {
+          "ATTACK": 5,
+          "HP": 0,
+          "DEFENSE": 0,
+          "SPECIAL_ATTACK": 0,
+          "SPECIAL_DEFENSE": 0,
+          "SPEED": 0
+        },
+        "base_exp": 50,
+        "growth_rate": "Parabolic",
+        "gender_ratio": "Female50Percent",
+        "catch_rate": 255,
+        "happiness": 50,
+        "moves": [
+          [
+            1,
+            "TACKLE"
+          ],
+          [
+            5,
+            "SANDATTACK"
+          ],
+          [
+            9,
+            "GUST"
+          ],
+          [
+            13,
+            "QUICKATTACK"
+          ],
+          [
+            17,
+            "WHIRLWIND"
+          ],
+          [
+            21,
+            "TWISTER"
+          ],
+          [
+            25,
+            "FEATHERDANCE"
+          ],
+          [
+            29,
+            "AGILITY"
+          ],
+          [
+            33,
+            "WINGATTACK"
+          ],
+          [
+            37,
+            "ROOST"
+          ],
+          [
+            41,
+            "TAILWIND"
+          ],
+          [
+            45,
+            "AERIALACE"
+          ],
+          [
+            49,
+            "AIRSLASH"
+          ],
+          [
+            53,
+            "HURRICANE"
+          ]
+        ],
+        "tutor_moves": [
+          "TERABLAST",
+          "AERIALACE",
+          "AIRCUTTER",
+          "ATTRACT",
+          "CAPTIVATE",
+          "CONFIDE",
+          "DEFOG",
+          "DOUBLEEDGE",
+          "DOUBLETEAM",
+          "ENDURE",
+          "FACADE",
+          "FLY",
+          "FRUSTRATION",
+          "HEATWAVE",
+          "HIDDENPOWER",
+          "MIMIC",
+          "MUDSLAP",
+          "NATURALGIFT",
+          "OMINOUSWIND",
+          "PLUCK",
+          "PROTECT",
+          "RAINDANCE",
+          "REST",
+          "RETURN",
+          "ROOST",
+          "ROUND",
+          "SECRETPOWER",
+          "SKYATTACK",
+          "SLEEPTALK",
+          "SNORE",
+          "STEELWING",
+          "SUBSTITUTE",
+          "SUNNYDAY",
+          "SWAGGER",
+          "SWIFT",
+          "TAILWIND",
+          "THIEF",
+          "TWISTER",
+          "UPROAR",
+          "UTURN",
+          "WORKUP"
+        ],
+        "egg_moves": [
+          "AIRCUTTER",
+          "AIRSLASH",
+          "BRAVEBIRD",
+          "UPROAR",
+          "BIDE",
+          "DETECT",
+          "FEINTATTACK",
+          "FORESIGHT",
+          "GROWL",
+          "MIRRORMOVE",
+          "PURSUIT",
+          "RAGE",
+          "RAZORWIND",
+          "REFRESH"
+        ],
+        "abilities": [
+          "KEENEYE",
+          "TANGLEDFEET"
+        ],
+        "hidden_abilities": [
+          "BIGPECKS"
+        ],
+        "wild_item_common": [],
+        "wild_item_uncommon": [],
+        "wild_item_rare": [],
+        "egg_groups": [
+          "Flying"
+        ],
+        "hatch_steps": 3840,
+        "incense": null,
+        "offspring": [],
+        "evolutions": [
+          [
+            "PIDGEOTTO",
+            "Level",
+            18,
+            false
+          ]
+        ],
+        "height": 3,
+        "weight": 18,
+        "color": "Brown",
+        "shape": "Winged",
+        "habitat": "Forest",
+        "generation": 1,
+        "flags": [],
+        "mega_stone": null,
+        "mega_move": null,
+        "unmega_form": 0,
+        "mega_message": 0,
+        "no_dynamax": false,
+        "gmax_height": null,
+        "real_gmax_name": null,
+        "real_gmax_dex": null
+      },
+      "PIDGEOTTO": {
+        "$class": "GameData::Species",
+        "id": "PIDGEOTTO",
+        "species": "PIDGEOTTO",
+        "form": 0,
+        "real_name": "比比鸟",
+        "real_form_name": null,
+        "real_category": "鸟",
+        "real_pokedex_entry": "会飞在空中巡视自己广阔的领地。要是 有谁胆敢侵犯它的领地，它就会毫不留 情地用利爪狠狠惩治一番。",
+        "pokedex_form": 0,
+        "types": [
+          "NORMAL",
+          "FLYING"
+        ],
+        "base_stats": {
+          "HP": 63,
+          "ATTACK": 60,
+          "DEFENSE": 55,
+          "SPECIAL_ATTACK": 50,
+          "SPECIAL_DEFENSE": 50,
+          "SPEED": 71
+        },
+        "evs": {
+          "ATTACK": 6,
+          "HP": 0,
+          "DEFENSE": 0,
+          "SPECIAL_ATTACK": 0,
+          "SPECIAL_DEFENSE": 0,
+          "SPEED": 0
+        },
+        "base_exp": 122,
+        "growth_rate": "Parabolic",
+        "gender_ratio": "Female50Percent",
+        "catch_rate": 120,
+        "happiness": 50,
+        "moves": [
+          [
+            1,
+            "SANDATTACK"
+          ],
+          [
+            1,
+            "GUST"
+          ],
+          [
+            1,
+            "TACKLE"
+          ],
+          [
+            5,
+            "SANDATTACK"
+          ],
+          [
+            9,
+            "GUST"
+          ],
+          [
+            13,
+            "QUICKATTACK"
+          ],
+          [
+            17,
+            "WHIRLWIND"
+          ],
+          [
+            22,
+            "TWISTER"
+          ],
+          [
+            27,
+            "FEATHERDANCE"
+          ],
+          [
+            32,
+            "AGILITY"
+          ],
+          [
+            37,
+            "WINGATTACK"
+          ],
+          [
+            42,
+            "ROOST"
+          ],
+          [
+            47,
+            "TAILWIND"
+          ],
+          [
+            52,
+            "AERIALACE"
+          ],
+          [
+            57,
+            "AIRSLASH"
+          ],
+          [
+            62,
+            "HURRICANE"
+          ]
+        ],
+        "tutor_moves": [
+          "TERABLAST",
+          "AERIALACE",
+          "AIRCUTTER",
+          "ATTRACT",
+          "CAPTIVATE",
+          "CONFIDE",
+          "DEFOG",
+          "DOUBLEEDGE",
+          "DOUBLETEAM",
+          "ENDURE",
+          "FACADE",
+          "FLY",
+          "FRUSTRATION",
+          "HEATWAVE",
+          "HIDDENPOWER",
+          "MIMIC",
+          "MUDSLAP",
+          "NATURALGIFT",
+          "OMINOUSWIND",
+          "PLUCK",
+          "PROTECT",
+          "RAINDANCE",
+          "REST",
+          "RETURN",
+          "ROOST",
+          "ROUND",
+          "SECRETPOWER",
+          "SKYATTACK",
+          "SLEEPTALK",
+          "SNORE",
+          "STEELWING",
+          "SUBSTITUTE",
+          "SUNNYDAY",
+          "SWAGGER",
+          "SWIFT",
+          "TAILWIND",
+          "THIEF",
+          "TWISTER",
+          "UPROAR",
+          "UTURN",
+          "WORKUP"
+        ],
+        "egg_moves": [
+          "BIDE",
+          "DETECT",
+          "FEINTATTACK",
+          "FORESIGHT",
+          "GROWL",
+          "MIRRORMOVE",
+          "PURSUIT",
+          "RAGE",
+          "RAZORWIND",
+          "REFRESH"
+        ],
+        "abilities": [
+          "KEENEYE",
+          "TANGLEDFEET"
+        ],
+        "hidden_abilities": [
+          "BIGPECKS"
+        ],
+        "wild_item_common": [],
+        "wild_item_uncommon": [],
+        "wild_item_rare": [],
+        "egg_groups": [
+          "Flying"
+        ],
+        "hatch_steps": 3840,
+        "incense": null,
+        "offspring": [],
+        "evolutions": [
+          [
+            "PIDGEOT",
+            "Level",
+            36,
+            false
+          ],
+          [
+            "PIDGEY",
+            "Level",
+            18,
+            true
+          ]
+        ],
+        "height": 11,
+        "weight": 300,
+        "color": "Brown",
+        "shape": "Winged",
+        "habitat": "Forest",
+        "generation": 1,
+        "flags": [],
+        "mega_stone": null,
+        "mega_move": null,
+        "unmega_form": 0,
+        "mega_message": 0,
+        "no_dynamax": false,
+        "gmax_height": null,
+        "real_gmax_name": null,
+        "real_gmax_dex": null
+      },
+      "PIDGEOT": {
+        "$class": "GameData::Species",
+        "id": "PIDGEOT",
+        "species": "PIDGEOT",
+        "form": 0,
+        "real_name": "大比鸟",
+        "real_form_name": null,
+        "real_category": "鸟",
+        "real_pokedex_entry": "有着靓丽羽毛的宝可梦。有很多训练家 因拜倒在它美丽的头羽下而来培育大比 鸟。",
+        "pokedex_form": 0,
+        "types": [
+          "NORMAL",
+          "FLYING"
+        ],
+        "base_stats": {
+          "HP": 83,
+          "ATTACK": 80,
+          "DEFENSE": 75,
+          "SPECIAL_ATTACK": 70,
+          "SPECIAL_DEFENSE": 70,
+          "SPEED": 101
+        },
+        "evs": {
+          "ATTACK": 11,
+          "HP": 0,
+          "DEFENSE": 0,
+          "SPECIAL_ATTACK": 0,
+          "SPECIAL_DEFENSE": 0,
+          "SPEED": 0
+        },
+        "base_exp": 240,
+        "growth_rate": "Parabolic",
+        "gender_ratio": "Female50Percent",
+        "catch_rate": 45,
+        "happiness": 50,
+        "moves": [
+          [
+            1,
+            "HURRICANE"
+          ],
+          [
+            1,
+            "TACKLE"
+          ],
+          [
+            1,
+            "SANDATTACK"
+          ],
+          [
+            1,
+            "GUST"
+          ],
+          [
+            1,
+            "QUICKATTACK"
+          ],
+          [
+            5,
+            "SANDATTACK"
+          ],
+          [
+            9,
+            "GUST"
+          ],
+          [
+            13,
+            "QUICKATTACK"
+          ],
+          [
+            17,
+            "WHIRLWIND"
+          ],
+          [
+            22,
+            "TWISTER"
+          ],
+          [
+            27,
+            "FEATHERDANCE"
+          ],
+          [
+            32,
+            "AGILITY"
+          ],
+          [
+            38,
+            "WINGATTACK"
+          ],
+          [
+            44,
+            "ROOST"
+          ],
+          [
+            50,
+            "TAILWIND"
+          ],
+          [
+            56,
+            "AERIALACE"
+          ],
+          [
+            62,
+            "AIRSLASH"
+          ],
+          [
+            68,
+            "HURRICANE"
+          ]
+        ],
+        "tutor_moves": [
+          "TERABLAST",
+          "AERIALACE",
+          "AIRCUTTER",
+          "ATTRACT",
+          "CAPTIVATE",
+          "CONFIDE",
+          "DEFOG",
+          "DOUBLEEDGE",
+          "DOUBLETEAM",
+          "ENDURE",
+          "FACADE",
+          "FLY",
+          "FRUSTRATION",
+          "GIGAIMPACT",
+          "HEATWAVE",
+          "HIDDENPOWER",
+          "HYPERBEAM",
+          "LASERFOCUS",
+          "MIMIC",
+          "MUDSLAP",
+          "NATURALGIFT",
+          "OMINOUSWIND",
+          "PLUCK",
+          "PROTECT",
+          "RAINDANCE",
+          "REST",
+          "RETURN",
+          "ROOST",
+          "ROUND",
+          "SECRETPOWER",
+          "SKYATTACK",
+          "SLEEPTALK",
+          "SNORE",
+          "STEELWING",
+          "SUBSTITUTE",
+          "SUNNYDAY",
+          "SWAGGER",
+          "SWIFT",
+          "TAILWIND",
+          "THIEF",
+          "TWISTER",
+          "UPROAR",
+          "UTURN",
+          "WORKUP"
+        ],
+        "egg_moves": [
+          "BIDE",
+          "DETECT",
+          "FEINTATTACK",
+          "FORESIGHT",
+          "GROWL",
+          "MIRRORMOVE",
+          "PURSUIT",
+          "RAGE",
+          "RAZORWIND",
+          "REFRESH"
+        ],
+        "abilities": [
+          "KEENEYE",
+          "TANGLEDFEET"
+        ],
+        "hidden_abilities": [
+          "BIGPECKS"
+        ],
+        "wild_item_common": [],
+        "wild_item_uncommon": [],
+        "wild_item_rare": [],
+        "egg_groups": [
+          "Flying"
+        ],
+        "hatch_steps": 3840,
+        "incense": null,
+        "offspring": [],
+        "evolutions": [
+          [
+            "PIDGEOTTO",
+            "Level",
+            36,
+            true
+          ]
+        ],
+        "height": 15,
+        "weight": 395,
+        "color": "Brown",
+        "shape": "Winged",
+        "habitat": "Forest",
+        "generation": 1,
+        "flags": [],
+        "mega_stone": null,
+        "mega_move": null,
+        "unmega_form": 0,
+        "mega_message": 0,
+        "no_dynamax": false,
+        "gmax_height": null,
+        "real_gmax_name": null,
+        "real_gmax_dex": null
+      },
+      "WEEDLE": {
+        "$class": "GameData::Species",
+        "id": "WEEDLE",
+        "species": "WEEDLE",
+        "form": 0,
+        "real_name": "独角虫",
+        "real_form_name": null,
+        "real_category": "毛毛虫",
+        "real_pokedex_entry": "有着非常灵敏的嗅觉。能用大大的红鼻 子闻出自己喜欢吃和不喜欢吃的叶子。",
+        "pokedex_form": 0,
+        "types": [
+          "BUG",
+          "POISON"
+        ],
+        "base_stats": {
+          "HP": 40,
+          "ATTACK": 35,
+          "DEFENSE": 30,
+          "SPECIAL_ATTACK": 20,
+          "SPECIAL_DEFENSE": 20,
+          "SPEED": 50
+        },
+        "evs": {
+          "ATTACK": 5,
+          "HP": 0,
+          "DEFENSE": 0,
+          "SPECIAL_ATTACK": 0,
+          "SPECIAL_DEFENSE": 0,
+          "SPEED": 0
+        },
+        "base_exp": 39,
+        "growth_rate": "Medium",
+        "gender_ratio": "Female50Percent",
+        "catch_rate": 255,
+        "happiness": 50,
+        "moves": [
+          [
+            1,
+            "STRINGSHOT"
+          ],
+          [
+            1,
+            "POISONSTING"
+          ],
+          [
+            9,
+            "BUGBITE"
+          ]
+        ],
+        "tutor_moves": [
+          "TERABLAST",
+          "BUGBITE",
+          "ELECTROWEB",
+          "STRINGSHOT"
+        ],
+        "egg_moves": [
+          "BIDE",
+          "DOUBLEHIT",
+          "PECK",
+          "PURSUIT",
+          "RAGE",
+          "SKULLBASH",
+          "SWEETSCENT",
+          "TWINEEDLE"
+        ],
+        "abilities": [
+          "SHIELDDUST"
+        ],
+        "hidden_abilities": [
+          "RUNAWAY"
+        ],
+        "wild_item_common": [],
+        "wild_item_uncommon": [],
+        "wild_item_rare": [],
+        "egg_groups": [
+          "Bug"
+        ],
+        "hatch_steps": 3840,
+        "incense": null,
+        "offspring": [],
+        "evolutions": [
+          [
+            "KAKUNA",
+            "Level",
+            7,
+            false
+          ]
+        ],
+        "height": 3,
+        "weight": 32,
+        "color": "Brown",
+        "shape": "Insectoid",
+        "habitat": "Forest",
+        "generation": 1,
+        "flags": [],
+        "mega_stone": null,
+        "mega_move": null,
+        "unmega_form": 0,
+        "mega_message": 0,
+        "no_dynamax": false,
+        "gmax_height": null,
+        "real_gmax_name": null,
+        "real_gmax_dex": null
+      },
+      "KAKUNA": {
+        "$class": "GameData::Species",
+        "id": "KAKUNA",
+        "species": "KAKUNA",
+        "form": 0,
+        "real_name": "铁壳蛹",
+        "real_form_name": null,
+        "real_category": "蛹",
+        "real_pokedex_entry": "虽然挂在树上几乎一动不动，但体内却 在为进化而忙碌地准备着。那证据就是 它的身体会变得很热。",
+        "pokedex_form": 0,
+        "types": [
+          "BUG",
+          "POISON"
+        ],
+        "base_stats": {
+          "HP": 45,
+          "ATTACK": 25,
+          "DEFENSE": 50,
+          "SPECIAL_ATTACK": 25,
+          "SPECIAL_DEFENSE": 25,
+          "SPEED": 35
+        },
+        "evs": {
+          "ATTACK": 5,
+          "HP": 0,
+          "DEFENSE": 0,
+          "SPECIAL_ATTACK": 0,
+          "SPECIAL_DEFENSE": 0,
+          "SPEED": 0
+        },
+        "base_exp": 72,
+        "growth_rate": "Medium",
+        "gender_ratio": "Female50Percent",
+        "catch_rate": 120,
+        "happiness": 50,
+        "moves": [
+          [
+            0,
+            "HARDEN"
+          ]
+        ],
+        "tutor_moves": [
+          "TERABLAST",
+          "BUGBITE",
+          "ELECTROWEB",
+          "IRONDEFENSE",
+          "STRINGSHOT"
+        ],
+        "egg_moves": [
+          "BIDE",
+          "DOUBLEHIT",
+          "PECK",
+          "PURSUIT",
+          "RAGE",
+          "SKULLBASH",
+          "SWEETSCENT",
+          "TWINEEDLE"
+        ],
+        "abilities": [
+          "SHEDSKIN"
+        ],
+        "hidden_abilities": [],
+        "wild_item_common": [],
+        "wild_item_uncommon": [],
+        "wild_item_rare": [],
+        "egg_groups": [
+          "Bug"
+        ],
+        "hatch_steps": 3840,
+        "incense": null,
+        "offspring": [],
+        "evolutions": [
+          [
+            "BEEDRILL",
+            "Level",
+            10,
+            false
+          ],
+          [
+            "WEEDLE",
+            "Level",
+            7,
+            true
+          ]
+        ],
+        "height": 6,
+        "weight": 100,
+        "color": "Yellow",
+        "shape": "Serpentine",
+        "habitat": "Forest",
+        "generation": 1,
+        "flags": [],
+        "mega_stone": null,
+        "mega_move": null,
+        "unmega_form": 0,
+        "mega_message": 0,
+        "no_dynamax": false,
+        "gmax_height": null,
+        "real_gmax_name": null,
+        "real_gmax_dex": null
+      },
+      "BEEDRILL": {
+        "$class": "GameData::Species",
+        "id": "BEEDRILL",
+        "species": "BEEDRILL",
+        "form": 0,
+        "real_name": "大针蜂",
+        "real_form_name": null,
+        "real_category": "毒蜂",
+        "real_pokedex_entry": "大针蜂的领地意识非常强，所以为了安 全起见，不要接近它的住处。它一生气 ，就会群起而攻之。",
+        "pokedex_form": 0,
+        "types": [
+          "BUG",
+          "POISON"
+        ],
+        "base_stats": {
+          "HP": 65,
+          "ATTACK": 90,
+          "DEFENSE": 40,
+          "SPECIAL_ATTACK": 45,
+          "SPECIAL_DEFENSE": 80,
+          "SPEED": 75
+        },
+        "evs": {
+          "ATTACK": 11,
+          "HP": 0,
+          "DEFENSE": 0,
+          "SPECIAL_ATTACK": 0,
+          "SPECIAL_DEFENSE": 0,
+          "SPEED": 0
+        },
+        "base_exp": 198,
+        "growth_rate": "Medium",
+        "gender_ratio": "Female50Percent",
+        "catch_rate": 45,
+        "happiness": 50,
+        "moves": [
+          [
+            0,
+            "FURYATTACK"
+          ],
+          [
+            1,
+            "POISONSTING"
+          ],
+          [
+            1,
+            "STRINGSHOT"
+          ],
+          [
+            1,
+            "BUGBITE"
+          ],
+          [
+            1,
+            "HARDEN"
+          ],
+          [
+            11,
+            "FURYCUTTER"
+          ],
+          [
+            14,
+            "LASERFOCUS"
+          ],
+          [
+            17,
+            "POISONSTING"
+          ],
+          [
+            20,
+            "FOCUSENERGY"
+          ],
+          [
+            23,
+            "VENOSHOCK"
+          ],
+          [
+            26,
+            "ASSURANCE"
+          ],
+          [
+            29,
+            "TOXICSPIKES"
+          ],
+          [
+            32,
+            "PINMISSILE"
+          ],
+          [
+            35,
+            "POISONJAB"
+          ],
+          [
+            38,
+            "AGILITY"
+          ],
+          [
+            41,
+            "ENDEAVOR"
+          ],
+          [
+            44,
+            "FELLSTINGER"
+          ]
+        ],
+        "tutor_moves": [
+          "TERABLAST",
+          "ACROBATICS",
+          "AERIALACE",
+          "AIRCUTTER",
+          "ATTRACT",
+          "BRICKBREAK",
+          "BRUTALSWING",
+          "BUGBITE",
+          "CAPTIVATE",
+          "CONFIDE",
+          "CUT",
+          "DEFOG",
+          "DOUBLEEDGE",
+          "DOUBLETEAM",
+          "DRILLRUN",
+          "ELECTROWEB",
+          "ENDEAVOR",
+          "ENDURE",
+          "FACADE",
+          "FALSESWIPE",
+          "FLASH",
+          "FRUSTRATION",
+          "FURYCUTTER",
+          "GIGADRAIN",
+          "GIGAIMPACT",
+          "HIDDENPOWER",
+          "HYPERBEAM",
+          "INFESTATION",
+          "KNOCKOFF",
+          "LASERFOCUS",
+          "MIMIC",
+          "NATURALGIFT",
+          "OMINOUSWIND",
+          "PAYBACK",
+          "POISONJAB",
+          "PROTECT",
+          "REST",
+          "RETURN",
+          "ROCKSMASH",
+          "ROOST",
+          "ROUND",
+          "SECRETPOWER",
+          "SILVERWIND",
+          "SLEEPTALK",
+          "SLUDGEBOMB",
+          "SNORE",
+          "SOLARBEAM",
+          "STRINGSHOT",
+          "STRUGGLEBUG",
+          "SUBSTITUTE",
+          "SUNNYDAY",
+          "SWAGGER",
+          "SWIFT",
+          "SWORDSDANCE",
+          "TAILWIND",
+          "THIEF",
+          "THROATCHOP",
+          "UTURN",
+          "VENOSHOCK",
+          "XSCISSOR"
+        ],
+        "egg_moves": [
+          "BIDE",
+          "DOUBLEHIT",
+          "PECK",
+          "PURSUIT",
+          "RAGE",
+          "SKULLBASH",
+          "SWEETSCENT",
+          "TWINEEDLE"
+        ],
+        "abilities": [
+          "SWARM"
+        ],
+        "hidden_abilities": [
+          "SNIPER"
+        ],
+        "wild_item_common": [],
+        "wild_item_uncommon": [
+          "POISONBARB"
+        ],
+        "wild_item_rare": [],
+        "egg_groups": [
+          "Bug"
+        ],
+        "hatch_steps": 3840,
+        "incense": null,
+        "offspring": [],
+        "evolutions": [
+          [
+            "KAKUNA",
+            "Level",
+            10,
+            true
+          ]
+        ],
+        "height": 10,
+        "weight": 295,
+        "color": "Yellow",
+        "shape": "MultiWinged",
+        "habitat": "Forest",
+        "generation": 1,
+        "flags": [],
+        "mega_stone": null,
+        "mega_move": null,
+        "unmega_form": 0,
+        "mega_message": 0,
+        "no_dynamax": false,
+        "gmax_height": null,
+        "real_gmax_name": null,
+        "real_gmax_dex": null
+      },
+      "PIKACHU": {
+        "$class": "GameData::Species",
+        "id": "PIKACHU",
+        "species": "PIKACHU",
+        "form": 0,
+        "real_name": "皮卡丘",
+        "real_form_name": null,
+        "real_category": "鼠",
+        "real_pokedex_entry": "有积存电力的特质。在皮卡丘群居的森 林里会落雷不断，十分危险。",
+        "pokedex_form": 0,
+        "types": [
+          "ELECTRIC"
+        ],
+        "base_stats": {
+          "HP": 35,
+          "ATTACK": 55,
+          "DEFENSE": 40,
+          "SPECIAL_ATTACK": 50,
+          "SPECIAL_DEFENSE": 50,
+          "SPEED": 90
+        },
+        "evs": {
+          "ATTACK": 8,
+          "HP": 0,
+          "DEFENSE": 0,
+          "SPECIAL_ATTACK": 0,
+          "SPECIAL_DEFENSE": 0,
+          "SPEED": 0
+        },
+        "base_exp": 112,
+        "growth_rate": "Medium",
+        "gender_ratio": "Female50Percent",
+        "catch_rate": 190,
+        "happiness": 50,
+        "moves": [
+          [
+            1,
+            "CHARM"
+          ],
+          [
+            1,
+            "GROWL"
+          ],
+          [
+            1,
+            "NASTYPLOT"
+          ],
+          [
+            1,
+            "NUZZLE"
+          ],
+          [
+            1,
+            "PLAYNICE"
+          ],
+          [
+            1,
+            "QUICKATTACK"
+          ],
+          [
+            1,
+            "SWEETKISS"
+          ],
+          [
+            1,
+            "TAILWHIP"
+          ],
+          [
+            1,
+            "THUNDERSHOCK"
+          ],
+          [
+            4,
+            "THUNDERWAVE"
+          ],
+          [
+            8,
+            "DOUBLETEAM"
+          ],
+          [
+            12,
+            "ELECTROBALL"
+          ],
+          [
+            16,
+            "FEINT"
+          ],
+          [
+            20,
+            "SPARK"
+          ],
+          [
+            24,
+            "AGILITY"
+          ],
+          [
+            28,
+            "IRONTAIL"
+          ],
+          [
+            32,
+            "DISCHARGE"
+          ],
+          [
+            36,
+            "THUNDERBOLT"
+          ],
+          [
+            40,
+            "LIGHTSCREEN"
+          ],
+          [
+            44,
+            "THUNDER"
+          ]
+        ],
+        "tutor_moves": [
+          "TERABLAST",
+          "AGILITY",
+          "BODYSLAM",
+          "BRICKBREAK",
+          "CHARGE",
+          "CHARGEBEAM",
+          "CHARM",
+          "DIG",
+          "DISARMINGVOICE",
+          "DRAININGKISS",
+          "EERIEIMPULSE",
+          "ELECTRICTERRAIN",
+          "ELECTROBALL",
+          "ENCORE",
+          "ENDURE",
+          "FACADE",
+          "FAKETEARS",
+          "FLING",
+          "FOCUSPUNCH",
+          "GRASSKNOT",
+          "HELPINGHAND",
+          "KNOCKOFF",
+          "LIGHTSCREEN",
+          "NASTYPLOT",
+          "PLAYROUGH",
+          "PROTECT",
+          "RAINDANCE",
+          "REFLECT",
+          "REST",
+          "REVERSAL",
+          "SLEEPTALK",
+          "SUBSTITUTE",
+          "SURF",
+          "SWIFT",
+          "TAKEDOWN",
+          "THIEF",
+          "THUNDER",
+          "THUNDERBOLT",
+          "THUNDERPUNCH",
+          "THUNDERWAVE",
+          "TRAILBLAZE",
+          "VOLTSWITCH",
+          "WILDCHARGE",
+          "ALLURINGVOICE",
+          "ELECTROWEB",
+          "ENDEAVOR",
+          "UPPERHAND",
+          "ATTRACT",
+          "CAPTIVATE",
+          "CONFIDE",
+          "ECHOEDVOICE",
+          "FLASH",
+          "FRUSTRATION",
+          "HEADBUTT",
+          "HIDDENPOWER",
+          "MEGAKICK",
+          "MEGAPUNCH",
+          "NATURALGIFT",
+          "PAYDAY",
+          "RETURN",
+          "ROCKSMASH",
+          "ROUND",
+          "SECRETPOWER",
+          "SEISMICTOSS",
+          "SHOCKWAVE",
+          "SNORE",
+          "STRENGTH",
+          "SWAGGER"
+        ],
+        "egg_moves": [
+          "FAKEOUT",
+          "FLAIL",
+          "PRESENT",
+          "TICKLE",
+          "WISH",
+          "VOLTTACKLE",
+          "BABYDOLLEYES",
+          "BESTOW",
+          "BIDE",
+          "CELEBRATE",
+          "COUNTER",
+          "COVET",
+          "DEFENSECURL",
+          "DETECT",
+          "DIZZYPUNCH",
+          "DOUBLEKICK",
+          "DOUBLESLAP",
+          "DYNAMICPUNCH",
+          "EXTREMESPEED",
+          "FLYINGPRESS",
+          "FOLLOWME",
+          "HAPPYHOUR",
+          "HEARTSTAMP",
+          "HOLDHANDS",
+          "ICICLECRASH",
+          "LASERFOCUS",
+          "LASTRESORT",
+          "LUCKYCHANT",
+          "MAGNETBOMB",
+          "MAGICCOAT",
+          "MAGNETRISE",
+          "METEORMASH",
+          "MIMIC",
+          "PETALDANCE",
+          "RAGE",
+          "REFRESH",
+          "RISINGVOLTAGE",
+          "ROLLOUT",
+          "SIGNALBEAM",
+          "SING",
+          "SKULLBASH",
+          "SLAM",
+          "SUBMISSION",
+          "SWEETSCENT",
+          "TEETERDANCE",
+          "TELEKINESIS",
+          "ZAPCANNON"
+        ],
+        "abilities": [
+          "STATIC"
+        ],
+        "hidden_abilities": [
+          "LIGHTNINGROD"
+        ],
+        "wild_item_common": [],
+        "wild_item_uncommon": [
+          "LIGHTBALL"
+        ],
+        "wild_item_rare": [],
+        "egg_groups": [
+          "Field",
+          "Fairy"
+        ],
+        "hatch_steps": 2560,
+        "incense": null,
+        "offspring": [],
+        "evolutions": [
+          [
+            "RAICHU",
+            "Item",
+            "THUNDERSTONE",
+            false
+          ],
+          [
+            "RAICHU",
+            "Item",
+            "ALORASTONE",
+            false
+          ],
+          [
+            "PICHU",
+            "Happiness",
+            null,
+            true
+          ]
+        ],
+        "height": 4,
+        "weight": 60,
+        "color": "Yellow",
+        "shape": "Quadruped",
+        "habitat": "Forest",
+        "generation": 1,
+        "flags": [],
+        "mega_stone": null,
+        "mega_move": null,
+        "unmega_form": 0,
+        "mega_message": 0,
+        "no_dynamax": false,
+        "gmax_height": 210,
+        "real_gmax_name": "超极巨化的皮卡丘",
+        "real_gmax_dex": "超极巨化的力量使它拥有了巨大的身躯 和直冲云霄的尾巴。"
+      },
+      "SPEAROW": {
+        "$class": "GameData::Species",
+        "id": "SPEAROW",
+        "species": "SPEAROW",
+        "form": 0,
+        "real_name": "烈雀",
+        "real_form_name": null,
+        "real_category": "小鸟",
+        "real_pokedex_entry": "生性鲁莽，只要是为了保护自己的领地 ，即便对手是大型宝可梦，也仍会冲向 对手。",
+        "pokedex_form": 0,
+        "types": [
+          "NORMAL",
+          "FLYING"
+        ],
+        "base_stats": {
+          "HP": 40,
+          "ATTACK": 60,
+          "DEFENSE": 30,
+          "SPECIAL_ATTACK": 31,
+          "SPECIAL_DEFENSE": 31,
+          "SPEED": 70
+        },
+        "evs": {
+          "ATTACK": 5,
+          "HP": 0,
+          "DEFENSE": 0,
+          "SPECIAL_ATTACK": 0,
+          "SPECIAL_DEFENSE": 0,
+          "SPEED": 0
+        },
+        "base_exp": 52,
+        "growth_rate": "Medium",
+        "gender_ratio": "Female50Percent",
+        "catch_rate": 255,
+        "happiness": 50,
+        "moves": [
+          [
+            1,
+            "GROWL"
+          ],
+          [
+            1,
+            "PECK"
+          ],
+          [
+            4,
+            "LEER"
+          ],
+          [
+            8,
+            "ASSURANCE"
+          ],
+          [
+            11,
+            "FURYATTACK"
+          ],
+          [
+            15,
+            "AERIALACE"
+          ],
+          [
+            18,
+            "WINGATTACK"
+          ],
+          [
+            22,
+            "TAKEDOWN"
+          ],
+          [
+            25,
+            "AGILITY"
+          ],
+          [
+            29,
+            "FOCUSENERGY"
+          ],
+          [
+            32,
+            "ROOST"
+          ],
+          [
+            36,
+            "DRILLPECK"
+          ]
+        ],
+        "tutor_moves": [
+          "TERABLAST",
+          "AERIALACE",
+          "AIRCUTTER",
+          "ATTRACT",
+          "CAPTIVATE",
+          "CONFIDE",
+          "DEFOG",
+          "DOUBLEEDGE",
+          "DOUBLETEAM",
+          "DRILLRUN",
+          "ECHOEDVOICE",
+          "ENDURE",
+          "FACADE",
+          "FALSESWIPE",
+          "FLY",
+          "FRUSTRATION",
+          "HEATWAVE",
+          "HIDDENPOWER",
+          "MIMIC",
+          "MUDSLAP",
+          "NATURALGIFT",
+          "OMINOUSWIND",
+          "PLUCK",
+          "PROTECT",
+          "RAINDANCE",
+          "REST",
+          "RETURN",
+          "ROOST",
+          "ROUND",
+          "SECRETPOWER",
+          "SKYATTACK",
+          "SLEEPTALK",
+          "SNORE",
+          "STEELWING",
+          "SUBSTITUTE",
+          "SUNNYDAY",
+          "SWAGGER",
+          "SWIFT",
+          "TAILWIND",
+          "THIEF",
+          "TWISTER",
+          "UPROAR",
+          "UTURN",
+          "WORKUP"
+        ],
+        "egg_moves": [
+          "ASTONISH",
+          "FEATHERDANCE",
+          "QUICKATTACK",
+          "SCARYFACE",
+          "SKYATTACK",
+          "TRIATTACK",
+          "UPROAR",
+          "WHIRLWIND",
+          "BIDE",
+          "DETECT",
+          "FEINTATTACK",
+          "MIRRORMOVE",
+          "PURSUIT",
+          "RAGE",
+          "RAZORWIND",
+          "SONICBOOM"
+        ],
+        "abilities": [
+          "KEENEYE"
+        ],
+        "hidden_abilities": [
+          "SNIPER"
+        ],
+        "wild_item_common": [],
+        "wild_item_uncommon": [
+          "SHARPBEAK"
+        ],
+        "wild_item_rare": [],
+        "egg_groups": [
+          "Flying"
+        ],
+        "hatch_steps": 3840,
+        "incense": null,
+        "offspring": [],
+        "evolutions": [
+          [
+            "FEAROW",
+            "Level",
+            20,
+            false
+          ]
+        ],
+        "height": 3,
+        "weight": 20,
+        "color": "Brown",
+        "shape": "Winged",
+        "habitat": "RoughTerrain",
+        "generation": 1,
+        "flags": [],
+        "mega_stone": null,
+        "mega_move": null,
+        "unmega_form": 0,
+        "mega_message": 0,
+        "no_dynamax": false,
+        "gmax_height": null,
+        "real_gmax_name": null,
+        "real_gmax_dex": null
+      },
+      "FEAROW": {
+        "$class": "GameData::Species",
+        "id": "FEAROW",
+        "species": "FEAROW",
+        "form": 0,
+        "real_name": "大嘴雀",
+        "real_form_name": null,
+        "real_category": "鸟嘴",
+        "real_pokedex_entry": "在大嘴雀的领地上拿着食物走动可是相 当危险的。食物转眼间就会被抢走。",
+        "pokedex_form": 0,
+        "types": [
+          "NORMAL",
+          "FLYING"
+        ],
+        "base_stats": {
+          "HP": 65,
+          "ATTACK": 90,
+          "DEFENSE": 65,
+          "SPECIAL_ATTACK": 61,
+          "SPECIAL_DEFENSE": 61,
+          "SPEED": 100
+        },
+        "evs": {
+          "ATTACK": 7,
+          "HP": 0,
+          "DEFENSE": 0,
+          "SPECIAL_ATTACK": 0,
+          "SPECIAL_DEFENSE": 0,
+          "SPEED": 0
+        },
+        "base_exp": 155,
+        "growth_rate": "Medium",
+        "gender_ratio": "Female50Percent",
+        "catch_rate": 90,
+        "happiness": 50,
+        "moves": [
+          [
+            1,
+            "PLUCK"
+          ],
+          [
+            1,
+            "PECK"
+          ],
+          [
+            1,
+            "GROWL"
+          ],
+          [
+            1,
+            "LEER"
+          ],
+          [
+            1,
+            "DRILLRUN"
+          ],
+          [
+            4,
+            "LEER"
+          ],
+          [
+            8,
+            "ASSURANCE"
+          ],
+          [
+            11,
+            "FURYATTACK"
+          ],
+          [
+            15,
+            "AERIALACE"
+          ],
+          [
+            18,
+            "WINGATTACK"
+          ],
+          [
+            23,
+            "TAKEDOWN"
+          ],
+          [
+            27,
+            "AGILITY"
+          ],
+          [
+            32,
+            "FOCUSENERGY"
+          ],
+          [
+            36,
+            "ROOST"
+          ],
+          [
+            41,
+            "DRILLPECK"
+          ],
+          [
+            45,
+            "DRILLRUN"
+          ]
+        ],
+        "tutor_moves": [
+          "TERABLAST",
+          "AERIALACE",
+          "AIRCUTTER",
+          "ATTRACT",
+          "CAPTIVATE",
+          "CONFIDE",
+          "DEFOG",
+          "DOUBLEEDGE",
+          "DOUBLETEAM",
+          "DRILLRUN",
+          "ECHOEDVOICE",
+          "ENDURE",
+          "FACADE",
+          "FALSESWIPE",
+          "FLY",
+          "FRUSTRATION",
+          "GIGAIMPACT",
+          "HEATWAVE",
+          "HIDDENPOWER",
+          "HYPERBEAM",
+          "LASERFOCUS",
+          "MIMIC",
+          "MUDSLAP",
+          "NATURALGIFT",
+          "OMINOUSWIND",
+          "PLUCK",
+          "PROTECT",
+          "RAINDANCE",
+          "REST",
+          "RETURN",
+          "ROOST",
+          "ROUND",
+          "SECRETPOWER",
+          "SKYATTACK",
+          "SLEEPTALK",
+          "SNORE",
+          "STEELWING",
+          "SUBSTITUTE",
+          "SUNNYDAY",
+          "SWAGGER",
+          "SWIFT",
+          "TAILWIND",
+          "THIEF",
+          "THROATCHOP",
+          "TWISTER",
+          "UPROAR",
+          "UTURN",
+          "WORKUP"
+        ],
+        "egg_moves": [
+          "ASTONISH",
+          "QUICKATTACK",
+          "WHIRLWIND",
+          "BIDE",
+          "DETECT",
+          "FEINTATTACK",
+          "MIRRORMOVE",
+          "PURSUIT",
+          "RAGE",
+          "RAZORWIND",
+          "SONICBOOM"
+        ],
+        "abilities": [
+          "KEENEYE"
+        ],
+        "hidden_abilities": [
+          "SNIPER"
+        ],
+        "wild_item_common": [],
+        "wild_item_uncommon": [
+          "SHARPBEAK"
+        ],
+        "wild_item_rare": [],
+        "egg_groups": [
+          "Flying"
+        ],
+        "hatch_steps": 3840,
+        "incense": null,
+        "offspring": [],
+        "evolutions": [
+          [
+            "SPEAROW",
+            "Level",
+            20,
+            true
+          ]
+        ],
+        "height": 12,
+        "weight": 380,
+        "color": "Brown",
+        "shape": "Winged",
+        "habitat": "RoughTerrain",
+        "generation": 1,
+        "flags": [],
+        "mega_stone": null,
+        "mega_move": null,
+        "unmega_form": 0,
+        "mega_message": 0,
+        "no_dynamax": false,
+        "gmax_height": null,
+        "real_gmax_name": null,
+        "real_gmax_dex": null
+      }
+    },
+    "moves": {
+      "AERIALACE": {
+        "$class": "GameData::Move",
+        "id": "AERIALACE",
+        "real_name": "燕返",
+        "type": "FLYING",
+        "category": 0,
+        "base_damage": 60,
+        "accuracy": 0,
+        "total_pp": 20,
+        "target": "Other",
+        "priority": 0,
+        "function_code": "None",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove",
+          "Slicing"
+        ],
+        "effect_chance": 0,
+        "real_description": "以敏捷的动作戏弄对 手后进行切斩。攻击 必定会命中。",
+        "contest_type": "COOL",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "DoesGreatWhenFirst",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "The appeal works great if performed first."
+      },
+      "AGILITY": {
+        "$class": "GameData::Move",
+        "id": "AGILITY",
+        "real_name": "高速移动",
+        "type": "PSYCHIC",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 30,
+        "target": "User",
+        "priority": 0,
+        "function_code": "RaiseUserSpeed2",
+        "flags": [
+          "ZPower_ResetStats"
+        ],
+        "effect_chance": 0,
+        "real_description": "让身体放松变得轻盈 ，以便高速移动。大 幅提高自己的速度。",
+        "contest_type": "COOL",
+        "contest_hearts": 3,
+        "contest_jam": 0,
+        "contest_function_code": "DoNextMoveEarlier",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Causes the user to move earlier on the next turn."
+      },
+      "AIRSLASH": {
+        "$class": "GameData::Move",
+        "id": "AIRSLASH",
+        "real_name": "空气斩",
+        "type": "FLYING",
+        "category": 1,
+        "base_damage": 75,
+        "accuracy": 95,
+        "total_pp": 15,
+        "target": "Other",
+        "priority": 0,
+        "function_code": "FlinchTarget",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "Slicing"
+        ],
+        "effect_chance": 30,
+        "real_description": "用连天空也能劈开的 空气之刃进行攻击。 有时会使对手畏缩。",
+        "contest_type": "COOL",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "DoesGreatWhenFirst",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "The appeal works great if performed first."
+      },
+      "ASSURANCE": {
+        "$class": "GameData::Move",
+        "id": "ASSURANCE",
+        "real_name": "恶意追击",
+        "type": "DARK",
+        "category": 0,
+        "base_damage": 60,
+        "accuracy": 100,
+        "total_pp": 10,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "DoublePowerIfTargetLostHPThisTurn",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "如果此回合内对手已 经受到伤害的话，招 式威力会变成２倍。",
+        "contest_type": "SMART",
+        "contest_hearts": 1,
+        "contest_jam": 0,
+        "contest_function_code": "DoesBetterLaterPerformed",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "The appeal works better the later it is performed in a turn."
+      },
+      "BIND": {
+        "$class": "GameData::Move",
+        "id": "BIND",
+        "real_name": "绑紧",
+        "type": "NORMAL",
+        "category": 0,
+        "base_damage": 15,
+        "accuracy": 85,
+        "total_pp": 20,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "BindTarget",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "使用长长的身体或藤 蔓等，在４～５回合 内绑紧对手进行攻击 。",
+        "contest_type": "TOUGH",
+        "contest_hearts": 3,
+        "contest_jam": 0,
+        "contest_function_code": "PauseCrowdExcitement",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Temporarily stops the audience from growing excited."
+      },
+      "BITE": {
+        "$class": "GameData::Move",
+        "id": "BITE",
+        "real_name": "咬住",
+        "type": "DARK",
+        "category": 0,
+        "base_damage": 60,
+        "accuracy": 100,
+        "total_pp": 25,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "FlinchTarget",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove",
+          "Biting"
+        ],
+        "effect_chance": 30,
+        "real_description": "用尖锐的牙咬住对手 进行攻击。有时会使 对手畏缩。",
+        "contest_type": "TOUGH",
+        "contest_hearts": 1,
+        "contest_jam": 3,
+        "contest_function_code": "StartleOthersThatMoved",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles those that have made appeals."
+      },
+      "BUGBITE": {
+        "$class": "GameData::Move",
+        "id": "BUGBITE",
+        "real_name": "虫咬",
+        "type": "BUG",
+        "category": 0,
+        "base_damage": 60,
+        "accuracy": 100,
+        "total_pp": 20,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "UserConsumeTargetBerry",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "咬住进行攻击。当对 手携带树果时，可以 食用并获得其效果。",
+        "contest_type": "CUTE",
+        "contest_hearts": 3,
+        "contest_jam": 0,
+        "contest_function_code": "LowerSpiritOfOthersThatMoved",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Lowers the spirit of those that made appeals."
+      },
+      "BUGBUZZ": {
+        "$class": "GameData::Move",
+        "id": "BUGBUZZ",
+        "real_name": "虫鸣",
+        "type": "BUG",
+        "category": 1,
+        "base_damage": 90,
+        "accuracy": 100,
+        "total_pp": 10,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "LowerTargetSpDef1",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "Sound"
+        ],
+        "effect_chance": 10,
+        "real_description": "利用振动发出音波进 行攻击。有时会降低 对手的特防。",
+        "contest_type": "CUTE",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "DoesBetterIfIncreasesCrowdExcitement",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Works best if the audience's excitement goes up."
+      },
+      "BULKUP": {
+        "$class": "GameData::Move",
+        "id": "BULKUP",
+        "real_name": "健美",
+        "type": "FIGHTING",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 20,
+        "target": "User",
+        "priority": 0,
+        "function_code": "RaiseUserAtkDef1",
+        "flags": [
+          "ZPower_ATTACK_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "使出全身力气绷紧肌 肉，从而提高自己的 攻击和防御。",
+        "contest_type": "COOL",
+        "contest_hearts": 1,
+        "contest_jam": 0,
+        "contest_function_code": "GetPumpedUp",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Ups the user's spirit. Helps prevent nervousness."
+      },
+      "CALMMIND": {
+        "$class": "GameData::Move",
+        "id": "CALMMIND",
+        "real_name": "冥想",
+        "type": "PSYCHIC",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 20,
+        "target": "User",
+        "priority": 0,
+        "function_code": "RaiseUserSpAtkSpDef1",
+        "flags": [
+          "ZPower_ResetStats"
+        ],
+        "effect_chance": 0,
+        "real_description": "静心凝神，从而提高 自己的特攻和特防。",
+        "contest_type": "SMART",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "AvoidBeingStartledOnce",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Can avoid being startled by others once."
+      },
+      "CHARM": {
+        "$class": "GameData::Move",
+        "id": "CHARM",
+        "real_name": "撒娇",
+        "type": "FAIRY",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 100,
+        "total_pp": 20,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "LowerTargetAttack2",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "ZPower_DEFENSE_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "可爱地凝视，诱使对 手疏忽大意，从而大 幅降低对手的攻击。",
+        "contest_type": "CUTE",
+        "contest_hearts": 2,
+        "contest_jam": 1,
+        "contest_function_code": "StartleOthersThatUsedSameType",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles Pokémon that used a move of the same type."
+      },
+      "CONFUSION": {
+        "$class": "GameData::Move",
+        "id": "CONFUSION",
+        "real_name": "念力",
+        "type": "PSYCHIC",
+        "category": 1,
+        "base_damage": 50,
+        "accuracy": 100,
+        "total_pp": 25,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "ConfuseTarget",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 10,
+        "real_description": "向对手发送微弱的念 力进行攻击。有时会 使对手混乱。",
+        "contest_type": "SMART",
+        "contest_hearts": 2,
+        "contest_jam": 3,
+        "contest_function_code": "StartleOtherInFront",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles the last Pokémon to act before the user."
+      },
+      "COUNTER": {
+        "$class": "GameData::Move",
+        "id": "COUNTER",
+        "real_name": "双倍奉还",
+        "type": "FIGHTING",
+        "category": 0,
+        "base_damage": 1,
+        "accuracy": 100,
+        "total_pp": 20,
+        "target": "None",
+        "priority": -5,
+        "function_code": "CounterPhysicalDamage",
+        "flags": [
+          "Contact",
+          "CanProtect"
+        ],
+        "effect_chance": 0,
+        "real_description": "从对手那里受到物理 攻击的伤害将以２倍 返还给同一个对手。",
+        "contest_type": "TOUGH",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "AvoidBeingStartledOnce",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Can avoid being startled by others once."
+      },
+      "CRUNCH": {
+        "$class": "GameData::Move",
+        "id": "CRUNCH",
+        "real_name": "咬碎",
+        "type": "DARK",
+        "category": 0,
+        "base_damage": 80,
+        "accuracy": 100,
+        "total_pp": 15,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "LowerTargetDefense1",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove",
+          "Biting"
+        ],
+        "effect_chance": 20,
+        "real_description": "用利牙咬碎对手进行 攻击。有时会降低对 手的防御。",
+        "contest_type": "TOUGH",
+        "contest_hearts": 1,
+        "contest_jam": 4,
+        "contest_function_code": "StartleOtherInFront",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles the last Pokémon to act before the user."
+      },
+      "DARKPULSE": {
+        "$class": "GameData::Move",
+        "id": "DARKPULSE",
+        "real_name": "恶之波动",
+        "type": "DARK",
+        "category": 1,
+        "base_damage": 80,
+        "accuracy": 100,
+        "total_pp": 15,
+        "target": "Other",
+        "priority": 0,
+        "function_code": "FlinchTarget",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "Pulse"
+        ],
+        "effect_chance": 20,
+        "real_description": "从体内发出充满恶意 的恐怖气场。有时会 使对手畏缩。",
+        "contest_type": "COOL",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "DoesGreatWhenFirst",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "The appeal works great if performed first."
+      },
+      "DIG": {
+        "$class": "GameData::Move",
+        "id": "DIG",
+        "real_name": "挖洞",
+        "type": "GROUND",
+        "category": 0,
+        "base_damage": 80,
+        "accuracy": 100,
+        "total_pp": 10,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "TwoTurnAttackInvulnerableUnderground",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "第１回合钻入，第２ 回合攻击对手。",
+        "contest_type": "TOUGH",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "AvoidBeingStartledOnce",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Can avoid being startled by others once."
+      },
+      "DISCHARGE": {
+        "$class": "GameData::Move",
+        "id": "DISCHARGE",
+        "real_name": "放电",
+        "type": "ELECTRIC",
+        "category": 1,
+        "base_damage": 80,
+        "accuracy": 100,
+        "total_pp": 15,
+        "target": "AllNearOthers",
+        "priority": 0,
+        "function_code": "ParalyzeTarget",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 30,
+        "real_description": "用耀眼的电击攻击自 己周围所有的宝可梦 。有时会陷入麻痹状 态。",
+        "contest_type": "COOL",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "DoesGreatWhenFirst",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "The appeal works great if performed first."
+      },
+      "DOUBLEHIT": {
+        "$class": "GameData::Move",
+        "id": "DOUBLEHIT",
+        "real_name": "二连击",
+        "type": "NORMAL",
+        "category": 0,
+        "base_damage": 35,
+        "accuracy": 90,
+        "total_pp": 10,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "HitTwoTimes",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "使用尾巴等拍打对手 进行攻击。连续２次 给予伤害。",
+        "contest_type": "COOL",
+        "contest_hearts": 2,
+        "contest_jam": 1,
+        "contest_function_code": "StartleOthersThatUsedSameType",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles Pokémon that used a move of the same type."
+      },
+      "DOUBLETEAM": {
+        "$class": "GameData::Move",
+        "id": "DOUBLETEAM",
+        "real_name": "影子分身",
+        "type": "NORMAL",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 15,
+        "target": "User",
+        "priority": 0,
+        "function_code": "RaiseUserEvasion1",
+        "flags": [
+          "ZPower_ResetStats"
+        ],
+        "effect_chance": 0,
+        "real_description": "通过快速移动来制造 分身，扰乱对手，从 而提高闪避率。",
+        "contest_type": "COOL",
+        "contest_hearts": 1,
+        "contest_jam": 0,
+        "contest_function_code": "GetPumpedUp",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Ups the user's spirit. Helps prevent nervousness."
+      },
+      "DRILLPECK": {
+        "$class": "GameData::Move",
+        "id": "DRILLPECK",
+        "real_name": "啄钻",
+        "type": "FLYING",
+        "category": 0,
+        "base_damage": 80,
+        "accuracy": 100,
+        "total_pp": 20,
+        "target": "Other",
+        "priority": 0,
+        "function_code": "None",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "一边旋转，一边将尖 喙刺入对手进行攻击 。",
+        "contest_type": "COOL",
+        "contest_hearts": 4,
+        "contest_jam": 0,
+        "contest_function_code": "Basic",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "A highly appealing move."
+      },
+      "DRILLRUN": {
+        "$class": "GameData::Move",
+        "id": "DRILLRUN",
+        "real_name": "直冲钻",
+        "type": "GROUND",
+        "category": 0,
+        "base_damage": 80,
+        "accuracy": 95,
+        "total_pp": 10,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "None",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove",
+          "HighCriticalHitRate"
+        ],
+        "effect_chance": 0,
+        "real_description": "像钢钻一样，一边旋 转身体一边撞击对手 。容易击中要害。",
+        "contest_type": "TOUGH",
+        "contest_hearts": 3,
+        "contest_jam": 0,
+        "contest_function_code": "DoesGreatIfOtherInFrontDidGreat",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Works better if the last appeal was good."
+      },
+      "EARTHQUAKE": {
+        "$class": "GameData::Move",
+        "id": "EARTHQUAKE",
+        "real_name": "地震",
+        "type": "GROUND",
+        "category": 0,
+        "base_damage": 100,
+        "accuracy": 100,
+        "total_pp": 10,
+        "target": "AllNearOthers",
+        "priority": 0,
+        "function_code": "DoublePowerIfTargetUnderground",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "利用地震的冲击，攻 击自己周围所有的宝 可梦。",
+        "contest_type": "TOUGH",
+        "contest_hearts": 1,
+        "contest_jam": 3,
+        "contest_function_code": "StartleOthersThatMoved",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles those that have made appeals."
+      },
+      "ELECTROBALL": {
+        "$class": "GameData::Move",
+        "id": "ELECTROBALL",
+        "real_name": "电球",
+        "type": "ELECTRIC",
+        "category": 1,
+        "base_damage": 1,
+        "accuracy": 100,
+        "total_pp": 10,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "PowerHigherWithUserFasterThanTarget",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "Bomb"
+        ],
+        "effect_chance": 0,
+        "real_description": "用电气团撞向对手。 自己比对手速度越快 ，威力越大。",
+        "contest_type": "COOL",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "DoesGreatWhenFirst",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "The appeal works great if performed first."
+      },
+      "ELECTROWEB": {
+        "$class": "GameData::Move",
+        "id": "ELECTROWEB",
+        "real_name": "电网",
+        "type": "ELECTRIC",
+        "category": 1,
+        "base_damage": 55,
+        "accuracy": 95,
+        "total_pp": 15,
+        "target": "AllNearFoes",
+        "priority": 0,
+        "function_code": "LowerTargetSpeed1",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 100,
+        "real_description": "用电网捉住对手进行 攻击。降低对手的速 度。",
+        "contest_type": "BEAUTY",
+        "contest_hearts": 2,
+        "contest_jam": 1,
+        "contest_function_code": "StartleOtherWithJudgeAttention",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles the Pokémon that has the judge's attention."
+      },
+      "EMBER": {
+        "$class": "GameData::Move",
+        "id": "EMBER",
+        "real_name": "火花",
+        "type": "FIRE",
+        "category": 1,
+        "base_damage": 40,
+        "accuracy": 100,
+        "total_pp": 25,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "BurnTarget",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 10,
+        "real_description": "向对手发射小型火焰 进行攻击。有时会让 对手陷入灼伤状态。",
+        "contest_type": "CUTE",
+        "contest_hearts": 4,
+        "contest_jam": 0,
+        "contest_function_code": "Basic",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "A highly appealing move."
+      },
+      "ENDEAVOR": {
+        "$class": "GameData::Move",
+        "id": "ENDEAVOR",
+        "real_name": "蛮干",
+        "type": "NORMAL",
+        "category": 0,
+        "base_damage": 1,
+        "accuracy": 100,
+        "total_pp": 5,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "LowerTargetHPToUserHP",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "给予伤害，使对手的 ＨＰ变得和自己的Ｈ Ｐ一样。",
+        "contest_type": "TOUGH",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "DoesGreatWhenLast",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "The appeal works great if performed last."
+      },
+      "ENERGYBALL": {
+        "$class": "GameData::Move",
+        "id": "ENERGYBALL",
+        "real_name": "能量球",
+        "type": "GRASS",
+        "category": 1,
+        "base_damage": 90,
+        "accuracy": 100,
+        "total_pp": 10,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "LowerTargetSpDef1",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "Bomb"
+        ],
+        "effect_chance": 10,
+        "real_description": "发射从自然收集的生 命力量。有时会降低 对手的特防。",
+        "contest_type": "BEAUTY",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "DoesGreatWhenFirst",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "The appeal works great if performed first."
+      },
+      "FEATHERDANCE": {
+        "$class": "GameData::Move",
+        "id": "FEATHERDANCE",
+        "real_name": "羽毛舞",
+        "type": "FLYING",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 100,
+        "total_pp": 15,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "LowerTargetAttack2",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "Dance",
+          "ZPower_DEFENSE_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "撒出羽毛，笼罩在对 手的周围。大幅降低 对手的攻击。",
+        "contest_type": "BEAUTY",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "DoesGreatWhenLast",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "The appeal works great if performed last."
+      },
+      "FEINT": {
+        "$class": "GameData::Move",
+        "id": "FEINT",
+        "real_name": "佯攻",
+        "type": "NORMAL",
+        "category": 0,
+        "base_damage": 30,
+        "accuracy": 100,
+        "total_pp": 10,
+        "target": "NearOther",
+        "priority": 2,
+        "function_code": "RemoveProtections",
+        "flags": [
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "能够攻击正在使用守 住或看穿等招式的对 手。解除其守护效果 。",
+        "contest_type": "SMART",
+        "contest_hearts": 3,
+        "contest_jam": 0,
+        "contest_function_code": "DoNextMoveEarlier",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Causes the user to move earlier on the next turn."
+      },
+      "FELLSTINGER": {
+        "$class": "GameData::Move",
+        "id": "FELLSTINGER",
+        "real_name": "致命针刺",
+        "type": "BUG",
+        "category": 0,
+        "base_damage": 50,
+        "accuracy": 100,
+        "total_pp": 25,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "RaiseUserAttack3IfTargetFaints",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "如果使用此招式打倒 对手，攻击会巨幅提 高。",
+        "contest_type": "COOL",
+        "contest_hearts": 1,
+        "contest_jam": 0,
+        "contest_function_code": "DependsOnCrowdExcitementHigher",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Works better the more the audience is excited."
+      },
+      "FOCUSBLAST": {
+        "$class": "GameData::Move",
+        "id": "FOCUSBLAST",
+        "real_name": "真气弹",
+        "type": "FIGHTING",
+        "category": 1,
+        "base_damage": 120,
+        "accuracy": 70,
+        "total_pp": 5,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "LowerTargetSpDef1",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "Bomb"
+        ],
+        "effect_chance": 10,
+        "real_description": "提高气势，释放出全 部力量。有时会降低 对手的特防。",
+        "contest_type": "COOL",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "DoesGreatWhenFirst",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "The appeal works great if performed first."
+      },
+      "FOCUSENERGY": {
+        "$class": "GameData::Move",
+        "id": "FOCUSENERGY",
+        "real_name": "聚气",
+        "type": "NORMAL",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 30,
+        "target": "User",
+        "priority": 0,
+        "function_code": "RaiseUserCriticalHitRate2",
+        "flags": [
+          "ZPower_ACCURACY_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "深深地吸口气，集中 精神。自己的攻击会 变得容易击中要害。",
+        "contest_type": "COOL",
+        "contest_hearts": 1,
+        "contest_jam": 3,
+        "contest_function_code": "StartleOthersThatMoved",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles those that have made appeals."
+      },
+      "FURYATTACK": {
+        "$class": "GameData::Move",
+        "id": "FURYATTACK",
+        "real_name": "乱击",
+        "type": "NORMAL",
+        "category": 0,
+        "base_damage": 15,
+        "accuracy": 85,
+        "total_pp": 20,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "HitTwoToFiveTimes",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "用角或喙刺向对手进 行攻击。连续攻击２ ～５次。",
+        "contest_type": "COOL",
+        "contest_hearts": 1,
+        "contest_jam": 0,
+        "contest_function_code": "AppealIsRandom",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Increases the users appeal by varying amounts."
+      },
+      "FURYCUTTER": {
+        "$class": "GameData::Move",
+        "id": "FURYCUTTER",
+        "real_name": "连斩",
+        "type": "BUG",
+        "category": 0,
+        "base_damage": 40,
+        "accuracy": 95,
+        "total_pp": 20,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "PowerHigherWithConsecutiveUse",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove",
+          "Slicing"
+        ],
+        "effect_chance": 0,
+        "real_description": "用镰刀或爪子等切斩 对手进行攻击。连续 击中，威力就会提高 。",
+        "contest_type": "COOL",
+        "contest_hearts": 3,
+        "contest_jam": 0,
+        "contest_function_code": "CanUseRepeatedly",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Can be used repeatedly without boring the judge."
+      },
+      "FURYSWIPES": {
+        "$class": "GameData::Move",
+        "id": "FURYSWIPES",
+        "real_name": "乱抓",
+        "type": "NORMAL",
+        "category": 0,
+        "base_damage": 18,
+        "accuracy": 80,
+        "total_pp": 15,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "HitTwoToFiveTimes",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "用爪子或镰刀等抓对 手进行攻击。连续攻 击２～５次。",
+        "contest_type": "TOUGH",
+        "contest_hearts": 1,
+        "contest_jam": 0,
+        "contest_function_code": "AppealIsRandom",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Increases the users appeal by varying amounts."
+      },
+      "GROWL": {
+        "$class": "GameData::Move",
+        "id": "GROWL",
+        "real_name": "叫声",
+        "type": "NORMAL",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 100,
+        "total_pp": 40,
+        "target": "AllNearFoes",
+        "priority": 0,
+        "function_code": "LowerTargetAttack1",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "Sound",
+          "ZPower_DEFENSE_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "让对手听可爱的叫声 ，引开注意力使其疏 忽，从而降低对手的 攻击。",
+        "contest_type": "CUTE",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "DoesGreatWhenLast",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "The appeal works great if performed last."
+      },
+      "GUST": {
+        "$class": "GameData::Move",
+        "id": "GUST",
+        "real_name": "起风",
+        "type": "FLYING",
+        "category": 1,
+        "base_damage": 40,
+        "accuracy": 100,
+        "total_pp": 35,
+        "target": "Other",
+        "priority": 0,
+        "function_code": "DoublePowerIfTargetInSky",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "Wind"
+        ],
+        "effect_chance": 0,
+        "real_description": "用翅膀将刮起的狂风 袭向对手进行攻击。",
+        "contest_type": "SMART",
+        "contest_hearts": 3,
+        "contest_jam": 0,
+        "contest_function_code": "ScrambleOrderNextTurn",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Scrambles the order of appeals on the next turn."
+      },
+      "HARDEN": {
+        "$class": "GameData::Move",
+        "id": "HARDEN",
+        "real_name": "变硬",
+        "type": "NORMAL",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 30,
+        "target": "User",
+        "priority": 0,
+        "function_code": "RaiseUserDefense1",
+        "flags": [
+          "ZPower_DEFENSE_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "全身使劲，让身体变 硬，从而提高自己的 防御。",
+        "contest_type": "TOUGH",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "AvoidBeingStartledOnce",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Can avoid being startled by others once."
+      },
+      "HURRICANE": {
+        "$class": "GameData::Move",
+        "id": "HURRICANE",
+        "real_name": "暴风",
+        "type": "FLYING",
+        "category": 1,
+        "base_damage": 110,
+        "accuracy": 70,
+        "total_pp": 10,
+        "target": "Other",
+        "priority": 0,
+        "function_code": "ConfuseTargetAlwaysHitsInRainHitsTargetInSky",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "Wind"
+        ],
+        "effect_chance": 30,
+        "real_description": "用强烈的风席卷对手 进行攻击。有时会使 对手混乱。",
+        "contest_type": "TOUGH",
+        "contest_hearts": 2,
+        "contest_jam": 1,
+        "contest_function_code": "StartleOthersThatMoved",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles those that have made appeals."
+      },
+      "HYPERFANG": {
+        "$class": "GameData::Move",
+        "id": "HYPERFANG",
+        "real_name": "必杀门牙",
+        "type": "NORMAL",
+        "category": 0,
+        "base_damage": 80,
+        "accuracy": 90,
+        "total_pp": 15,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "FlinchTarget",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove",
+          "Biting"
+        ],
+        "effect_chance": 10,
+        "real_description": "用锋利的门牙牢牢地 咬住对手进行攻击。 有时会使对手畏缩。",
+        "contest_type": "COOL",
+        "contest_hearts": 3,
+        "contest_jam": 0,
+        "contest_function_code": "CanUseRepeatedly",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Can be used repeatedly without boring the judge."
+      },
+      "ICEBEAM": {
+        "$class": "GameData::Move",
+        "id": "ICEBEAM",
+        "real_name": "冰冻光束",
+        "type": "ICE",
+        "category": 1,
+        "base_damage": 90,
+        "accuracy": 100,
+        "total_pp": 10,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "FreezeTarget",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 10,
+        "real_description": "向对手发射冰冻光束 进行攻击。有时会让 对手陷入冰冻状态。",
+        "contest_type": "BEAUTY",
+        "contest_hearts": 2,
+        "contest_jam": 1,
+        "contest_function_code": "StartleOthersThatUsedSameType",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles Pokémon that used a move of the same type."
+      },
+      "IRONDEFENSE": {
+        "$class": "GameData::Move",
+        "id": "IRONDEFENSE",
+        "real_name": "铁壁",
+        "type": "STEEL",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 15,
+        "target": "User",
+        "priority": 0,
+        "function_code": "RaiseUserDefense2",
+        "flags": [
+          "ZPower_ResetStats"
+        ],
+        "effect_chance": 0,
+        "real_description": "将皮肤变得坚硬如铁 ，从而大幅提高自己 的防御。",
+        "contest_type": "TOUGH",
+        "contest_hearts": 1,
+        "contest_jam": 0,
+        "contest_function_code": "AvoidBeingStartled",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Can avoid being startled by others until the turn ends."
+      },
+      "IRONTAIL": {
+        "$class": "GameData::Move",
+        "id": "IRONTAIL",
+        "real_name": "铁尾",
+        "type": "STEEL",
+        "category": 0,
+        "base_damage": 100,
+        "accuracy": 75,
+        "total_pp": 15,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "LowerTargetDefense1",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 30,
+        "real_description": "使用坚硬的尾巴摔打 对手进行攻击。有时 会降低对手的防御。",
+        "contest_type": "COOL",
+        "contest_hearts": 4,
+        "contest_jam": 0,
+        "contest_function_code": "Basic",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "A highly appealing move."
+      },
+      "LASERFOCUS": {
+        "$class": "GameData::Move",
+        "id": "LASERFOCUS",
+        "real_name": "磨砺",
+        "type": "NORMAL",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 30,
+        "target": "User",
+        "priority": 0,
+        "function_code": "EnsureNextCriticalHit",
+        "flags": [
+          "ZPower_ATTACK_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "集中精神，下次攻击 必定会击中要害。",
+        "contest_type": "SMART",
+        "contest_hearts": 0,
+        "contest_jam": 0,
+        "contest_function_code": "DoubleNextAppeal",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "User earns double the score in it's next appeal."
+      },
+      "LEER": {
+        "$class": "GameData::Move",
+        "id": "LEER",
+        "real_name": "瞪眼",
+        "type": "NORMAL",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 100,
+        "total_pp": 30,
+        "target": "AllNearFoes",
+        "priority": 0,
+        "function_code": "LowerTargetDefense1",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "ZPower_ATTACK_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "用犀利的眼神使其害 怕，从而降低对手的 防御。",
+        "contest_type": "COOL",
+        "contest_hearts": 3,
+        "contest_jam": 0,
+        "contest_function_code": "PauseCrowdExcitement",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Temporarily stops the audience from growing excited."
+      },
+      "LIGHTSCREEN": {
+        "$class": "GameData::Move",
+        "id": "LIGHTSCREEN",
+        "real_name": "光墙",
+        "type": "PSYCHIC",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 30,
+        "target": "UserSide",
+        "priority": 0,
+        "function_code": "StartWeakenSpecialDamageAgainstUserSide",
+        "flags": [
+          "ZPower_SPECIAL_DEFENSE_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "在５回合内使用神奇 的墙，减弱从对手那 受到的特殊攻击的伤 害。",
+        "contest_type": "BEAUTY",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "AvoidBeingStartledOnce",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Can avoid being startled by others once."
+      },
+      "MIMIC": {
+        "$class": "GameData::Move",
+        "id": "MIMIC",
+        "real_name": "模仿",
+        "type": "NORMAL",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 10,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "ReplaceMoveThisBattleWithTargetLastMoveUsed",
+        "flags": [
+          "CanProtect",
+          "ZPower_ACCURACY_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "可以将对手最后使用 的招式，在战斗内变 成自己的招式。",
+        "contest_type": "CUTE",
+        "contest_hearts": 1,
+        "contest_jam": 0,
+        "contest_function_code": "DoesSameAppealValueAsOtherInFront",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Earns the same amount as the previous Pokémon's appeal."
+      },
+      "MINIMIZE": {
+        "$class": "GameData::Move",
+        "id": "MINIMIZE",
+        "real_name": "变小",
+        "type": "NORMAL",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 10,
+        "target": "User",
+        "priority": 0,
+        "function_code": "RaiseUserEvasion2MinimizeUser",
+        "flags": [
+          "ZPower_ResetStats"
+        ],
+        "effect_chance": 0,
+        "real_description": "蜷缩身体显得很小， 从而大幅提高自己的 闪避率。",
+        "contest_type": "CUTE",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "AvoidBeingStartledOnce",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Can avoid being startled by others once."
+      },
+      "MISTBALL": {
+        "$class": "GameData::Move",
+        "id": "MISTBALL",
+        "real_name": "薄雾球",
+        "type": "PSYCHIC",
+        "category": 1,
+        "base_damage": 70,
+        "accuracy": 100,
+        "total_pp": 5,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "LowerTargetSpAtk1",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "Bomb"
+        ],
+        "effect_chance": 50,
+        "real_description": "用围绕着雾状羽毛的 球进行攻击。有时会 降低对手的特攻。",
+        "contest_type": "SMART",
+        "contest_hearts": 2,
+        "contest_jam": 1,
+        "contest_function_code": "StartleOthersThatMoved",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles those that have made appeals."
+      },
+      "NASTYPLOT": {
+        "$class": "GameData::Move",
+        "id": "NASTYPLOT",
+        "real_name": "诡计",
+        "type": "DARK",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 20,
+        "target": "User",
+        "priority": 0,
+        "function_code": "RaiseUserSpAtk2",
+        "flags": [
+          "ZPower_ResetStats"
+        ],
+        "effect_chance": 0,
+        "real_description": "谋划诡计，激活头脑 。大幅提高自己的特 攻。",
+        "contest_type": "CUTE",
+        "contest_hearts": 0,
+        "contest_jam": 0,
+        "contest_function_code": "DoubleNextAppeal",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "User earns double the score in it's next appeal."
+      },
+      "NUZZLE": {
+        "$class": "GameData::Move",
+        "id": "NUZZLE",
+        "real_name": "蹭蹭脸颊",
+        "type": "ELECTRIC",
+        "category": 0,
+        "base_damage": 20,
+        "accuracy": 100,
+        "total_pp": 20,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "ParalyzeTarget",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 100,
+        "real_description": "将带电的脸颊蹭蹭对 手进行攻击。让对手 陷入麻痹状态。",
+        "contest_type": "CUTE",
+        "contest_hearts": 2,
+        "contest_jam": 1,
+        "contest_function_code": "StartleOthersThatUsedSameType",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles Pokémon that used a move of the same type."
+      },
+      "PECK": {
+        "$class": "GameData::Move",
+        "id": "PECK",
+        "real_name": "啄",
+        "type": "FLYING",
+        "category": 0,
+        "base_damage": 35,
+        "accuracy": 100,
+        "total_pp": 35,
+        "target": "Other",
+        "priority": 0,
+        "function_code": "None",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "用尖锐的喙或角刺向 对手进行攻击。",
+        "contest_type": "COOL",
+        "contest_hearts": 4,
+        "contest_jam": 0,
+        "contest_function_code": "Basic",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "A highly appealing move."
+      },
+      "PINMISSILE": {
+        "$class": "GameData::Move",
+        "id": "PINMISSILE",
+        "real_name": "飞弹针",
+        "type": "BUG",
+        "category": 0,
+        "base_damage": 25,
+        "accuracy": 95,
+        "total_pp": 20,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "HitTwoToFiveTimes",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "向对手发射锐针进行 攻击。连续攻击２～ ５次。",
+        "contest_type": "COOL",
+        "contest_hearts": 1,
+        "contest_jam": 0,
+        "contest_function_code": "AppealIsRandom",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Increases the users appeal by varying amounts."
+      },
+      "PLAYNICE": {
+        "$class": "GameData::Move",
+        "id": "PLAYNICE",
+        "real_name": "和睦相处",
+        "type": "NORMAL",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 20,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "LowerTargetAttack1BypassSubstitute",
+        "flags": [
+          "CanMirrorMove",
+          "ZPower_DEFENSE_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "和对手和睦相处，使 其失去战斗的气力， 从而降低对手的攻击 。",
+        "contest_type": "CUTE",
+        "contest_hearts": 1,
+        "contest_jam": 0,
+        "contest_function_code": "DependsOnCrowdExcitementHigher",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Works better the more the audience is excited."
+      },
+      "PLUCK": {
+        "$class": "GameData::Move",
+        "id": "PLUCK",
+        "real_name": "啄食",
+        "type": "FLYING",
+        "category": 0,
+        "base_damage": 60,
+        "accuracy": 100,
+        "total_pp": 20,
+        "target": "Other",
+        "priority": 0,
+        "function_code": "UserConsumeTargetBerry",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "用喙进行攻击。当对 手携带树果时，可以 食用并获得其效果。",
+        "contest_type": "CUTE",
+        "contest_hearts": 3,
+        "contest_jam": 0,
+        "contest_function_code": "LowerSpiritOfOthersThatMoved",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Lowers the spirit of those that made appeals."
+      },
+      "POISONJAB": {
+        "$class": "GameData::Move",
+        "id": "POISONJAB",
+        "real_name": "毒击",
+        "type": "POISON",
+        "category": 0,
+        "base_damage": 80,
+        "accuracy": 100,
+        "total_pp": 20,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "PoisonTarget",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 30,
+        "real_description": "用带毒的触手或手臂 刺入对手。有时会让 对手陷入中毒状态。",
+        "contest_type": "TOUGH",
+        "contest_hearts": 4,
+        "contest_jam": 0,
+        "contest_function_code": "Basic",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "A highly appealing move."
+      },
+      "POISONPOWDER": {
+        "$class": "GameData::Move",
+        "id": "POISONPOWDER",
+        "real_name": "毒粉",
+        "type": "POISON",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 75,
+        "total_pp": 35,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "PoisonTarget",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "Powder",
+          "ZPower_DEFENSE_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "撒出毒粉，从而让对 手陷入中毒状态。",
+        "contest_type": "SMART",
+        "contest_hearts": 3,
+        "contest_jam": 0,
+        "contest_function_code": "LowerSpiritOfOthersThatMoved",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Lowers the spirit of those that made appeals."
+      },
+      "POISONSTING": {
+        "$class": "GameData::Move",
+        "id": "POISONSTING",
+        "real_name": "毒针",
+        "type": "POISON",
+        "category": 0,
+        "base_damage": 15,
+        "accuracy": 100,
+        "total_pp": 35,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "PoisonTarget",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 30,
+        "real_description": "将有毒的针刺入对手 进行攻击。有时会让 对手陷入中毒状态。",
+        "contest_type": "SMART",
+        "contest_hearts": 2,
+        "contest_jam": 3,
+        "contest_function_code": "StartleOtherInFront",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles the last Pokémon to act before the user."
+      },
+      "PROTECT": {
+        "$class": "GameData::Move",
+        "id": "PROTECT",
+        "real_name": "守住",
+        "type": "NORMAL",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 10,
+        "target": "User",
+        "priority": 4,
+        "function_code": "ProtectUser",
+        "flags": [
+          "ZPower_ResetStats"
+        ],
+        "effect_chance": 0,
+        "real_description": "完全抵挡对手的攻击 。连续使出则容易失 败。",
+        "contest_type": "CUTE",
+        "contest_hearts": 1,
+        "contest_jam": 0,
+        "contest_function_code": "AvoidBeingStartled",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Can avoid being startled by others until the turn ends."
+      },
+      "PSYBEAM": {
+        "$class": "GameData::Move",
+        "id": "PSYBEAM",
+        "real_name": "幻象光线",
+        "type": "PSYCHIC",
+        "category": 1,
+        "base_damage": 65,
+        "accuracy": 100,
+        "total_pp": 20,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "ConfuseTarget",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 10,
+        "real_description": "向对手发射神奇的光 线进行攻击。有时会 使对手混乱。",
+        "contest_type": "BEAUTY",
+        "contest_hearts": 3,
+        "contest_jam": 0,
+        "contest_function_code": "ScrambleOrderNextTurn",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Scrambles the order of appeals on the next turn."
+      },
+      "QUICKATTACK": {
+        "$class": "GameData::Move",
+        "id": "QUICKATTACK",
+        "real_name": "电光一闪",
+        "type": "NORMAL",
+        "category": 0,
+        "base_damage": 40,
+        "accuracy": 100,
+        "total_pp": 30,
+        "target": "NearOther",
+        "priority": 1,
+        "function_code": "None",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "以迅雷不及掩耳之势 扑向对手。必定能够 先制攻击。",
+        "contest_type": "COOL",
+        "contest_hearts": 3,
+        "contest_jam": 0,
+        "contest_function_code": "DoNextMoveEarlier",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Causes the user to move earlier on the next turn."
+      },
+      "QUIVERDANCE": {
+        "$class": "GameData::Move",
+        "id": "QUIVERDANCE",
+        "real_name": "蝶舞",
+        "type": "BUG",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 20,
+        "target": "User",
+        "priority": 0,
+        "function_code": "RaiseUserSpAtkSpDefSpd1",
+        "flags": [
+          "Dance",
+          "ZPower_ResetStats"
+        ],
+        "effect_chance": 0,
+        "real_description": "轻巧地跳起神秘而又 美丽的舞蹈。提高自 己的特攻、特防和速 度。",
+        "contest_type": "BEAUTY",
+        "contest_hearts": 1,
+        "contest_jam": 0,
+        "contest_function_code": "GetPumpedUp",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Ups the user's spirit. Helps prevent nervousness."
+      },
+      "RAGEPOWDER": {
+        "$class": "GameData::Move",
+        "id": "RAGEPOWDER",
+        "real_name": "愤怒粉",
+        "type": "BUG",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 20,
+        "target": "User",
+        "priority": 2,
+        "function_code": "RedirectAllMovesToUser",
+        "flags": [
+          "Powder",
+          "ZPower_ResetStats"
+        ],
+        "effect_chance": 0,
+        "real_description": "将令人烦躁的粉末撒 在自己身上，用以吸 引对手的注意。使对 手的攻击全部指向自 己。",
+        "contest_type": "SMART",
+        "contest_hearts": 3,
+        "contest_jam": 0,
+        "contest_function_code": "PauseCrowdExcitement",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Temporarily stops the audience from growing excited."
+      },
+      "RECOVER": {
+        "$class": "GameData::Move",
+        "id": "RECOVER",
+        "real_name": "自我再生",
+        "type": "NORMAL",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 5,
+        "target": "User",
+        "priority": 0,
+        "function_code": "HealUserHalfOfTotalHP",
+        "flags": [
+          "ZPower_ResetStats"
+        ],
+        "effect_chance": 0,
+        "real_description": "让全身的细胞获得再 生，回复一半ＨＰ。",
+        "contest_type": "SMART",
+        "contest_hearts": 2,
+        "contest_jam": 1,
+        "contest_function_code": "StartleOthersThatUsedSameType",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles Pokémon that used a move of the same type."
+      },
+      "ROOST": {
+        "$class": "GameData::Move",
+        "id": "ROOST",
+        "real_name": "羽栖",
+        "type": "FLYING",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 5,
+        "target": "User",
+        "priority": 0,
+        "function_code": "HealUserHalfOfTotalHPLoseFlyingTypeThisTurn",
+        "flags": [
+          "ZPower_ResetStats"
+        ],
+        "effect_chance": 0,
+        "real_description": "降到地面，使身体休 息。回复自己最大Ｈ Ｐ的一半。",
+        "contest_type": "SMART",
+        "contest_hearts": 1,
+        "contest_jam": 0,
+        "contest_function_code": "DoesSameAppealValueAsOtherInFront",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Earns the same amount as the previous Pokémon's appeal."
+      },
+      "SAFEGUARD": {
+        "$class": "GameData::Move",
+        "id": "SAFEGUARD",
+        "real_name": "神秘守护",
+        "type": "NORMAL",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 25,
+        "target": "UserSide",
+        "priority": 0,
+        "function_code": "StartUserSideImmunityToInflictedStatus",
+        "flags": [
+          "ZPower_SPEED_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "在５回合内被神奇的 力量守护，从而不会 陷入异常状态。",
+        "contest_type": "BEAUTY",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "AvoidBeingStartledOnce",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Can avoid being startled by others once."
+      },
+      "SANDATTACK": {
+        "$class": "GameData::Move",
+        "id": "SANDATTACK",
+        "real_name": "泼沙",
+        "type": "GROUND",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 100,
+        "total_pp": 15,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "LowerTargetAccuracy1",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "ZPower_EVASION_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "向对手脸上泼沙子， 从而降低命中率。",
+        "contest_type": "CUTE",
+        "contest_hearts": 2,
+        "contest_jam": 1,
+        "contest_function_code": "StartleOtherWithJudgeAttention",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles the Pokémon that has the judge's attention."
+      },
+      "SCRATCH": {
+        "$class": "GameData::Move",
+        "id": "SCRATCH",
+        "real_name": "抓",
+        "type": "NORMAL",
+        "category": 0,
+        "base_damage": 40,
+        "accuracy": 100,
+        "total_pp": 35,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "None",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "用坚硬且无比锋利的 爪子抓对手进行攻击 。",
+        "contest_type": "TOUGH",
+        "contest_hearts": 4,
+        "contest_jam": 0,
+        "contest_function_code": "Basic",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "A highly appealing move."
+      },
+      "SCREECH": {
+        "$class": "GameData::Move",
+        "id": "SCREECH",
+        "real_name": "刺耳声",
+        "type": "NORMAL",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 85,
+        "total_pp": 40,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "LowerTargetDefense2",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "Sound",
+          "ZPower_ATTACK_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "发出不由自主想要捂 起耳朵的刺耳声，从 而大幅降低对手的防 御。",
+        "contest_type": "SMART",
+        "contest_hearts": 1,
+        "contest_jam": 3,
+        "contest_function_code": "StartleOthersThatMoved",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles those that have made appeals."
+      },
+      "SHADOWBALL": {
+        "$class": "GameData::Move",
+        "id": "SHADOWBALL",
+        "real_name": "暗影球",
+        "type": "GHOST",
+        "category": 1,
+        "base_damage": 80,
+        "accuracy": 100,
+        "total_pp": 15,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "LowerTargetSpDef1",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "Bomb"
+        ],
+        "effect_chance": 20,
+        "real_description": "投掷一团黑影进行攻 击。有时会降低对手 的特防。",
+        "contest_type": "SMART",
+        "contest_hearts": 4,
+        "contest_jam": 0,
+        "contest_function_code": "Basic",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "A highly appealing move."
+      },
+      "SLACKOFF": {
+        "$class": "GameData::Move",
+        "id": "SLACKOFF",
+        "real_name": "偷懒",
+        "type": "NORMAL",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 5,
+        "target": "User",
+        "priority": 0,
+        "function_code": "HealUserHalfOfTotalHP",
+        "flags": [
+          "ZPower_ResetStats"
+        ],
+        "effect_chance": 0,
+        "real_description": "偷懒休息。回复自己 最大ＨＰ的一半。",
+        "contest_type": "CUTE",
+        "contest_hearts": 1,
+        "contest_jam": 0,
+        "contest_function_code": "DoesBetterLaterPerformed",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "The appeal works better the later it is performed in a turn."
+      },
+      "SLEEPPOWDER": {
+        "$class": "GameData::Move",
+        "id": "SLEEPPOWDER",
+        "real_name": "催眠粉",
+        "type": "GRASS",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 75,
+        "total_pp": 15,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "SleepTarget",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "Powder",
+          "ZPower_SPEED_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "撒出催眠粉，从而让 对手陷入睡眠状态。",
+        "contest_type": "SMART",
+        "contest_hearts": 1,
+        "contest_jam": 3,
+        "contest_function_code": "StartleOthersThatMoved",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles those that have made appeals."
+      },
+      "SLUDGEBOMB": {
+        "$class": "GameData::Move",
+        "id": "SLUDGEBOMB",
+        "real_name": "污泥炸弹",
+        "type": "POISON",
+        "category": 1,
+        "base_damage": 90,
+        "accuracy": 100,
+        "total_pp": 10,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "PoisonTarget",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "Bomb"
+        ],
+        "effect_chance": 30,
+        "real_description": "用污泥投掷对手进行 攻击。有时会让对手 陷入中毒状态。",
+        "contest_type": "TOUGH",
+        "contest_hearts": 2,
+        "contest_jam": 1,
+        "contest_function_code": "StartleOtherWithJudgeAttention",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles the Pokémon that has the judge's attention."
+      },
+      "SOFTBOILED": {
+        "$class": "GameData::Move",
+        "id": "SOFTBOILED",
+        "real_name": "生蛋",
+        "type": "NORMAL",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 5,
+        "target": "User",
+        "priority": 0,
+        "function_code": "HealUserHalfOfTotalHP",
+        "flags": [
+          "ZPower_ResetStats"
+        ],
+        "effect_chance": 0,
+        "real_description": "回复自己最大ＨＰ的 一半。",
+        "contest_type": "CUTE",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "DoesGreatWhenFirst",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "The appeal works great if performed first."
+      },
+      "SPARK": {
+        "$class": "GameData::Move",
+        "id": "SPARK",
+        "real_name": "电光",
+        "type": "ELECTRIC",
+        "category": 0,
+        "base_damage": 65,
+        "accuracy": 100,
+        "total_pp": 20,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "ParalyzeTarget",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove",
+          "ElectrocuteUser"
+        ],
+        "effect_chance": 30,
+        "real_description": "让电流覆盖全身，猛 撞向对手进行攻击。 有时会让对手陷入麻 痹状态。",
+        "contest_type": "COOL",
+        "contest_hearts": 1,
+        "contest_jam": 4,
+        "contest_function_code": "StartleOtherInFront",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles the last Pokémon to act before the user."
+      },
+      "STRINGSHOT": {
+        "$class": "GameData::Move",
+        "id": "STRINGSHOT",
+        "real_name": "吐丝",
+        "type": "BUG",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 95,
+        "total_pp": 40,
+        "target": "AllNearFoes",
+        "priority": 0,
+        "function_code": "LowerTargetSpeed2",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "ZPower_SPEED_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "用口中吐出的丝缠绕 对手，从而大幅降低 对手的速度。",
+        "contest_type": "SMART",
+        "contest_hearts": 2,
+        "contest_jam": 3,
+        "contest_function_code": "StartleOtherInFront",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles the last Pokémon to act before the user."
+      },
+      "STUNSPORE": {
+        "$class": "GameData::Move",
+        "id": "STUNSPORE",
+        "real_name": "麻痹粉",
+        "type": "GRASS",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 75,
+        "total_pp": 30,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "ParalyzeTarget",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "Powder",
+          "ZPower_SPECIAL_DEFENSE_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "撒出麻痹粉，从而让 对手陷入麻痹状态。",
+        "contest_type": "SMART",
+        "contest_hearts": 2,
+        "contest_jam": 1,
+        "contest_function_code": "StartleOthersGoodAppeals",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles all Pokémon, more so those that made good appeals."
+      },
+      "SUPERSONIC": {
+        "$class": "GameData::Move",
+        "id": "SUPERSONIC",
+        "real_name": "超音波",
+        "type": "NORMAL",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 55,
+        "total_pp": 20,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "ConfuseTarget",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "Sound",
+          "ZPower_SPEED_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "从身体发出特殊的音 波，从而使对手混乱 。",
+        "contest_type": "SMART",
+        "contest_hearts": 3,
+        "contest_jam": 0,
+        "contest_function_code": "StealsAttention",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Makes the judge expect little of other contestants."
+      },
+      "SWEETKISS": {
+        "$class": "GameData::Move",
+        "id": "SWEETKISS",
+        "real_name": "天使之吻",
+        "type": "FAIRY",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 75,
+        "total_pp": 10,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "ConfuseTarget",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "ZPower_SPECIAL_ATTACK_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "像天使般可爱地亲吻 对手，从而使对手混 乱。",
+        "contest_type": "CUTE",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "AvoidBeingStartledOnce",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Can avoid being startled by others once."
+      },
+      "SWORDSDANCE": {
+        "$class": "GameData::Move",
+        "id": "SWORDSDANCE",
+        "real_name": "剑舞",
+        "type": "NORMAL",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 10,
+        "target": "User",
+        "priority": 0,
+        "function_code": "RaiseUserAttack2",
+        "flags": [
+          "Dance",
+          "ZPower_ResetStats"
+        ],
+        "effect_chance": 0,
+        "real_description": "激烈地跳起战舞提高 气势。大幅提高自己 的攻击。",
+        "contest_type": "BEAUTY",
+        "contest_hearts": 1,
+        "contest_jam": 0,
+        "contest_function_code": "GetPumpedUp",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Ups the user's spirit. Helps prevent nervousness."
+      },
+      "TACKLE": {
+        "$class": "GameData::Move",
+        "id": "TACKLE",
+        "real_name": "撞击",
+        "type": "NORMAL",
+        "category": 0,
+        "base_damage": 40,
+        "accuracy": 100,
+        "total_pp": 35,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "None",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "用整个身体撞向对手 进行攻击。",
+        "contest_type": "TOUGH",
+        "contest_hearts": 4,
+        "contest_jam": 0,
+        "contest_function_code": "Basic",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "A highly appealing move."
+      },
+      "TAILWHIP": {
+        "$class": "GameData::Move",
+        "id": "TAILWHIP",
+        "real_name": "摇尾巴",
+        "type": "NORMAL",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 100,
+        "total_pp": 30,
+        "target": "AllNearFoes",
+        "priority": 0,
+        "function_code": "LowerTargetDefense1",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "ZPower_ATTACK_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "可爱地左右摇晃尾巴 ，诱使对手疏忽大意 。会降低对手的防御 。",
+        "contest_type": "CUTE",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "DoesGreatWhenLast",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "The appeal works great if performed last."
+      },
+      "TAILWIND": {
+        "$class": "GameData::Move",
+        "id": "TAILWIND",
+        "real_name": "顺风",
+        "type": "FLYING",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 15,
+        "target": "UserSide",
+        "priority": 0,
+        "function_code": "StartUserSideDoubleSpeed",
+        "flags": [
+          "Wind"
+        ],
+        "effect_chance": 0,
+        "real_description": "刮起猛烈的旋风，在 ４回合内提高我方全 员的速度。",
+        "contest_type": "COOL",
+        "contest_hearts": 3,
+        "contest_jam": 0,
+        "contest_function_code": "DoNextMoveEarlier",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Causes the user to move earlier on the next turn."
+      },
+      "TAKEDOWN": {
+        "$class": "GameData::Move",
+        "id": "TAKEDOWN",
+        "real_name": "猛撞",
+        "type": "NORMAL",
+        "category": 0,
+        "base_damage": 90,
+        "accuracy": 85,
+        "total_pp": 20,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "RecoilQuarterOfDamageDealt",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "以惊人的气势撞向对 手进行攻击。自己也 会受到少许伤害。",
+        "contest_type": "TOUGH",
+        "contest_hearts": 6,
+        "contest_jam": 0,
+        "contest_function_code": "EasilyStartled",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "After this move, the user is more easily startled."
+      },
+      "THUNDER": {
+        "$class": "GameData::Move",
+        "id": "THUNDER",
+        "real_name": "打雷",
+        "type": "ELECTRIC",
+        "category": 1,
+        "base_damage": 110,
+        "accuracy": 70,
+        "total_pp": 10,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "ParalyzeTargetAlwaysHitsInRainHitsTargetInSky",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 30,
+        "real_description": "向对手劈下暴雷进行 攻击。有时会让对手 陷入麻痹状态。",
+        "contest_type": "COOL",
+        "contest_hearts": 2,
+        "contest_jam": 2,
+        "contest_function_code": "StartleOthersThatMoved",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles those that have made appeals."
+      },
+      "THUNDERBOLT": {
+        "$class": "GameData::Move",
+        "id": "THUNDERBOLT",
+        "real_name": "十万伏特",
+        "type": "ELECTRIC",
+        "category": 1,
+        "base_damage": 90,
+        "accuracy": 100,
+        "total_pp": 15,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "ParalyzeTarget",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 10,
+        "real_description": "向对手发出强力电击 进行攻击。有时会让 对手陷入麻痹状态。",
+        "contest_type": "COOL",
+        "contest_hearts": 4,
+        "contest_jam": 0,
+        "contest_function_code": "Basic",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "A highly appealing move."
+      },
+      "THUNDERSHOCK": {
+        "$class": "GameData::Move",
+        "id": "THUNDERSHOCK",
+        "real_name": "电击",
+        "type": "ELECTRIC",
+        "category": 1,
+        "base_damage": 40,
+        "accuracy": 100,
+        "total_pp": 30,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "ParalyzeTarget",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 10,
+        "real_description": "发出电流刺激对手进 行攻击。有时会让对 手陷入麻痹状态。",
+        "contest_type": "COOL",
+        "contest_hearts": 4,
+        "contest_jam": 0,
+        "contest_function_code": "Basic",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "A highly appealing move."
+      },
+      "THUNDERWAVE": {
+        "$class": "GameData::Move",
+        "id": "THUNDERWAVE",
+        "real_name": "电磁波",
+        "type": "ELECTRIC",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 90,
+        "total_pp": 20,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "ParalyzeTargetIfNotTypeImmune",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "ZPower_SPECIAL_DEFENSE_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "向对手发出微弱的电 击，从而让对手陷入 麻痹状态。",
+        "contest_type": "COOL",
+        "contest_hearts": 2,
+        "contest_jam": 1,
+        "contest_function_code": "StartleOthersGoodAppeals",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles all Pokémon, more so those that made good appeals."
+      },
+      "TOXICSPIKES": {
+        "$class": "GameData::Move",
+        "id": "TOXICSPIKES",
+        "real_name": "毒菱",
+        "type": "POISON",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 20,
+        "target": "FoeSide",
+        "priority": 0,
+        "function_code": "AddToxicSpikesToFoeSide",
+        "flags": [
+          "ZPower_DEFENSE_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "在对手的脚下撒毒菱 。使对手替换出场的 宝可梦中毒。",
+        "contest_type": "SMART",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "MakeAllOthersAfterUserNervous",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Makes the remaining Pokémon nervous."
+      },
+      "TRANSFORM": {
+        "$class": "GameData::Move",
+        "id": "TRANSFORM",
+        "real_name": "变身",
+        "type": "NORMAL",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 10,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "TransformUserIntoTarget",
+        "flags": [
+          "ZPower_HealUser"
+        ],
+        "effect_chance": 0,
+        "real_description": "变身成对手宝可梦的 样子，能够使用和对 手完全相同的招式。",
+        "contest_type": "SMART",
+        "contest_hearts": 1,
+        "contest_jam": 0,
+        "contest_function_code": "DoesSameAppealValueAsOtherInFront",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Earns the same amount as the previous Pokémon's appeal."
+      },
+      "TWISTER": {
+        "$class": "GameData::Move",
+        "id": "TWISTER",
+        "real_name": "龙卷风",
+        "type": "DRAGON",
+        "category": 1,
+        "base_damage": 40,
+        "accuracy": 100,
+        "total_pp": 20,
+        "target": "AllNearFoes",
+        "priority": 0,
+        "function_code": "FlinchTargetDoublePowerIfTargetInSky",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "Wind"
+        ],
+        "effect_chance": 20,
+        "real_description": "兴起龙卷风，将对手 卷入进行攻击。有时 会使对手畏缩。",
+        "contest_type": "COOL",
+        "contest_hearts": 3,
+        "contest_jam": 0,
+        "contest_function_code": "ScrambleOrderNextTurn",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Scrambles the order of appeals on the next turn."
+      },
+      "VENOSHOCK": {
+        "$class": "GameData::Move",
+        "id": "VENOSHOCK",
+        "real_name": "毒液冲击",
+        "type": "POISON",
+        "category": 1,
+        "base_damage": 65,
+        "accuracy": 100,
+        "total_pp": 10,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "DoublePowerIfTargetPoisoned",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "将特殊的毒液泼向对 手。对处于中毒状态 的对手，威力会变成 ２倍。",
+        "contest_type": "BEAUTY",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "DoesGreatWhenMatchesLastTurnMoveType",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Works well if it is the same type as the move used by the last Pokémon."
+      },
+      "WATERGUN": {
+        "$class": "GameData::Move",
+        "id": "WATERGUN",
+        "real_name": "水枪",
+        "type": "WATER",
+        "category": 1,
+        "base_damage": 40,
+        "accuracy": 100,
+        "total_pp": 25,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "None",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "向对手猛烈地喷射水 流进行攻击。",
+        "contest_type": "CUTE",
+        "contest_hearts": 4,
+        "contest_jam": 0,
+        "contest_function_code": "Basic",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "A highly appealing move."
+      },
+      "WATERPULSE": {
+        "$class": "GameData::Move",
+        "id": "WATERPULSE",
+        "real_name": "水之波动",
+        "type": "WATER",
+        "category": 1,
+        "base_damage": 60,
+        "accuracy": 100,
+        "total_pp": 20,
+        "target": "Other",
+        "priority": 0,
+        "function_code": "ConfuseTarget",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "Pulse"
+        ],
+        "effect_chance": 20,
+        "real_description": "用水的震动攻击对手 。有时会使对手混乱 。",
+        "contest_type": "BEAUTY",
+        "contest_hearts": 3,
+        "contest_jam": 0,
+        "contest_function_code": "StealsAttention",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Makes the judge expect little of other contestants."
+      },
+      "WHIRLWIND": {
+        "$class": "GameData::Move",
+        "id": "WHIRLWIND",
+        "real_name": "吹飞",
+        "type": "NORMAL",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 20,
+        "target": "NearOther",
+        "priority": -6,
+        "function_code": "SwitchOutTargetStatusMove",
+        "flags": [
+          "CanMirrorMove",
+          "Wind"
+        ],
+        "effect_chance": 0,
+        "real_description": "吹飞对手，强制拉后 备宝可梦上场。如果 对手为野生宝可梦， 战斗将直接结束。",
+        "contest_type": "SMART",
+        "contest_hearts": 3,
+        "contest_jam": 0,
+        "contest_function_code": "ScrambleOrderNextTurn",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Scrambles the order of appeals on the next turn."
+      },
+      "WINGATTACK": {
+        "$class": "GameData::Move",
+        "id": "WINGATTACK",
+        "real_name": "翅膀攻击",
+        "type": "FLYING",
+        "category": 0,
+        "base_damage": 60,
+        "accuracy": 100,
+        "total_pp": 35,
+        "target": "Other",
+        "priority": 0,
+        "function_code": "None",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "大大地展开美丽的翅 膀，将其撞向对手进 行攻击。",
+        "contest_type": "COOL",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "DoesGreatWhenMatchesLastTurnMoveType",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Works well if it is the same type as the move used by the last Pokémon."
+      },
+      "WRAP": {
+        "$class": "GameData::Move",
+        "id": "WRAP",
+        "real_name": "紧束",
+        "type": "NORMAL",
+        "category": 0,
+        "base_damage": 15,
+        "accuracy": 90,
+        "total_pp": 20,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "BindTarget",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "使用长长的身体或藤 蔓等，在４～５回合 内紧束对手进行攻击 。",
+        "contest_type": "TOUGH",
+        "contest_hearts": 3,
+        "contest_jam": 0,
+        "contest_function_code": "PauseCrowdExcitement",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Temporarily stops the audience from growing excited."
+      },
+      "ZAPCANNON": {
+        "$class": "GameData::Move",
+        "id": "ZAPCANNON",
+        "real_name": "电磁炮",
+        "type": "ELECTRIC",
+        "category": 1,
+        "base_damage": 120,
+        "accuracy": 50,
+        "total_pp": 5,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "ParalyzeTarget",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "Bomb"
+        ],
+        "effect_chance": 100,
+        "real_description": "发射大炮一样的电流 进行攻击。让对手陷 入麻痹状态。",
+        "contest_type": "COOL",
+        "contest_hearts": 2,
+        "contest_jam": 1,
+        "contest_function_code": "StartleOthersGoodAppeals",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles all Pokémon, more so those that made good appeals."
+      }
+    },
+    "abilities": {
+      "BIGPECKS": {
+        "$class": "GameData::Ability",
+        "id": "BIGPECKS",
+        "real_name": "健壮胸肌",
+        "real_description": "不会受到防御降低的效果 。",
+        "flags": []
+      },
+      "COMPOUNDEYES": {
+        "$class": "GameData::Ability",
+        "id": "COMPOUNDEYES",
+        "real_name": "复眼",
+        "real_description": "因为拥有复眼，招式的命 中率会提高。",
+        "flags": []
+      },
+      "KEENEYE": {
+        "$class": "GameData::Ability",
+        "id": "KEENEYE",
+        "real_name": "锐利目光",
+        "real_description": "多亏了锐利的目光，命中 率不会被降低。",
+        "flags": []
+      },
+      "LIGHTNINGROD": {
+        "$class": "GameData::Ability",
+        "id": "LIGHTNINGROD",
+        "real_name": "避雷针",
+        "real_description": "将电属性的招式吸引到自 己身上，不会受到伤害， 而是会提高特攻。",
+        "flags": []
+      },
+      "RUNAWAY": {
+        "$class": "GameData::Ability",
+        "id": "RUNAWAY",
+        "real_name": "逃跑",
+        "real_description": "一定能从野生宝可梦那儿 逃走。",
+        "flags": []
+      },
+      "SHEDSKIN": {
+        "$class": "GameData::Ability",
+        "id": "SHEDSKIN",
+        "real_name": "蜕皮",
+        "real_description": "通过蜕去身上的皮，有时 会治愈异常状态。",
+        "flags": []
+      },
+      "SHIELDDUST": {
+        "$class": "GameData::Ability",
+        "id": "SHIELDDUST",
+        "real_name": "鳞粉",
+        "real_description": "被鳞粉守护着，不会受到 招式的追加效果影响。",
+        "flags": []
+      },
+      "SNIPER": {
+        "$class": "GameData::Ability",
+        "id": "SNIPER",
+        "real_name": "狙击手",
+        "real_description": "击中要害时，威力会变得 更强。",
+        "flags": []
+      },
+      "STATIC": {
+        "$class": "GameData::Ability",
+        "id": "STATIC",
+        "real_name": "静电",
+        "real_description": "身上带有静电，有时会让 接触到的对手麻痹。",
+        "flags": []
+      },
+      "SWARM": {
+        "$class": "GameData::Ability",
+        "id": "SWARM",
+        "real_name": "虫之预感",
+        "real_description": "ＨＰ减少的时候，虫属性 的招式威力会提高。",
+        "flags": []
+      },
+      "TANGLEDFEET": {
+        "$class": "GameData::Ability",
+        "id": "TANGLEDFEET",
+        "real_name": "蹒跚",
+        "real_description": "在混乱状态时，闪避率会 提高。",
+        "flags": []
+      },
+      "TINTEDLENS": {
+        "$class": "GameData::Ability",
+        "id": "TINTEDLENS",
+        "real_name": "有色眼镜",
+        "real_description": "可以将效果不好的招式以 通常的威力使出。",
+        "flags": []
+      }
+    },
+    "items": {
+      "ASPEARBERRY": {
+        "$class": "GameData::Item",
+        "id": "ASPEARBERRY",
+        "real_name": "利木果",
+        "real_name_plural": "利木果",
+        "pocket": 5,
+        "price": 800,
+        "sell_price": 200,
+        "real_description": "让宝可梦携带后，可以治愈冰冻 。",
+        "field_use": 1,
+        "battle_use": 1,
+        "flags": [
+          "Berry",
+          "Fling_10",
+          "NaturalGift_ICE_80",
+          "StatusBerry"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 800,
+        "sell_bp_price": 400,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "BLACKBELT": {
+        "$class": "GameData::Item",
+        "id": "BLACKBELT",
+        "real_name": "黑带",
+        "real_name_plural": "黑带",
+        "pocket": 1,
+        "price": 3000,
+        "sell_price": 500,
+        "real_description": "能振作精神的带子。携带后，格 斗属性的招式威力就会提高。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_30"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 3000,
+        "sell_bp_price": 1500,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "BLACKGLASSES": {
+        "$class": "GameData::Item",
+        "id": "BLACKGLASSES",
+        "real_name": "黑色眼镜",
+        "real_name_plural": "黑色眼镜",
+        "pocket": 1,
+        "price": 3000,
+        "sell_price": 500,
+        "real_description": "看上去很奇怪的眼镜。携带后， 恶属性的招式威力就会提高。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_30"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 3000,
+        "sell_bp_price": 1500,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "CHARCOAL": {
+        "$class": "GameData::Item",
+        "id": "CHARCOAL",
+        "real_name": "木炭",
+        "real_name_plural": "木炭",
+        "pocket": 1,
+        "price": 3000,
+        "sell_price": 500,
+        "real_description": "焚烧用的燃料。携带后，火属性 的招式威力就会提高。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_30"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 3000,
+        "sell_bp_price": 1500,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "CHERIBERRY": {
+        "$class": "GameData::Item",
+        "id": "CHERIBERRY",
+        "real_name": "樱子果",
+        "real_name_plural": "樱子果",
+        "pocket": 5,
+        "price": 800,
+        "sell_price": 200,
+        "real_description": "让宝可梦携带后，可以治愈麻痹 。",
+        "field_use": 1,
+        "battle_use": 1,
+        "flags": [
+          "Berry",
+          "Fling_10",
+          "NaturalGift_FIRE_80",
+          "StatusBerry"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 800,
+        "sell_bp_price": 400,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "CHESTOBERRY": {
+        "$class": "GameData::Item",
+        "id": "CHESTOBERRY",
+        "real_name": "零余果",
+        "real_name_plural": "零余果",
+        "pocket": 5,
+        "price": 800,
+        "sell_price": 200,
+        "real_description": "让宝可梦携带后，可以治愈睡眠 。",
+        "field_use": 1,
+        "battle_use": 1,
+        "flags": [
+          "Berry",
+          "Fling_10",
+          "NaturalGift_WATER_80",
+          "StatusBerry"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 800,
+        "sell_bp_price": 400,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "DRAGONFANG": {
+        "$class": "GameData::Item",
+        "id": "DRAGONFANG",
+        "real_name": "龙之牙",
+        "real_name_plural": "龙之牙",
+        "pocket": 1,
+        "price": 3000,
+        "sell_price": 500,
+        "real_description": "坚硬锐利的牙齿。携带后，龙属 性的招式威力就会提高。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_70"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 3000,
+        "sell_bp_price": 1500,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "EVIOLITE": {
+        "$class": "GameData::Item",
+        "id": "EVIOLITE",
+        "real_name": "进化奇石",
+        "real_name_plural": "进化奇石",
+        "pocket": 1,
+        "price": 3000,
+        "sell_price": 2000,
+        "real_description": "进化的神奇石块。携带后，还能 进化的宝可梦的防御和特防就会 提高。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_40"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 3000,
+        "sell_bp_price": 1500,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "FAIRYFEATHER": {
+        "$class": "GameData::Item",
+        "id": "FAIRYFEATHER",
+        "real_name": "妖精之羽",
+        "real_name_plural": "妖精之羽",
+        "pocket": 1,
+        "price": 3000,
+        "sell_price": 750,
+        "real_description": "接触到光后就会微微发光的羽 毛。携带后，妖精属性的招 式威力就会提高。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_20"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 3000,
+        "sell_bp_price": 1500,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "FOCUSSASH": {
+        "$class": "GameData::Item",
+        "id": "FOCUSSASH",
+        "real_name": "气势披带",
+        "real_name_plural": "气势披带",
+        "pocket": 1,
+        "price": 3000,
+        "sell_price": 2000,
+        "real_description": "携带后，在ＨＰ全满时，即便受 到可能会导致濒死的招式，也能 仅以１ＨＰ撑过去１次。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_10"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 3000,
+        "sell_bp_price": 1500,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "HARDSTONE": {
+        "$class": "GameData::Item",
+        "id": "HARDSTONE",
+        "real_name": "硬石头",
+        "real_name_plural": "硬石头",
+        "pocket": 1,
+        "price": 3000,
+        "sell_price": 500,
+        "real_description": "绝对不会裂开的石头。携带后， 岩石属性的招式威力就会提高。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_100"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 3000,
+        "sell_bp_price": 1500,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "LEFTOVERS": {
+        "$class": "GameData::Item",
+        "id": "LEFTOVERS",
+        "real_name": "吃剩的东西",
+        "real_name_plural": "吃剩的东西",
+        "pocket": 1,
+        "price": 4000,
+        "sell_price": 2000,
+        "real_description": "携带后，宝可梦的ＨＰ会在战斗 期间缓缓回复。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_10"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 4000,
+        "sell_bp_price": 2000,
+        "coin_price": 200,
+        "sell_coin_price": 100
+      },
+      "LIFEORB": {
+        "$class": "GameData::Item",
+        "id": "LIFEORB",
+        "real_name": "生命宝珠",
+        "real_name_plural": "生命宝珠",
+        "pocket": 1,
+        "price": 4000,
+        "sell_price": 2000,
+        "real_description": "携带后，虽然每次攻击时ＨＰ少 量减少，但招式的威力会提高。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_30"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 4000,
+        "sell_bp_price": 2000,
+        "coin_price": 200,
+        "sell_coin_price": 100
+      },
+      "LUMBERRY": {
+        "$class": "GameData::Item",
+        "id": "LUMBERRY",
+        "real_name": "木子果",
+        "real_name_plural": "木子果",
+        "pocket": 5,
+        "price": 800,
+        "sell_price": 200,
+        "real_description": "让宝可梦携带后，可以治愈所有 异常状态。",
+        "field_use": 1,
+        "battle_use": 1,
+        "flags": [
+          "Berry",
+          "Fling_10",
+          "NaturalGift_FLYING_80",
+          "StatusBerry"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 800,
+        "sell_bp_price": 400,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "MAGNET": {
+        "$class": "GameData::Item",
+        "id": "MAGNET",
+        "real_name": "磁铁",
+        "real_name_plural": "磁铁",
+        "pocket": 1,
+        "price": 3000,
+        "sell_price": 500,
+        "real_description": "强力的磁铁。携带后，电属性的 招式威力就会提高。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_30"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 3000,
+        "sell_bp_price": 1500,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "METALCOAT": {
+        "$class": "GameData::Item",
+        "id": "METALCOAT",
+        "real_name": "金属膜",
+        "real_name_plural": "金属膜",
+        "pocket": 1,
+        "price": 3000,
+        "sell_price": 1000,
+        "real_description": "特殊的金属膜。携带后，钢属性 的招式威力就会提高。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_30"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 3000,
+        "sell_bp_price": 1500,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "MIRACLESEED": {
+        "$class": "GameData::Item",
+        "id": "MIRACLESEED",
+        "real_name": "奇迹种子",
+        "real_name_plural": "奇迹种子",
+        "pocket": 1,
+        "price": 3000,
+        "sell_price": 500,
+        "real_description": "孕育生命的种子。携带后，草属 性的招式威力就会提高。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_30"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 3000,
+        "sell_bp_price": 1500,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "MUSCLEBAND": {
+        "$class": "GameData::Item",
+        "id": "MUSCLEBAND",
+        "real_name": "力量头带",
+        "real_name_plural": "力量头带",
+        "pocket": 1,
+        "price": 4000,
+        "sell_price": 2000,
+        "real_description": "力如泉涌的头带。携带后，物理 招式的威力就会少量提高。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_10"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 4000,
+        "sell_bp_price": 2000,
+        "coin_price": 200,
+        "sell_coin_price": 100
+      },
+      "MYSTICWATER": {
+        "$class": "GameData::Item",
+        "id": "MYSTICWATER",
+        "real_name": "神秘水滴",
+        "real_name_plural": "神秘水滴",
+        "pocket": 1,
+        "price": 3000,
+        "sell_price": 500,
+        "real_description": "水滴形状的宝石。携带后，水属 性的招式威力就会提高。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_30"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 3000,
+        "sell_bp_price": 1500,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "NEVERMELTICE": {
+        "$class": "GameData::Item",
+        "id": "NEVERMELTICE",
+        "real_name": "不融冰",
+        "real_name_plural": "不融冰",
+        "pocket": 1,
+        "price": 3000,
+        "sell_price": 500,
+        "real_description": "能隔绝热量的冰。携带后，冰属 性的招式威力就会提高",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_30"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 3000,
+        "sell_bp_price": 1500,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "ORANBERRY": {
+        "$class": "GameData::Item",
+        "id": "ORANBERRY",
+        "real_name": "橙橙果",
+        "real_name_plural": "橙橙果",
+        "pocket": 5,
+        "price": 800,
+        "sell_price": 200,
+        "real_description": "让宝可梦携带后，可以回复10HP。",
+        "field_use": 1,
+        "battle_use": 1,
+        "flags": [
+          "Berry",
+          "Fling_10",
+          "NaturalGift_POISON_80",
+          "HealBerry"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 800,
+        "sell_bp_price": 400,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "PECHABERRY": {
+        "$class": "GameData::Item",
+        "id": "PECHABERRY",
+        "real_name": "桃桃果",
+        "real_name_plural": "桃桃果",
+        "pocket": 5,
+        "price": 800,
+        "sell_price": 200,
+        "real_description": "让宝可梦携带后，可以治愈中毒 。",
+        "field_use": 1,
+        "battle_use": 1,
+        "flags": [
+          "Berry",
+          "Fling_10",
+          "NaturalGift_ELECTRIC_80",
+          "StatusBerry"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 800,
+        "sell_bp_price": 400,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "POISONBARB": {
+        "$class": "GameData::Item",
+        "id": "POISONBARB",
+        "real_name": "毒针",
+        "real_name_plural": "毒针",
+        "pocket": 1,
+        "price": 3000,
+        "sell_price": 500,
+        "real_description": "有毒的小针。携带后，毒属性的 招式威力就会提高。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_70"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 3000,
+        "sell_bp_price": 1500,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "POKEBALL": {
+        "$class": "GameData::Item",
+        "id": "POKEBALL",
+        "real_name": "精灵球",
+        "real_name_plural": "精灵球",
+        "pocket": 3,
+        "price": 200,
+        "sell_price": 100,
+        "real_description": "用于投向野生宝可梦并将其捕捉 的球。它是胶囊样式的。",
+        "field_use": 1,
+        "battle_use": 4,
+        "flags": [
+          "PokeBall"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 200,
+        "sell_bp_price": 100,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "RAWSTBERRY": {
+        "$class": "GameData::Item",
+        "id": "RAWSTBERRY",
+        "real_name": "莓莓果",
+        "real_name_plural": "莓莓果",
+        "pocket": 5,
+        "price": 800,
+        "sell_price": 200,
+        "real_description": "让宝可梦携带后，可以治愈灼伤 。",
+        "field_use": 1,
+        "battle_use": 1,
+        "flags": [
+          "Berry",
+          "Fling_10",
+          "NaturalGift_GRASS_80",
+          "StatusBerry"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 800,
+        "sell_bp_price": 400,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "ROCKYHELMET": {
+        "$class": "GameData::Item",
+        "id": "ROCKYHELMET",
+        "real_name": "凸凸头盔",
+        "real_name_plural": "凸凸头盔",
+        "pocket": 1,
+        "price": 3000,
+        "sell_price": 2000,
+        "real_description": "让宝可梦携带后，在受到打击招 式攻击时，能给予对手伤害。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_60"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 3000,
+        "sell_bp_price": 1500,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "SAFETYGOGGLES": {
+        "$class": "GameData::Item",
+        "id": "SAFETYGOGGLES",
+        "real_name": "防尘护目镜",
+        "real_name_plural": "防尘护目镜",
+        "pocket": 1,
+        "price": 3000,
+        "sell_price": 2000,
+        "real_description": "不单是天气造成的伤害，就连粉 末类招式的效果也能防御的护目 镜。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_80"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 3000,
+        "sell_bp_price": 1500,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "SHARPBEAK": {
+        "$class": "GameData::Item",
+        "id": "SHARPBEAK",
+        "real_name": "锐利鸟嘴",
+        "real_name_plural": "锐利鸟嘴",
+        "pocket": 1,
+        "price": 3000,
+        "sell_price": 500,
+        "real_description": "又长又尖的鸟嘴。携带后，飞行 属性的招式威力就会提高。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_50"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 3000,
+        "sell_bp_price": 1500,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "SHELLBELL": {
+        "$class": "GameData::Item",
+        "id": "SHELLBELL",
+        "real_name": "贝壳之铃",
+        "real_name_plural": "贝壳之铃",
+        "pocket": 1,
+        "price": 4000,
+        "sell_price": 2000,
+        "real_description": "当携带它的宝可梦攻击对手并造 成伤害时，能回复少量ＨＰ。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_30"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 4000,
+        "sell_bp_price": 2000,
+        "coin_price": 200,
+        "sell_coin_price": 100
+      },
+      "SILKSCARF": {
+        "$class": "GameData::Item",
+        "id": "SILKSCARF",
+        "real_name": "丝绸围巾",
+        "real_name_plural": "丝绸围巾",
+        "pocket": 1,
+        "price": 3000,
+        "sell_price": 500,
+        "real_description": "手感不错的围巾。携带后，一般 属性的招式威力就会提高。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_10"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 3000,
+        "sell_bp_price": 1500,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "SILVERPOWDER": {
+        "$class": "GameData::Item",
+        "id": "SILVERPOWDER",
+        "real_name": "银粉",
+        "real_name_plural": "银粉",
+        "pocket": 1,
+        "price": 3000,
+        "sell_price": 500,
+        "real_description": "散发着银色光辉的粉末。携带后 ，虫属性的招式威力就会提高。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_10"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 3000,
+        "sell_bp_price": 1500,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "SITRUSBERRY": {
+        "$class": "GameData::Item",
+        "id": "SITRUSBERRY",
+        "real_name": "文柚果",
+        "real_name_plural": "文柚果",
+        "pocket": 5,
+        "price": 800,
+        "sell_price": 200,
+        "real_description": "让宝可梦携带后，可以回复少量 HP。",
+        "field_use": 1,
+        "battle_use": 1,
+        "flags": [
+          "Berry",
+          "Fling_10",
+          "NaturalGift_PSYCHIC_80",
+          "HealBerry"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 800,
+        "sell_bp_price": 400,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "SOFTSAND": {
+        "$class": "GameData::Item",
+        "id": "SOFTSAND",
+        "real_name": "柔软沙子",
+        "real_name_plural": "柔软沙子",
+        "pocket": 1,
+        "price": 3000,
+        "sell_price": 500,
+        "real_description": "手感细腻的沙子。携带后，地面 属性的招式威力就会提高。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_10"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 3000,
+        "sell_bp_price": 1500,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "SOOTHEBELL": {
+        "$class": "GameData::Item",
+        "id": "SOOTHEBELL",
+        "real_name": "安抚之铃",
+        "real_name_plural": "安抚之铃",
+        "pocket": 1,
+        "price": 4000,
+        "sell_price": 2000,
+        "real_description": "音色悦耳的铃铛。携带它的宝可 梦会受到安抚，变得容易和训练 家亲密。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_10"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 4000,
+        "sell_bp_price": 2000,
+        "coin_price": 200,
+        "sell_coin_price": 100
+      },
+      "SPELLTAG": {
+        "$class": "GameData::Item",
+        "id": "SPELLTAG",
+        "real_name": "诅咒之符",
+        "real_name_plural": "诅咒之符",
+        "pocket": 1,
+        "price": 3000,
+        "sell_price": 500,
+        "real_description": "古怪可怕的咒符。携带后，幽灵 属性的招式威力就会提高。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_30"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 3000,
+        "sell_bp_price": 1500,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "TWISTEDSPOON": {
+        "$class": "GameData::Item",
+        "id": "TWISTEDSPOON",
+        "real_name": "弯曲的汤匙",
+        "real_name_plural": "弯曲的汤匙",
+        "pocket": 1,
+        "price": 3000,
+        "sell_price": 500,
+        "real_description": "注入了念力的汤匙。携带后，超 能力属性的招式威力就会提高。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_30"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 3000,
+        "sell_bp_price": 1500,
+        "coin_price": 150,
+        "sell_coin_price": 75
+      },
+      "WISEGLASSES": {
+        "$class": "GameData::Item",
+        "id": "WISEGLASSES",
+        "real_name": "博识眼镜",
+        "real_name_plural": "博识眼镜",
+        "pocket": 1,
+        "price": 4000,
+        "sell_price": 2000,
+        "real_description": "装着很厚镜片的眼镜。携带后， 特殊招式的威力就会少量提高。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "Fling_10"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null,
+        "bp_price": 4000,
+        "sell_bp_price": 2000,
+        "coin_price": 200,
+        "sell_coin_price": 100
+      }
+    }
+  }
+}

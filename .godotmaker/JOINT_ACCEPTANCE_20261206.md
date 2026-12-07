@@ -1,0 +1,22 @@
+# Joint acceptance 2026-12-06 (formal world, memory only)
+Status: PARTIAL / NOT ACCEPTED. Do not mark complete. No additional test journal or formal save writes. Reuse the current formal scene and preserve the user's save.
+
+## Reproducible results
+- tools/qa_formal_joint_acceptance.gd -- seconds=70: .codex-maker/joint_acceptance_1.engine.log: minute 360, 296/296 alive, severe hunger/thirst 0, four ledgers true, in-memory restore true, throughput 8.260439x; 0/38 completed natural leisure modes. Strict gate failed. Target 4320 game minutes.
+- Same gate -- seconds=100: .codex-maker/joint_acceptance_2.engine.log: minute 205 after 122.823s, 296 alive, four ledgers true, restore true, severe 0, 78 peak simultaneous movers, 64 at final, 2.670528x, 0/38 completed modes. Natural action labels include play_water, play_leaf, dance, hop, sniff, call, stretch, pond_watch, aerial_show; labels do not establish completion. Heavy simultaneous activity is the blocker, not an infinite loop.
+- tools/qa_formal_regional_mask.gd: .codex-maker/joint_mask_compare_2.engine.log: 292 comparisons, 0 mismatch, 8279.131ms vs 5848.517ms.
+- tools/qa_joint_dry_motion.gd: .codex-maker/joint_dry_motion.engine.log: 32 ground + 15 air controlled physical jobs, 60 steps, exact snapshots, 588.769ms vs 330.72ms. This is a differential fixture, not a natural long-run result.
+- tools/qa_formal_live_speed_gpu.gd: .codex-maker/joint_live_gpu_1.engine.log: 20.015187s, actual 9.992412x, 59.255 FPS, p95 48.544ms, p99 109.297ms, min 2s window 7.710193x, time debt 1.14984s, 12 visible. Gate failed. Early world, autosave disabled for protection; not peak-load data. This test precedes the latest dry-motion and personality threshold patch.
+- tools/qa_formal_gpu_action_matrix.gd: .codex-maker/formal_gpu_matrix_20261206_083739/engine.log: 112 GPU-sampled clips (111 changing, static corpse expected), 150/150 existing decoded sounds, 23 sound-route actions in detached fixtures. Prior to four new sounds; not proof of semantic recognition, every body combination, natural use, or audible human listening.
+- tools/qa_kanto_universal_animation_live.gd: .codex-maker/joint_audio_receipt_20261206_0846/engine.log: real DITTO absorb_fruit receipt at second47, playback_trigger=true, GPU capture three signatures, 1620 checks zero failures.
+
+## Current changes and decisions
+- Exact region projection query, query context reuse, cached geometry, inactive cave skip, and dry movement grid reuse. Index updated after every actual actor motion. Compatibility guard excludes combat/fields, caves, emergency air, corpses, wet/climb transit and attached/tree transit. New mixed-motion differential check passed. No frame skipping to obtain speed.
+- Split Leisure.advance_tick into sorted cancel/admit/session work, maintaining actual eligibility and session progress. The trial common threshold 68 caused mass activity; final threshold is 58+10*deterministic personality curiosity, legacy remains 58. Latest behavior tuning needs natural longitudinal revalidation. Do not claim 36 completed modes from action labels.
+- Four valid local source OggS effects reused from mkxp-z, no generated art/audio. Contact cue is an appropriate effect, not a claim of real recorded chewing. Source provenance .plan-history/joint-contact-sound-20261206T144247Z/audio_provenance.json. Redistribution rights not audited. Feeding sound requires genuine receipt and execution phase. No source save edits.
+
+## Outstanding mandatory acceptance
+1. 3+ actual game days, 296 founders, natural acquisition/consumption by all diet classes, natural breeding/death, balances and recoverability; zero severe needs only demonstrated short-term. Verify ambient charge, special gas, ghost prey and source regeneration long term.
+2. All naturally completed 38 registry leisure modes (user minimum 36), no forced needs/mode starts; count durable completion receipts and investigate interruptions and inaccessible venues.
+3. GPU semantic recognition of all capability-supported actions and genuine contact/audio, representative bodies, no-text visual review, human listening not established. Check packed-water prop fallback.
+4. Sustained >=10x with peak movers and visible performance, strict rolling-window and p95 gate. Current full movement remains much too expensive. Optimize actual movement and bounded search rather than dropping steps or reducing ecology. Repeat live benchmark after last changes and test normal save cost safely. Latest short differential does not establish sustained throughput.

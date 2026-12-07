@@ -1,0 +1,1 @@
+Original unmodified steak_raw.png from 16x16 Food by ARoachIFoundOnMyPillow; CC0. https://opengameart.org/content/16x16-food ; https://opengameart.org/sites/default/files/food_0.zip

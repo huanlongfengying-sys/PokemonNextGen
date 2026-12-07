@@ -1,0 +1,2621 @@
+{
+  "assets": {
+    "CATERPIE": {
+      "path": "res://runtime/ecology/data/CATERPIE.png",
+      "source": "Graphics/Characters/FA_CATERPIE.png",
+      "sha256": "f5f9816f6da289be38f6bb9a8e013f499d1e0d50d04831b25839bf5142cdb136",
+      "size": [
+        256,
+        256
+      ]
+    },
+    "METAPOD": {
+      "path": "res://runtime/ecology/data/METAPOD.png",
+      "source": "Graphics/Characters/FA_METAPOD.png",
+      "sha256": "e8b64b96c1727272e5cb4718ae6cc21fbded9911db7ad4e3e5697c34a374ee88",
+      "size": [
+        256,
+        256
+      ]
+    },
+    "BUTTERFREE": {
+      "path": "res://runtime/ecology/data/BUTTERFREE.png",
+      "source": "Graphics/Characters/FA_BUTTERFREE.png",
+      "sha256": "8f37765d2b331421257072b8946fab3fba47d6df5b8e74346cd007f8b20b1e6e",
+      "size": [
+        256,
+        256
+      ]
+    },
+    "tree": {
+      "path": "res://runtime/ecology/data/tree.png",
+      "source": "Graphics/Characters/FA_Object tree 1.png",
+      "sha256": "2fb64ca060ab7450692e6087d28067daa61e5f9ee8c279727325a48504893e06",
+      "size": [
+        128,
+        128
+      ]
+    },
+    "tree_alt": {
+      "path": "res://runtime/ecology/data/tree_alt.png",
+      "source": "Graphics/Characters/FA_Object tree 2.png",
+      "sha256": "c90494d75e1798251381fd802f7d1fc26f1f1e05bb84db0f92f2289004aad7b1",
+      "size": [
+        128,
+        128
+      ]
+    },
+    "flower": {
+      "path": "res://runtime/ecology/data/flower.png",
+      "source": "Graphics/Autotiles/FA_Flowers1.png",
+      "sha256": "340e8900d0e5f55f75f8700847b24cb04e6326ae9d404a52f54301def1eae865",
+      "size": [
+        160,
+        32
+      ]
+    },
+    "flower_alt": {
+      "path": "res://runtime/ecology/data/flower_alt.png",
+      "source": "Graphics/Autotiles/FA_Flowers2.png",
+      "sha256": "87b74d66761328a58f9e343f677b272cd34e2156f1b0d75024d3c3b703bde80b",
+      "size": [
+        160,
+        32
+      ]
+    },
+    "terrain": {
+      "path": "res://runtime/ecology/data/terrain.png",
+      "source": "Graphics/Tilesets/FA_Outside.png",
+      "sha256": "16b20c83a75b05ff28da50ef1dd77a20a141a61c37a2c7bc820efbf033b7dad7",
+      "size": [
+        256,
+        16480
+      ]
+    },
+    "shrub_refuge": {
+      "path": "res://runtime/ecology/data/shrub_refuge.png",
+      "source": "Graphics/Tilesets/NH_forest.png",
+      "source_sha256": "c3ec9c6841ade193aaf31734416683ce2b74964ee73b5cf4b92d36f0b2053e29",
+      "crop": [128, 946, 64, 46],
+      "size": [64, 46],
+      "sha256": "5dc4748321c04ae1b5068bab717e2f48a379a584755247dfb9edf37a1b9dab49"
+    },
+    "bird_dust_ground": {
+      "path": "res://runtime/ecology/data/bird_dust_ground.png",
+      "source": "Graphics/Tilesets/NH_forest.png",
+      "source_sha256": "c3ec9c6841ade193aaf31734416683ce2b74964ee73b5cf4b92d36f0b2053e29",
+      "crop": [32, 192, 32, 32],
+      "size": [32, 32],
+      "sha256": "2e29bfa8f6f5a15135626c5a00fe4c581ce8f9927ab56bd43216be4051333936"
+    },
+    "tall_grass_refuge": {
+      "path": "res://runtime/ecology/data/tall_grass_refuge.png",
+      "source": "Graphics/Tilesets/FA_Outside.png",
+      "source_sha256": "16b20c83a75b05ff28da50ef1dd77a20a141a61c37a2c7bc820efbf033b7dad7",
+      "crop": [224, 0, 32, 64],
+      "opaque_argb": ["FF389030", "FF385810"],
+      "size": [32, 64],
+      "sha256": "96aab61e72acb2a07e09c4f98c5cb77110d0800f231d7feeeb8a7d3bc16b1a34"
+    },
+    "grass_refuge": {
+      "path": "res://runtime/ecology/data/grass_refuge.png",
+      "source": "Graphics/Tilesets/FA_Outside.png",
+      "source_sha256": "16b20c83a75b05ff28da50ef1dd77a20a141a61c37a2c7bc820efbf033b7dad7",
+      "crop": [
+        192,
+        0,
+        32,
+        32
+      ],
+      "opaque_argb": [
+        "FF389030",
+        "FF385810",
+        "FF18A068"
+      ],
+      "size": [
+        32,
+        32
+      ],
+      "sha256": "6ae2e2039046cd4c65048bcce4afc92703cd2123aa6e26d656e17860e79e00d7"
+    },
+    "water": {
+      "path": "res://runtime/ecology/data/water.png",
+      "source": "Graphics/Autotiles/FA_Sea.png",
+      "sha256": "eba13110ebfae98f8b411a5ed59f7bd7a541f75097a7accc5acd18182c6cc6cd",
+      "size": [
+        768,
+        128
+      ]
+    },
+    "player": {
+      "path": "res://runtime/ecology/data/player.png",
+      "source": "Graphics/Characters/FA_trchar000_1.png",
+      "sha256": "8090485f2a59c01dc8a607615de8f8a589f40cef04c4442d2ecff21a4bb2d6c8",
+      "size": [
+        128,
+        192
+      ]
+    },
+    "mature_tree": {
+      "path": "res://runtime/ecology/data/mature_tree.png",
+      "source": "Graphics/Characters/PA_Object tree 1.png",
+      "sha256": "c32e9a6fd5340fb3d81147d1c8431140626d044637f36bf4e54290528932d2ac",
+      "size": [
+        256,
+        256
+      ]
+    },
+    "overworld_action_fx": {
+      "path": "res://runtime/ecology/data/overworld_action_fx.png",
+      "source": "Graphics/Animations/NM_Overworld dust and grass.png",
+      "sha256": "ea3770707ea9b8515cc8fd4289698444decd967c3c82db29b1675b2dae49e7ca",
+      "size": [
+        768,
+        384
+      ]
+    },
+    "CATERPIE_shiny": {
+      "path": "res://runtime/ecology/data/CATERPIE_shiny.png",
+      "source": "Graphics/Characters/NM_Followers shiny/CATERPIE.png",
+      "sha256": "ce7f3f5576b2de82c3417110a0a79709a0d1ba85fcdc560086d36a958ffe8519",
+      "size": [
+        256,
+        256
+      ]
+    },
+    "METAPOD_shiny": {
+      "path": "res://runtime/ecology/data/METAPOD_shiny.png",
+      "source": "Graphics/Characters/NM_Followers shiny/METAPOD.png",
+      "sha256": "2b3e75e04db4f5ed22cbab79432c61c25c833bf4d5ff200694a7a1e6575ada20",
+      "size": [
+        256,
+        256
+      ]
+    },
+    "BUTTERFREE_shiny": {
+      "path": "res://runtime/ecology/data/BUTTERFREE_shiny.png",
+      "source": "Graphics/Characters/FA_BUTTERFREE Shiny.png",
+      "sha256": "96f9ca5293a36262edd34517274e1212920e5385fe7c13bc7b1ed46f43ea204c",
+      "size": [
+        256,
+        256
+      ]
+    },
+    "emotion_music": {
+      "path": "res://runtime/ecology/data/emotion_music.png",
+      "source": "Graphics/Animations/IN_emotion_smile-music.png",
+      "sha256": "e84b384d6510e8cb759f70c57d38762699690c3aa0de278a694fda684733025e",
+      "size": [
+        960,
+        384
+      ]
+    },
+    "emotion_heart": {
+      "path": "res://runtime/ecology/data/emotion_heart.png",
+      "source": "Graphics/Animations/IN_emotion_heart-rage.png",
+      "sha256": "a565dfc26ef0d7650c83a80a9216a298e20012918fb74b2f5e0e42aa014fb864",
+      "size": [
+        960,
+        384
+      ]
+    },
+    "emotion_question": {
+      "path": "res://runtime/ecology/data/emotion_question.png",
+      "source": "Graphics/Animations/NM_Overworld exclaim.png",
+      "sha256": "e16c787e9b0f54107f0dcc8e2ea12597833611768cc8ba8db9b9432d4f65b40d",
+      "size": [
+        960,
+        384
+      ]
+    },
+    "egg": {
+      "path": "res://runtime/ecology/data/egg.png",
+      "source": "Graphics/Characters/FA_Object egg.png",
+      "sha256": "33439ac5b12520b7fdb8a754a7c5e8c372e526b4ce45baa8a9a0d61fb622a000",
+      "size": [
+        128,
+        128
+      ]
+    },
+    "grass_shelter": {
+      "path": "res://runtime/ecology/data/grass_shelter.png",
+      "source": "Graphics/Characters/DMWildReserve_nest.png",
+      "sha256": "052561c6708d80f5a59040e2108ecc0abb75040c1a8d0d6b259ee0a9687960ab",
+      "size": [
+        128,
+        128
+      ]
+    },
+    "leaf_fx": {
+      "path": "res://runtime/ecology/data/leaf_fx.png",
+      "source": "Graphics/Animations/NM_PRAS- Magical Leaf.png",
+      "sha256": "0e2d3477262042258a1e8fed754795866cf0df02c66724339465639e50d0bc78",
+      "size": [
+        960,
+        576
+      ]
+    },
+    "emotion_sad": {
+      "path": "res://runtime/ecology/data/emotion_sad.png",
+      "source": "Graphics/Animations/IN_emotion_sad-cheer.png",
+      "sha256": "3d1b0710c56113ec9b9acb5dc3338b7e5621d0f852ed5199b3e6a501cf1409a9",
+      "size": [
+        960,
+        384
+      ]
+    },
+    "emotion_sleep": {
+      "path": "res://runtime/ecology/data/emotion_sleep.png",
+      "source": "Graphics/Animations/IN_emotion_sleep-tired.png",
+      "sha256": "542a7af5c147166c662848f0cd298c116d934b5a70b933776003a8a8872efb2e",
+      "size": [
+        960,
+        384
+      ]
+    },
+    "PIDGEY": {
+      "path": "res://runtime/ecology/data/PIDGEY.png",
+      "source": "Graphics/Characters/FA_PIDGEY.png",
+      "sha256": "abf8d92e12ab9b6b1b139bfafe2c9a855d4ee8fd02edec5549804774944f05b8",
+      "size": [
+        256,
+        256
+      ]
+    },
+    "PIDGEY_shiny": {
+      "path": "res://runtime/ecology/data/PIDGEY_shiny.png",
+      "source": "Graphics/Characters/NM_Followers shiny/PIDGEY.png",
+      "sha256": "c99979a7505fa0e08b88a12dfd87b4958aee35216576d4e76f1d573653c159e2",
+      "size": [
+        256,
+        256
+      ]
+    },
+    "PIDGEOTTO": {
+      "path": "res://runtime/ecology/data/PIDGEOTTO.png",
+      "source": "Graphics/Characters/FA_PIDGEOTTO.png",
+      "sha256": "828ca7000843d538c4e67721ebde317cc6e27e22ba9c20556f53005b3cce5b05",
+      "size": [
+        256,
+        256
+      ]
+    },
+    "PIDGEOTTO_shiny": {
+      "path": "res://runtime/ecology/data/PIDGEOTTO_shiny.png",
+      "source": "Graphics/Characters/NM_Followers shiny/PIDGEOTTO.png",
+      "sha256": "d7ab6266cdd8b9d163b3e7f79a8a080ab5b0fde05e76a958b39a0f57bcb54fb1",
+      "size": [
+        256,
+        256
+      ]
+    },
+    "PIDGEOT": {
+      "path": "res://runtime/ecology/data/PIDGEOT.png",
+      "source": "Graphics/Characters/FA_PIDGEOT.png",
+      "sha256": "c353ad8c920b526845aa7f903f4cda5f72afdf86a09156b3b8eb9d79ffcbf1ce",
+      "size": [
+        256,
+        256
+      ]
+    },
+    "PIDGEOT_shiny": {
+      "path": "res://runtime/ecology/data/PIDGEOT_shiny.png",
+      "source": "Graphics/Characters/NM_Followers shiny/PIDGEOT.png",
+      "sha256": "95c08dd268ff304a61dd687c714301632ceaf1726d9db6e8f79648b951d836b1",
+      "size": [
+        256,
+        256
+      ]
+    },
+    "seed_food": {
+      "path": "res://runtime/ecology/data/seed_food.png",
+      "source": "Graphics/Items/APRIPLUM_SEED.png",
+      "sha256": "c10c8c3ac445339b6e5dc36757569bd23fba41dd74d93cea2bf2e762954c35c3",
+      "size": [
+        48,
+        48
+      ]
+    }
+  },
+  "sounds": {
+    "water": {
+      "path": "res://runtime/ecology/data/se_water.ogg",
+      "source": "Audio/SE/Anim/HS8_Water1.ogg",
+      "sha256": "e429c9602411cd59edcd2ef7c3d98682144a385b47b55adae4c770856b5c9445"
+    },
+    "air": {
+      "path": "res://runtime/ecology/data/se_air.ogg",
+      "source": "Audio/SE/Anim/HS8_Wind1.ogg",
+      "sha256": "a90c3568b6434a11d5382a63740244ca541281412ab80de8e3fc9a028e89546c"
+    },
+    "impact": {
+      "path": "res://runtime/ecology/data/se_impact.ogg",
+      "source": "Audio/SE/Anim/HS8_hit.ogg",
+      "sha256": "e5ad3edbf425e7cecd35e4b55d5d08706ba59a3f382bc94eec9c207424a4faf6"
+    },
+    "cry_CATERPIE": {
+      "path": "res://runtime/ecology/data/se_cry_CATERPIE.ogg",
+      "source": "Audio/SE/NM_Cries/CATERPIE.ogg",
+      "sha256": "339ce28acfacc74256d05c31e72a81d8075ffa9f3ccdb3b81a21902f1218c5fa"
+    },
+    "cry_METAPOD": {
+      "path": "res://runtime/ecology/data/se_cry_METAPOD.ogg",
+      "source": "Audio/SE/NM_Cries/METAPOD.ogg",
+      "sha256": "2fefda7bb81edb91b8a309b0dcaecf4e9320fcfb5591e130325cf55e5a876bfb"
+    },
+    "cry_BUTTERFREE": {
+      "path": "res://runtime/ecology/data/se_cry_BUTTERFREE.ogg",
+      "source": "Audio/SE/NM_Cries/BUTTERFREE.ogg",
+      "sha256": "a11272e8e382fde1a6c0dd44d096ae5911e70a3925d90f251462aea01cdd18b9"
+    },
+    "cry_PIDGEY": {
+      "path": "res://runtime/ecology/data/se_cry_PIDGEY.ogg",
+      "source": "Audio/SE/NM_Cries/PIDGEY.ogg",
+      "sha256": "182253fa22b31f73c61621387ec344affa7e3ed5b5c0ad7fa11da6de5f2c6bce"
+    },
+    "cry_PIDGEOTTO": {
+      "path": "res://runtime/ecology/data/se_cry_PIDGEOTTO.ogg",
+      "source": "Audio/SE/NM_Cries/PIDGEOTTO.ogg",
+      "sha256": "a30f2c30fcce513852989cdddda50e4687d4be740767ea9b49ee2c9948ba9481"
+    },
+    "cry_PIDGEOT": {
+      "path": "res://runtime/ecology/data/se_cry_PIDGEOT.ogg",
+      "source": "Audio/SE/NM_Cries/PIDGEOT.ogg",
+      "sha256": "5837a565e5e73aee1b28d810f70fbb4fd9db634f752b873e1abcd68bd05614a5"
+    }
+  },
+  "species": {
+    "CATERPIE": {
+      "$class": "GameData::Species",
+      "id": {
+        "$symbol": "CATERPIE"
+      },
+      "species": {
+        "$symbol": "CATERPIE"
+      },
+      "form": 0,
+      "real_name": "绿毛虫",
+      "real_form_name": null,
+      "real_category": "虫宝宝",
+      "real_pokedex_entry": "或许是想要尽快长大，它的食欲非常旺 盛，每天能吃掉１００片叶子。",
+      "pokedex_form": 0,
+      "types": [
+        {
+          "$symbol": "BUG"
+        }
+      ],
+      "base_stats": {
+        "$hash": [
+          [
+            {
+              "$symbol": "HP"
+            },
+            45
+          ],
+          [
+            {
+              "$symbol": "ATTACK"
+            },
+            30
+          ],
+          [
+            {
+              "$symbol": "DEFENSE"
+            },
+            35
+          ],
+          [
+            {
+              "$symbol": "SPECIAL_ATTACK"
+            },
+            20
+          ],
+          [
+            {
+              "$symbol": "SPECIAL_DEFENSE"
+            },
+            20
+          ],
+          [
+            {
+              "$symbol": "SPEED"
+            },
+            45
+          ]
+        ],
+        "$default": null
+      },
+      "evs": {
+        "$hash": [
+          [
+            {
+              "$symbol": "ATTACK"
+            },
+            5
+          ],
+          [
+            {
+              "$symbol": "HP"
+            },
+            0
+          ],
+          [
+            {
+              "$symbol": "DEFENSE"
+            },
+            0
+          ],
+          [
+            {
+              "$symbol": "SPECIAL_ATTACK"
+            },
+            0
+          ],
+          [
+            {
+              "$symbol": "SPECIAL_DEFENSE"
+            },
+            0
+          ],
+          [
+            {
+              "$symbol": "SPEED"
+            },
+            0
+          ]
+        ],
+        "$default": null
+      },
+      "base_exp": 39,
+      "growth_rate": {
+        "$symbol": "Medium"
+      },
+      "gender_ratio": {
+        "$symbol": "Female50Percent"
+      },
+      "catch_rate": 255,
+      "happiness": 50,
+      "moves": [
+        [
+          1,
+          {
+            "$symbol": "STRINGSHOT"
+          }
+        ],
+        [
+          1,
+          {
+            "$symbol": "TACKLE"
+          }
+        ],
+        [
+          9,
+          {
+            "$symbol": "BUGBITE"
+          }
+        ]
+      ],
+      "tutor_moves": [
+        {
+          "$symbol": "TERABLAST"
+        },
+        {
+          "$symbol": "BUGBITE"
+        },
+        {
+          "$symbol": "ELECTROWEB"
+        },
+        {
+          "$symbol": "STRINGSHOT"
+        }
+      ],
+      "egg_moves": [
+        {
+          "$symbol": "BIDE"
+        },
+        {
+          "$symbol": "MORNINGSUN"
+        },
+        {
+          "$symbol": "NIGHTMARE"
+        },
+        {
+          "$symbol": "PSYWAVE"
+        },
+        {
+          "$symbol": "RAGE"
+        },
+        {
+          "$symbol": "RAZORWIND"
+        },
+        {
+          "$symbol": "SWEETSCENT"
+        }
+      ],
+      "abilities": [
+        {
+          "$symbol": "SHIELDDUST"
+        }
+      ],
+      "hidden_abilities": [
+        {
+          "$symbol": "RUNAWAY"
+        }
+      ],
+      "wild_item_common": [],
+      "wild_item_uncommon": [],
+      "wild_item_rare": [],
+      "egg_groups": [
+        {
+          "$symbol": "Bug"
+        }
+      ],
+      "hatch_steps": 3840,
+      "incense": null,
+      "offspring": [],
+      "evolutions": [
+        [
+          {
+            "$symbol": "METAPOD"
+          },
+          {
+            "$symbol": "Level"
+          },
+          7,
+          false
+        ]
+      ],
+      "height": 3,
+      "weight": 29,
+      "color": {
+        "$symbol": "Green"
+      },
+      "shape": {
+        "$symbol": "Insectoid"
+      },
+      "habitat": {
+        "$symbol": "Forest"
+      },
+      "generation": 1,
+      "flags": [],
+      "mega_stone": null,
+      "mega_move": null,
+      "unmega_form": 0,
+      "mega_message": 0,
+      "no_dynamax": false,
+      "gmax_height": null,
+      "real_gmax_name": null,
+      "real_gmax_dex": null
+    },
+    "METAPOD": {
+      "$class": "GameData::Species",
+      "id": {
+        "$symbol": "METAPOD"
+      },
+      "species": {
+        "$symbol": "METAPOD"
+      },
+      "form": 0,
+      "real_name": "铁甲蛹",
+      "real_form_name": null,
+      "real_category": "蛹",
+      "real_pokedex_entry": "壳里面是黏糊糊的液体。为了准备迎接 进化，正在不断地更新体内的细胞。",
+      "pokedex_form": 0,
+      "types": [
+        {
+          "$symbol": "BUG"
+        }
+      ],
+      "base_stats": {
+        "$hash": [
+          [
+            {
+              "$symbol": "HP"
+            },
+            50
+          ],
+          [
+            {
+              "$symbol": "ATTACK"
+            },
+            20
+          ],
+          [
+            {
+              "$symbol": "DEFENSE"
+            },
+            55
+          ],
+          [
+            {
+              "$symbol": "SPECIAL_ATTACK"
+            },
+            25
+          ],
+          [
+            {
+              "$symbol": "SPECIAL_DEFENSE"
+            },
+            25
+          ],
+          [
+            {
+              "$symbol": "SPEED"
+            },
+            30
+          ]
+        ],
+        "$default": null
+      },
+      "evs": {
+        "$hash": [
+          [
+            {
+              "$symbol": "ATTACK"
+            },
+            5
+          ],
+          [
+            {
+              "$symbol": "HP"
+            },
+            0
+          ],
+          [
+            {
+              "$symbol": "DEFENSE"
+            },
+            0
+          ],
+          [
+            {
+              "$symbol": "SPECIAL_ATTACK"
+            },
+            0
+          ],
+          [
+            {
+              "$symbol": "SPECIAL_DEFENSE"
+            },
+            0
+          ],
+          [
+            {
+              "$symbol": "SPEED"
+            },
+            0
+          ]
+        ],
+        "$default": null
+      },
+      "base_exp": 72,
+      "growth_rate": {
+        "$symbol": "Medium"
+      },
+      "gender_ratio": {
+        "$symbol": "Female50Percent"
+      },
+      "catch_rate": 120,
+      "happiness": 50,
+      "moves": [
+        [
+          0,
+          {
+            "$symbol": "HARDEN"
+          }
+        ]
+      ],
+      "tutor_moves": [
+        {
+          "$symbol": "TERABLAST"
+        },
+        {
+          "$symbol": "BUGBITE"
+        },
+        {
+          "$symbol": "ELECTROWEB"
+        },
+        {
+          "$symbol": "IRONDEFENSE"
+        },
+        {
+          "$symbol": "STRINGSHOT"
+        }
+      ],
+      "egg_moves": [
+        {
+          "$symbol": "BIDE"
+        },
+        {
+          "$symbol": "MORNINGSUN"
+        },
+        {
+          "$symbol": "NIGHTMARE"
+        },
+        {
+          "$symbol": "PSYWAVE"
+        },
+        {
+          "$symbol": "RAGE"
+        },
+        {
+          "$symbol": "RAZORWIND"
+        },
+        {
+          "$symbol": "SWEETSCENT"
+        }
+      ],
+      "abilities": [
+        {
+          "$symbol": "SHEDSKIN"
+        }
+      ],
+      "hidden_abilities": [],
+      "wild_item_common": [],
+      "wild_item_uncommon": [],
+      "wild_item_rare": [],
+      "egg_groups": [
+        {
+          "$symbol": "Bug"
+        }
+      ],
+      "hatch_steps": 3840,
+      "incense": null,
+      "offspring": [],
+      "evolutions": [
+        [
+          {
+            "$symbol": "BUTTERFREE"
+          },
+          {
+            "$symbol": "Level"
+          },
+          10,
+          false
+        ],
+        [
+          {
+            "$symbol": "CATERPIE"
+          },
+          {
+            "$symbol": "Level"
+          },
+          7,
+          true
+        ]
+      ],
+      "height": 7,
+      "weight": 99,
+      "color": {
+        "$symbol": "Green"
+      },
+      "shape": {
+        "$symbol": "Serpentine"
+      },
+      "habitat": {
+        "$symbol": "Forest"
+      },
+      "generation": 1,
+      "flags": [],
+      "mega_stone": null,
+      "mega_move": null,
+      "unmega_form": 0,
+      "mega_message": 0,
+      "no_dynamax": false,
+      "gmax_height": null,
+      "real_gmax_name": null,
+      "real_gmax_dex": null
+    },
+    "BUTTERFREE": {
+      "$class": "GameData::Species",
+      "id": {
+        "$symbol": "BUTTERFREE"
+      },
+      "species": {
+        "$symbol": "BUTTERFREE"
+      },
+      "form": 0,
+      "real_name": "巴大蝶",
+      "real_form_name": null,
+      "real_category": "蝴蝶",
+      "real_pokedex_entry": "翅膀上覆盖着的鳞粉有剧毒。如果发现 有鸟宝可梦要袭击绿毛虫，就会撒出鳞 粉将它赶跑。",
+      "pokedex_form": 0,
+      "types": [
+        {
+          "$symbol": "BUG"
+        },
+        {
+          "$symbol": "FLYING"
+        }
+      ],
+      "base_stats": {
+        "$hash": [
+          [
+            {
+              "$symbol": "HP"
+            },
+            60
+          ],
+          [
+            {
+              "$symbol": "ATTACK"
+            },
+            45
+          ],
+          [
+            {
+              "$symbol": "DEFENSE"
+            },
+            50
+          ],
+          [
+            {
+              "$symbol": "SPECIAL_ATTACK"
+            },
+            90
+          ],
+          [
+            {
+              "$symbol": "SPECIAL_DEFENSE"
+            },
+            80
+          ],
+          [
+            {
+              "$symbol": "SPEED"
+            },
+            70
+          ]
+        ],
+        "$default": null
+      },
+      "evs": {
+        "$hash": [
+          [
+            {
+              "$symbol": "ATTACK"
+            },
+            11
+          ],
+          [
+            {
+              "$symbol": "HP"
+            },
+            0
+          ],
+          [
+            {
+              "$symbol": "DEFENSE"
+            },
+            0
+          ],
+          [
+            {
+              "$symbol": "SPECIAL_ATTACK"
+            },
+            0
+          ],
+          [
+            {
+              "$symbol": "SPECIAL_DEFENSE"
+            },
+            0
+          ],
+          [
+            {
+              "$symbol": "SPEED"
+            },
+            0
+          ]
+        ],
+        "$default": null
+      },
+      "base_exp": 198,
+      "growth_rate": {
+        "$symbol": "Medium"
+      },
+      "gender_ratio": {
+        "$symbol": "Female50Percent"
+      },
+      "catch_rate": 45,
+      "happiness": 50,
+      "moves": [
+        [
+          0,
+          {
+            "$symbol": "GUST"
+          }
+        ],
+        [
+          1,
+          {
+            "$symbol": "TACKLE"
+          }
+        ],
+        [
+          1,
+          {
+            "$symbol": "STRINGSHOT"
+          }
+        ],
+        [
+          1,
+          {
+            "$symbol": "BUGBITE"
+          }
+        ],
+        [
+          1,
+          {
+            "$symbol": "HARDEN"
+          }
+        ],
+        [
+          4,
+          {
+            "$symbol": "SUPERSONIC"
+          }
+        ],
+        [
+          8,
+          {
+            "$symbol": "CONFUSION"
+          }
+        ],
+        [
+          12,
+          {
+            "$symbol": "POISONPOWDER"
+          }
+        ],
+        [
+          12,
+          {
+            "$symbol": "STUNSPORE"
+          }
+        ],
+        [
+          12,
+          {
+            "$symbol": "SLEEPPOWDER"
+          }
+        ],
+        [
+          16,
+          {
+            "$symbol": "PSYBEAM"
+          }
+        ],
+        [
+          20,
+          {
+            "$symbol": "WHIRLWIND"
+          }
+        ],
+        [
+          24,
+          {
+            "$symbol": "AIRSLASH"
+          }
+        ],
+        [
+          28,
+          {
+            "$symbol": "SAFEGUARD"
+          }
+        ],
+        [
+          32,
+          {
+            "$symbol": "BUGBUZZ"
+          }
+        ],
+        [
+          36,
+          {
+            "$symbol": "TAILWIND"
+          }
+        ],
+        [
+          40,
+          {
+            "$symbol": "RAGEPOWDER"
+          }
+        ],
+        [
+          44,
+          {
+            "$symbol": "QUIVERDANCE"
+          }
+        ]
+      ],
+      "tutor_moves": [
+        {
+          "$symbol": "TERABLAST"
+        },
+        {
+          "$symbol": "ACROBATICS"
+        },
+        {
+          "$symbol": "AERIALACE"
+        },
+        {
+          "$symbol": "AIRCUTTER"
+        },
+        {
+          "$symbol": "AIRSLASH"
+        },
+        {
+          "$symbol": "ATTRACT"
+        },
+        {
+          "$symbol": "BATONPASS"
+        },
+        {
+          "$symbol": "BUGBITE"
+        },
+        {
+          "$symbol": "BUGBUZZ"
+        },
+        {
+          "$symbol": "CAPTIVATE"
+        },
+        {
+          "$symbol": "CONFIDE"
+        },
+        {
+          "$symbol": "DEFOG"
+        },
+        {
+          "$symbol": "DOUBLEEDGE"
+        },
+        {
+          "$symbol": "DOUBLETEAM"
+        },
+        {
+          "$symbol": "DRAININGKISS"
+        },
+        {
+          "$symbol": "DREAMEATER"
+        },
+        {
+          "$symbol": "DUALWINGBEAT"
+        },
+        {
+          "$symbol": "ELECTROWEB"
+        },
+        {
+          "$symbol": "ENDURE"
+        },
+        {
+          "$symbol": "ENERGYBALL"
+        },
+        {
+          "$symbol": "FACADE"
+        },
+        {
+          "$symbol": "FLASH"
+        },
+        {
+          "$symbol": "FRUSTRATION"
+        },
+        {
+          "$symbol": "GIGADRAIN"
+        },
+        {
+          "$symbol": "GIGAIMPACT"
+        },
+        {
+          "$symbol": "HIDDENPOWER"
+        },
+        {
+          "$symbol": "HURRICANE"
+        },
+        {
+          "$symbol": "HYPERBEAM"
+        },
+        {
+          "$symbol": "INFESTATION"
+        },
+        {
+          "$symbol": "IRONDEFENSE"
+        },
+        {
+          "$symbol": "MIMIC"
+        },
+        {
+          "$symbol": "NATURALGIFT"
+        },
+        {
+          "$symbol": "OMINOUSWIND"
+        },
+        {
+          "$symbol": "POLLENPUFF"
+        },
+        {
+          "$symbol": "PROTECT"
+        },
+        {
+          "$symbol": "PSYCHIC"
+        },
+        {
+          "$symbol": "PSYCHUP"
+        },
+        {
+          "$symbol": "RAINDANCE"
+        },
+        {
+          "$symbol": "REST"
+        },
+        {
+          "$symbol": "RETURN"
+        },
+        {
+          "$symbol": "ROOST"
+        },
+        {
+          "$symbol": "ROUND"
+        },
+        {
+          "$symbol": "SAFEGUARD"
+        },
+        {
+          "$symbol": "SECRETPOWER"
+        },
+        {
+          "$symbol": "SHADOWBALL"
+        },
+        {
+          "$symbol": "SIGNALBEAM"
+        },
+        {
+          "$symbol": "SILVERWIND"
+        },
+        {
+          "$symbol": "SKILLSWAP"
+        },
+        {
+          "$symbol": "SLEEPTALK"
+        },
+        {
+          "$symbol": "SNORE"
+        },
+        {
+          "$symbol": "SOLARBEAM"
+        },
+        {
+          "$symbol": "STRINGSHOT"
+        },
+        {
+          "$symbol": "STRUGGLEBUG"
+        },
+        {
+          "$symbol": "SUBSTITUTE"
+        },
+        {
+          "$symbol": "SUNNYDAY"
+        },
+        {
+          "$symbol": "SWAGGER"
+        },
+        {
+          "$symbol": "SWIFT"
+        },
+        {
+          "$symbol": "TAILWIND"
+        },
+        {
+          "$symbol": "THIEF"
+        },
+        {
+          "$symbol": "TWISTER"
+        },
+        {
+          "$symbol": "UTURN"
+        },
+        {
+          "$symbol": "VENOSHOCK"
+        }
+      ],
+      "egg_moves": [
+        {
+          "$symbol": "BIDE"
+        },
+        {
+          "$symbol": "MORNINGSUN"
+        },
+        {
+          "$symbol": "NIGHTMARE"
+        },
+        {
+          "$symbol": "PSYWAVE"
+        },
+        {
+          "$symbol": "RAGE"
+        },
+        {
+          "$symbol": "RAZORWIND"
+        },
+        {
+          "$symbol": "SWEETSCENT"
+        }
+      ],
+      "abilities": [
+        {
+          "$symbol": "COMPOUNDEYES"
+        }
+      ],
+      "hidden_abilities": [
+        {
+          "$symbol": "TINTEDLENS"
+        }
+      ],
+      "wild_item_common": [],
+      "wild_item_uncommon": [
+        {
+          "$symbol": "SILVERPOWDER"
+        }
+      ],
+      "wild_item_rare": [],
+      "egg_groups": [
+        {
+          "$symbol": "Bug"
+        }
+      ],
+      "hatch_steps": 3840,
+      "incense": null,
+      "offspring": [],
+      "evolutions": [
+        [
+          {
+            "$symbol": "METAPOD"
+          },
+          {
+            "$symbol": "Level"
+          },
+          10,
+          true
+        ]
+      ],
+      "height": 11,
+      "weight": 320,
+      "color": {
+        "$symbol": "White"
+      },
+      "shape": {
+        "$symbol": "MultiWinged"
+      },
+      "habitat": {
+        "$symbol": "Forest"
+      },
+      "generation": 1,
+      "flags": [],
+      "mega_stone": null,
+      "mega_move": null,
+      "unmega_form": 0,
+      "mega_message": 0,
+      "no_dynamax": false,
+      "gmax_height": 170,
+      "real_gmax_name": "超极巨化的巴大蝶",
+      "real_gmax_dex": "超极巨化的能量结晶构成了它闪闪发光 的鳞粉，其毒性极强。"
+    },
+    "PIDGEY": {
+      "$class": "GameData::Species",
+      "id": {
+        "$symbol": "PIDGEY"
+      },
+      "species": {
+        "$symbol": "PIDGEY"
+      },
+      "form": 0,
+      "real_name": "波波",
+      "real_form_name": null,
+      "real_category": "小鸟",
+      "real_pokedex_entry": "因为方向感非常好，所以无论离自己的 巢穴多远，都能毫不迷路地飞回来。",
+      "pokedex_form": 0,
+      "types": [
+        {
+          "$symbol": "NORMAL"
+        },
+        {
+          "$symbol": "FLYING"
+        }
+      ],
+      "base_stats": {
+        "$hash": [
+          [
+            {
+              "$symbol": "HP"
+            },
+            40
+          ],
+          [
+            {
+              "$symbol": "ATTACK"
+            },
+            45
+          ],
+          [
+            {
+              "$symbol": "DEFENSE"
+            },
+            40
+          ],
+          [
+            {
+              "$symbol": "SPECIAL_ATTACK"
+            },
+            35
+          ],
+          [
+            {
+              "$symbol": "SPECIAL_DEFENSE"
+            },
+            35
+          ],
+          [
+            {
+              "$symbol": "SPEED"
+            },
+            56
+          ]
+        ],
+        "$default": null
+      },
+      "evs": {
+        "$hash": [
+          [
+            {
+              "$symbol": "ATTACK"
+            },
+            5
+          ],
+          [
+            {
+              "$symbol": "HP"
+            },
+            0
+          ],
+          [
+            {
+              "$symbol": "DEFENSE"
+            },
+            0
+          ],
+          [
+            {
+              "$symbol": "SPECIAL_ATTACK"
+            },
+            0
+          ],
+          [
+            {
+              "$symbol": "SPECIAL_DEFENSE"
+            },
+            0
+          ],
+          [
+            {
+              "$symbol": "SPEED"
+            },
+            0
+          ]
+        ],
+        "$default": null
+      },
+      "base_exp": 50,
+      "growth_rate": {
+        "$symbol": "Parabolic"
+      },
+      "gender_ratio": {
+        "$symbol": "Female50Percent"
+      },
+      "catch_rate": 255,
+      "happiness": 50,
+      "moves": [
+        [
+          1,
+          {
+            "$symbol": "TACKLE"
+          }
+        ],
+        [
+          5,
+          {
+            "$symbol": "SANDATTACK"
+          }
+        ],
+        [
+          9,
+          {
+            "$symbol": "GUST"
+          }
+        ],
+        [
+          13,
+          {
+            "$symbol": "QUICKATTACK"
+          }
+        ],
+        [
+          17,
+          {
+            "$symbol": "WHIRLWIND"
+          }
+        ],
+        [
+          21,
+          {
+            "$symbol": "TWISTER"
+          }
+        ],
+        [
+          25,
+          {
+            "$symbol": "FEATHERDANCE"
+          }
+        ],
+        [
+          29,
+          {
+            "$symbol": "AGILITY"
+          }
+        ],
+        [
+          33,
+          {
+            "$symbol": "WINGATTACK"
+          }
+        ],
+        [
+          37,
+          {
+            "$symbol": "ROOST"
+          }
+        ],
+        [
+          41,
+          {
+            "$symbol": "TAILWIND"
+          }
+        ],
+        [
+          45,
+          {
+            "$symbol": "AERIALACE"
+          }
+        ],
+        [
+          49,
+          {
+            "$symbol": "AIRSLASH"
+          }
+        ],
+        [
+          53,
+          {
+            "$symbol": "HURRICANE"
+          }
+        ]
+      ],
+      "tutor_moves": [
+        {
+          "$symbol": "TERABLAST"
+        },
+        {
+          "$symbol": "AERIALACE"
+        },
+        {
+          "$symbol": "AIRCUTTER"
+        },
+        {
+          "$symbol": "ATTRACT"
+        },
+        {
+          "$symbol": "CAPTIVATE"
+        },
+        {
+          "$symbol": "CONFIDE"
+        },
+        {
+          "$symbol": "DEFOG"
+        },
+        {
+          "$symbol": "DOUBLEEDGE"
+        },
+        {
+          "$symbol": "DOUBLETEAM"
+        },
+        {
+          "$symbol": "ENDURE"
+        },
+        {
+          "$symbol": "FACADE"
+        },
+        {
+          "$symbol": "FLY"
+        },
+        {
+          "$symbol": "FRUSTRATION"
+        },
+        {
+          "$symbol": "HEATWAVE"
+        },
+        {
+          "$symbol": "HIDDENPOWER"
+        },
+        {
+          "$symbol": "MIMIC"
+        },
+        {
+          "$symbol": "MUDSLAP"
+        },
+        {
+          "$symbol": "NATURALGIFT"
+        },
+        {
+          "$symbol": "OMINOUSWIND"
+        },
+        {
+          "$symbol": "PLUCK"
+        },
+        {
+          "$symbol": "PROTECT"
+        },
+        {
+          "$symbol": "RAINDANCE"
+        },
+        {
+          "$symbol": "REST"
+        },
+        {
+          "$symbol": "RETURN"
+        },
+        {
+          "$symbol": "ROOST"
+        },
+        {
+          "$symbol": "ROUND"
+        },
+        {
+          "$symbol": "SECRETPOWER"
+        },
+        {
+          "$symbol": "SKYATTACK"
+        },
+        {
+          "$symbol": "SLEEPTALK"
+        },
+        {
+          "$symbol": "SNORE"
+        },
+        {
+          "$symbol": "STEELWING"
+        },
+        {
+          "$symbol": "SUBSTITUTE"
+        },
+        {
+          "$symbol": "SUNNYDAY"
+        },
+        {
+          "$symbol": "SWAGGER"
+        },
+        {
+          "$symbol": "SWIFT"
+        },
+        {
+          "$symbol": "TAILWIND"
+        },
+        {
+          "$symbol": "THIEF"
+        },
+        {
+          "$symbol": "TWISTER"
+        },
+        {
+          "$symbol": "UPROAR"
+        },
+        {
+          "$symbol": "UTURN"
+        },
+        {
+          "$symbol": "WORKUP"
+        }
+      ],
+      "egg_moves": [
+        {
+          "$symbol": "AIRCUTTER"
+        },
+        {
+          "$symbol": "AIRSLASH"
+        },
+        {
+          "$symbol": "BRAVEBIRD"
+        },
+        {
+          "$symbol": "UPROAR"
+        },
+        {
+          "$symbol": "BIDE"
+        },
+        {
+          "$symbol": "DETECT"
+        },
+        {
+          "$symbol": "FEINTATTACK"
+        },
+        {
+          "$symbol": "FORESIGHT"
+        },
+        {
+          "$symbol": "GROWL"
+        },
+        {
+          "$symbol": "MIRRORMOVE"
+        },
+        {
+          "$symbol": "PURSUIT"
+        },
+        {
+          "$symbol": "RAGE"
+        },
+        {
+          "$symbol": "RAZORWIND"
+        },
+        {
+          "$symbol": "REFRESH"
+        }
+      ],
+      "abilities": [
+        {
+          "$symbol": "KEENEYE"
+        },
+        {
+          "$symbol": "TANGLEDFEET"
+        }
+      ],
+      "hidden_abilities": [
+        {
+          "$symbol": "BIGPECKS"
+        }
+      ],
+      "wild_item_common": [],
+      "wild_item_uncommon": [],
+      "wild_item_rare": [],
+      "egg_groups": [
+        {
+          "$symbol": "Flying"
+        }
+      ],
+      "hatch_steps": 3840,
+      "incense": null,
+      "offspring": [],
+      "evolutions": [
+        [
+          {
+            "$symbol": "PIDGEOTTO"
+          },
+          {
+            "$symbol": "Level"
+          },
+          18,
+          false
+        ]
+      ],
+      "height": 3,
+      "weight": 18,
+      "color": {
+        "$symbol": "Brown"
+      },
+      "shape": {
+        "$symbol": "Winged"
+      },
+      "habitat": {
+        "$symbol": "Forest"
+      },
+      "generation": 1,
+      "flags": [],
+      "mega_stone": null,
+      "mega_move": null,
+      "unmega_form": 0,
+      "mega_message": 0,
+      "no_dynamax": false,
+      "gmax_height": null,
+      "real_gmax_name": null,
+      "real_gmax_dex": null
+    },
+    "PIDGEOTTO": {
+      "$class": "GameData::Species",
+      "id": {
+        "$symbol": "PIDGEOTTO"
+      },
+      "species": {
+        "$symbol": "PIDGEOTTO"
+      },
+      "form": 0,
+      "real_name": "比比鸟",
+      "real_form_name": null,
+      "real_category": "鸟",
+      "real_pokedex_entry": "会飞在空中巡视自己广阔的领地。要是 有谁胆敢侵犯它的领地，它就会毫不留 情地用利爪狠狠惩治一番。",
+      "pokedex_form": 0,
+      "types": [
+        {
+          "$symbol": "NORMAL"
+        },
+        {
+          "$symbol": "FLYING"
+        }
+      ],
+      "base_stats": {
+        "$hash": [
+          [
+            {
+              "$symbol": "HP"
+            },
+            63
+          ],
+          [
+            {
+              "$symbol": "ATTACK"
+            },
+            60
+          ],
+          [
+            {
+              "$symbol": "DEFENSE"
+            },
+            55
+          ],
+          [
+            {
+              "$symbol": "SPECIAL_ATTACK"
+            },
+            50
+          ],
+          [
+            {
+              "$symbol": "SPECIAL_DEFENSE"
+            },
+            50
+          ],
+          [
+            {
+              "$symbol": "SPEED"
+            },
+            71
+          ]
+        ],
+        "$default": null
+      },
+      "evs": {
+        "$hash": [
+          [
+            {
+              "$symbol": "ATTACK"
+            },
+            6
+          ],
+          [
+            {
+              "$symbol": "HP"
+            },
+            0
+          ],
+          [
+            {
+              "$symbol": "DEFENSE"
+            },
+            0
+          ],
+          [
+            {
+              "$symbol": "SPECIAL_ATTACK"
+            },
+            0
+          ],
+          [
+            {
+              "$symbol": "SPECIAL_DEFENSE"
+            },
+            0
+          ],
+          [
+            {
+              "$symbol": "SPEED"
+            },
+            0
+          ]
+        ],
+        "$default": null
+      },
+      "base_exp": 122,
+      "growth_rate": {
+        "$symbol": "Parabolic"
+      },
+      "gender_ratio": {
+        "$symbol": "Female50Percent"
+      },
+      "catch_rate": 120,
+      "happiness": 50,
+      "moves": [
+        [
+          1,
+          {
+            "$symbol": "SANDATTACK"
+          }
+        ],
+        [
+          1,
+          {
+            "$symbol": "GUST"
+          }
+        ],
+        [
+          1,
+          {
+            "$symbol": "TACKLE"
+          }
+        ],
+        [
+          5,
+          {
+            "$symbol": "SANDATTACK"
+          }
+        ],
+        [
+          9,
+          {
+            "$symbol": "GUST"
+          }
+        ],
+        [
+          13,
+          {
+            "$symbol": "QUICKATTACK"
+          }
+        ],
+        [
+          17,
+          {
+            "$symbol": "WHIRLWIND"
+          }
+        ],
+        [
+          22,
+          {
+            "$symbol": "TWISTER"
+          }
+        ],
+        [
+          27,
+          {
+            "$symbol": "FEATHERDANCE"
+          }
+        ],
+        [
+          32,
+          {
+            "$symbol": "AGILITY"
+          }
+        ],
+        [
+          37,
+          {
+            "$symbol": "WINGATTACK"
+          }
+        ],
+        [
+          42,
+          {
+            "$symbol": "ROOST"
+          }
+        ],
+        [
+          47,
+          {
+            "$symbol": "TAILWIND"
+          }
+        ],
+        [
+          52,
+          {
+            "$symbol": "AERIALACE"
+          }
+        ],
+        [
+          57,
+          {
+            "$symbol": "AIRSLASH"
+          }
+        ],
+        [
+          62,
+          {
+            "$symbol": "HURRICANE"
+          }
+        ]
+      ],
+      "tutor_moves": [
+        {
+          "$symbol": "TERABLAST"
+        },
+        {
+          "$symbol": "AERIALACE"
+        },
+        {
+          "$symbol": "AIRCUTTER"
+        },
+        {
+          "$symbol": "ATTRACT"
+        },
+        {
+          "$symbol": "CAPTIVATE"
+        },
+        {
+          "$symbol": "CONFIDE"
+        },
+        {
+          "$symbol": "DEFOG"
+        },
+        {
+          "$symbol": "DOUBLEEDGE"
+        },
+        {
+          "$symbol": "DOUBLETEAM"
+        },
+        {
+          "$symbol": "ENDURE"
+        },
+        {
+          "$symbol": "FACADE"
+        },
+        {
+          "$symbol": "FLY"
+        },
+        {
+          "$symbol": "FRUSTRATION"
+        },
+        {
+          "$symbol": "HEATWAVE"
+        },
+        {
+          "$symbol": "HIDDENPOWER"
+        },
+        {
+          "$symbol": "MIMIC"
+        },
+        {
+          "$symbol": "MUDSLAP"
+        },
+        {
+          "$symbol": "NATURALGIFT"
+        },
+        {
+          "$symbol": "OMINOUSWIND"
+        },
+        {
+          "$symbol": "PLUCK"
+        },
+        {
+          "$symbol": "PROTECT"
+        },
+        {
+          "$symbol": "RAINDANCE"
+        },
+        {
+          "$symbol": "REST"
+        },
+        {
+          "$symbol": "RETURN"
+        },
+        {
+          "$symbol": "ROOST"
+        },
+        {
+          "$symbol": "ROUND"
+        },
+        {
+          "$symbol": "SECRETPOWER"
+        },
+        {
+          "$symbol": "SKYATTACK"
+        },
+        {
+          "$symbol": "SLEEPTALK"
+        },
+        {
+          "$symbol": "SNORE"
+        },
+        {
+          "$symbol": "STEELWING"
+        },
+        {
+          "$symbol": "SUBSTITUTE"
+        },
+        {
+          "$symbol": "SUNNYDAY"
+        },
+        {
+          "$symbol": "SWAGGER"
+        },
+        {
+          "$symbol": "SWIFT"
+        },
+        {
+          "$symbol": "TAILWIND"
+        },
+        {
+          "$symbol": "THIEF"
+        },
+        {
+          "$symbol": "TWISTER"
+        },
+        {
+          "$symbol": "UPROAR"
+        },
+        {
+          "$symbol": "UTURN"
+        },
+        {
+          "$symbol": "WORKUP"
+        }
+      ],
+      "egg_moves": [
+        {
+          "$symbol": "BIDE"
+        },
+        {
+          "$symbol": "DETECT"
+        },
+        {
+          "$symbol": "FEINTATTACK"
+        },
+        {
+          "$symbol": "FORESIGHT"
+        },
+        {
+          "$symbol": "GROWL"
+        },
+        {
+          "$symbol": "MIRRORMOVE"
+        },
+        {
+          "$symbol": "PURSUIT"
+        },
+        {
+          "$symbol": "RAGE"
+        },
+        {
+          "$symbol": "RAZORWIND"
+        },
+        {
+          "$symbol": "REFRESH"
+        }
+      ],
+      "abilities": [
+        {
+          "$symbol": "KEENEYE"
+        },
+        {
+          "$symbol": "TANGLEDFEET"
+        }
+      ],
+      "hidden_abilities": [
+        {
+          "$symbol": "BIGPECKS"
+        }
+      ],
+      "wild_item_common": [],
+      "wild_item_uncommon": [],
+      "wild_item_rare": [],
+      "egg_groups": [
+        {
+          "$symbol": "Flying"
+        }
+      ],
+      "hatch_steps": 3840,
+      "incense": null,
+      "offspring": [],
+      "evolutions": [
+        [
+          {
+            "$symbol": "PIDGEOT"
+          },
+          {
+            "$symbol": "Level"
+          },
+          36,
+          false
+        ],
+        [
+          {
+            "$symbol": "PIDGEY"
+          },
+          {
+            "$symbol": "Level"
+          },
+          18,
+          true
+        ]
+      ],
+      "height": 11,
+      "weight": 300,
+      "color": {
+        "$symbol": "Brown"
+      },
+      "shape": {
+        "$symbol": "Winged"
+      },
+      "habitat": {
+        "$symbol": "Forest"
+      },
+      "generation": 1,
+      "flags": [],
+      "mega_stone": null,
+      "mega_move": null,
+      "unmega_form": 0,
+      "mega_message": 0,
+      "no_dynamax": false,
+      "gmax_height": null,
+      "real_gmax_name": null,
+      "real_gmax_dex": null
+    },
+    "PIDGEOT": {
+      "$class": "GameData::Species",
+      "id": {
+        "$symbol": "PIDGEOT"
+      },
+      "species": {
+        "$symbol": "PIDGEOT"
+      },
+      "form": 0,
+      "real_name": "大比鸟",
+      "real_form_name": null,
+      "real_category": "鸟",
+      "real_pokedex_entry": "有着靓丽羽毛的宝可梦。有很多训练家 因拜倒在它美丽的头羽下而来培育大比 鸟。",
+      "pokedex_form": 0,
+      "types": [
+        {
+          "$symbol": "NORMAL"
+        },
+        {
+          "$symbol": "FLYING"
+        }
+      ],
+      "base_stats": {
+        "$hash": [
+          [
+            {
+              "$symbol": "HP"
+            },
+            83
+          ],
+          [
+            {
+              "$symbol": "ATTACK"
+            },
+            80
+          ],
+          [
+            {
+              "$symbol": "DEFENSE"
+            },
+            75
+          ],
+          [
+            {
+              "$symbol": "SPECIAL_ATTACK"
+            },
+            70
+          ],
+          [
+            {
+              "$symbol": "SPECIAL_DEFENSE"
+            },
+            70
+          ],
+          [
+            {
+              "$symbol": "SPEED"
+            },
+            101
+          ]
+        ],
+        "$default": null
+      },
+      "evs": {
+        "$hash": [
+          [
+            {
+              "$symbol": "ATTACK"
+            },
+            11
+          ],
+          [
+            {
+              "$symbol": "HP"
+            },
+            0
+          ],
+          [
+            {
+              "$symbol": "DEFENSE"
+            },
+            0
+          ],
+          [
+            {
+              "$symbol": "SPECIAL_ATTACK"
+            },
+            0
+          ],
+          [
+            {
+              "$symbol": "SPECIAL_DEFENSE"
+            },
+            0
+          ],
+          [
+            {
+              "$symbol": "SPEED"
+            },
+            0
+          ]
+        ],
+        "$default": null
+      },
+      "base_exp": 240,
+      "growth_rate": {
+        "$symbol": "Parabolic"
+      },
+      "gender_ratio": {
+        "$symbol": "Female50Percent"
+      },
+      "catch_rate": 45,
+      "happiness": 50,
+      "moves": [
+        [
+          1,
+          {
+            "$symbol": "HURRICANE"
+          }
+        ],
+        [
+          1,
+          {
+            "$symbol": "TACKLE"
+          }
+        ],
+        [
+          1,
+          {
+            "$symbol": "SANDATTACK"
+          }
+        ],
+        [
+          1,
+          {
+            "$symbol": "GUST"
+          }
+        ],
+        [
+          1,
+          {
+            "$symbol": "QUICKATTACK"
+          }
+        ],
+        [
+          5,
+          {
+            "$symbol": "SANDATTACK"
+          }
+        ],
+        [
+          9,
+          {
+            "$symbol": "GUST"
+          }
+        ],
+        [
+          13,
+          {
+            "$symbol": "QUICKATTACK"
+          }
+        ],
+        [
+          17,
+          {
+            "$symbol": "WHIRLWIND"
+          }
+        ],
+        [
+          22,
+          {
+            "$symbol": "TWISTER"
+          }
+        ],
+        [
+          27,
+          {
+            "$symbol": "FEATHERDANCE"
+          }
+        ],
+        [
+          32,
+          {
+            "$symbol": "AGILITY"
+          }
+        ],
+        [
+          38,
+          {
+            "$symbol": "WINGATTACK"
+          }
+        ],
+        [
+          44,
+          {
+            "$symbol": "ROOST"
+          }
+        ],
+        [
+          50,
+          {
+            "$symbol": "TAILWIND"
+          }
+        ],
+        [
+          56,
+          {
+            "$symbol": "AERIALACE"
+          }
+        ],
+        [
+          62,
+          {
+            "$symbol": "AIRSLASH"
+          }
+        ],
+        [
+          68,
+          {
+            "$symbol": "HURRICANE"
+          }
+        ]
+      ],
+      "tutor_moves": [
+        {
+          "$symbol": "TERABLAST"
+        },
+        {
+          "$symbol": "AERIALACE"
+        },
+        {
+          "$symbol": "AIRCUTTER"
+        },
+        {
+          "$symbol": "ATTRACT"
+        },
+        {
+          "$symbol": "CAPTIVATE"
+        },
+        {
+          "$symbol": "CONFIDE"
+        },
+        {
+          "$symbol": "DEFOG"
+        },
+        {
+          "$symbol": "DOUBLEEDGE"
+        },
+        {
+          "$symbol": "DOUBLETEAM"
+        },
+        {
+          "$symbol": "ENDURE"
+        },
+        {
+          "$symbol": "FACADE"
+        },
+        {
+          "$symbol": "FLY"
+        },
+        {
+          "$symbol": "FRUSTRATION"
+        },
+        {
+          "$symbol": "GIGAIMPACT"
+        },
+        {
+          "$symbol": "HEATWAVE"
+        },
+        {
+          "$symbol": "HIDDENPOWER"
+        },
+        {
+          "$symbol": "HYPERBEAM"
+        },
+        {
+          "$symbol": "LASERFOCUS"
+        },
+        {
+          "$symbol": "MIMIC"
+        },
+        {
+          "$symbol": "MUDSLAP"
+        },
+        {
+          "$symbol": "NATURALGIFT"
+        },
+        {
+          "$symbol": "OMINOUSWIND"
+        },
+        {
+          "$symbol": "PLUCK"
+        },
+        {
+          "$symbol": "PROTECT"
+        },
+        {
+          "$symbol": "RAINDANCE"
+        },
+        {
+          "$symbol": "REST"
+        },
+        {
+          "$symbol": "RETURN"
+        },
+        {
+          "$symbol": "ROOST"
+        },
+        {
+          "$symbol": "ROUND"
+        },
+        {
+          "$symbol": "SECRETPOWER"
+        },
+        {
+          "$symbol": "SKYATTACK"
+        },
+        {
+          "$symbol": "SLEEPTALK"
+        },
+        {
+          "$symbol": "SNORE"
+        },
+        {
+          "$symbol": "STEELWING"
+        },
+        {
+          "$symbol": "SUBSTITUTE"
+        },
+        {
+          "$symbol": "SUNNYDAY"
+        },
+        {
+          "$symbol": "SWAGGER"
+        },
+        {
+          "$symbol": "SWIFT"
+        },
+        {
+          "$symbol": "TAILWIND"
+        },
+        {
+          "$symbol": "THIEF"
+        },
+        {
+          "$symbol": "TWISTER"
+        },
+        {
+          "$symbol": "UPROAR"
+        },
+        {
+          "$symbol": "UTURN"
+        },
+        {
+          "$symbol": "WORKUP"
+        }
+      ],
+      "egg_moves": [
+        {
+          "$symbol": "BIDE"
+        },
+        {
+          "$symbol": "DETECT"
+        },
+        {
+          "$symbol": "FEINTATTACK"
+        },
+        {
+          "$symbol": "FORESIGHT"
+        },
+        {
+          "$symbol": "GROWL"
+        },
+        {
+          "$symbol": "MIRRORMOVE"
+        },
+        {
+          "$symbol": "PURSUIT"
+        },
+        {
+          "$symbol": "RAGE"
+        },
+        {
+          "$symbol": "RAZORWIND"
+        },
+        {
+          "$symbol": "REFRESH"
+        }
+      ],
+      "abilities": [
+        {
+          "$symbol": "KEENEYE"
+        },
+        {
+          "$symbol": "TANGLEDFEET"
+        }
+      ],
+      "hidden_abilities": [
+        {
+          "$symbol": "BIGPECKS"
+        }
+      ],
+      "wild_item_common": [],
+      "wild_item_uncommon": [],
+      "wild_item_rare": [],
+      "egg_groups": [
+        {
+          "$symbol": "Flying"
+        }
+      ],
+      "hatch_steps": 3840,
+      "incense": null,
+      "offspring": [],
+      "evolutions": [
+        [
+          {
+            "$symbol": "PIDGEOTTO"
+          },
+          {
+            "$symbol": "Level"
+          },
+          36,
+          true
+        ]
+      ],
+      "height": 15,
+      "weight": 395,
+      "color": {
+        "$symbol": "Brown"
+      },
+      "shape": {
+        "$symbol": "Winged"
+      },
+      "habitat": {
+        "$symbol": "Forest"
+      },
+      "generation": 1,
+      "flags": [],
+      "mega_stone": null,
+      "mega_move": null,
+      "unmega_form": 0,
+      "mega_message": 0,
+      "no_dynamax": false,
+      "gmax_height": null,
+      "real_gmax_name": null,
+      "real_gmax_dex": null
+    }
+  },
+  "rules": {
+    "minutes_per_tick": 5,
+    "leaf_meal": 10,
+    "larval_leaf_requirement": 180,
+    "pupal_minutes": 1440,
+    "egg_minutes": 1440,
+    "nectar_meal": 4,
+    "initial_population": 8
+  }
+}

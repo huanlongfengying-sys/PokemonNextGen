@@ -1,0 +1,37 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="Pokemon Next Generation"
+run/main_scene="res://runtime/formal_ecology.tscn"
+config/features=PackedStringArray("4.7")
+
+[autoload]
+
+GameplayAbilitySystem="*res://addons/godot_ability_system/scripts/singletons/gameplay_ability_system.gd"
+DamageCalculator="*res://addons/godot_ability_system/scripts/singletons/damage_calculator.gd"
+TagManager="*res://addons/godot_ability_system/scripts/singletons/gameplay_tag_manager.gd"
+AbilityEventBus="*res://addons/godot_ability_system/scripts/singletons/ability_event_bus.gd"
+GameplayCueManager="*res://addons/godot_ability_system/scripts/singletons/gameplay_cue_manager.gd"
+
+[display]
+
+window/size/viewport_width=960
+window/size/viewport_height=640
+window/stretch/mode="canvas_items"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/godot_ability_system/plugin.cfg")
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"

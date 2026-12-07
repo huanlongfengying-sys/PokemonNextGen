@@ -1,0 +1,4400 @@
+{
+  "schema": 1,
+  "status": "admission plan; no founders spawned",
+  "founders": [
+    {
+      "root": "BULBASAUR",
+      "species": "BULBASAUR",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Monster",
+        "Grass"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "BULBASAUR",
+      "species": "BULBASAUR",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Monster",
+        "Grass"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "BULBASAUR",
+      "species": "BULBASAUR",
+      "slot": 3,
+      "gender": "MALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Monster",
+        "Grass"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "BULBASAUR",
+      "species": "BULBASAUR",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Monster",
+        "Grass"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "CHARMANDER",
+      "species": "CHARMANDER",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Monster",
+        "Dragon"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "CHARMANDER",
+      "species": "CHARMANDER",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Monster",
+        "Dragon"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "CHARMANDER",
+      "species": "CHARMANDER",
+      "slot": 3,
+      "gender": "MALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Monster",
+        "Dragon"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "CHARMANDER",
+      "species": "CHARMANDER",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Monster",
+        "Dragon"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SQUIRTLE",
+      "species": "SQUIRTLE",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Monster",
+        "Water1"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SQUIRTLE",
+      "species": "SQUIRTLE",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Monster",
+        "Water1"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SQUIRTLE",
+      "species": "SQUIRTLE",
+      "slot": 3,
+      "gender": "MALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Monster",
+        "Water1"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SQUIRTLE",
+      "species": "SQUIRTLE",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Monster",
+        "Water1"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "CATERPIE",
+      "species": "CATERPIE",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Bug"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "CATERPIE",
+      "species": "CATERPIE",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Bug"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "CATERPIE",
+      "species": "CATERPIE",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Bug"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "CATERPIE",
+      "species": "CATERPIE",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Bug"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "WEEDLE",
+      "species": "WEEDLE",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Bug"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "WEEDLE",
+      "species": "WEEDLE",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Bug"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "WEEDLE",
+      "species": "WEEDLE",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Bug"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "WEEDLE",
+      "species": "WEEDLE",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Bug"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "PIDGEY",
+      "species": "PIDGEY",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Flying"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "PIDGEY",
+      "species": "PIDGEY",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Flying"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "PIDGEY",
+      "species": "PIDGEY",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Flying"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "PIDGEY",
+      "species": "PIDGEY",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Flying"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "RATTATA",
+      "species": "RATTATA",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "RATTATA",
+      "species": "RATTATA",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "RATTATA",
+      "species": "RATTATA",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "RATTATA",
+      "species": "RATTATA",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SPEAROW",
+      "species": "SPEAROW",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Flying"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SPEAROW",
+      "species": "SPEAROW",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Flying"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SPEAROW",
+      "species": "SPEAROW",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Flying"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SPEAROW",
+      "species": "SPEAROW",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Flying"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "EKANS",
+      "species": "EKANS",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field",
+        "Dragon"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "EKANS",
+      "species": "EKANS",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field",
+        "Dragon"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "EKANS",
+      "species": "EKANS",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field",
+        "Dragon"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "EKANS",
+      "species": "EKANS",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field",
+        "Dragon"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "PIKACHU",
+      "species": "PIKACHU",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field",
+        "Fairy"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "PIKACHU",
+      "species": "PIKACHU",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field",
+        "Fairy"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "PIKACHU",
+      "species": "PIKACHU",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field",
+        "Fairy"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "PIKACHU",
+      "species": "PIKACHU",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field",
+        "Fairy"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SANDSHREW",
+      "species": "SANDSHREW",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SANDSHREW",
+      "species": "SANDSHREW",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SANDSHREW",
+      "species": "SANDSHREW",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SANDSHREW",
+      "species": "SANDSHREW",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "NIDORANfE",
+      "species": "NIDORANfE",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "AlwaysFemale",
+      "egg_groups": [
+        "Monster",
+        "Field"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "NIDORANfE",
+      "species": "NIDORANfE",
+      "slot": 2,
+      "gender": "FEMALE",
+      "native_gender_ratio": "AlwaysFemale",
+      "egg_groups": [
+        "Monster",
+        "Field"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "NIDORANfE",
+      "species": "NIDORANfE",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "AlwaysFemale",
+      "egg_groups": [
+        "Monster",
+        "Field"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "NIDORANfE",
+      "species": "NIDORANfE",
+      "slot": 4,
+      "gender": "FEMALE",
+      "native_gender_ratio": "AlwaysFemale",
+      "egg_groups": [
+        "Monster",
+        "Field"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "NIDORANmA",
+      "species": "NIDORANmA",
+      "slot": 1,
+      "gender": "MALE",
+      "native_gender_ratio": "AlwaysMale",
+      "egg_groups": [
+        "Monster",
+        "Field"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "NIDORANmA",
+      "species": "NIDORANmA",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "AlwaysMale",
+      "egg_groups": [
+        "Monster",
+        "Field"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "NIDORANmA",
+      "species": "NIDORANmA",
+      "slot": 3,
+      "gender": "MALE",
+      "native_gender_ratio": "AlwaysMale",
+      "egg_groups": [
+        "Monster",
+        "Field"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "NIDORANmA",
+      "species": "NIDORANmA",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "AlwaysMale",
+      "egg_groups": [
+        "Monster",
+        "Field"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "CLEFAIRY",
+      "species": "CLEFAIRY",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female75Percent",
+      "egg_groups": [
+        "Fairy"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "CLEFAIRY",
+      "species": "CLEFAIRY",
+      "slot": 2,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female75Percent",
+      "egg_groups": [
+        "Fairy"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "CLEFAIRY",
+      "species": "CLEFAIRY",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female75Percent",
+      "egg_groups": [
+        "Fairy"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "CLEFAIRY",
+      "species": "CLEFAIRY",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female75Percent",
+      "egg_groups": [
+        "Fairy"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "VULPIX",
+      "species": "VULPIX",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female75Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "VULPIX",
+      "species": "VULPIX",
+      "slot": 2,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female75Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "VULPIX",
+      "species": "VULPIX",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female75Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "VULPIX",
+      "species": "VULPIX",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female75Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "JIGGLYPUFF",
+      "species": "JIGGLYPUFF",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female75Percent",
+      "egg_groups": [
+        "Fairy"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "JIGGLYPUFF",
+      "species": "JIGGLYPUFF",
+      "slot": 2,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female75Percent",
+      "egg_groups": [
+        "Fairy"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "JIGGLYPUFF",
+      "species": "JIGGLYPUFF",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female75Percent",
+      "egg_groups": [
+        "Fairy"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "JIGGLYPUFF",
+      "species": "JIGGLYPUFF",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female75Percent",
+      "egg_groups": [
+        "Fairy"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "ZUBAT",
+      "species": "ZUBAT",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Flying"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "ZUBAT",
+      "species": "ZUBAT",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Flying"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "ZUBAT",
+      "species": "ZUBAT",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Flying"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "ZUBAT",
+      "species": "ZUBAT",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Flying"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "ODDISH",
+      "species": "ODDISH",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Grass"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "ODDISH",
+      "species": "ODDISH",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Grass"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "ODDISH",
+      "species": "ODDISH",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Grass"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "ODDISH",
+      "species": "ODDISH",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Grass"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "PARAS",
+      "species": "PARAS",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Bug",
+        "Grass"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "PARAS",
+      "species": "PARAS",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Bug",
+        "Grass"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "PARAS",
+      "species": "PARAS",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Bug",
+        "Grass"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "PARAS",
+      "species": "PARAS",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Bug",
+        "Grass"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "VENONAT",
+      "species": "VENONAT",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Bug"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "VENONAT",
+      "species": "VENONAT",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Bug"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "VENONAT",
+      "species": "VENONAT",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Bug"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "VENONAT",
+      "species": "VENONAT",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Bug"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "DIGLETT",
+      "species": "DIGLETT",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "DIGLETT",
+      "species": "DIGLETT",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "DIGLETT",
+      "species": "DIGLETT",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "DIGLETT",
+      "species": "DIGLETT",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "MEOWTH",
+      "species": "MEOWTH",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "MEOWTH",
+      "species": "MEOWTH",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "MEOWTH",
+      "species": "MEOWTH",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "MEOWTH",
+      "species": "MEOWTH",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "PSYDUCK",
+      "species": "PSYDUCK",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water1",
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "PSYDUCK",
+      "species": "PSYDUCK",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water1",
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "PSYDUCK",
+      "species": "PSYDUCK",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water1",
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "PSYDUCK",
+      "species": "PSYDUCK",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water1",
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "MANKEY",
+      "species": "MANKEY",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "MANKEY",
+      "species": "MANKEY",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "MANKEY",
+      "species": "MANKEY",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "MANKEY",
+      "species": "MANKEY",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "GROWLITHE",
+      "species": "GROWLITHE",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female25Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "GROWLITHE",
+      "species": "GROWLITHE",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female25Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "GROWLITHE",
+      "species": "GROWLITHE",
+      "slot": 3,
+      "gender": "MALE",
+      "native_gender_ratio": "Female25Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "GROWLITHE",
+      "species": "GROWLITHE",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female25Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "POLIWAG",
+      "species": "POLIWAG",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water1"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "POLIWAG",
+      "species": "POLIWAG",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water1"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "POLIWAG",
+      "species": "POLIWAG",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water1"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "POLIWAG",
+      "species": "POLIWAG",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water1"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "ABRA",
+      "species": "ABRA",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female25Percent",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "ABRA",
+      "species": "ABRA",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female25Percent",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "ABRA",
+      "species": "ABRA",
+      "slot": 3,
+      "gender": "MALE",
+      "native_gender_ratio": "Female25Percent",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "ABRA",
+      "species": "ABRA",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female25Percent",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "MACHOP",
+      "species": "MACHOP",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female25Percent",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "MACHOP",
+      "species": "MACHOP",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female25Percent",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "MACHOP",
+      "species": "MACHOP",
+      "slot": 3,
+      "gender": "MALE",
+      "native_gender_ratio": "Female25Percent",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "MACHOP",
+      "species": "MACHOP",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female25Percent",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "BELLSPROUT",
+      "species": "BELLSPROUT",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Grass"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "BELLSPROUT",
+      "species": "BELLSPROUT",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Grass"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "BELLSPROUT",
+      "species": "BELLSPROUT",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Grass"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "BELLSPROUT",
+      "species": "BELLSPROUT",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Grass"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "TENTACOOL",
+      "species": "TENTACOOL",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water3"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "TENTACOOL",
+      "species": "TENTACOOL",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water3"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "TENTACOOL",
+      "species": "TENTACOOL",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water3"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "TENTACOOL",
+      "species": "TENTACOOL",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water3"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "GEODUDE",
+      "species": "GEODUDE",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Mineral"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "GEODUDE",
+      "species": "GEODUDE",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Mineral"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "GEODUDE",
+      "species": "GEODUDE",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Mineral"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "GEODUDE",
+      "species": "GEODUDE",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Mineral"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "PONYTA",
+      "species": "PONYTA",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "PONYTA",
+      "species": "PONYTA",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "PONYTA",
+      "species": "PONYTA",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "PONYTA",
+      "species": "PONYTA",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SLOWPOKE",
+      "species": "SLOWPOKE",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Monster",
+        "Water1"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SLOWPOKE",
+      "species": "SLOWPOKE",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Monster",
+        "Water1"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SLOWPOKE",
+      "species": "SLOWPOKE",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Monster",
+        "Water1"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SLOWPOKE",
+      "species": "SLOWPOKE",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Monster",
+        "Water1"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "MAGNEMITE",
+      "species": "MAGNEMITE",
+      "slot": 1,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Mineral"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "MAGNEMITE",
+      "species": "MAGNEMITE",
+      "slot": 2,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Mineral"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "MAGNEMITE",
+      "species": "MAGNEMITE",
+      "slot": 3,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Mineral"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "MAGNEMITE",
+      "species": "MAGNEMITE",
+      "slot": 4,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Mineral"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "FARFETCHD",
+      "species": "FARFETCHD",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Flying",
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "FARFETCHD",
+      "species": "FARFETCHD",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Flying",
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "FARFETCHD",
+      "species": "FARFETCHD",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Flying",
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "FARFETCHD",
+      "species": "FARFETCHD",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Flying",
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "DODUO",
+      "species": "DODUO",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Flying"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "DODUO",
+      "species": "DODUO",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Flying"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "DODUO",
+      "species": "DODUO",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Flying"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "DODUO",
+      "species": "DODUO",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Flying"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SEEL",
+      "species": "SEEL",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water1",
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SEEL",
+      "species": "SEEL",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water1",
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SEEL",
+      "species": "SEEL",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water1",
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SEEL",
+      "species": "SEEL",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water1",
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "GRIMER",
+      "species": "GRIMER",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Amorphous"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "GRIMER",
+      "species": "GRIMER",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Amorphous"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "GRIMER",
+      "species": "GRIMER",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Amorphous"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "GRIMER",
+      "species": "GRIMER",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Amorphous"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SHELLDER",
+      "species": "SHELLDER",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water3"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SHELLDER",
+      "species": "SHELLDER",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water3"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SHELLDER",
+      "species": "SHELLDER",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water3"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SHELLDER",
+      "species": "SHELLDER",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water3"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "GASTLY",
+      "species": "GASTLY",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Amorphous"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "GASTLY",
+      "species": "GASTLY",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Amorphous"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "GASTLY",
+      "species": "GASTLY",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Amorphous"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "GASTLY",
+      "species": "GASTLY",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Amorphous"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "ONIX",
+      "species": "ONIX",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Mineral"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "ONIX",
+      "species": "ONIX",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Mineral"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "ONIX",
+      "species": "ONIX",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Mineral"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "ONIX",
+      "species": "ONIX",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Mineral"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "DROWZEE",
+      "species": "DROWZEE",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "DROWZEE",
+      "species": "DROWZEE",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "DROWZEE",
+      "species": "DROWZEE",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "DROWZEE",
+      "species": "DROWZEE",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "KRABBY",
+      "species": "KRABBY",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water3"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "KRABBY",
+      "species": "KRABBY",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water3"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "KRABBY",
+      "species": "KRABBY",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water3"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "KRABBY",
+      "species": "KRABBY",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water3"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "VOLTORB",
+      "species": "VOLTORB",
+      "slot": 1,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Mineral"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "VOLTORB",
+      "species": "VOLTORB",
+      "slot": 2,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Mineral"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "VOLTORB",
+      "species": "VOLTORB",
+      "slot": 3,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Mineral"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "VOLTORB",
+      "species": "VOLTORB",
+      "slot": 4,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Mineral"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "EXEGGCUTE",
+      "species": "EXEGGCUTE",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Grass"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "EXEGGCUTE",
+      "species": "EXEGGCUTE",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Grass"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "EXEGGCUTE",
+      "species": "EXEGGCUTE",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Grass"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "EXEGGCUTE",
+      "species": "EXEGGCUTE",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Grass"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "CUBONE",
+      "species": "CUBONE",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Monster"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "CUBONE",
+      "species": "CUBONE",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Monster"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "CUBONE",
+      "species": "CUBONE",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Monster"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "CUBONE",
+      "species": "CUBONE",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Monster"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "HITMONLEE",
+      "species": "HITMONLEE",
+      "slot": 1,
+      "gender": "MALE",
+      "native_gender_ratio": "AlwaysMale",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "HITMONLEE",
+      "species": "HITMONLEE",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "AlwaysMale",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "HITMONLEE",
+      "species": "HITMONLEE",
+      "slot": 3,
+      "gender": "MALE",
+      "native_gender_ratio": "AlwaysMale",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "HITMONLEE",
+      "species": "HITMONLEE",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "AlwaysMale",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "HITMONCHAN",
+      "species": "HITMONCHAN",
+      "slot": 1,
+      "gender": "MALE",
+      "native_gender_ratio": "AlwaysMale",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "HITMONCHAN",
+      "species": "HITMONCHAN",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "AlwaysMale",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "HITMONCHAN",
+      "species": "HITMONCHAN",
+      "slot": 3,
+      "gender": "MALE",
+      "native_gender_ratio": "AlwaysMale",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "HITMONCHAN",
+      "species": "HITMONCHAN",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "AlwaysMale",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "LICKITUNG",
+      "species": "LICKITUNG",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Monster"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "LICKITUNG",
+      "species": "LICKITUNG",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Monster"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "LICKITUNG",
+      "species": "LICKITUNG",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Monster"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "LICKITUNG",
+      "species": "LICKITUNG",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Monster"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "KOFFING",
+      "species": "KOFFING",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Amorphous"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "KOFFING",
+      "species": "KOFFING",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Amorphous"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "KOFFING",
+      "species": "KOFFING",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Amorphous"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "KOFFING",
+      "species": "KOFFING",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Amorphous"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "RHYHORN",
+      "species": "RHYHORN",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Monster",
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "RHYHORN",
+      "species": "RHYHORN",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Monster",
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "RHYHORN",
+      "species": "RHYHORN",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Monster",
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "RHYHORN",
+      "species": "RHYHORN",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Monster",
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "CHANSEY",
+      "species": "CHANSEY",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "AlwaysFemale",
+      "egg_groups": [
+        "Fairy"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "CHANSEY",
+      "species": "CHANSEY",
+      "slot": 2,
+      "gender": "FEMALE",
+      "native_gender_ratio": "AlwaysFemale",
+      "egg_groups": [
+        "Fairy"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "CHANSEY",
+      "species": "CHANSEY",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "AlwaysFemale",
+      "egg_groups": [
+        "Fairy"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "CHANSEY",
+      "species": "CHANSEY",
+      "slot": 4,
+      "gender": "FEMALE",
+      "native_gender_ratio": "AlwaysFemale",
+      "egg_groups": [
+        "Fairy"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "TANGELA",
+      "species": "TANGELA",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Grass"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "TANGELA",
+      "species": "TANGELA",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Grass"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "TANGELA",
+      "species": "TANGELA",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Grass"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "TANGELA",
+      "species": "TANGELA",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Grass"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "KANGASKHAN",
+      "species": "KANGASKHAN",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "AlwaysFemale",
+      "egg_groups": [
+        "Monster"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "KANGASKHAN",
+      "species": "KANGASKHAN",
+      "slot": 2,
+      "gender": "FEMALE",
+      "native_gender_ratio": "AlwaysFemale",
+      "egg_groups": [
+        "Monster"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "KANGASKHAN",
+      "species": "KANGASKHAN",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "AlwaysFemale",
+      "egg_groups": [
+        "Monster"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "KANGASKHAN",
+      "species": "KANGASKHAN",
+      "slot": 4,
+      "gender": "FEMALE",
+      "native_gender_ratio": "AlwaysFemale",
+      "egg_groups": [
+        "Monster"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "HORSEA",
+      "species": "HORSEA",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water1",
+        "Dragon"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "HORSEA",
+      "species": "HORSEA",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water1",
+        "Dragon"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "HORSEA",
+      "species": "HORSEA",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water1",
+        "Dragon"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "HORSEA",
+      "species": "HORSEA",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water1",
+        "Dragon"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "GOLDEEN",
+      "species": "GOLDEEN",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water2"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "GOLDEEN",
+      "species": "GOLDEEN",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water2"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "GOLDEEN",
+      "species": "GOLDEEN",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water2"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "GOLDEEN",
+      "species": "GOLDEEN",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water2"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "STARYU",
+      "species": "STARYU",
+      "slot": 1,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Water3"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "STARYU",
+      "species": "STARYU",
+      "slot": 2,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Water3"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "STARYU",
+      "species": "STARYU",
+      "slot": 3,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Water3"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "STARYU",
+      "species": "STARYU",
+      "slot": 4,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Water3"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "MRMIME",
+      "species": "MRMIME",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "MRMIME",
+      "species": "MRMIME",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "MRMIME",
+      "species": "MRMIME",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "MRMIME",
+      "species": "MRMIME",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SCYTHER",
+      "species": "SCYTHER",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Bug"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SCYTHER",
+      "species": "SCYTHER",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Bug"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SCYTHER",
+      "species": "SCYTHER",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Bug"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SCYTHER",
+      "species": "SCYTHER",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Bug"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "JYNX",
+      "species": "JYNX",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "AlwaysFemale",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "JYNX",
+      "species": "JYNX",
+      "slot": 2,
+      "gender": "FEMALE",
+      "native_gender_ratio": "AlwaysFemale",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "JYNX",
+      "species": "JYNX",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "AlwaysFemale",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "JYNX",
+      "species": "JYNX",
+      "slot": 4,
+      "gender": "FEMALE",
+      "native_gender_ratio": "AlwaysFemale",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "ELECTABUZZ",
+      "species": "ELECTABUZZ",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female25Percent",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "ELECTABUZZ",
+      "species": "ELECTABUZZ",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female25Percent",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "ELECTABUZZ",
+      "species": "ELECTABUZZ",
+      "slot": 3,
+      "gender": "MALE",
+      "native_gender_ratio": "Female25Percent",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "ELECTABUZZ",
+      "species": "ELECTABUZZ",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female25Percent",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "MAGMAR",
+      "species": "MAGMAR",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female25Percent",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "MAGMAR",
+      "species": "MAGMAR",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female25Percent",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "MAGMAR",
+      "species": "MAGMAR",
+      "slot": 3,
+      "gender": "MALE",
+      "native_gender_ratio": "Female25Percent",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "MAGMAR",
+      "species": "MAGMAR",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female25Percent",
+      "egg_groups": [
+        "Humanlike"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "PINSIR",
+      "species": "PINSIR",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Bug"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "PINSIR",
+      "species": "PINSIR",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Bug"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "PINSIR",
+      "species": "PINSIR",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Bug"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "PINSIR",
+      "species": "PINSIR",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Bug"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "TAUROS",
+      "species": "TAUROS",
+      "slot": 1,
+      "gender": "MALE",
+      "native_gender_ratio": "AlwaysMale",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "TAUROS",
+      "species": "TAUROS",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "AlwaysMale",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "TAUROS",
+      "species": "TAUROS",
+      "slot": 3,
+      "gender": "MALE",
+      "native_gender_ratio": "AlwaysMale",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "TAUROS",
+      "species": "TAUROS",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "AlwaysMale",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "MAGIKARP",
+      "species": "MAGIKARP",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water2",
+        "Dragon"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "MAGIKARP",
+      "species": "MAGIKARP",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water2",
+        "Dragon"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "MAGIKARP",
+      "species": "MAGIKARP",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water2",
+        "Dragon"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "MAGIKARP",
+      "species": "MAGIKARP",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water2",
+        "Dragon"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "LAPRAS",
+      "species": "LAPRAS",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Monster",
+        "Water1"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "LAPRAS",
+      "species": "LAPRAS",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Monster",
+        "Water1"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "LAPRAS",
+      "species": "LAPRAS",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Monster",
+        "Water1"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "LAPRAS",
+      "species": "LAPRAS",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Monster",
+        "Water1"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "DITTO",
+      "species": "DITTO",
+      "slot": 1,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Ditto"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "DITTO",
+      "species": "DITTO",
+      "slot": 2,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Ditto"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "DITTO",
+      "species": "DITTO",
+      "slot": 3,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Ditto"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "DITTO",
+      "species": "DITTO",
+      "slot": 4,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Ditto"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "EEVEE",
+      "species": "EEVEE",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "EEVEE",
+      "species": "EEVEE",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "EEVEE",
+      "species": "EEVEE",
+      "slot": 3,
+      "gender": "MALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "EEVEE",
+      "species": "EEVEE",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Field"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "PORYGON",
+      "species": "PORYGON",
+      "slot": 1,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Mineral"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "PORYGON",
+      "species": "PORYGON",
+      "slot": 2,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Mineral"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "PORYGON",
+      "species": "PORYGON",
+      "slot": 3,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Mineral"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "PORYGON",
+      "species": "PORYGON",
+      "slot": 4,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Mineral"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "OMANYTE",
+      "species": "OMANYTE",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Water1",
+        "Water3"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "OMANYTE",
+      "species": "OMANYTE",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Water1",
+        "Water3"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "OMANYTE",
+      "species": "OMANYTE",
+      "slot": 3,
+      "gender": "MALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Water1",
+        "Water3"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "OMANYTE",
+      "species": "OMANYTE",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Water1",
+        "Water3"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "KABUTO",
+      "species": "KABUTO",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Water1",
+        "Water3"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "KABUTO",
+      "species": "KABUTO",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Water1",
+        "Water3"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "KABUTO",
+      "species": "KABUTO",
+      "slot": 3,
+      "gender": "MALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Water1",
+        "Water3"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "KABUTO",
+      "species": "KABUTO",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Water1",
+        "Water3"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "AERODACTYL",
+      "species": "AERODACTYL",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Flying"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "AERODACTYL",
+      "species": "AERODACTYL",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Flying"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "AERODACTYL",
+      "species": "AERODACTYL",
+      "slot": 3,
+      "gender": "MALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Flying"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "AERODACTYL",
+      "species": "AERODACTYL",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Flying"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SNORLAX",
+      "species": "SNORLAX",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Monster"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SNORLAX",
+      "species": "SNORLAX",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Monster"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SNORLAX",
+      "species": "SNORLAX",
+      "slot": 3,
+      "gender": "MALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Monster"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "SNORLAX",
+      "species": "SNORLAX",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "FemaleOneEighth",
+      "egg_groups": [
+        "Monster"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "ARTICUNO",
+      "species": "ARTICUNO",
+      "slot": 1,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Undiscovered"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "ARTICUNO",
+      "species": "ARTICUNO",
+      "slot": 2,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Undiscovered"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "ARTICUNO",
+      "species": "ARTICUNO",
+      "slot": 3,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Undiscovered"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "ARTICUNO",
+      "species": "ARTICUNO",
+      "slot": 4,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Undiscovered"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "ZAPDOS",
+      "species": "ZAPDOS",
+      "slot": 1,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Undiscovered"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "ZAPDOS",
+      "species": "ZAPDOS",
+      "slot": 2,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Undiscovered"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "ZAPDOS",
+      "species": "ZAPDOS",
+      "slot": 3,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Undiscovered"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "ZAPDOS",
+      "species": "ZAPDOS",
+      "slot": 4,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Undiscovered"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "MOLTRES",
+      "species": "MOLTRES",
+      "slot": 1,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Undiscovered"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "MOLTRES",
+      "species": "MOLTRES",
+      "slot": 2,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Undiscovered"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "MOLTRES",
+      "species": "MOLTRES",
+      "slot": 3,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Undiscovered"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "MOLTRES",
+      "species": "MOLTRES",
+      "slot": 4,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Undiscovered"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "DRATINI",
+      "species": "DRATINI",
+      "slot": 1,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water1",
+        "Dragon"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "DRATINI",
+      "species": "DRATINI",
+      "slot": 2,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water1",
+        "Dragon"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "DRATINI",
+      "species": "DRATINI",
+      "slot": 3,
+      "gender": "FEMALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water1",
+        "Dragon"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "DRATINI",
+      "species": "DRATINI",
+      "slot": 4,
+      "gender": "MALE",
+      "native_gender_ratio": "Female50Percent",
+      "egg_groups": [
+        "Water1",
+        "Dragon"
+      ],
+      "breeding_review_required": false
+    },
+    {
+      "root": "MEWTWO",
+      "species": "MEWTWO",
+      "slot": 1,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Undiscovered"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "MEWTWO",
+      "species": "MEWTWO",
+      "slot": 2,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Undiscovered"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "MEWTWO",
+      "species": "MEWTWO",
+      "slot": 3,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Undiscovered"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "MEWTWO",
+      "species": "MEWTWO",
+      "slot": 4,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Undiscovered"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "MEW",
+      "species": "MEW",
+      "slot": 1,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Undiscovered"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "MEW",
+      "species": "MEW",
+      "slot": 2,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Undiscovered"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "MEW",
+      "species": "MEW",
+      "slot": 3,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Undiscovered"
+      ],
+      "breeding_review_required": true
+    },
+    {
+      "root": "MEW",
+      "species": "MEW",
+      "slot": 4,
+      "gender": "GENDERLESS",
+      "native_gender_ratio": "Genderless",
+      "egg_groups": [
+        "Undiscovered"
+      ],
+      "breeding_review_required": true
+    }
+  ],
+  "native_evolution_requirements": [
+    {
+      "source": "BULBASAUR",
+      "target": "IVYSAUR",
+      "method": "Level",
+      "parameter": 16,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "IVYSAUR",
+      "target": "VENUSAUR",
+      "method": "Level",
+      "parameter": 32,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "CHARMANDER",
+      "target": "CHARMELEON",
+      "method": "Level",
+      "parameter": 16,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "CHARMELEON",
+      "target": "CHARIZARD",
+      "method": "Level",
+      "parameter": 36,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "SQUIRTLE",
+      "target": "WARTORTLE",
+      "method": "Level",
+      "parameter": 16,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "WARTORTLE",
+      "target": "BLASTOISE",
+      "method": "Level",
+      "parameter": 36,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "CATERPIE",
+      "target": "METAPOD",
+      "method": "Level",
+      "parameter": 7,
+      "ecology_status": "existing_level_path",
+      "regional_form_risk": false
+    },
+    {
+      "source": "METAPOD",
+      "target": "BUTTERFREE",
+      "method": "Level",
+      "parameter": 10,
+      "ecology_status": "existing_level_path",
+      "regional_form_risk": false
+    },
+    {
+      "source": "WEEDLE",
+      "target": "KAKUNA",
+      "method": "Level",
+      "parameter": 7,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "KAKUNA",
+      "target": "BEEDRILL",
+      "method": "Level",
+      "parameter": 10,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "PIDGEY",
+      "target": "PIDGEOTTO",
+      "method": "Level",
+      "parameter": 18,
+      "ecology_status": "existing_level_path",
+      "regional_form_risk": false
+    },
+    {
+      "source": "PIDGEOTTO",
+      "target": "PIDGEOT",
+      "method": "Level",
+      "parameter": 36,
+      "ecology_status": "existing_level_path",
+      "regional_form_risk": false
+    },
+    {
+      "source": "RATTATA",
+      "target": "RATICATE",
+      "method": "Level",
+      "parameter": 20,
+      "ecology_status": "existing_level_path",
+      "regional_form_risk": false
+    },
+    {
+      "source": "SPEAROW",
+      "target": "FEAROW",
+      "method": "Level",
+      "parameter": 20,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "EKANS",
+      "target": "ARBOK",
+      "method": "Level",
+      "parameter": 22,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "PIKACHU",
+      "target": "RAICHU",
+      "method": "Item",
+      "parameter": "THUNDERSTONE",
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "PIKACHU",
+      "target": "RAICHU",
+      "method": "Item",
+      "parameter": "ALORASTONE",
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": true
+    },
+    {
+      "source": "SANDSHREW",
+      "target": "SANDSLASH",
+      "method": "Level",
+      "parameter": 22,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "NIDORANfE",
+      "target": "NIDORINA",
+      "method": "Level",
+      "parameter": 16,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "NIDORINA",
+      "target": "NIDOQUEEN",
+      "method": "Item",
+      "parameter": "MOONSTONE",
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "NIDORANmA",
+      "target": "NIDORINO",
+      "method": "Level",
+      "parameter": 16,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "NIDORINO",
+      "target": "NIDOKING",
+      "method": "Item",
+      "parameter": "MOONSTONE",
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "CLEFAIRY",
+      "target": "CLEFABLE",
+      "method": "Item",
+      "parameter": "MOONSTONE",
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "VULPIX",
+      "target": "NINETALES",
+      "method": "Item",
+      "parameter": "FIRESTONE",
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "JIGGLYPUFF",
+      "target": "WIGGLYTUFF",
+      "method": "Item",
+      "parameter": "MOONSTONE",
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "ZUBAT",
+      "target": "GOLBAT",
+      "method": "Level",
+      "parameter": 22,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "ODDISH",
+      "target": "GLOOM",
+      "method": "Level",
+      "parameter": 21,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "GLOOM",
+      "target": "VILEPLUME",
+      "method": "Item",
+      "parameter": "LEAFSTONE",
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "PARAS",
+      "target": "PARASECT",
+      "method": "Level",
+      "parameter": 24,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "VENONAT",
+      "target": "VENOMOTH",
+      "method": "Level",
+      "parameter": 31,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "DIGLETT",
+      "target": "DUGTRIO",
+      "method": "Level",
+      "parameter": 26,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "MEOWTH",
+      "target": "PERSIAN",
+      "method": "Level",
+      "parameter": 28,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "PSYDUCK",
+      "target": "GOLDUCK",
+      "method": "Level",
+      "parameter": 33,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "MANKEY",
+      "target": "PRIMEAPE",
+      "method": "Level",
+      "parameter": 28,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "GROWLITHE",
+      "target": "ARCANINE",
+      "method": "Item",
+      "parameter": "FIRESTONE",
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "POLIWAG",
+      "target": "POLIWHIRL",
+      "method": "Level",
+      "parameter": 25,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "POLIWHIRL",
+      "target": "POLIWRATH",
+      "method": "Item",
+      "parameter": "WATERSTONE",
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "ABRA",
+      "target": "KADABRA",
+      "method": "Level",
+      "parameter": 16,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "KADABRA",
+      "target": "ALAKAZAM",
+      "method": "Trade",
+      "parameter": null,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "KADABRA",
+      "target": "ALAKAZAM",
+      "method": "Item",
+      "parameter": "XZ_BOTPSICO",
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "MACHOP",
+      "target": "MACHOKE",
+      "method": "Level",
+      "parameter": 28,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "MACHOKE",
+      "target": "MACHAMP",
+      "method": "Trade",
+      "parameter": null,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "MACHOKE",
+      "target": "MACHAMP",
+      "method": "Item",
+      "parameter": "XZ_BOTMEGA",
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "BELLSPROUT",
+      "target": "WEEPINBELL",
+      "method": "Level",
+      "parameter": 21,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "WEEPINBELL",
+      "target": "VICTREEBEL",
+      "method": "Item",
+      "parameter": "LEAFSTONE",
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "TENTACOOL",
+      "target": "TENTACRUEL",
+      "method": "Level",
+      "parameter": 30,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "GEODUDE",
+      "target": "GRAVELER",
+      "method": "Level",
+      "parameter": 25,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "GRAVELER",
+      "target": "GOLEM",
+      "method": "Trade",
+      "parameter": null,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "GRAVELER",
+      "target": "GOLEM",
+      "method": "Item",
+      "parameter": "XZ_BOTMEGATONE",
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "PONYTA",
+      "target": "RAPIDASH",
+      "method": "Level",
+      "parameter": 40,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "SLOWPOKE",
+      "target": "SLOWBRO",
+      "method": "Level",
+      "parameter": 37,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "MAGNEMITE",
+      "target": "MAGNETON",
+      "method": "Level",
+      "parameter": 30,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "DODUO",
+      "target": "DODRIO",
+      "method": "Level",
+      "parameter": 31,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "SEEL",
+      "target": "DEWGONG",
+      "method": "Level",
+      "parameter": 34,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "GRIMER",
+      "target": "MUK",
+      "method": "Level",
+      "parameter": 38,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "SHELLDER",
+      "target": "CLOYSTER",
+      "method": "Item",
+      "parameter": "WATERSTONE",
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "GASTLY",
+      "target": "HAUNTER",
+      "method": "Level",
+      "parameter": 25,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "HAUNTER",
+      "target": "GENGAR",
+      "method": "Trade",
+      "parameter": null,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "HAUNTER",
+      "target": "GENGAR",
+      "method": "Item",
+      "parameter": "XZ_BOTOMBRA",
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "DROWZEE",
+      "target": "HYPNO",
+      "method": "Level",
+      "parameter": 26,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "KRABBY",
+      "target": "KINGLER",
+      "method": "Level",
+      "parameter": 28,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "VOLTORB",
+      "target": "ELECTRODE",
+      "method": "Level",
+      "parameter": 30,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "EXEGGCUTE",
+      "target": "EXEGGUTOR",
+      "method": "Item",
+      "parameter": "LEAFSTONE",
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "EXEGGCUTE",
+      "target": "EXEGGUTOR",
+      "method": "Item",
+      "parameter": "ALORASTONE",
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": true
+    },
+    {
+      "source": "CUBONE",
+      "target": "MAROWAK",
+      "method": "Level",
+      "parameter": 28,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "CUBONE",
+      "target": "MAROWAK",
+      "method": "Item",
+      "parameter": "ALORASTONE",
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": true
+    },
+    {
+      "source": "KOFFING",
+      "target": "WEEZING",
+      "method": "Level",
+      "parameter": 35,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "KOFFING",
+      "target": "WEEZING",
+      "method": "Item",
+      "parameter": "GALARSTONE",
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": true
+    },
+    {
+      "source": "RHYHORN",
+      "target": "RHYDON",
+      "method": "Level",
+      "parameter": 42,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "HORSEA",
+      "target": "SEADRA",
+      "method": "Level",
+      "parameter": 32,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "GOLDEEN",
+      "target": "SEAKING",
+      "method": "Level",
+      "parameter": 33,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "STARYU",
+      "target": "STARMIE",
+      "method": "Item",
+      "parameter": "WATERSTONE",
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "MAGIKARP",
+      "target": "GYARADOS",
+      "method": "Level",
+      "parameter": 20,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "EEVEE",
+      "target": "VAPOREON",
+      "method": "Item",
+      "parameter": "WATERSTONE",
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "EEVEE",
+      "target": "JOLTEON",
+      "method": "Item",
+      "parameter": "THUNDERSTONE",
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "EEVEE",
+      "target": "FLAREON",
+      "method": "Item",
+      "parameter": "FIRESTONE",
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "OMANYTE",
+      "target": "OMASTAR",
+      "method": "Level",
+      "parameter": 40,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "KABUTO",
+      "target": "KABUTOPS",
+      "method": "Level",
+      "parameter": 40,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "DRATINI",
+      "target": "DRAGONAIR",
+      "method": "Level",
+      "parameter": 30,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    },
+    {
+      "source": "DRAGONAIR",
+      "target": "DRAGONITE",
+      "method": "Level",
+      "parameter": 55,
+      "ecology_status": "unsupported_trigger_or_species_pending",
+      "regional_form_risk": false
+    }
+  ],
+  "outside_scope_evolution_links": [
+    [
+      "GOLBAT",
+      "CROBAT",
+      "Happiness",
+      null
+    ],
+    [
+      "GLOOM",
+      "BELLOSSOM",
+      "Item",
+      "SUNSTONE"
+    ],
+    [
+      "MEOWTH",
+      "PERRSERKER",
+      "None",
+      null
+    ],
+    [
+      "PRIMEAPE",
+      "ANNIHILAPE",
+      "LevelUseMoveCount",
+      "RAGEFIST"
+    ],
+    [
+      "POLIWHIRL",
+      "POLITOED",
+      "TradeItem",
+      "KINGSROCK"
+    ],
+    [
+      "SLOWPOKE",
+      "SLOWKING",
+      "TradeItem",
+      "KINGSROCK"
+    ],
+    [
+      "SLOWPOKE",
+      "SLOWKING",
+      "Item",
+      "XZ_BOTREGALE"
+    ],
+    [
+      "MAGNETON",
+      "MAGNEZONE",
+      "Item",
+      "THUNDERSTONE"
+    ],
+    [
+      "FARFETCHD",
+      "SIRFETCHD",
+      "None",
+      null
+    ],
+    [
+      "ONIX",
+      "STEELIX",
+      "TradeItem",
+      "METALCOAT"
+    ],
+    [
+      "ONIX",
+      "STEELIX",
+      "Item",
+      "XZ_BOTFERRO"
+    ],
+    [
+      "LICKITUNG",
+      "LICKILICKY",
+      "HasMove",
+      "ROLLOUT"
+    ],
+    [
+      "RHYDON",
+      "RHYPERIOR",
+      "TradeItem",
+      "PROTECTOR"
+    ],
+    [
+      "RHYDON",
+      "RHYPERIOR",
+      "Item",
+      "XZ_BOTTRAPANO"
+    ],
+    [
+      "CHANSEY",
+      "BLISSEY",
+      "Happiness",
+      null
+    ],
+    [
+      "TANGELA",
+      "TANGROWTH",
+      "HasMove",
+      "ANCIENTPOWER"
+    ],
+    [
+      "SEADRA",
+      "KINGDRA",
+      "TradeItem",
+      "DRAGONSCALE"
+    ],
+    [
+      "SEADRA",
+      "KINGDRA",
+      "Item",
+      "XZ_BOTDRAGO"
+    ],
+    [
+      "MRMIME",
+      "MRRIME",
+      "None",
+      null
+    ],
+    [
+      "SCYTHER",
+      "SCIZOR",
+      "TradeItem",
+      "METALCOAT"
+    ],
+    [
+      "SCYTHER",
+      "KLEAVOR",
+      "Item",
+      "BLACKAUGURITE"
+    ],
+    [
+      "SCYTHER",
+      "SCIZOR",
+      "Item",
+      "XZ_BOTCHELE"
+    ],
+    [
+      "ELECTABUZZ",
+      "ELECTIVIRE",
+      "TradeItem",
+      "ELECTIRIZER"
+    ],
+    [
+      "ELECTABUZZ",
+      "ELECTIVIRE",
+      "Item",
+      "XZ_BOTSAETTA"
+    ],
+    [
+      "MAGMAR",
+      "MAGMORTAR",
+      "TradeItem",
+      "MAGMARIZER"
+    ],
+    [
+      "MAGMAR",
+      "MAGMORTAR",
+      "Item",
+      "XZ_BOTINFERNO"
+    ],
+    [
+      "EEVEE",
+      "LEAFEON",
+      "Item",
+      "LEAFSTONE"
+    ],
+    [
+      "EEVEE",
+      "GLACEON",
+      "Item",
+      "ICESTONE"
+    ],
+    [
+      "EEVEE",
+      "SYLVEON",
+      "HappinessMoveType",
+      "FAIRY"
+    ],
+    [
+      "EEVEE",
+      "ESPEON",
+      "HappinessDay",
+      null
+    ],
+    [
+      "EEVEE",
+      "UMBREON",
+      "HappinessNight",
+      null
+    ],
+    [
+      "PORYGON",
+      "PORYGON2",
+      "TradeItem",
+      "UPGRADE"
+    ],
+    [
+      "PORYGON",
+      "PORYGON2",
+      "Item",
+      "XZ_BOTVIRTUALE"
+    ]
+  ]
+}

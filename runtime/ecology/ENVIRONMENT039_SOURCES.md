@@ -1,0 +1,11 @@
+# ENVIRONMENT-039 provenance
+
+- Forest Tiles: https://opengameart.org/content/forest-tiles ; downloaded from https://github.com/Tiddybub/2d-assets/tree/main/fantasy/oga-forest-tiles . The mirror's SOURCE.md declares CC0. The upstream license has not been independently reverified. Original downloaded PNG and source note are retained under .environment-039/. The actual cropped files, crop coordinates and SHA-256 hashes are in data/environment039_manifest.json. White and navy atlas backgrounds were removed; no new tree or rock art was drawn.
+- Trees and rock resources: https://opengameart.org/content/trees-and-rock-resources ; downloaded from the same collection, inspected but not deployed because the style was unsuitable.
+- Existing project assets: native tree, tree_alt, mature_tree, DMField_BLUEBERRY stages, grass, flowers, animated water, soil and cave atlas retained. The manifest identifies imported frames and their source hashes. Existing project assets are not represented as CC0.
+- Godot farming prototype: https://github.com/oiblank/godot-farming-prototype , MIT, checkout 58be1ed5c3df797db6eef9bbf61d809c2dc29097 . Downloaded source and LICENSE under .environment-039/farming-reference. Interactive_Tilemap.gd was inspected for soil states and crop progression; no incompatible Godot 2 script was copied into the Godot 4 runtime. Implementation uses the existing authoritative resources and clock.
+- Better Terrain: https://github.com/Portponky/better-terrain , repository reachability checked. Not imported because the existing native water topology renderer is retained.
+
+The permanent sourcing rule is to search for and inspect existing compatible art and code before implementing a new subsystem, record provenance, reuse compatible components rather than duplicate owners, and never pass a reference-only download off as an integrated feature.
+
+ENVIRONMENT-040 visual repair: deployed tree revision2 crops from original NH_forest.png and NH_newforest.png, FA_Object rock, and corrected single-frame DMField_BLUEBERRY/STRAWBERRY. Previous downloaded tree sprites are retained as env_v1_* for compatibility; manifest and mask JSON record the actual revised crops and hashes. No newly drawn placeholder art. This repair reuses inspected existing source material rather than adding another external art style.

@@ -1,0 +1,41 @@
+{
+  "cave_native_atlas": {
+    "source": "Graphics/Tilesets/FA_Caves.png",
+    "sha256": "e1986d0a49a9fcaf77fa013b690161a42b1455577470157ad10e2a9ada342e1d",
+    "width": 256,
+    "height": 6368
+  },
+  "RATTATA": {
+    "source": "Graphics/Characters/FA_RATTATA.png",
+    "sha256": "6fd2a5cbe39b138701904853b34147eb370fac944727d00fc86b04dd621f6196",
+    "width": 256,
+    "height": 256
+  },
+  "RATICATE": {
+    "source": "Graphics/Characters/FA_RATICATE.png",
+    "sha256": "ef1ad549f924c344ed9ba512a9fbf10346153cc959e6ec839310cd74d5806335",
+    "width": 256,
+    "height": 256
+  },
+  "RATTATA_shiny": {
+    "source": "Graphics/Characters/NM_Followers shiny/RATTATA.png",
+    "sha256": "b90dd6e9c1d291f00b88f8cabedfa3a5feb781943eed99d57fc1875fd63e8461",
+    "width": 256,
+    "height": 256
+  },
+  "RATICATE_shiny": {
+    "source": "Graphics/Characters/NM_Followers shiny/RATICATE.png",
+    "sha256": "340b7470a8f4937b1c0586dc1718a7c901403f28751fea8feea013afe1d5b1df",
+    "width": 256,
+    "height": 256
+  },
+  "rodent_catalog": {
+    "sha256": "f07ae71d99cbfd06bf7a4897e4f6baff65d7f8ffe385fbf8b89a4dbbaa18103a",
+    "species": [
+      "RATICATE",
+      "RATTATA"
+    ],
+    "moves": 15,
+    "abilities": 3
+  }
+}

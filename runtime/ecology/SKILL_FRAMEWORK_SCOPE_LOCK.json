@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "scope": "NG-06 skill framework",
+  "change_authority": "explicit owner approval only",
+  "accepted_baseline": ".motion-unification/scope234-dec06/accepted-summary.txt",
+  "gates": [
+    "01 profile-only invention without learned base move",
+    "02 existing physical, sensory, anatomical and energy operation composition",
+    "03 existing material and environment reactions with conserved paid resources",
+    "04 autonomous invention and measured improvement under existing seven-day natural gate",
+    "05 real engine randomized execution, payment, terminal receipt and snapshot replay"
+  ],
+  "random_gate": {
+    "species": ["CATERPIE", "PIKACHU", "CHARMANDER"],
+    "seeds": [242, 177, 42421],
+    "attempts_per_species": 80,
+    "block_size": 20,
+    "minimum_legal_per_species": 20,
+    "minimum_unique_total": 60,
+    "runtime_cases": 12,
+    "runtime_ticks": 1000,
+    "selection": "first distinct legal candidate in each fixed 20-attempt block",
+    "required": ["compiler idempotence", "profile permission", "base-free graph roundtrip", "pure generation", "actual paid release", "terminal receipt", "deterministic in-memory replay", "reject forged payment"],
+    "valid_miss": true
+  },
+  "policy": {
+    "reuse_common_owners": true,
+    "no_per_combo_runtime_handlers": true,
+    "no_threshold_reduction": true,
+    "new_ideas_are_backlog_not_failed_gates": true,
+    "content_additions_are_not_framework_completion_gates": true,
+    "reopen_only_reproducible_regression_or_explicit_owner_change": true,
+    "no_formal_save_writes": true
+  }
+}

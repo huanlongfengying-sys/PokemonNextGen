@@ -1,0 +1,85 @@
+{
+    "env4_mountain_mouth":  {
+                                "source_sha256":  "A2A2B01BBE0E084B5554444E1AA6E204633AC06ABC45C149382F9AF9CD09C1B2",
+                                "sha256":  "5DB2FD5138653BF6C913A6E3B914312D665A9AA6F265A6562A83AF207035BE00",
+                                "removed_background":  [
+                                                           "83C87E",
+                                                           "95D891",
+                                                           "7CBA77"
+                                                       ],
+                                "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_newforest.png",
+                                "crop":  [
+                                             198,
+                                             166,
+                                             52,
+                                             76
+                                         ]
+                            },
+    "env4_water":  {
+                       "source_sha256":  "EBA13110EBFAE98F8B411A5ED59F7BD7A541F75097A7ACCC5ACD18182C6CC6CD",
+                       "sha256":  "DA3E2371200FDC6075D39E13D3E4DDAC0E0E78AAEC6D1BF1E9EB7049EC0200A7",
+                       "source":  "water.png",
+                       "changed_pixels":  87884,
+                       "palette":  {
+                                       "4890D8":  "60A3BC",
+                                       "68A0E0":  "85BBD0",
+                                       "6088D0":  "739AB4",
+                                       "583848":  "514D40",
+                                       "5078C8":  "5787A7",
+                                       "987070":  "92816A",
+                                       "5098E0":  "72B2C5",
+                                       "4878D8":  "528EAD",
+                                       "906868":  "8B7B64",
+                                       "3060B0":  "386A90",
+                                       "785050":  "756A55",
+                                       "B89088":  "A79A7C",
+                                       "784848":  "716653",
+                                       "583840":  "504B3C",
+                                       "4078B8":  "4D86A1"
+                                   }
+                   },
+    "env4_ridge_0":  {
+                         "source_sha256":  "A2A2B01BBE0E084B5554444E1AA6E204633AC06ABC45C149382F9AF9CD09C1B2",
+                         "sha256":  "CD90B12986CF37695AA68D3ACE4C7943765AD2F70B3A5DDCB0DD6FD3DBE9A1EE",
+                         "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_newforest.png",
+                         "crop":  [
+                                      192,
+                                      0,
+                                      32,
+                                      32
+                                  ]
+                     },
+    "env4_ridge_1":  {
+                         "source_sha256":  "A2A2B01BBE0E084B5554444E1AA6E204633AC06ABC45C149382F9AF9CD09C1B2",
+                         "sha256":  "B9DBBF7001F9F8FAC91DE676D4EAD8BE4F033A54FEB83F4817C37A67A408B6AF",
+                         "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_newforest.png",
+                         "crop":  [
+                                      224,
+                                      0,
+                                      32,
+                                      32
+                                  ]
+                     },
+    "env4_ridge_2":  {
+                         "source_sha256":  "A2A2B01BBE0E084B5554444E1AA6E204633AC06ABC45C149382F9AF9CD09C1B2",
+                         "sha256":  "63C473F6DCB3AAAA36784D86CED62954C5828882F4E2EF9C160A132EBA57975E",
+                         "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_newforest.png",
+                         "crop":  [
+                                      192,
+                                      32,
+                                      32,
+                                      32
+                                  ]
+                     },
+    "env4_ridge_3":  {
+                         "source_sha256":  "A2A2B01BBE0E084B5554444E1AA6E204633AC06ABC45C149382F9AF9CD09C1B2",
+                         "sha256":  "63C473F6DCB3AAAA36784D86CED62954C5828882F4E2EF9C160A132EBA57975E",
+                         "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_newforest.png",
+                         "crop":  [
+                                      224,
+                                      32,
+                                      32,
+                                      32
+                                  ]
+                     }
+}

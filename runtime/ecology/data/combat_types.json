@@ -1,0 +1,581 @@
+{
+  "source": {
+    "bytes": 2747,
+    "sha256": "0440ec46e3afb71ad93b8ab2ea63ceac36c197aef0106571963ab99cc178da8e"
+  },
+  "types": {
+    "NORMAL": {
+      "weaknesses": [
+        "FIGHTING",
+        "IN_SHADOW"
+      ],
+      "resistances": [],
+      "immunities": [
+        "GHOST"
+      ]
+    },
+    "FIGHTING": {
+      "weaknesses": [
+        "FLYING",
+        "PSYCHIC",
+        "FAIRY",
+        "IN_SHADOW"
+      ],
+      "resistances": [
+        "ROCK",
+        "BUG",
+        "DARK"
+      ],
+      "immunities": []
+    },
+    "FLYING": {
+      "weaknesses": [
+        "ROCK",
+        "ELECTRIC",
+        "ICE",
+        "ELECTROLIGHT",
+        "XZ_SOUND",
+        "IN_SHADOW"
+      ],
+      "resistances": [
+        "FIGHTING",
+        "BUG",
+        "GRASS"
+      ],
+      "immunities": [
+        "GROUND",
+        "FIREGROUND",
+        "WATERGROUND"
+      ]
+    },
+    "POISON": {
+      "weaknesses": [
+        "GROUND",
+        "PSYCHIC",
+        "FIREGROUND",
+        "WATERGROUND",
+        "IN_SHADOW"
+      ],
+      "resistances": [
+        "FIGHTING",
+        "POISON",
+        "BUG",
+        "GRASS",
+        "FAIRY"
+      ],
+      "immunities": []
+    },
+    "GROUND": {
+      "weaknesses": [
+        "WATER",
+        "GRASS",
+        "ICE",
+        "WATERGROUND",
+        "IN_SHADOW"
+      ],
+      "resistances": [
+        "POISON",
+        "ROCK"
+      ],
+      "immunities": [
+        "ELECTRIC",
+        "ELECTROLIGHT"
+      ]
+    },
+    "ROCK": {
+      "weaknesses": [
+        "FIGHTING",
+        "GROUND",
+        "STEEL",
+        "WATER",
+        "GRASS",
+        "WATERGROUND",
+        "STEELDATA",
+        "IN_SHADOW"
+      ],
+      "resistances": [
+        "NORMAL",
+        "FLYING",
+        "POISON",
+        "FIRE"
+      ],
+      "immunities": []
+    },
+    "BUG": {
+      "weaknesses": [
+        "FLYING",
+        "ROCK",
+        "FIRE",
+        "IN_SHADOW"
+      ],
+      "resistances": [
+        "FIGHTING",
+        "GROUND",
+        "GRASS"
+      ],
+      "immunities": []
+    },
+    "GHOST": {
+      "weaknesses": [
+        "GHOST",
+        "DARK",
+        "LIGHT",
+        "ELECTROLIGHT",
+        "LIGHTDARK",
+        "IN_SHADOW"
+      ],
+      "resistances": [
+        "POISON",
+        "BUG"
+      ],
+      "immunities": [
+        "NORMAL",
+        "FIGHTING"
+      ]
+    },
+    "STEEL": {
+      "weaknesses": [
+        "FIGHTING",
+        "GROUND",
+        "FIRE",
+        "FIREGROUND",
+        "WATERGROUND",
+        "IN_SHADOW"
+      ],
+      "resistances": [
+        "NORMAL",
+        "FLYING",
+        "ROCK",
+        "BUG",
+        "STEEL",
+        "GRASS",
+        "PSYCHIC",
+        "ICE",
+        "DRAGON",
+        "FAIRY",
+        "GOLD",
+        "STEELDATA"
+      ],
+      "immunities": [
+        "POISON",
+        "LIGHT",
+        "ELECTROLIGHT"
+      ]
+    },
+    "QMARKS": {
+      "weaknesses": [
+        "NORMAL"
+      ],
+      "resistances": [],
+      "immunities": []
+    },
+    "FIRE": {
+      "weaknesses": [
+        "GROUND",
+        "ROCK",
+        "WATER",
+        "WATERGROUND",
+        "IN_SHADOW"
+      ],
+      "resistances": [
+        "BUG",
+        "STEEL",
+        "FIRE",
+        "GRASS",
+        "ICE",
+        "FAIRY",
+        "STEELDATA"
+      ],
+      "immunities": [
+        "GOLD"
+      ]
+    },
+    "WATER": {
+      "weaknesses": [
+        "GRASS",
+        "ELECTRIC",
+        "ELECTROLIGHT",
+        "XZ_SOUND",
+        "IN_SHADOW"
+      ],
+      "resistances": [
+        "STEEL",
+        "FIRE",
+        "WATER",
+        "ICE",
+        "FIREGROUND",
+        "WATERGROUND",
+        "STEELDATA"
+      ],
+      "immunities": []
+    },
+    "GRASS": {
+      "weaknesses": [
+        "FLYING",
+        "POISON",
+        "BUG",
+        "FIRE",
+        "ICE",
+        "IN_SHADOW"
+      ],
+      "resistances": [
+        "GROUND",
+        "WATER",
+        "GRASS",
+        "ELECTRIC",
+        "ELECTROLIGHT",
+        "WATERGROUND"
+      ],
+      "immunities": []
+    },
+    "ELECTRIC": {
+      "weaknesses": [
+        "GROUND",
+        "FIREGROUND",
+        "WATERGROUND",
+        "IN_SHADOW"
+      ],
+      "resistances": [
+        "FLYING",
+        "STEEL",
+        "ELECTRIC",
+        "ELECTROLIGHT",
+        "STEELDATA",
+        "XZ_SOUND"
+      ],
+      "immunities": []
+    },
+    "PSYCHIC": {
+      "weaknesses": [
+        "BUG",
+        "GHOST",
+        "DARK",
+        "IN_SHADOW"
+      ],
+      "resistances": [
+        "FIGHTING",
+        "PSYCHIC",
+        "DATA",
+        "XZ_SOUND"
+      ],
+      "immunities": []
+    },
+    "ICE": {
+      "weaknesses": [
+        "FIGHTING",
+        "ROCK",
+        "STEEL",
+        "FIRE",
+        "FIREGROUND"
+      ],
+      "resistances": [
+        "ICE",
+        "LIGHT",
+        "ELECTROLIGHT"
+      ],
+      "immunities": [
+        "DATA",
+        "STEELDATA"
+      ]
+    },
+    "DRAGON": {
+      "weaknesses": [
+        "ICE",
+        "DRAGON",
+        "FAIRY",
+        "GOLD",
+        "IN_SHADOW"
+      ],
+      "resistances": [
+        "FIRE",
+        "WATER",
+        "GRASS",
+        "ELECTRIC",
+        "FIREGROUND",
+        "ELECTROLIGHT",
+        "WATERGROUND",
+        "XZ_SOUND"
+      ],
+      "immunities": []
+    },
+    "DARK": {
+      "weaknesses": [
+        "FIGHTING",
+        "BUG",
+        "FAIRY",
+        "LIGHT",
+        "ELECTROLIGHT",
+        "IN_SHADOW"
+      ],
+      "resistances": [
+        "GHOST",
+        "DARK",
+        "DATA",
+        "STEELDATA"
+      ],
+      "immunities": [
+        "PSYCHIC"
+      ]
+    },
+    "FAIRY": {
+      "weaknesses": [
+        "POISON",
+        "STEEL",
+        "GOLD",
+        "STEELDATA",
+        "XZ_SOUND"
+      ],
+      "resistances": [
+        "FIGHTING",
+        "BUG",
+        "DARK",
+        "LIGHT",
+        "ELECTROLIGHT"
+      ],
+      "immunities": [
+        "DRAGON"
+      ]
+    },
+    "LIGHT": {
+      "weaknesses": [
+        "GHOST",
+        "DARK"
+      ],
+      "resistances": [
+        "FIRE",
+        "ELECTRIC",
+        "FAIRY",
+        "LIGHT",
+        "FIREGROUND",
+        "ELECTROLIGHT"
+      ],
+      "immunities": []
+    },
+    "DATA": {
+      "weaknesses": [
+        "BUG",
+        "FIRE",
+        "WATER",
+        "PSYCHIC",
+        "DARK",
+        "LIGHT",
+        "ELECTROLIGHT",
+        "LIGHTDARK"
+      ],
+      "resistances": [
+        "GHOST",
+        "DATA",
+        "STEELDATA"
+      ],
+      "immunities": [
+        "NORMAL",
+        "FIGHTING",
+        "FLYING",
+        "POISON",
+        "GROUND",
+        "ROCK",
+        "STEEL",
+        "GRASS",
+        "DRAGON",
+        "FAIRY",
+        "FIREGROUND",
+        "WATERGROUND"
+      ]
+    },
+    "GOLD": {
+      "weaknesses": [
+        "FIGHTING",
+        "STEEL",
+        "FIRE",
+        "DRAGON",
+        "FIREGROUND",
+        "STEELDATA"
+      ],
+      "resistances": [
+        "FLYING",
+        "ROCK",
+        "BUG",
+        "GHOST",
+        "WATER",
+        "GRASS",
+        "PSYCHIC",
+        "ICE",
+        "DARK",
+        "FAIRY",
+        "GOLD",
+        "WATERGROUND"
+      ],
+      "immunities": [
+        "LIGHT",
+        "LIGHTDARK"
+      ]
+    },
+    "FIREGROUND": {
+      "weaknesses": [
+        "GROUND",
+        "WATER",
+        "WATERGROUND"
+      ],
+      "resistances": [
+        "POISON",
+        "BUG",
+        "STEEL",
+        "FIRE",
+        "FAIRY",
+        "STEELDATA"
+      ],
+      "immunities": [
+        "ELECTRIC",
+        "GOLD",
+        "ELECTROLIGHT"
+      ]
+    },
+    "ELECTROLIGHT": {
+      "weaknesses": [
+        "GROUND",
+        "GHOST",
+        "DARK"
+      ],
+      "resistances": [
+        "FIGHTING",
+        "FLYING",
+        "STEEL",
+        "ELECTRIC",
+        "FAIRY",
+        "LIGHT",
+        "ELECTROLIGHT",
+        "STEELDATA"
+      ],
+      "immunities": []
+    },
+    "WATERGROUND": {
+      "weaknesses": [
+        "GRASS"
+      ],
+      "resistances": [
+        "POISON",
+        "ROCK",
+        "STEEL",
+        "FIRE",
+        "ICE",
+        "GOLD",
+        "FIREGROUND",
+        "STEELDATA"
+      ],
+      "immunities": [
+        "ELECTRIC",
+        "ELECTROLIGHT"
+      ]
+    },
+    "LIGHTDARK": {
+      "weaknesses": [
+        "FIGHTING",
+        "BUG"
+      ],
+      "resistances": [
+        "FIRE",
+        "ELECTRIC",
+        "DATA",
+        "FIREGROUND",
+        "STEELDATA"
+      ],
+      "immunities": [
+        "PSYCHIC"
+      ]
+    },
+    "STEELDATA": {
+      "weaknesses": [
+        "FIRE",
+        "WATER",
+        "DARK"
+      ],
+      "resistances": [
+        "GHOST",
+        "ICE",
+        "DATA",
+        "GOLD"
+      ],
+      "immunities": [
+        "NORMAL",
+        "FIGHTING",
+        "FLYING",
+        "POISON",
+        "GROUND",
+        "ROCK",
+        "STEEL",
+        "GRASS",
+        "DRAGON",
+        "FAIRY",
+        "LIGHT",
+        "FIREGROUND",
+        "ELECTROLIGHT",
+        "WATERGROUND",
+        "LIGHTDARK"
+      ]
+    },
+    "XZ_SOUND": {
+      "weaknesses": [
+        "DRAGON",
+        "ELECTRIC"
+      ],
+      "resistances": [
+        "FAIRY",
+        "WATER",
+        "FLYING"
+      ],
+      "immunities": []
+    },
+    "IN_SHADOW": {
+      "weaknesses": [],
+      "resistances": [
+        "IN_SHADOW"
+      ],
+      "immunities": []
+    },
+    "IN_BIRD": {
+      "weaknesses": [],
+      "resistances": [],
+      "immunities": []
+    },
+    "IN_CRYSTAL": {
+      "weaknesses": [],
+      "resistances": [],
+      "immunities": []
+    },
+    "IN_WEAK": {
+      "weaknesses": [
+        "NORMAL",
+        "FIGHTING",
+        "FLYING",
+        "POISON",
+        "GROUND",
+        "ROCK",
+        "BUG",
+        "GHOST",
+        "STEEL",
+        "FIRE",
+        "WATER",
+        "GRASS",
+        "ELECTRIC",
+        "PSYCHIC",
+        "ICE",
+        "DRAGON",
+        "DARK",
+        "FAIRY",
+        "LIGHT",
+        "DATA",
+        "GOLD",
+        "FIREGROUND",
+        "ELECTROLIGHT",
+        "WATERGROUND",
+        "LIGHTDARK",
+        "STEELDATA",
+        "XZ_SOUND",
+        "IN_SHADOW",
+        "IN_CRYSTAL"
+      ],
+      "resistances": [],
+      "immunities": []
+    }
+  }
+}

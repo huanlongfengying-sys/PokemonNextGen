@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="GameplayStatusData" load_steps=4 format=3 uid="uid://yjensy7cr6dj"]
+[ext_resource type="Script" path="../scripts/status/gameplay_status_data.gd" id="1"]
+[ext_resource type="Script" path="../scripts/status/stacking/stacking_refresh_and_stack.gd" id="2"]
+[sub_resource type="Resource" id="stacking"]
+script = ExtResource("2")
+[resource]
+script = ExtResource("1")
+status_id = &"burn"
+status_display_name = "燃烧"
+status_description = "演示叠层与按标签移除；未配置伤害效果"
+duration = 10.0
+tags = Array[StringName]([&"status.debuff", &"element.fire", &"status.burn"])
+stacking_policy = SubResource("stacking")
+max_stacks = 5
+priority = 1

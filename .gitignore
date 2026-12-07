@@ -1,0 +1,17 @@
+.godot/
+.codex/
+.codex-maker/
+.chatmaker/
+.motion-unification/
+.godotmaker/file_claims/
+.godotmaker/STOP_PERFORMANCE
+__pycache__/
+*.log
+*.stdout
+*.stderr
+*.pyc
+*.tmp
+*.lock
+*.a
+*.b
+.env*

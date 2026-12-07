@@ -1,0 +1,114 @@
+{
+    "env9_fungus":  {
+                        "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_forest.png",
+                        "width":  32,
+                        "sha256":  "029387863453D212EC17D8E86A813EA61BDB129B1BC32F4F16B87841C8B5A77F",
+                        "operation":  "native alpha crop and selective material palette, spring contour only",
+                        "crop":  [
+                                     128,
+                                     806,
+                                     32,
+                                     58
+                                 ],
+                        "source_sha256":  "C3EC9C6841ADE193AAF31734416683CE2B74964EE73B5CF4B92D36F0B2053E29",
+                        "height":  58
+                    },
+    "env9_moss":  {
+                      "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_swamp.png",
+                      "width":  62,
+                      "sha256":  "AA9AABEBE4DC646263CE5A69D3B3A49FEB6D5F5AC0DF5C18E878D19830EF9FE4",
+                      "operation":  "native alpha crop and selective material palette, spring contour only",
+                      "crop":  [
+                                   192,
+                                   100,
+                                   62,
+                                   58
+                               ],
+                      "source_sha256":  "DC7973079D368EA885A39602931648AAC3FA361578D49C494FCDE7B86F03D8E6",
+                      "height":  58
+                  },
+    "env9_reed":  {
+                      "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_swamp.png",
+                      "width":  32,
+                      "sha256":  "54DD39549447E22AB48F5145E74EC570DBE8E05FA66D51EED5A84682ACB21FFA",
+                      "operation":  "native single wetland reed cluster alpha crop",
+                      "crop":  [
+                                   0,
+                                   400,
+                                   32,
+                                   48
+                               ],
+                      "source_sha256":  "DC7973079D368EA885A39602931648AAC3FA361578D49C494FCDE7B86F03D8E6",
+                      "height":  48
+                  },
+    "env9_vine":  {
+                      "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Characters\\RB_vine1.png",
+                      "width":  20,
+                      "sha256":  "3CBFD5A3C946130EA66B2551DEA63F5D2387D3DDCFA59419F25AC021FFC1B973",
+                      "operation":  "native alpha crop and selective material palette, spring contour only",
+                      "crop":  [
+                                   6,
+                                   0,
+                                   20,
+                                   48
+                               ],
+                      "source_sha256":  "8372C270D5541EF869CB56FF3B8F9FC5CD2C9AA107FC40BD9ACBDB1879D429FC",
+                      "height":  48
+                  },
+    "env9_aquatic":  {
+                         "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_swamp.png",
+                         "width":  32,
+                         "sha256":  "CB17FE82DDC041D6AAF7AAC58EEFF668F0048304628FCF7484FF3DA8D94F7D7B",
+                         "operation":  "native alpha crop and selective material palette, spring contour only",
+                         "crop":  [
+                                      0,
+                                      352,
+                                      32,
+                                      32
+                                  ],
+                         "source_sha256":  "DC7973079D368EA885A39602931648AAC3FA361578D49C494FCDE7B86F03D8E6",
+                         "height":  32
+                     },
+    "env9_ore":  {
+                     "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_Aquamarine Cave.png",
+                     "width":  32,
+                     "sha256":  "DD81D9A438D734D652F29AFB4B5D1951E48AD10F90436A055AC39CD3C8FE3A49",
+                     "operation":  "native complete crystal cluster alpha crop",
+                     "crop":  [
+                                  96,
+                                  234,
+                                  32,
+                                  52
+                              ],
+                     "source_sha256":  "10A3962E6A0BC709B375FC891859D83B4B90F30B01BBC45DE2D94E4495C0AC09",
+                     "height":  52
+                 },
+    "env9_spring":  {
+                        "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_forest.png",
+                        "width":  30,
+                        "sha256":  "E510EF2AE5B26A29735154E89CA185EE005CF7FE1A13B60DD89C9CFAB294F38A",
+                        "operation":  "native alpha crop and selective material palette, spring contour only",
+                        "crop":  [
+                                     113,
+                                     1329,
+                                     30,
+                                     30
+                                 ],
+                        "source_sha256":  "C3EC9C6841ADE193AAF31734416683CE2B74964EE73B5CF4B92D36F0B2053E29",
+                        "height":  30
+                    },
+    "env9_log":  {
+                     "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_swamp.png",
+                     "width":  64,
+                     "sha256":  "6569385B4901FB31358D1D8E6020449E9809D5675E0D366691745425E69A3F72",
+                     "operation":  "native alpha crop and selective material palette, spring contour only",
+                     "crop":  [
+                                  192,
+                                  38,
+                                  64,
+                                  26
+                              ],
+                     "source_sha256":  "DC7973079D368EA885A39602931648AAC3FA361578D49C494FCDE7B86F03D8E6",
+                     "height":  26
+                 }
+}

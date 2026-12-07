@@ -1,0 +1,122 @@
+{
+    "env17_humus":  {
+                        "crop":  [
+                                     0,
+                                     288,
+                                     32,
+                                     32
+                                 ],
+                        "width":  32,
+                        "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_swamp.png",
+                        "source_sha256":  "DC7973079D368EA885A39602931648AAC3FA361578D49C494FCDE7B86F03D8E6",
+                        "height":  32,
+                        "operation":  "existing source pixel crop only",
+                        "license":  "existing local game donor",
+                        "sha256":  "7FCC158F848565C9801A9AA6F6A18D6627972F8C041A306DAE5AFD82B4A60C69"
+                    },
+    "env17_sand":  {
+                       "crop":  [
+                                    32,
+                                    4608,
+                                    32,
+                                    32
+                                ],
+                       "width":  32,
+                       "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_forest.png",
+                       "source_sha256":  "C3EC9C6841ADE193AAF31734416683CE2B74964EE73B5CF4B92D36F0B2053E29",
+                       "height":  32,
+                       "operation":  "existing source pixel crop only",
+                       "license":  "existing local game donor",
+                       "sha256":  "AF878FA3D8B99F818CE6E7B547BCE83E96070D72C0C2838F84F2F0F132234839"
+                   },
+    "env17_litter":  {
+                         "crop":  [
+                                      64,
+                                      0,
+                                      32,
+                                      32
+                                  ],
+                         "width":  32,
+                         "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Autotiles\\NH_FallenLeaves.png",
+                         "source_sha256":  "32AC0F39F9B6A54FECEA92F7F6BA7D806E102F1F79867B8D7E278E18BF745669",
+                         "height":  32,
+                         "operation":  "native fallen-leaves autotile crop; exact background tan removed to transparency",
+                         "license":  "existing local game donor",
+                         "sha256":  "7455968922A709AEA5FF1A7D6A5A0AA7ED8826C81E87332B88F212030358E6E2"
+                     },
+    "env17_floating":  {
+                           "crop":  [
+                                        32,
+                                        352,
+                                        32,
+                                        32
+                                    ],
+                           "width":  32,
+                           "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_swamp.png",
+                           "source_sha256":  "DC7973079D368EA885A39602931648AAC3FA361578D49C494FCDE7B86F03D8E6",
+                           "height":  32,
+                           "operation":  "existing source pixel crop only",
+                           "license":  "existing local game donor",
+                           "sha256":  "C6591F78ADE76B9555C07872D67FE599C229869525082A1CD37B539DA8FFD66A"
+                       },
+    "env17_mud":  {
+                      "crop":  [
+                                   160,
+                                   1216,
+                                   96,
+                                   96
+                               ],
+                      "width":  96,
+                      "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_swamp.png",
+                      "source_sha256":  "DC7973079D368EA885A39602931648AAC3FA361578D49C494FCDE7B86F03D8E6",
+                      "height":  96,
+                      "operation":  "native swamp crop; grass palette removed to transparency, mud pixels preserved",
+                      "license":  "existing local game donor",
+                      "sha256":  "CBA991B4A2CBE810CE7F6D944636FD8F4B1A386A8EF4C3EB249FF7EEB5444185"
+                  },
+    "env17_hollow":  {
+                         "crop":  [
+                                      0,
+                                      172,
+                                      64,
+                                      116
+                                  ],
+                         "width":  64,
+                         "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_swamp.png",
+                         "source_sha256":  "DC7973079D368EA885A39602931648AAC3FA361578D49C494FCDE7B86F03D8E6",
+                         "height":  116,
+                         "operation":  "existing source pixel crop only",
+                         "license":  "existing local game donor",
+                         "sha256":  "5792FE66C3CCF54BA1A3DE69F260B315DF96B28FFAB0F00B6F56770B94A779D0"
+                     },
+    "env17_bamboo":  {
+                         "crop":  [
+                                      176,
+                                      120,
+                                      64,
+                                      168
+                                  ],
+                         "width":  64,
+                         "source":  "D:\\PKSA-final\\PokemonNextGen\\.environment-053\\bamboo_upstream.png",
+                         "source_sha256":  "071186C579A2838F0A29074336C36B7F55B51541EC1146C3AC722BE692A98426",
+                         "height":  168,
+                         "operation":  "existing source pixel crop only",
+                         "license":  "CC-BY 4.0, Sevarihk, https://opengameart.org/content/bamboo-tiles",
+                         "sha256":  "8513D7E610C8A8E28282C9BA3D47ED0F70EC12352EE63CF6FE6A6426980726B0"
+                     },
+    "env17_roots":  {
+                        "crop":  [
+                                     32,
+                                     1200,
+                                     64,
+                                     48
+                                 ],
+                        "width":  64,
+                        "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_newforest.png",
+                        "source_sha256":  "A2A2B01BBE0E084B5554444E1AA6E204633AC06ABC45C149382F9AF9CD09C1B2",
+                        "height":  48,
+                        "operation":  "existing source pixel crop only",
+                        "license":  "existing local game donor",
+                        "sha256":  "D8549EE2B82113B1C4EF5F53B55BE24F4672C3748D66850B69C0E37D35B00A8D"
+                    }
+}

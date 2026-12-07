@@ -1,0 +1,299 @@
+{
+    "env_shrub":  {
+                      "opaque":  126,
+                      "source":  "https://opengameart.org/content/forest-tiles",
+                      "sha256":  "6F5E72BD3FE53DC73775066634CB2C5C7BAB3BF68CC3F6867E7B572E572302D5",
+                      "crop":  [
+                                   0,
+                                   96,
+                                   16,
+                                   16
+                               ],
+                      "source_sha256":  "962FAA76D6FB8C076680CF7ABE81E7D5350C9EFB23E9D6966E4A05E97F194D10",
+                      "license":  "CC0"
+                  },
+    "env_grass":  {
+                      "opaque":  256,
+                      "source":  "https://opengameart.org/content/forest-tiles",
+                      "sha256":  "21960DBB6DADD6CC1DC070E498EDFFD42ECF1FF04311313FC1BEA870944E964D",
+                      "crop":  [
+                                   16,
+                                   16,
+                                   16,
+                                   16
+                               ],
+                      "source_sha256":  "962FAA76D6FB8C076680CF7ABE81E7D5350C9EFB23E9D6966E4A05E97F194D10",
+                      "license":  "CC0"
+                  },
+    "env_wood":  {
+                     "opaque":  98,
+                     "source":  "https://opengameart.org/content/forest-tiles",
+                     "sha256":  "313F81D1718B5E8ED1EFDB8E090F5065CC89E95B713DDCFE39E133802904CD2F",
+                     "crop":  [
+                                  32,
+                                  32,
+                                  16,
+                                  16
+                              ],
+                     "source_sha256":  "962FAA76D6FB8C076680CF7ABE81E7D5350C9EFB23E9D6966E4A05E97F194D10",
+                     "license":  "CC0"
+                 },
+    "env_branch":  {
+                       "opaque":  99,
+                       "source":  "https://opengameart.org/content/forest-tiles",
+                       "sha256":  "466C7C5F098470517AEDC327A8268B4B677E626B8A9B042755997EC7144A0076",
+                       "crop":  [
+                                    16,
+                                    48,
+                                    16,
+                                    16
+                                ],
+                       "source_sha256":  "962FAA76D6FB8C076680CF7ABE81E7D5350C9EFB23E9D6966E4A05E97F194D10",
+                       "license":  "CC0"
+                   },
+    "env_shrub_alt":  {
+                          "opaque":  164,
+                          "source":  "https://opengameart.org/content/forest-tiles",
+                          "sha256":  "EF91F3461CFDCD5EE9B24F8B388D3B27C754D034656C4CD6EAEB6FAF2F1A11AB",
+                          "crop":  [
+                                       16,
+                                       112,
+                                       16,
+                                       16
+                                   ],
+                          "source_sha256":  "962FAA76D6FB8C076680CF7ABE81E7D5350C9EFB23E9D6966E4A05E97F194D10",
+                          "license":  "CC0"
+                      },
+    "env_oak":  {
+                    "source_sha256":  "C3EC9C6841ADE193AAF31734416683CE2B74964EE73B5CF4B92D36F0B2053E29",
+                    "sha256":  "DD86B85D30A139638708B796CD2ACE09737A4CAB70C33A4F6641EBE31848DB09",
+                    "source":  "Graphics/Tilesets/NH_forest.png",
+                    "crop":  [
+                                 0,
+                                 8,
+                                 64,
+                                 84
+                             ],
+                    "opaque":  3720
+                },
+    "env_young_oak":  {
+                          "source_sha256":  "C3EC9C6841ADE193AAF31734416683CE2B74964EE73B5CF4B92D36F0B2053E29",
+                          "sha256":  "E8025E704637E8912A8A1554D8310C5C93560945232C1DA071EAD7DB6A8A2364",
+                          "source":  "Graphics/Tilesets/NH_forest.png",
+                          "crop":  [
+                                       128,
+                                       886,
+                                       32,
+                                       40
+                                   ],
+                          "opaque":  840
+                      },
+    "env_young_pine":  {
+                           "source_sha256":  "C3EC9C6841ADE193AAF31734416683CE2B74964EE73B5CF4B92D36F0B2053E29",
+                           "sha256":  "A24411E857C83F6470EDE04E421A4BEAB3F0A6D0C6D75844A9D7688542439B6D",
+                           "source":  "Graphics/Tilesets/NH_forest.png",
+                           "crop":  [
+                                        32,
+                                        928,
+                                        32,
+                                        62
+                                    ],
+                           "opaque":  1608
+                       },
+    "env_broadleaf":  {
+                          "source_sha256":  "A2A2B01BBE0E084B5554444E1AA6E204633AC06ABC45C149382F9AF9CD09C1B2",
+                          "sha256":  "1C0D8B414B6C6242E2E5606F873BA78044B177CBBD16031DB10133D30B0E8766",
+                          "source":  "Graphics/Tilesets/NH_newforest.png",
+                          "crop":  [
+                                       8,
+                                       282,
+                                       88,
+                                       196
+                                   ],
+                          "opaque":  7664
+                      },
+    "env_pine":  {
+                     "source_sha256":  "A2A2B01BBE0E084B5554444E1AA6E204633AC06ABC45C149382F9AF9CD09C1B2",
+                     "sha256":  "1090D1232DC9039D26130B058554CF3D9177A8AEED3ADFB3FF0407AFEA580053",
+                     "source":  "Graphics/Tilesets/NH_newforest.png",
+                     "crop":  [
+                                  10,
+                                  1034,
+                                  108,
+                                  210
+                              ],
+                     "opaque":  15140
+                 },
+    "env_ancient_oak":  {
+                            "source_sha256":  "C3EC9C6841ADE193AAF31734416683CE2B74964EE73B5CF4B92D36F0B2053E29",
+                            "sha256":  "1C302F3CF61A37332D0345716C25A1E14C9784BC536FB4E240176F42A670F722",
+                            "source":  "Graphics/Tilesets/NH_forest.png",
+                            "crop":  [
+                                         136,
+                                         992,
+                                         112,
+                                         128
+                                     ],
+                            "opaque":  10104
+                        },
+    "env_stump":  {
+                      "source_sha256":  "C3EC9C6841ADE193AAF31734416683CE2B74964EE73B5CF4B92D36F0B2053E29",
+                      "sha256":  "AE4175381234D58E2F6D95AB7E6BD182F665C02F008DCADB03642C0E86C7D538",
+                      "source":  "Graphics/Tilesets/NH_forest.png",
+                      "crop":  [
+                                   192,
+                                   870,
+                                   64,
+                                   58
+                               ],
+                      "opaque":  2872
+                  },
+    "env_rock":  {
+                     "source_sha256":  "A2A2B01BBE0E084B5554444E1AA6E204633AC06ABC45C149382F9AF9CD09C1B2",
+                     "sha256":  "BF792FA1C011AD2AE7DD5D225BD71C3ED042F7654BCA0B7D28C43DBD75FC8499",
+                     "source":  "Graphics/Tilesets/NH_newforest.png",
+                     "crop":  [
+                                  98,
+                                  674,
+                                  28,
+                                  30
+                              ],
+                     "opaque":  628
+                 },
+    "env_v1_oak":  {
+                       "sha256":  "7BFC4311C2B86CE6804E77F6A674C8269244DABE743200C945D28DD0CF7199FC",
+                       "source":  "ENVIRONMENT-039 original candidate preserved"
+                   },
+    "env_v1_broadleaf":  {
+                             "sha256":  "C62A416ECE6E4E5ACCF5D0810969527BD83DAEDC744038466B1AFA2BD2E29548",
+                             "source":  "ENVIRONMENT-039 original candidate preserved"
+                         },
+    "env_v1_pine":  {
+                        "sha256":  "E5B69DE72D37AE20DE6FB5DBB2662E2C12D013CF19816011E10DFD990AC4935D",
+                        "source":  "ENVIRONMENT-039 original candidate preserved"
+                    },
+    "env_v1_young_oak":  {
+                             "sha256":  "34110CE4E0C367F3E6E06DCC72BE1940C5A8271FF3F84AA4A0902DFFAFA05801",
+                             "source":  "ENVIRONMENT-039 original candidate preserved"
+                         },
+    "env_v1_young_pine":  {
+                              "sha256":  "58290C45B30E98D29B012AB480FBD44D5A422D342024FDF77417EF39264E0FC3",
+                              "source":  "ENVIRONMENT-039 original candidate preserved"
+                          },
+    "env_v1_ancient_oak":  {
+                               "sha256":  "3EE837B3E92D0DC6974B2FA0705365AE03DB16908B0CEC5D2BD19A2BE41194A6",
+                               "source":  "ENVIRONMENT-039 original candidate preserved"
+                           },
+    "env_v1_stump":  {
+                         "sha256":  "D447479F3DE1825282E0CF3031870F925F7D26C4567A5308BED778E900C2795E",
+                         "source":  "ENVIRONMENT-039 original candidate preserved"
+                     },
+    "env_strawberry_1":  {
+                             "source_sha256":  "4D2C0B6AEC59077798208F64C93F438FCCC35D5599CBEA96BCE8F352233E33B7",
+                             "sha256":  "626303DB0C3557FDF1BCB488EC822AD81B962652A06F2167396863E9315F80C8",
+                             "source":  "Graphics/Characters/DMField_STRAWBERRY_1.png",
+                             "crop":  [
+                                          8,
+                                          16,
+                                          16,
+                                          12
+                                      ],
+                             "opaque":  116
+                         },
+    "env_berry_1":  {
+                        "source_sha256":  "204BBDFD58A98886971A991243B0226F04400F9FFC13EF4D25EDD362C650A58F",
+                        "sha256":  "4E4F4B3570F515BCCA567BE2375CBF4ADE3502CB2CB44E3D0146CBC99A866F2E",
+                        "source":  "Graphics/Characters/DMField_BLUEBERRY_1.png",
+                        "crop":  [
+                                     6,
+                                     31,
+                                     17,
+                                     13
+                                 ],
+                        "opaque":  126
+                    },
+    "env_strawberry_2":  {
+                             "source_sha256":  "A22CF443235BD6F55F99989041095DBC253335A283A6563FA598AACE000157A1",
+                             "sha256":  "159566E6E10D47565381888A76238E3F6218C7BC6A8167FC909DAA9ED15328F7",
+                             "source":  "Graphics/Characters/DMField_STRAWBERRY_2.png",
+                             "crop":  [
+                                          6,
+                                          12,
+                                          18,
+                                          16
+                                      ],
+                             "opaque":  204
+                         },
+    "env_berry_2":  {
+                        "source_sha256":  "25C4CEF37C9E04D59E5E45B858BD16615B2E5374F50E0E819EF29234BDD151DC",
+                        "sha256":  "3EAB946C21C1FE1DEC5DEAA50073D373500CDFAE73DE830E8FDBE71B1DFF400F",
+                        "source":  "Graphics/Characters/DMField_BLUEBERRY_2.png",
+                        "crop":  [
+                                     5,
+                                     28,
+                                     22,
+                                     17
+                                 ],
+                        "opaque":  224
+                    },
+    "env_strawberry_3":  {
+                             "source_sha256":  "EF096ED10D3E1444E3B9223B7D7640FB8BB289D094397A22BDA94A0085837939",
+                             "sha256":  "FED906F71E2A976039EABCC79B93F03F7149FD74F97D3C29A6439F181304BB14",
+                             "source":  "Graphics/Characters/DMField_STRAWBERRY_3.png",
+                             "crop":  [
+                                          4,
+                                          6,
+                                          26,
+                                          22
+                                      ],
+                             "opaque":  408
+                         },
+    "env_berry_3":  {
+                        "source_sha256":  "E92EA8CC0D9181AC2440F3F0D0EB163E150216D640D0B06A5E0ED4FAB8C687C0",
+                        "sha256":  "1CD657D3417A1F3B7D1E24AF20CAB3BD3A9730650B0133280CCB64C26425F8AD",
+                        "source":  "Graphics/Characters/DMField_BLUEBERRY_3.png",
+                        "crop":  [
+                                     3,
+                                     27,
+                                     24,
+                                     19
+                                 ],
+                        "opaque":  268
+                    },
+    "env_strawberry_4":  {
+                             "source_sha256":  "ADF328239E8D8ABD91FDB6A49E483CD8BE3774241BEDCCF8433514792E623FE2",
+                             "sha256":  "BECC0C463855CDC8DF29825AB65325B62D2BC4EEB25A68E4C97FC4AA76E0E49A",
+                             "source":  "Graphics/Characters/DMField_STRAWBERRY_4.png",
+                             "crop":  [
+                                          2,
+                                          2,
+                                          28,
+                                          28
+                                      ],
+                             "opaque":  592
+                         },
+    "env_berry_4":  {
+                        "source_sha256":  "0DA358E4E185F837F4BF203E9C19DB283F8FA5747476B8DB4DA1C6598BA16B77",
+                        "sha256":  "96E70ED9B6C4E0E12E076CBBF0358437BF0B58E32E43337CF0C9B8949EE03BDE",
+                        "source":  "Graphics/Characters/DMField_BLUEBERRY_4.png",
+                        "crop":  [
+                                     3,
+                                     27,
+                                     26,
+                                     19
+                                 ],
+                        "opaque":  301
+                    },
+    "env_rock_alt":  {
+                         "source_sha256":  "F4166BF0C100F0CB82CCE1FFC27D1B83F8A558487081385795038F37292F82E7",
+                         "sha256":  "24F63FF7B7071E0FA18E69B2C4E9B34FB5003F313BD03F2FEBC7B2D79522BDA8",
+                         "source":  "Graphics/Characters/FA_Object rock.png",
+                         "crop":  [
+                                      2,
+                                      4,
+                                      28,
+                                      28
+                                  ],
+                         "opaque":  600
+                     }
+}

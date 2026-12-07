@@ -1,0 +1,34 @@
+{
+  "FIRE": {
+    "source": "mkxp-z\\Audio\\SE\\Fire3.ogg",
+    "sha256": "64ed5671b99aee6fc3e2bc44f7bbca073f6afd957572cdac2d65b61d501b6bf8"
+  },
+  "ELECTRIC": {
+    "source": "mkxp-z\\Audio\\SE\\Thunder1.ogg",
+    "sha256": "4502e678311e372d48318b7b04a6f2c32f7b9a0c3923b1ed7abf663579815e13"
+  },
+  "NORMAL": {
+    "source": "mkxp-z\\Audio\\SE\\Slash1.ogg",
+    "sha256": "78bddd8dacb0c665b467ba20584e601c69b647d8dadf52608ad6f8b37782b77a"
+  },
+  "FIGHTING": {
+    "source": "mkxp-z\\Audio\\SE\\Slash1.ogg",
+    "sha256": "78bddd8dacb0c665b467ba20584e601c69b647d8dadf52608ad6f8b37782b77a"
+  },
+  "STEEL": {
+    "source": "mkxp-z\\Audio\\SE\\Slash1.ogg",
+    "sha256": "78bddd8dacb0c665b467ba20584e601c69b647d8dadf52608ad6f8b37782b77a"
+  },
+  "ICE": {
+    "source": "\u5b9d\u53ef\u68a6\u5669\u68a6\u6c49\u5316\u7248\\source_review\\Pokemon Nightmare\\Audio\\SE\\frlg_icecrack.ogg",
+    "sha256": "acce2aa5dc7814c7975bc99645cd23bd1298a837e4f66fd51a34a97662c579b7"
+  },
+  "ROCK": {
+    "source": "\u5b9d\u53ef\u68a6\u5669\u68a6\u6c49\u5316\u7248\\source_review\\Pokemon Nightmare\\Audio\\SE\\Rock Smash.ogg",
+    "sha256": "9069e0b3ebf61038fc970393b596d2d092ece0c5bf1498aea5aa429f298b8ed4"
+  },
+  "GROUND": {
+    "source": "\u5b9d\u53ef\u68a6\u5669\u68a6\u6c49\u5316\u7248\\source_review\\Pokemon Nightmare\\Audio\\SE\\Rock Smash.ogg",
+    "sha256": "9069e0b3ebf61038fc970393b596d2d092ece0c5bf1498aea5aa429f298b8ed4"
+  }
+}

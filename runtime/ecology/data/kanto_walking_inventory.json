@@ -1,0 +1,5030 @@
+{
+  "schema": 1,
+  "source_root": "D:\\PKSA-final\\mkxp-z\\Graphics\\Characters",
+  "species": {
+    "BULBASAUR": [
+      {
+        "path": "Graphics/Characters/FA_BULBASAUR.png",
+        "bytes": 3039,
+        "sha256": "b449df42bb3a34f5ff88822e6a832f5f21ffefbac24a2e8dc86c37a4b83492ca",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/BULBASAUR.png",
+        "bytes": 3039,
+        "sha256": "b449df42bb3a34f5ff88822e6a832f5f21ffefbac24a2e8dc86c37a4b83492ca",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/BULBASAUR.png",
+        "bytes": 3065,
+        "sha256": "296f78a5d9941b659f07bead1f857da13e2c67d0cd5600e4af13486188096236",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "IVYSAUR": [
+      {
+        "path": "Graphics/Characters/FA_IVYSAUR.png",
+        "bytes": 3649,
+        "sha256": "070efb050e245570b1b891a9d9e0dbb5d45eb899f09bde2603f7b0dbac6737ab",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/IVYSAUR.png",
+        "bytes": 3675,
+        "sha256": "80791f117e450cb5b7dd2540b9c4ef3e118421e1e5b58047cc949151233fe8e1",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/IVYSAUR.png",
+        "bytes": 3649,
+        "sha256": "070efb050e245570b1b891a9d9e0dbb5d45eb899f09bde2603f7b0dbac6737ab",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/IVYSAUR.png",
+        "bytes": 3675,
+        "sha256": "4ca39948a0ca3871aea843cc8711fe3b9277c4204852bf168b6d909a8ca1e9a1",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "VENUSAUR": [
+      {
+        "path": "Graphics/Characters/FA_VENUSAUR.png",
+        "bytes": 5590,
+        "sha256": "5b0457cd4020ddaca9916693e9a05c53db5d9a0fc0f8f26ee41c1c14a0a98225",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/VENUSAUR.png",
+        "bytes": 5616,
+        "sha256": "9fa4ea3e3373cf3d0f200c5de3ff4de11f54c6aeef7d1fdc815c29693b6b0b4a",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/VENUSAUR.png",
+        "bytes": 5590,
+        "sha256": "5b0457cd4020ddaca9916693e9a05c53db5d9a0fc0f8f26ee41c1c14a0a98225",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/VENUSAUR.png",
+        "bytes": 5616,
+        "sha256": "75b7a38824477641adf982c359c7a049b0b8c45283c3c93364c172c39008f0fe",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "CHARMANDER": [
+      {
+        "path": "Graphics/Characters/CHARMANDER.png",
+        "bytes": 2912,
+        "sha256": "62bc90a9ae4282307d84cca5ec8f535b2aae814cbe7516292e8bd4a7c815ae19",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/FA_CHARMANDER.png",
+        "bytes": 2886,
+        "sha256": "b37b13836b33ea976afba02dfc7fcd2726f44014d5725b2145820a1e5410658f",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/CHARMANDER.png",
+        "bytes": 2886,
+        "sha256": "b37b13836b33ea976afba02dfc7fcd2726f44014d5725b2145820a1e5410658f",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/CHARMANDER.png",
+        "bytes": 2912,
+        "sha256": "c9530b1f99c50b86a81d6e0c5971fbdcc3f07e6bb332142a8f593c988a33f64b",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "CHARMELEON": [
+      {
+        "path": "Graphics/Characters/FA_CHARMELEON.png",
+        "bytes": 3618,
+        "sha256": "d8893241cb94747012a37a0a43bee96d94a0f5eab9d8c742c55c4954baf6c9d3",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/CHARMELEON.png",
+        "bytes": 3618,
+        "sha256": "d8893241cb94747012a37a0a43bee96d94a0f5eab9d8c742c55c4954baf6c9d3",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/CHARMELEON.png",
+        "bytes": 3644,
+        "sha256": "6799e4e9902ec7539da2e6eb764294adee9af22a69abf66fc4922204170b92a7",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "CHARIZARD": [
+      {
+        "path": "Graphics/Characters/CHARIZARD.png",
+        "bytes": 5802,
+        "sha256": "42e0b02a39bcb1ca366555b4b40759283f588d33d1f1cdfb2889cb81639258b1",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/FA_CHARIZARD.png",
+        "bytes": 5776,
+        "sha256": "2814e365028cfb48400ebed34750c5d7d31f4c6baef42006b928769365098031",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/CHARIZARD.png",
+        "bytes": 5776,
+        "sha256": "2814e365028cfb48400ebed34750c5d7d31f4c6baef42006b928769365098031",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/CHARIZARD.png",
+        "bytes": 5802,
+        "sha256": "f7bc3670ac9860d189651dd42e0ac995de139f8e1921febed36f06ba900e1d67",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "SQUIRTLE": [
+      {
+        "path": "Graphics/Characters/NM_Followers/SQUIRTLE.png",
+        "bytes": 2489,
+        "sha256": "7c12ffeea8a7193b5cbdccb35eed8420d914e53d654ff50b0aba9ff9c52e3654",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/SQUIRTLE.png",
+        "bytes": 2515,
+        "sha256": "bbde815e1ba95c5a66e8548c4a472e73e4a8c9381503d9b7c365c9e4ab4dce3d",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "WARTORTLE": [
+      {
+        "path": "Graphics/Characters/FA_WARTORTLE.png",
+        "bytes": 3839,
+        "sha256": "743bdfc5ec9dffec4f1905b7cd7bf65332c81758e54440212909b37500031025",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/WARTORTLE.png",
+        "bytes": 3865,
+        "sha256": "5968482267388288e07b7d7a8cd74cfadb89eb428a6bf468c8cd0cfe2facb22b",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/WARTORTLE.png",
+        "bytes": 3839,
+        "sha256": "743bdfc5ec9dffec4f1905b7cd7bf65332c81758e54440212909b37500031025",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/WARTORTLE.png",
+        "bytes": 3865,
+        "sha256": "e71d970aff0972c72e8122d06ac0576567cd034ebad66ae4758283a2316d3b62",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "BLASTOISE": [
+      {
+        "path": "Graphics/Characters/BLASTOISE.png",
+        "bytes": 5344,
+        "sha256": "9bd6598d4cedfbc27cee3942344fb73e30a400357c4c12fb55d6ba92e3e5c722",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/FA_BLASTOISE.png",
+        "bytes": 5318,
+        "sha256": "2892550d07e851db9e21e1e6bfddfc1457c9345cde281c3b92c74dfa8fba3d9e",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/BLASTOISE.png",
+        "bytes": 5318,
+        "sha256": "2892550d07e851db9e21e1e6bfddfc1457c9345cde281c3b92c74dfa8fba3d9e",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/BLASTOISE.png",
+        "bytes": 5344,
+        "sha256": "b7d76c8d4bb3816236d03c5f6a4cc92a3d31b7227b7801ab95e754832254fee1",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "CATERPIE": [
+      {
+        "path": "Graphics/Characters/CATERPIE.png",
+        "bytes": 3264,
+        "sha256": "8c906f8ba36771f84efe95a63e40e16aeae32c9087765997c4e178e047a294d0",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/FA_CATERPIE.png",
+        "bytes": 3238,
+        "sha256": "f5f9816f6da289be38f6bb9a8e013f499d1e0d50d04831b25839bf5142cdb136",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/CATERPIE.png",
+        "bytes": 3238,
+        "sha256": "f5f9816f6da289be38f6bb9a8e013f499d1e0d50d04831b25839bf5142cdb136",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/CATERPIE.png",
+        "bytes": 3264,
+        "sha256": "31f09c38db3753318601e9fc9e9b32d605cfc0588b96fac7578583fbe059f695",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "METAPOD": [
+      {
+        "path": "Graphics/Characters/FA_METAPOD.png",
+        "bytes": 2444,
+        "sha256": "e8b64b96c1727272e5cb4718ae6cc21fbded9911db7ad4e3e5697c34a374ee88",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/METAPOD.png",
+        "bytes": 2444,
+        "sha256": "e8b64b96c1727272e5cb4718ae6cc21fbded9911db7ad4e3e5697c34a374ee88",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/METAPOD.png",
+        "bytes": 2470,
+        "sha256": "bd61cd293123a4fc664d3c6b2706fe16b26edd04d00f55027e3dcfe788c3d155",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "BUTTERFREE": [
+      {
+        "path": "Graphics/Characters/FA_BUTTERFREE.png",
+        "bytes": 4568,
+        "sha256": "8f37765d2b331421257072b8946fab3fba47d6df5b8e74346cd007f8b20b1e6e",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/BUTTERFREE.png",
+        "bytes": 4568,
+        "sha256": "8f37765d2b331421257072b8946fab3fba47d6df5b8e74346cd007f8b20b1e6e",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/BUTTERFREE.png",
+        "bytes": 4594,
+        "sha256": "88389e961e4dbfc9b789c6cda72a4fae0435c0c2f9a5f866c668e32e7d09387c",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "WEEDLE": [
+      {
+        "path": "Graphics/Characters/FA_WEEDLE.png",
+        "bytes": 2860,
+        "sha256": "d4ba8ea4c6254772504fe606ed5e5eb428e8f8a822369c51b8f6bdf6f978fc75",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/WEEDLE.png",
+        "bytes": 2860,
+        "sha256": "d4ba8ea4c6254772504fe606ed5e5eb428e8f8a822369c51b8f6bdf6f978fc75",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/WEEDLE.png",
+        "bytes": 2886,
+        "sha256": "ecbea5a56c0db7e5fc171f71ceae08a66b04a9850aa6db4ab6f4c88c87fcc5ff",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "KAKUNA": [
+      {
+        "path": "Graphics/Characters/FA_KAKUNA.png",
+        "bytes": 2797,
+        "sha256": "91c0ff2d566c6fb23193d39fbb9e4491dbb73ff3b6786cb4ea431779b5ebc440",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/KAKUNA.png",
+        "bytes": 2797,
+        "sha256": "91c0ff2d566c6fb23193d39fbb9e4491dbb73ff3b6786cb4ea431779b5ebc440",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/KAKUNA.png",
+        "bytes": 2823,
+        "sha256": "9fc43a963b603d76ce8ff70eee041444afc07a805ef18f39822d23682aac56b5",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "BEEDRILL": [
+      {
+        "path": "Graphics/Characters/BEEDRILL.png",
+        "bytes": 4288,
+        "sha256": "526b1acfb71822df0d335f24cfa8551c34c8321153dea76e62d9537845de50d6",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/FA_BEEDRILL.png",
+        "bytes": 4262,
+        "sha256": "84d3244cd188e2f5e413606046a3140771b389c944b3ceb8c99e3a01d465f9b5",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/BEEDRILL.png",
+        "bytes": 4262,
+        "sha256": "84d3244cd188e2f5e413606046a3140771b389c944b3ceb8c99e3a01d465f9b5",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/BEEDRILL.png",
+        "bytes": 4288,
+        "sha256": "ab03446a32c2ad67f9975fc455b30269a930443cab8b09d779ab598228157254",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "PIDGEY": [
+      {
+        "path": "Graphics/Characters/FA_PIDGEY.png",
+        "bytes": 2412,
+        "sha256": "abf8d92e12ab9b6b1b139bfafe2c9a855d4ee8fd02edec5549804774944f05b8",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_PIDGEY.png",
+        "bytes": 2412,
+        "sha256": "abf8d92e12ab9b6b1b139bfafe2c9a855d4ee8fd02edec5549804774944f05b8",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/PIDGEY.png",
+        "bytes": 2438,
+        "sha256": "83e5bd3c9d7dfb2cb5c29b6a71e51a2fcc6956205ca6bfb251182ff5f49d1c40",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/PIDGEY.png",
+        "bytes": 2412,
+        "sha256": "abf8d92e12ab9b6b1b139bfafe2c9a855d4ee8fd02edec5549804774944f05b8",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/PIDGEY.png",
+        "bytes": 2438,
+        "sha256": "e0b431aa661f7bbeca44463d537db20e0a6ea1f66e50fcfd91d4db5c3423b90a",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "PIDGEOTTO": [
+      {
+        "path": "Graphics/Characters/FA_PIDGEOTTO.png",
+        "bytes": 4618,
+        "sha256": "828ca7000843d538c4e67721ebde317cc6e27e22ba9c20556f53005b3cce5b05",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/PIDGEOTTO.png",
+        "bytes": 4644,
+        "sha256": "3f78ddaca53d1d23013b36e35fc62eac9f7d02bb56d4062b58068a87cdedb173",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/PIDGEOTTO.png",
+        "bytes": 4618,
+        "sha256": "828ca7000843d538c4e67721ebde317cc6e27e22ba9c20556f53005b3cce5b05",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/PIDGEOTTO.png",
+        "bytes": 4644,
+        "sha256": "80fd2ad3f2496aab591d981cd45593227c74512aeffe1f06a515a21baa8987bb",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "PIDGEOT": [
+      {
+        "path": "Graphics/Characters/FA_PIDGEOT.png",
+        "bytes": 5870,
+        "sha256": "c353ad8c920b526845aa7f903f4cda5f72afdf86a09156b3b8eb9d79ffcbf1ce",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/PIDGEOT.png",
+        "bytes": 5870,
+        "sha256": "c353ad8c920b526845aa7f903f4cda5f72afdf86a09156b3b8eb9d79ffcbf1ce",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/PIDGEOT.png",
+        "bytes": 5896,
+        "sha256": "cbd947bc0d8b86c13b8fae0c0d6be0946f9cb44b91a8544e7a222cde4ba27251",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "RATTATA": [
+      {
+        "path": "Graphics/Characters/FA_RATTATA.png",
+        "bytes": 2932,
+        "sha256": "6fd2a5cbe39b138701904853b34147eb370fac944727d00fc86b04dd621f6196",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_RATTATA.png",
+        "bytes": 1753,
+        "sha256": "6ea02356497b11d4f0edfbac509e1731a8fd5b2bf07668627a16bb613f8e2e11",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/RATTATA.png",
+        "bytes": 2958,
+        "sha256": "1d08bf12207a5d5dd5a129fe57e2ddd8887ea00530b261fd2397e4d1a01e2281",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/RATTATA.png",
+        "bytes": 1753,
+        "sha256": "6ea02356497b11d4f0edfbac509e1731a8fd5b2bf07668627a16bb613f8e2e11",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/NM_RATTATA.png",
+        "bytes": 1753,
+        "sha256": "6ea02356497b11d4f0edfbac509e1731a8fd5b2bf07668627a16bb613f8e2e11",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/RATTATA.png",
+        "bytes": 2958,
+        "sha256": "ba1a3506eeed73acddf4519cc66b8149e6b8f693649220c56b54860b763cb1af",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "RATICATE": [
+      {
+        "path": "Graphics/Characters/FA_RATICATE.png",
+        "bytes": 3216,
+        "sha256": "ef1ad549f924c344ed9ba512a9fbf10346153cc959e6ec839310cd74d5806335",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_RATICATE.png",
+        "bytes": 2019,
+        "sha256": "815dc733d98c67b3e89a59086f7280383eebb8d649a194f69b2db020c028990d",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/RATICATE.png",
+        "bytes": 2019,
+        "sha256": "815dc733d98c67b3e89a59086f7280383eebb8d649a194f69b2db020c028990d",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/RATICATE.png",
+        "bytes": 3242,
+        "sha256": "3eed6a154d2cafe0c505f1998006cd7e18cbd436d5f8600eb578bc2e8ff70f1f",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "SPEAROW": [
+      {
+        "path": "Graphics/Characters/FA_SPEAROW.png",
+        "bytes": 2548,
+        "sha256": "18a5ceb7f81b19a40b05c7b464e5dddfb799c581a26da3a9328a394c74bdb20c",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/SPEAROW.png",
+        "bytes": 2155,
+        "sha256": "0d013e5c157b8986605028ba95a9c111d84b03746de1ddccce782de266b72191",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/SPEAROW.png",
+        "bytes": 2548,
+        "sha256": "18a5ceb7f81b19a40b05c7b464e5dddfb799c581a26da3a9328a394c74bdb20c",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/SPEAROW.png",
+        "bytes": 2574,
+        "sha256": "28b76e92b8f0c3fce31fe087930fe24c4b7f9f37a3411257b345b027eae71203",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "FEAROW": [
+      {
+        "path": "Graphics/Characters/FA_FEAROW.png",
+        "bytes": 5487,
+        "sha256": "6f3104f248d3bec51a706b744447704e351e1eb02076be8b13c5aef191bf1689",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/FEAROW.png",
+        "bytes": 5513,
+        "sha256": "2a5b81ce3f80cd66b1819abbf1effa664619215f358354f47c3c535614d921f7",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/FEAROW.png",
+        "bytes": 5487,
+        "sha256": "6f3104f248d3bec51a706b744447704e351e1eb02076be8b13c5aef191bf1689",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/FEAROW.png",
+        "bytes": 5513,
+        "sha256": "a73433573cd064fe2412240ca40e587ef05916e9524d941ef0afb8bff2f52299",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "EKANS": [
+      {
+        "path": "Graphics/Characters/FA_EKANS.png",
+        "bytes": 3289,
+        "sha256": "5c9c8811354593b3dc1f7bf2834cc253c90a5827980c6f292aacc91e92a59de7",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/EKANS.png",
+        "bytes": 3289,
+        "sha256": "5c9c8811354593b3dc1f7bf2834cc253c90a5827980c6f292aacc91e92a59de7",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/EKANS.png",
+        "bytes": 3315,
+        "sha256": "c908d1f1e0e6f34e36b637c6413cb5d4e77d11c25abf370447ae891e2170aab2",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "ARBOK": [
+      {
+        "path": "Graphics/Characters/ARBOK.png",
+        "bytes": 3783,
+        "sha256": "7880fe53f6211aa55ad37551b04ef22d3155c68ce43027687ee3cf0ade4ea6c4",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/FA_ARBOK.png",
+        "bytes": 3757,
+        "sha256": "7a2164d7047ae5ba2049dffe7ae468e60cba39b03f43e52af7751658d9ed43d1",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/ARBOK.png",
+        "bytes": 3757,
+        "sha256": "7a2164d7047ae5ba2049dffe7ae468e60cba39b03f43e52af7751658d9ed43d1",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/ARBOK.png",
+        "bytes": 3783,
+        "sha256": "0559d29a7c5e84e4b70d114256234713a3568934b19898d53207484cb480f869",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "PIKACHU": [
+      {
+        "path": "Graphics/Characters/FA_Pikachu.png",
+        "bytes": 3005,
+        "sha256": "3005fe9b754ae5f89587ccd6fdc6773eba6156d9e74735f68904b2c73ef3e741",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_PIKACHU.png",
+        "bytes": 3005,
+        "sha256": "3005fe9b754ae5f89587ccd6fdc6773eba6156d9e74735f68904b2c73ef3e741",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/PIKACHU.png",
+        "bytes": 3031,
+        "sha256": "c4c120da08de18ff10fabc9a11098811e6b19dea0df19001a1233096a312eef2",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/PIKACHU.png",
+        "bytes": 3005,
+        "sha256": "3005fe9b754ae5f89587ccd6fdc6773eba6156d9e74735f68904b2c73ef3e741",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/PIKACHU.png",
+        "bytes": 3031,
+        "sha256": "c8654325ab01cb020520b8abb57fa2a3a4e1ae020933ec9306bf32d6441108a1",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "RAICHU": [
+      {
+        "path": "Graphics/Characters/FA_RAICHU.png",
+        "bytes": 4556,
+        "sha256": "eeae6da9addae23ab4309b044585a9134db4c915bf577863b795df2b34c90260",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/RAICHU.png",
+        "bytes": 4556,
+        "sha256": "eeae6da9addae23ab4309b044585a9134db4c915bf577863b795df2b34c90260",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/RAICHU.png",
+        "bytes": 4582,
+        "sha256": "2facc591f47813e92b2dae393beb544d86a21a088b77e5b1048cba420482bd40",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "SANDSHREW": [
+      {
+        "path": "Graphics/Characters/FA_SANDSHREW.png",
+        "bytes": 3015,
+        "sha256": "79b09d26490b2c1fa027412fcca1902bb0a663c0559a9831f9089abfae941e4b",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/SANDSHREW.png",
+        "bytes": 3041,
+        "sha256": "2e09496429af53792474147634411d8c8ef81f6a524fa17031d492b0125dc94f",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/SANDSHREW.png",
+        "bytes": 3015,
+        "sha256": "79b09d26490b2c1fa027412fcca1902bb0a663c0559a9831f9089abfae941e4b",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/SANDSHREW.png",
+        "bytes": 3041,
+        "sha256": "7b2674328a9bff5090502a29f13231cf07c16155f1d68feab8ee005d70d8b1b3",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "SANDSLASH": [
+      {
+        "path": "Graphics/Characters/NM_SANDSLASH.png",
+        "bytes": 4126,
+        "sha256": "a9d31f4ed95daf274f67e9b00da8e20e62586dbde60665c62a8fcbb85bf641fb",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/SANDSLASH.png",
+        "bytes": 4126,
+        "sha256": "a9d31f4ed95daf274f67e9b00da8e20e62586dbde60665c62a8fcbb85bf641fb",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/SANDSLASH.png",
+        "bytes": 4152,
+        "sha256": "3e15713c6c0a4dec4226767e3b5cc8bb9def00ec3a95553a7abfb6a9901c1079",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "NIDORANfE": [
+      {
+        "path": "Graphics/Characters/FA_NIDORANfE.png",
+        "bytes": 2816,
+        "sha256": "10e541fc053e6d1434cd281cfa185f45784095cf03933164e64a344099b6fc77",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NIDORANfE.png",
+        "bytes": 2842,
+        "sha256": "fb0658bccfb29f5acf08ea0c98c82d8079ecfbdcbee37440a2ae704eeda0fbe3",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/NIDORANfE.png",
+        "bytes": 2816,
+        "sha256": "10e541fc053e6d1434cd281cfa185f45784095cf03933164e64a344099b6fc77",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/NIDORANfE.png",
+        "bytes": 2842,
+        "sha256": "19dcb9d701eebe6413e50d9b972c65403d7613f4cd9ca6571722061b8b93a18a",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "NIDORINA": [
+      {
+        "path": "Graphics/Characters/NIDORINA.png",
+        "bytes": 3584,
+        "sha256": "9f7610432bad92858e69ef9fbf45c0eb2db06199367d3e8f4c8a2bdc6e0894c4",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/NIDORINA.png",
+        "bytes": 3558,
+        "sha256": "0ae4b38ff7872dfc5b98e64bd4f86e03812f21cf837d71655b5e95c09c3b11f2",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/NIDORINA.png",
+        "bytes": 3584,
+        "sha256": "447d8d34bc91546ca86b93fd80bac0321932c13fad90b44606b18a849c125ab6",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "NIDOQUEEN": [
+      {
+        "path": "Graphics/Characters/FA_NIDOQUEEN.png",
+        "bytes": 4594,
+        "sha256": "dfd3afe76894cf05f61921c2ffa8c081b7cd5c07e4ea187028079e501b1cc6da",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/NIDOQUEEN.png",
+        "bytes": 4594,
+        "sha256": "dfd3afe76894cf05f61921c2ffa8c081b7cd5c07e4ea187028079e501b1cc6da",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/NIDOQUEEN.png",
+        "bytes": 4620,
+        "sha256": "49334b801ee5d304cd9b7efd06b7b978b823ad1f23184a58fc26785d51287ea7",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "NIDORANmA": [
+      {
+        "path": "Graphics/Characters/FA_NIDORANmA.png",
+        "bytes": 2864,
+        "sha256": "be4eb869e4d5227ee05fe1923f36fdfb460f100d9810f8161bdd92871217562e",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NIDORANmA.png",
+        "bytes": 2890,
+        "sha256": "8643906766ccccb18a755dd04030463aa96967a314d419e654662dafc13b56a1",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/NIDORANmA.png",
+        "bytes": 2864,
+        "sha256": "be4eb869e4d5227ee05fe1923f36fdfb460f100d9810f8161bdd92871217562e",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/NIDORANmA.png",
+        "bytes": 2890,
+        "sha256": "0fda5b9de398e9e32c26eb53da210afbb656bd27a64acd7df214aed83c91685a",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "NIDORINO": [
+      {
+        "path": "Graphics/Characters/FA_NIDORINO.png",
+        "bytes": 3779,
+        "sha256": "ade52bf41674d2d5b4235a839dbb92400a7fa5642c7a7343460234b47a6abedb",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NIDORINO.png",
+        "bytes": 3805,
+        "sha256": "dd6fe8572e6a0aa6ceef5bfb5db2faa17d0bd96dde665617f164a7754fb4e4ed",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/NIDORINO.png",
+        "bytes": 3779,
+        "sha256": "ade52bf41674d2d5b4235a839dbb92400a7fa5642c7a7343460234b47a6abedb",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/NIDORINO.png",
+        "bytes": 3805,
+        "sha256": "20a3125480782907ddefc65a0617ce2e843272f9cc1a1b7ad9761954a3b3a425",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "NIDOKING": [
+      {
+        "path": "Graphics/Characters/NM_Followers/NIDOKING.png",
+        "bytes": 4416,
+        "sha256": "6ddbc2383a88426ded945da4197865d7116b999792aedd7ef2113c2ac0c5b78d",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/NIDOKING.png",
+        "bytes": 4442,
+        "sha256": "4123c38e2ab9a860a4d97aa4620af0975f38c3b13e56354329d8d6e7059d23e6",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "CLEFAIRY": [
+      {
+        "path": "Graphics/Characters/CLEFAIRY.png",
+        "bytes": 2818,
+        "sha256": "6f9c8cc1266972fefb3004dff68d7f3e7076a6b1007ec8b1fd861ca9361fd065",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/FA_CLEFAIRY.png",
+        "bytes": 2792,
+        "sha256": "530bf7dc53fcb3bd876a8270099165f0711826b25b32b4397e06ea18ab15ef7c",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_CLEFAIRY.png",
+        "bytes": 2792,
+        "sha256": "530bf7dc53fcb3bd876a8270099165f0711826b25b32b4397e06ea18ab15ef7c",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/CLEFAIRY.png",
+        "bytes": 2792,
+        "sha256": "530bf7dc53fcb3bd876a8270099165f0711826b25b32b4397e06ea18ab15ef7c",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/CLEFAIRY.png",
+        "bytes": 2818,
+        "sha256": "ee68f17a2b08b326dec5fc12f9d09a2e6de6ae4571e84d0f7df45cbeff27e0bc",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "CLEFABLE": [
+      {
+        "path": "Graphics/Characters/FA_CLEFABLE.png",
+        "bytes": 3637,
+        "sha256": "fcd44efea00b61533d27e7f53d6a69e926ce570390adec5d26a34150108be876",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/CLEFABLE.png",
+        "bytes": 3637,
+        "sha256": "fcd44efea00b61533d27e7f53d6a69e926ce570390adec5d26a34150108be876",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/CLEFABLE.png",
+        "bytes": 3663,
+        "sha256": "59a12b60e44cc2b39a84051ef3987a1886f87f0360401de912e02c2f44efa67e",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "VULPIX": [
+      {
+        "path": "Graphics/Characters/FA_VULPIX.png",
+        "bytes": 3711,
+        "sha256": "79804a9f5515f9b007534e7492e49a9f9e3949337d704c3035a10a2202c5253c",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_VULPIX.png",
+        "bytes": 3711,
+        "sha256": "79804a9f5515f9b007534e7492e49a9f9e3949337d704c3035a10a2202c5253c",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/VULPIX.png",
+        "bytes": 3737,
+        "sha256": "45b4edd016280c18385afb69545db913d54a95d0eac03d6d00ec3965c588cdba",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/VULPIX.png",
+        "bytes": 3711,
+        "sha256": "79804a9f5515f9b007534e7492e49a9f9e3949337d704c3035a10a2202c5253c",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/VULPIX.png",
+        "bytes": 3737,
+        "sha256": "ca7d89f35eff219bc712fe9f9412572dc9f5c1146799830155d72ba9da6d7b9d",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "NINETALES": [
+      {
+        "path": "Graphics/Characters/FA_NINETALES.png",
+        "bytes": 4217,
+        "sha256": "64288227b6856f91724da2910cf97ea4a13d8ac0a6d66b1844e63bbdf26dbd30",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_NINETALES.png",
+        "bytes": 4217,
+        "sha256": "64288227b6856f91724da2910cf97ea4a13d8ac0a6d66b1844e63bbdf26dbd30",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/NINETALES.png",
+        "bytes": 4217,
+        "sha256": "64288227b6856f91724da2910cf97ea4a13d8ac0a6d66b1844e63bbdf26dbd30",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/NINETALES.png",
+        "bytes": 4243,
+        "sha256": "0a29c7af126567dbf12c83530a52caf8e402007baed24e862c349741c982b747",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "JIGGLYPUFF": [
+      {
+        "path": "Graphics/Characters/FA_JIGGLYPUFF.png",
+        "bytes": 2709,
+        "sha256": "a3900dbbae3ea069acc7b8a636fbfe4e9e8d6c0bdbecf9817db344d3dd83d9c3",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/JIGGLYPUFF.png",
+        "bytes": 2735,
+        "sha256": "aaba7fe9410a3deec84ca23728737e282f4f7f7343a0f41a21369debe0b593a8",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/JIGGLYPUFF.png",
+        "bytes": 2709,
+        "sha256": "a3900dbbae3ea069acc7b8a636fbfe4e9e8d6c0bdbecf9817db344d3dd83d9c3",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/JIGGLYPUFF.png",
+        "bytes": 2735,
+        "sha256": "d9cc29c468afbd312fa8d36c05de3f00d4b3fb8dea0ff1ae71dce62e0545eace",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "WIGGLYTUFF": [
+      {
+        "path": "Graphics/Characters/FA_WIGGLYTUFF.png",
+        "bytes": 3507,
+        "sha256": "fe929fb171d71d3d672c436f5614e62076bb90bb20839171f379e40d24a633e6",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/WIGGLYTUFF.png",
+        "bytes": 3507,
+        "sha256": "fe929fb171d71d3d672c436f5614e62076bb90bb20839171f379e40d24a633e6",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/WIGGLYTUFF.png",
+        "bytes": 3533,
+        "sha256": "9d6a3ff824d07453112f2afca9b98e4ffe3737899e81935c67963d1b10b1e0e4",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "ZUBAT": [
+      {
+        "path": "Graphics/Characters/NM_ZUBAT.png",
+        "bytes": 3363,
+        "sha256": "3c13b05d2d75d6ee23f9b90f77f39d95f6b7d7adfe78555cbf63dfc3d030a7be",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/ZUBAT.png",
+        "bytes": 3363,
+        "sha256": "3c13b05d2d75d6ee23f9b90f77f39d95f6b7d7adfe78555cbf63dfc3d030a7be",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/ZUBAT.png",
+        "bytes": 3389,
+        "sha256": "918c5d2b9ecfaa463e0a97d395f5067982895f9f5495db24605add474528c4b9",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "GOLBAT": [
+      {
+        "path": "Graphics/Characters/FA_GOLBAT.png",
+        "bytes": 4756,
+        "sha256": "ae421adf1aa6d4287a00e8304fa44829f385c93e5b5910405be163e4140a8567",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/GOLBAT.png",
+        "bytes": 4756,
+        "sha256": "ae421adf1aa6d4287a00e8304fa44829f385c93e5b5910405be163e4140a8567",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/GOLBAT.png",
+        "bytes": 1957,
+        "sha256": "37fc32c04ed6ff491a0522dc27d03eef51bb48a2f6efc2ae3bf3c0a9dabf7453",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "ODDISH": [
+      {
+        "path": "Graphics/Characters/FA_ODDISH.png",
+        "bytes": 2462,
+        "sha256": "839391f746fbfe1c1d7cf97edbf541162419fff37f389c9e8ad30647ba22a010",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/ODDISH.png",
+        "bytes": 2488,
+        "sha256": "4f60db838b0bc292d8d63d08b94c4bfc9048d86ffdb8fdd8846437b19e8f09b3",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/ODDISH.png",
+        "bytes": 2462,
+        "sha256": "839391f746fbfe1c1d7cf97edbf541162419fff37f389c9e8ad30647ba22a010",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/NM_ODDISH.png",
+        "bytes": 2462,
+        "sha256": "839391f746fbfe1c1d7cf97edbf541162419fff37f389c9e8ad30647ba22a010",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/ODDISH.png",
+        "bytes": 2488,
+        "sha256": "559c1ea270e24c54b8c002f1b60896fba1e2fdbbc2d0412f4dd6c7563383ec28",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "GLOOM": [
+      {
+        "path": "Graphics/Characters/FA_GLOOM.png",
+        "bytes": 3753,
+        "sha256": "114ab264c8ea900dd11e92218f6b6ce17f489084dcdece4ad5e1dd5ed67e4a1e",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/GLOOM.png",
+        "bytes": 3779,
+        "sha256": "70d9e28dc41045d13c81ba17b62728faac938e34cd1aa084ad42b46fbe228c12",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/GLOOM.png",
+        "bytes": 3753,
+        "sha256": "114ab264c8ea900dd11e92218f6b6ce17f489084dcdece4ad5e1dd5ed67e4a1e",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/GLOOM.png",
+        "bytes": 3779,
+        "sha256": "8e0e18cebfa94b5010aa8ed1a142cc3f8f5724d4f4251060c2bafa0bb35a4083",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/Followers/NM_GLOOM.png",
+        "bytes": 3753,
+        "sha256": "114ab264c8ea900dd11e92218f6b6ce17f489084dcdece4ad5e1dd5ed67e4a1e",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      }
+    ],
+    "VILEPLUME": [
+      {
+        "path": "Graphics/Characters/VILEPLUME.png",
+        "bytes": 3617,
+        "sha256": "7ae2c50e297ce692606f6d6b8e9a5fc7d068fe9dcb9d484ebe9b67bf11ead7e6",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/VILEPLUME.png",
+        "bytes": 3591,
+        "sha256": "f87caa4cab30b51691f7b64570f0420ce35d83381d828dfc5d70b7988863c03a",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/VILEPLUME.png",
+        "bytes": 3617,
+        "sha256": "bd5014a24ab1f246c151f27960d85fa599909067f26623440a0394a06d7ee589",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "PARAS": [
+      {
+        "path": "Graphics/Characters/FA_PARAS.png",
+        "bytes": 3468,
+        "sha256": "c581e34eadfe88c5ce8c8f0bfb826172aede07bb33c07766f1dbe567905e826a",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/PARAS.png",
+        "bytes": 3494,
+        "sha256": "88a5fc8071325d1dee9c1f0b010cf7ab28b84738cda1c6ca0ed1deedfc50ec5b",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/PARAS.png",
+        "bytes": 3468,
+        "sha256": "c581e34eadfe88c5ce8c8f0bfb826172aede07bb33c07766f1dbe567905e826a",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/PARAS.png",
+        "bytes": 3494,
+        "sha256": "a86b3ad76978b67d96e5c0211b76980c475421087565cf4bdde8a9e01bbb9ca1",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "PARASECT": [
+      {
+        "path": "Graphics/Characters/FA_PARASECT.png",
+        "bytes": 4284,
+        "sha256": "903084d1c37fe04bbbd8434dc024613e3ed00245bbb0824a96f6223466fd2cf6",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/PARASECT.png",
+        "bytes": 4310,
+        "sha256": "53c2e77fc44e05f496f96fba945af09dfbe4157da3c9ee9b216fb10dbbcf7cbe",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/PARASECT.png",
+        "bytes": 4284,
+        "sha256": "903084d1c37fe04bbbd8434dc024613e3ed00245bbb0824a96f6223466fd2cf6",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/PARASECT.png",
+        "bytes": 4310,
+        "sha256": "429e61654c7fafc95c99d54b69e0a989aa21335bfe2ae0640a67f7a35590b549",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "VENONAT": [
+      {
+        "path": "Graphics/Characters/FA_VENONAT.png",
+        "bytes": 3576,
+        "sha256": "d75fd4e3e66d34e7cb3fbe62dff5a5c6ed378395c1cddf2fb0657e23458faf1c",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/VENONAT.png",
+        "bytes": 3602,
+        "sha256": "f1d883150ac1963fb925c8dde484f20cb6ebbe2200b16fb5f31a9875e78255c7",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/VENONAT.png",
+        "bytes": 3576,
+        "sha256": "d75fd4e3e66d34e7cb3fbe62dff5a5c6ed378395c1cddf2fb0657e23458faf1c",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/VENONAT.png",
+        "bytes": 3602,
+        "sha256": "6c6f31f29b07f0c80a4296bf4e2b4f5bd3a16e9efdc0eacca4aaeca4df605755",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "VENOMOTH": [
+      {
+        "path": "Graphics/Characters/FA_VENOMOTH.png",
+        "bytes": 5278,
+        "sha256": "0203745a20b813d616901020cdc9bc75a218933d474c6434601c04e1d724ae12",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/VENOMOTH.png",
+        "bytes": 5278,
+        "sha256": "0203745a20b813d616901020cdc9bc75a218933d474c6434601c04e1d724ae12",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/VENOMOTH.png",
+        "bytes": 5304,
+        "sha256": "a7e7ac5251dd304ca07bc02a77f906ed29a784678951740621b95f1648fd66cd",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "DIGLETT": [
+      {
+        "path": "Graphics/Characters/FA_DIGLETT.png",
+        "bytes": 2457,
+        "sha256": "5b5a5f4201c323b4394ee77ce21c4dac18091307ca50e3f8474d81e0f348d52c",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/DIGLETT.png",
+        "bytes": 2457,
+        "sha256": "5b5a5f4201c323b4394ee77ce21c4dac18091307ca50e3f8474d81e0f348d52c",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/DIGLETT.png",
+        "bytes": 2483,
+        "sha256": "743eb77628b02bfaf70272614b27b43afeabe78f582c8b9cc57ca68126dbef91",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "DUGTRIO": [
+      {
+        "path": "Graphics/Characters/DUGTRIO.png",
+        "bytes": 4010,
+        "sha256": "25b806d3d43ae7a5e248c65754df83ee965b510c441b13a0c1703b6d2388c4cc",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/DUGTRIO.png",
+        "bytes": 3984,
+        "sha256": "b3f1382d83fafd78d6d7bc17659adeb4ec0c31805b2951332050b098cf699318",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/DUGTRIO.png",
+        "bytes": 4010,
+        "sha256": "88ba983f6f80e56e5180e7c9ee4a3016d066c2c00bbc4c8ba92189bcd23bb17d",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "MEOWTH": [
+      {
+        "path": "Graphics/Characters/FA_MEOWTH.png",
+        "bytes": 3885,
+        "sha256": "eeca7c3ddbd009df84c7b7dabc92e2f829a25f100c5fd906d817659d3a3cddd4",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/MEOWTH.png",
+        "bytes": 3911,
+        "sha256": "065b87929cf835fb2fed94c8f9738392883404b9c80fd6e93a47f3f9bcbd47fd",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_MEOWTH.png",
+        "bytes": 4017,
+        "sha256": "81e066a090f9462350096ba9c5004c048955780c28fa1e1eebbe0760dede0c30",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/MEOWTH.png",
+        "bytes": 4017,
+        "sha256": "81e066a090f9462350096ba9c5004c048955780c28fa1e1eebbe0760dede0c30",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/MEOWTH.png",
+        "bytes": 3911,
+        "sha256": "c987f651a52101061b810096c89a9f4b29959f6635e4e006e958eeb312887e81",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "PERSIAN": [
+      {
+        "path": "Graphics/Characters/PERSIAN.png",
+        "bytes": 4121,
+        "sha256": "2044d29b0cc142807d226353427b690c67d395baf50aaa0ba9d5c63b31b762b4",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/PERSIAN.png",
+        "bytes": 4095,
+        "sha256": "de990be4ffc89cf4ce098b4bd4282ff28d9a7e6b7aea46373fb4d8c162be4a13",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/PERSIAN.png",
+        "bytes": 4121,
+        "sha256": "43989f0c2c2e2f0fc0a0f96a1de80dfc3026275a0f077d47cdaa928bf67d3239",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "PSYDUCK": [
+      {
+        "path": "Graphics/Characters/FA_PSYDUCK.png",
+        "bytes": 3012,
+        "sha256": "2acf632aa0ba1aadba4a1af7bebe0fa39be5143313f5840a800a294ee032e766",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/PSYDUCK.png",
+        "bytes": 3038,
+        "sha256": "9387820123c6536e1340de17d1b48609d6cdd5a85f7d261a1266022f733323be",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/PSYDUCK.png",
+        "bytes": 3012,
+        "sha256": "2acf632aa0ba1aadba4a1af7bebe0fa39be5143313f5840a800a294ee032e766",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/NM_PSYDUCK.png",
+        "bytes": 3012,
+        "sha256": "2acf632aa0ba1aadba4a1af7bebe0fa39be5143313f5840a800a294ee032e766",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/PSYDUCK.png",
+        "bytes": 3038,
+        "sha256": "5b6483690d843cbd8459b70ef66bb924c6da2141b200f1e800a015410f83eed2",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "GOLDUCK": [
+      {
+        "path": "Graphics/Characters/FA_GOLDUCK.png",
+        "bytes": 3594,
+        "sha256": "49982bc9d07a9011e85e5c59d9b650474736909426a14105421ded7d34286086",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/GOLDUCK.png",
+        "bytes": 3594,
+        "sha256": "49982bc9d07a9011e85e5c59d9b650474736909426a14105421ded7d34286086",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/GOLDUCK.png",
+        "bytes": 3620,
+        "sha256": "0e22e318338aea35c41def9cb82522dc5580525d1f152eb7d96c7563286995b1",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "MANKEY": [
+      {
+        "path": "Graphics/Characters/FA_MANKEY.png",
+        "bytes": 3610,
+        "sha256": "49044be9247abb64476be135f68722e551715678d59a79ab2edb305cd78d6405",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/MANKEY.png",
+        "bytes": 3636,
+        "sha256": "7946081387c38a4faf996e654defec0edbf41c42da99a3adf04d15d87db03ed5",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/MANKEY.png",
+        "bytes": 3610,
+        "sha256": "49044be9247abb64476be135f68722e551715678d59a79ab2edb305cd78d6405",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/MANKEY.png",
+        "bytes": 3636,
+        "sha256": "015d13e736b822e98457e70fe5c47f1678a7845cc83b02827acecb652a350b69",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "PRIMEAPE": [
+      {
+        "path": "Graphics/Characters/FA_PRIMEAPE.png",
+        "bytes": 4279,
+        "sha256": "7ceca0c1d7c361f08f7d87d41896cf41870e39b6d8c4f09e98ffcaeca9aafd52",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/PRIMEAPE.png",
+        "bytes": 4279,
+        "sha256": "7ceca0c1d7c361f08f7d87d41896cf41870e39b6d8c4f09e98ffcaeca9aafd52",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/PRIMEAPE.png",
+        "bytes": 4305,
+        "sha256": "f70087f9a67bd7544240d1a062d74c7728addce1135b7efad635d66cc24db7b0",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "GROWLITHE": [
+      {
+        "path": "Graphics/Characters/FA_GROWLITHE.png",
+        "bytes": 3701,
+        "sha256": "452e40eed78ae0e932cfa4465a7634e22494bd001e17e9aedba0a5dc74909fe9",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/GROWLITHE.png",
+        "bytes": 3727,
+        "sha256": "be4a308c2f026fcd880f51f4eb42048559afd07c2fba799fb35676c91a941ada",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/GROWLITHE.png",
+        "bytes": 3701,
+        "sha256": "452e40eed78ae0e932cfa4465a7634e22494bd001e17e9aedba0a5dc74909fe9",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/GROWLITHE.png",
+        "bytes": 3727,
+        "sha256": "df049f20ea4b075892bdda8ae9cc529d2c8f05cdf22df927a357b1e7e36c08eb",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "ARCANINE": [
+      {
+        "path": "Graphics/Characters/ARCANINE.png",
+        "bytes": 5331,
+        "sha256": "3d7b5c38f8d1766e358d08924d572826be93a96337482e0b9bf65b9c423a7801",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/FA_ARCANINE.png",
+        "bytes": 5305,
+        "sha256": "ec137a5e2ac47269de734d7936d24f1d2cda5dc2ebe30971aeec6c70b4b54d25",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/ARCANINE.png",
+        "bytes": 5305,
+        "sha256": "ec137a5e2ac47269de734d7936d24f1d2cda5dc2ebe30971aeec6c70b4b54d25",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/ARCANINE.png",
+        "bytes": 5331,
+        "sha256": "3241003a64e633db4a941e76663eb0b0ef404e657f4878c2910069ec127f944d",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "POLIWAG": [
+      {
+        "path": "Graphics/Characters/FA_POLIWAG.png",
+        "bytes": 2887,
+        "sha256": "1f39d6feab9a5b316a8a92d65d2ed8fd8278c1ce6afbb3412c9ecfb8347cd703",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/POLIWAG.png",
+        "bytes": 2887,
+        "sha256": "1f39d6feab9a5b316a8a92d65d2ed8fd8278c1ce6afbb3412c9ecfb8347cd703",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/POLIWAG.png",
+        "bytes": 2913,
+        "sha256": "fd66f1409fbfd2d95641503a726d9bb45169aeb816b1bf67b396c8ca68717ccd",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "POLIWHIRL": [
+      {
+        "path": "Graphics/Characters/FA_POLIWHIRL.png",
+        "bytes": 3372,
+        "sha256": "590da3da9e3440c3aa4d943a179068d3a628ea829fa3ce450aa28b31c2eb747a",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/POLIWHIRL.png",
+        "bytes": 3398,
+        "sha256": "4aa5432e45eb8c9fbbcbd576d02a08dfb2eafe993bab473fbc45e1259fd05e0c",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/POLIWHIRL.png",
+        "bytes": 3372,
+        "sha256": "590da3da9e3440c3aa4d943a179068d3a628ea829fa3ce450aa28b31c2eb747a",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/POLIWHIRL.png",
+        "bytes": 3398,
+        "sha256": "b8a8bcad529a9ffa0acb38df0252ca946a321f59d8944ef2d2b228e637863948",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "POLIWRATH": [
+      {
+        "path": "Graphics/Characters/FA_POLIWRATH.png",
+        "bytes": 4078,
+        "sha256": "e65e7ad2c13cbb7940c421df3a6a9044e1068c7f483ffe02ce03b0c3c3e44ce4",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/POLIWRATH.png",
+        "bytes": 4104,
+        "sha256": "169ac5a91b9b88dfaff8c5308b984e7185a11ed5201d54ecccbbf053b4a94d82",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/POLIWRATH.png",
+        "bytes": 4078,
+        "sha256": "e65e7ad2c13cbb7940c421df3a6a9044e1068c7f483ffe02ce03b0c3c3e44ce4",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/POLIWRATH.png",
+        "bytes": 4104,
+        "sha256": "37e5af83b8e0eb64475c6606b55ac0c8b4646cfd474519d2211b695b01f88453",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "ABRA": [
+      {
+        "path": "Graphics/Characters/ABRA.png",
+        "bytes": 3078,
+        "sha256": "7e72121e24f264c5af584321650c32abdb041ddfecb17ba479db9ae143b7ac15",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/FA_ABRA.png",
+        "bytes": 3052,
+        "sha256": "e740890be6d58e5051e614e783978b943f032d11121ed7bae5ee2ec9b15213a3",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/ABRA.png",
+        "bytes": 3052,
+        "sha256": "e740890be6d58e5051e614e783978b943f032d11121ed7bae5ee2ec9b15213a3",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/ABRA.png",
+        "bytes": 3078,
+        "sha256": "59ac1468b7661bed4f41b3b195a5c4d9cc944428229c2b4bee26fc0ec8f9e34e",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "KADABRA": [
+      {
+        "path": "Graphics/Characters/FA_KADABRA.png",
+        "bytes": 4323,
+        "sha256": "770fdcf656ca9cbbf2b08a7a2e9e32f8e406e0144b47572a90b8c9535fcff286",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/KADABRA.png",
+        "bytes": 4349,
+        "sha256": "366e947d819c1d00ed9c3496e39cd5506de52626fcafb20aefd23829ea271ec4",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/KADABRA.png",
+        "bytes": 4323,
+        "sha256": "770fdcf656ca9cbbf2b08a7a2e9e32f8e406e0144b47572a90b8c9535fcff286",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/KADABRA.png",
+        "bytes": 4349,
+        "sha256": "7ef1ebd5af008a90f6392ec5247bf7b2e0b32a624b438c2b1b5dcb3d295fb40c",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "ALAKAZAM": [
+      {
+        "path": "Graphics/Characters/ALAKAZAM.png",
+        "bytes": 4397,
+        "sha256": "1a147cb4f307ab19dfed33245fbd966cef29146dac782635153a9d8daee65b79",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/FA_ALAKAZAM.png",
+        "bytes": 4371,
+        "sha256": "7d0cc5ad8feaa4dc892fec3f72a935729c15fcbe41a39abaf616f5c88beaec7c",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/ALAKAZAM.png",
+        "bytes": 4371,
+        "sha256": "7d0cc5ad8feaa4dc892fec3f72a935729c15fcbe41a39abaf616f5c88beaec7c",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/ALAKAZAM.png",
+        "bytes": 4397,
+        "sha256": "a057d381c9b7c8ff219fddaed7549e3206c95c2f5073f2a29e434a0d6581d9cb",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "MACHOP": [
+      {
+        "path": "Graphics/Characters/FA_MACHOP.png",
+        "bytes": 2914,
+        "sha256": "e69a7894038d425de380ce98cb77ccb385a8f59d4120311af0ab2aa2ac862524",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/MACHOP.png",
+        "bytes": 2940,
+        "sha256": "a10b0c8f5a8ab7fc85de2feb4094f9fd0af3cf2d1a2997844c96739db3497b52",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/MACHOP.png",
+        "bytes": 2914,
+        "sha256": "e69a7894038d425de380ce98cb77ccb385a8f59d4120311af0ab2aa2ac862524",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/MACHOP.png",
+        "bytes": 2940,
+        "sha256": "0db2338ec1753b45ca8a4938e2074014c1e01ae5476d09d1073c20d26e2e9d8f",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "MACHOKE": [
+      {
+        "path": "Graphics/Characters/FA_MACHOKE.png",
+        "bytes": 4079,
+        "sha256": "5d5274730bfda7a3064030ac12476db7967c978d5f7609eb16f1b3c638389a80",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/MACHOKE.png",
+        "bytes": 4079,
+        "sha256": "5d5274730bfda7a3064030ac12476db7967c978d5f7609eb16f1b3c638389a80",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/MACHOKE.png",
+        "bytes": 4105,
+        "sha256": "a4b80a8d7e489bac983525533c5e7904f53ec12e001baf1af3c741e939e72a56",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "MACHAMP": [
+      {
+        "path": "Graphics/Characters/FA_MACHAMP.png",
+        "bytes": 5251,
+        "sha256": "3a224a0dba5eff68805b0a21f9ac19250ff7f41eef3b936c501e142331966805",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/MACHAMP.png",
+        "bytes": 5277,
+        "sha256": "ea2b9612933b521c318a2c5b6e6d84b1b9782b201d6deac4dbba6fcb052454a7",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/MACHAMP.png",
+        "bytes": 5251,
+        "sha256": "3a224a0dba5eff68805b0a21f9ac19250ff7f41eef3b936c501e142331966805",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/MACHAMP.png",
+        "bytes": 5277,
+        "sha256": "d84a57d71dc60e1a24cf22184e3245d79f20da312384be57547e800432e196c6",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "BELLSPROUT": [
+      {
+        "path": "Graphics/Characters/FA_BELLSPROUT.png",
+        "bytes": 2655,
+        "sha256": "d4dbc3b963ae109cfae47599baa91700d7acae556a6692bb60424ecfe850392e",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/BELLSPROUT.png",
+        "bytes": 2655,
+        "sha256": "d4dbc3b963ae109cfae47599baa91700d7acae556a6692bb60424ecfe850392e",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/BELLSPROUT.png",
+        "bytes": 2681,
+        "sha256": "b0bf3d7df2ad22eba37d3a39f3ed7e18006b5bf59d82d13676fab6385f81e31c",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "WEEPINBELL": [
+      {
+        "path": "Graphics/Characters/FA_WEEPINBELL.png",
+        "bytes": 3856,
+        "sha256": "276d26ae81a580a19af3f6d72c4db3135015418c35056cefc166df69589bd588",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/WEEPINBELL.png",
+        "bytes": 3856,
+        "sha256": "276d26ae81a580a19af3f6d72c4db3135015418c35056cefc166df69589bd588",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/WEEPINBELL.png",
+        "bytes": 3882,
+        "sha256": "2bcc105a02a0fcdd9529874aa074051020cc42f70f7d9489a9b722f736b312a0",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "VICTREEBEL": [
+      {
+        "path": "Graphics/Characters/VICTREEBEL.png",
+        "bytes": 5121,
+        "sha256": "d3e3e6aacc9d086e6f92dc53a894735f3123a5ff6b47f5269304ef5e71075c1e",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/VICTREEBEL.png",
+        "bytes": 5095,
+        "sha256": "172836a3dac7cfbb2d8f7afb80b678f06c460763cdd5aa6addae480f19256730",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/VICTREEBEL.png",
+        "bytes": 5121,
+        "sha256": "e86196274b101db37a078623471f878d2898ef08d1196899ad62dad1c0372d85",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "TENTACOOL": [
+      {
+        "path": "Graphics/Characters/FA_TENTACOOL.png",
+        "bytes": 3372,
+        "sha256": "6d232b06b84f58e5465d04131144bc6c44c4a8cad9983e7ebdd1eade46e13031",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/TENTACOOL.png",
+        "bytes": 3398,
+        "sha256": "01b66a0ee8817a57d62214ed044faf5fceca3ee27dfb3a01f2942a941410061a",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/TENTACOOL.png",
+        "bytes": 3372,
+        "sha256": "6d232b06b84f58e5465d04131144bc6c44c4a8cad9983e7ebdd1eade46e13031",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/TENTACOOL.png",
+        "bytes": 3398,
+        "sha256": "515d73cc2d096133598343f4f902e7bfe8c15fccab6da703a4c2a0a6271007e8",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "TENTACRUEL": [
+      {
+        "path": "Graphics/Characters/FA_TENTACRUEL.png",
+        "bytes": 5089,
+        "sha256": "87756c135a712f487a5ffe868a5ad0330a83f2cf61d8b5b3f899ae5a520197e9",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/TENTACRUEL.png",
+        "bytes": 5089,
+        "sha256": "87756c135a712f487a5ffe868a5ad0330a83f2cf61d8b5b3f899ae5a520197e9",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/TENTACRUEL.png",
+        "bytes": 5115,
+        "sha256": "8f360fb8258a802366c2d196409213edc8b1f27112e0270f72006417fce85e5d",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "GEODUDE": [
+      {
+        "path": "Graphics/Characters/FA_GEODUDE.png",
+        "bytes": 2244,
+        "sha256": "690f6df6c7a97808f38999377c28b9c075575f09dd6b056f4e65acbd7bddcb08",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/GEODUDE.png",
+        "bytes": 2244,
+        "sha256": "690f6df6c7a97808f38999377c28b9c075575f09dd6b056f4e65acbd7bddcb08",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/GEODUDE.png",
+        "bytes": 2270,
+        "sha256": "97727b20363b3c5fb58c16b32a081f550789f95ed969c6b5cbf799ba0e4c8898",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "GRAVELER": [
+      {
+        "path": "Graphics/Characters/FA_GRAVELER.png",
+        "bytes": 3759,
+        "sha256": "a38d54712b5ea76c25d66d6a1591e0e2156195cef04c86644a40fdf7643a3087",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/GRAVELER.png",
+        "bytes": 3759,
+        "sha256": "a38d54712b5ea76c25d66d6a1591e0e2156195cef04c86644a40fdf7643a3087",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/GRAVELER.png",
+        "bytes": 3785,
+        "sha256": "57e0089ebfbac1d3a8ad550a662c092ed5be11e5f64c11fa14647ec5e4a4fe9a",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "GOLEM": [
+      {
+        "path": "Graphics/Characters/FA_GOLEM.png",
+        "bytes": 4609,
+        "sha256": "7b8689b0f3d8b70abb127c1e9df6f5696a3dc79548f2320930b01fd8d3b9309a",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/GOLEM.png",
+        "bytes": 4609,
+        "sha256": "7b8689b0f3d8b70abb127c1e9df6f5696a3dc79548f2320930b01fd8d3b9309a",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/GOLEM.png",
+        "bytes": 4635,
+        "sha256": "ba06fcd21c6df1653a49645e88f84a66006df130c60bb2d1b511fb5c83e4fb69",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "PONYTA": [
+      {
+        "path": "Graphics/Characters/FA_PONYTA.png",
+        "bytes": 4242,
+        "sha256": "3ff50bf91ecf23f0ab6009743777daaeee8b96033332cca6a855785aa1f51edc",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/PONYTA.png",
+        "bytes": 4242,
+        "sha256": "3ff50bf91ecf23f0ab6009743777daaeee8b96033332cca6a855785aa1f51edc",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/PONYTA.png",
+        "bytes": 4268,
+        "sha256": "d181d967a9d94b2972efea9753a4026668978613c0e34b8f494271e1a0a0b957",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "RAPIDASH": [
+      {
+        "path": "Graphics/Characters/FA_RAPIDASH.png",
+        "bytes": 5561,
+        "sha256": "3335780704c7a831df897d0aa4f25fc994f8fc44b1909443b601127afd85d2d7",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/RAPIDASH.png",
+        "bytes": 5587,
+        "sha256": "231b354b246379d1812cd0ec8911a92b66ec6c9988c515ce6332296763cdf485",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/RAPIDASH.png",
+        "bytes": 5561,
+        "sha256": "3335780704c7a831df897d0aa4f25fc994f8fc44b1909443b601127afd85d2d7",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/RAPIDASH.png",
+        "bytes": 5587,
+        "sha256": "93217e2087a5f0969ae78d7290515d8e02f1d76700252002db89f2d9e099e26e",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "SLOWPOKE": [
+      {
+        "path": "Graphics/Characters/FA_SLOWPOKE.png",
+        "bytes": 3688,
+        "sha256": "6c1319f8c7223de7d39d1bdb8727f7fa05ac38cd68bbac11ca26786cbc3d54f7",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/SLOWPOKE.png",
+        "bytes": 3714,
+        "sha256": "9935708db74483cddc5eda45b65e093facd964632eee4002a8a3ba0ac330126a",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/SLOWPOKE.png",
+        "bytes": 3688,
+        "sha256": "6c1319f8c7223de7d39d1bdb8727f7fa05ac38cd68bbac11ca26786cbc3d54f7",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/SLOWPOKE.png",
+        "bytes": 3714,
+        "sha256": "acc47aa8fe2322cad365800889b23d43e7464cfec15aac4d2246ac7f5aa69fcf",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "SLOWBRO": [
+      {
+        "path": "Graphics/Characters/FA_SLOWBRO.png",
+        "bytes": 4623,
+        "sha256": "3d5da78a0dfd3b7f69ed9cfc820d811397e5ea71efccb6cdcb6e1ea6982dc7e6",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/SLOWBRO.png",
+        "bytes": 4649,
+        "sha256": "8377f8fd5006cfacd9d03eab8a424f557bf508fb17d0cf61f378d16ac94a4ed2",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/SLOWBRO.png",
+        "bytes": 4623,
+        "sha256": "3d5da78a0dfd3b7f69ed9cfc820d811397e5ea71efccb6cdcb6e1ea6982dc7e6",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/SLOWBRO.png",
+        "bytes": 4649,
+        "sha256": "d09c08b7f96901fc65037406e399e69bc15de35f76a577abbd77e5e99a157f17",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "MAGNEMITE": [
+      {
+        "path": "Graphics/Characters/FA_MAGNEMITE.png",
+        "bytes": 2815,
+        "sha256": "9e24929a8479caaadefd96090be68f9b75e1bb54c978f3108f29020694bb9224",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/MAGNEMITE.png",
+        "bytes": 2841,
+        "sha256": "3d920e9c1870af0d147a766c774123826102be0b28901465111e2a5863c201d7",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/MAGNEMITE.png",
+        "bytes": 2815,
+        "sha256": "9e24929a8479caaadefd96090be68f9b75e1bb54c978f3108f29020694bb9224",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/MAGNEMITE.png",
+        "bytes": 2841,
+        "sha256": "c9eadd03723a2914c1d4d9a1047df527a0fa06566ac28cd60985b84240ca1919",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "MAGNETON": [
+      {
+        "path": "Graphics/Characters/FA_MAGNETON.png",
+        "bytes": 5024,
+        "sha256": "839248336042f86b908bfd79d5a325a436090a21ac93021c556ff7383244cccf",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/MAGNETON.png",
+        "bytes": 5024,
+        "sha256": "839248336042f86b908bfd79d5a325a436090a21ac93021c556ff7383244cccf",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/MAGNETON.png",
+        "bytes": 5050,
+        "sha256": "74c47620f038966627df84aa3b20cd9595d237c44bb2cdca3d621a0be0ae7690",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "FARFETCHD": [
+      {
+        "path": "Graphics/Characters/FA_FARFETCHD.png",
+        "bytes": 3792,
+        "sha256": "e65fc98e9125d7a64c09c9eb789ff7fbbc78ec39256d06aaf4a3cd05751bfc56",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/FARFETCHD.png",
+        "bytes": 3792,
+        "sha256": "e65fc98e9125d7a64c09c9eb789ff7fbbc78ec39256d06aaf4a3cd05751bfc56",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/FARFETCHD.png",
+        "bytes": 3818,
+        "sha256": "1775039766229b0efcb97d72efd0af6863d5b007b1195ed1cb263f5f61224a41",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "DODUO": [
+      {
+        "path": "Graphics/Characters/FA_DODUO.png",
+        "bytes": 3663,
+        "sha256": "edfdf876cacbf842abc6558cdc77968563e86b555d221398f8b5ccf76e9644ac",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/DODUO.png",
+        "bytes": 3663,
+        "sha256": "edfdf876cacbf842abc6558cdc77968563e86b555d221398f8b5ccf76e9644ac",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/DODUO.png",
+        "bytes": 3689,
+        "sha256": "fb025faf3de7494805cc5f98f59aa4fc5f3ff9d8adeb7e7822073de59c70bedf",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "DODRIO": [
+      {
+        "path": "Graphics/Characters/FA_DODRIO.png",
+        "bytes": 5965,
+        "sha256": "c99696d319283f03e55669a85a42ee056102ade8a6d0704af50e8ee068075e9e",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/DODRIO.png",
+        "bytes": 5965,
+        "sha256": "c99696d319283f03e55669a85a42ee056102ade8a6d0704af50e8ee068075e9e",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/DODRIO.png",
+        "bytes": 5991,
+        "sha256": "c76f973f171d7b43479e73013411633de53a8552c4ecaa7cd64bcb7bf61b2f2e",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "SEEL": [
+      {
+        "path": "Graphics/Characters/FA_SEEL.png",
+        "bytes": 3649,
+        "sha256": "7c7d52e47a5e2378b6d4ce1e3e8eab8fdf9103bf18fa2867abdd4a858b3ba489",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/SEEL.png",
+        "bytes": 3675,
+        "sha256": "ab344f540e93297b8224295129dbf9d004ef2e03fa84025b09ef2124f771e478",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/SEEL.png",
+        "bytes": 3649,
+        "sha256": "7c7d52e47a5e2378b6d4ce1e3e8eab8fdf9103bf18fa2867abdd4a858b3ba489",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/SEEL.png",
+        "bytes": 3675,
+        "sha256": "b879aa153aa24260dda40450f114001d620a9b67154a97b1c65f89eda72ffdce",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "DEWGONG": [
+      {
+        "path": "Graphics/Characters/DEWGONG.png",
+        "bytes": 2486,
+        "sha256": "4d732f971a0364f0afceda72814b372aaf1d0bed7ad65aed5a8286b4e42bac44",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/FA_DEWGONG.png",
+        "bytes": 4347,
+        "sha256": "64ccdd7157a32494a5675d141dc325c426a049bb8711a8fd59d69921ad331e65",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/DEWGONG.png",
+        "bytes": 4347,
+        "sha256": "64ccdd7157a32494a5675d141dc325c426a049bb8711a8fd59d69921ad331e65",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/DEWGONG.png",
+        "bytes": 4373,
+        "sha256": "0a4ed8f72e56c94fb3a1b9f0b65e3e0deaecf61aeb2fe3461094805fcd4a36fb",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "GRIMER": [
+      {
+        "path": "Graphics/Characters/FA_GRIMER.png",
+        "bytes": 3135,
+        "sha256": "8b7f0ba739775b633b8c900e61903b984d4057809620f818c393446eb94f86f5",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_GRIMER.png",
+        "bytes": 2000,
+        "sha256": "e31e519663673a530c16a3032db7aebaf1cdfe8b8d262fbaccd50a5edb8ac554",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/GRIMER.png",
+        "bytes": 2000,
+        "sha256": "e31e519663673a530c16a3032db7aebaf1cdfe8b8d262fbaccd50a5edb8ac554",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/GRIMER.png",
+        "bytes": 3161,
+        "sha256": "2c7e2cea949da8c0b86abc39a5293a1e57cb3db13ed8b13e1dd5eec80749590d",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "MUK": [
+      {
+        "path": "Graphics/Characters/FA_MUK.png",
+        "bytes": 3993,
+        "sha256": "bcd8b461fc8c40e97653087a313fdc49dfc58aff1448f2c1a1ceb1b66421a944",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_MUK.png",
+        "bytes": 2476,
+        "sha256": "55b9d9a122eff127db13f92ff6d9c2e8d3c452917720e3b59ec2b74ee888bec5",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/MUK.png",
+        "bytes": 2476,
+        "sha256": "55b9d9a122eff127db13f92ff6d9c2e8d3c452917720e3b59ec2b74ee888bec5",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/MUK.png",
+        "bytes": 4019,
+        "sha256": "2b75cc14f506ad2e15eab56c210ac4515376367e63dd5e4f29e3495a0f88ffe4",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "SHELLDER": [
+      {
+        "path": "Graphics/Characters/FA_SHELLDER.png",
+        "bytes": 3185,
+        "sha256": "4b328dc40e6188439740b8f0b952a07de62c9330184de65709008781ad2e8c10",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/SHELLDER.png",
+        "bytes": 3185,
+        "sha256": "4b328dc40e6188439740b8f0b952a07de62c9330184de65709008781ad2e8c10",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/SHELLDER.png",
+        "bytes": 3211,
+        "sha256": "8eb7592b28adb75c298700658a70b30ff26b605c8d2c805d400c180394d96ebc",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "CLOYSTER": [
+      {
+        "path": "Graphics/Characters/FA_CLOYSTER.png",
+        "bytes": 5611,
+        "sha256": "37a92a80a82b6d7acfcbf3b34f019d28300fba441967652ffcb4d8f0aa744658",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/CLOYSTER.png",
+        "bytes": 5611,
+        "sha256": "37a92a80a82b6d7acfcbf3b34f019d28300fba441967652ffcb4d8f0aa744658",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/CLOYSTER.png",
+        "bytes": 5637,
+        "sha256": "2c94dfe02259089fb6b31d87da25c383f95d19d03daba3d8a854cfb48581422c",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "GASTLY": [
+      {
+        "path": "Graphics/Characters/FA_GASTLY.png",
+        "bytes": 3802,
+        "sha256": "78eeddf9d8b8a4b55be8e4d422e7980f6fba38a84399ad4610afd18d0658e9ff",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/GASTLY.png",
+        "bytes": 3828,
+        "sha256": "0195d12e0b6003ecb792aa3a6386932f6543ae828c9afc4ce30d822d30d71372",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/GASTLY.png",
+        "bytes": 3802,
+        "sha256": "78eeddf9d8b8a4b55be8e4d422e7980f6fba38a84399ad4610afd18d0658e9ff",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/GASTLY.png",
+        "bytes": 3828,
+        "sha256": "973909f81ee96b2729baeeec76bc1df53ad01d358c3a45503907554111fe03da",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "HAUNTER": [
+      {
+        "path": "Graphics/Characters/FA_HAUNTER.png",
+        "bytes": 3261,
+        "sha256": "4b991e87c0e35c6f89c6c38d98d4a5398505f085f202d919f8bab5815c61211f",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/HAUNTER.png",
+        "bytes": 3287,
+        "sha256": "9da898a6383c45d727d8e20c946e3ff97ffcb41a1acbb6623c751a96ee0c1b49",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/HAUNTER.png",
+        "bytes": 3261,
+        "sha256": "4b991e87c0e35c6f89c6c38d98d4a5398505f085f202d919f8bab5815c61211f",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/HAUNTER.png",
+        "bytes": 3287,
+        "sha256": "03ac5b0cd97f025f116ab1f58fa1e95136ecf05cb6bc708b5246ce1512c5178e",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "GENGAR": [
+      {
+        "path": "Graphics/Characters/FA_GENGAR.png",
+        "bytes": 4028,
+        "sha256": "5ae65339eb7cf35bbb02528a724b78e3060b387013b4492c2b4a6c48c0c946a5",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/GENGAR.png",
+        "bytes": 4054,
+        "sha256": "c24cb6e10a050e4739d9062f781a359d5ab03d1333603abaf9e1b6e1721f440c",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/GENGAR.png",
+        "bytes": 4028,
+        "sha256": "5ae65339eb7cf35bbb02528a724b78e3060b387013b4492c2b4a6c48c0c946a5",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/GENGAR.png",
+        "bytes": 4054,
+        "sha256": "93d2cd062e55d747bb83cbf5b7f074a72de48938fa21b0a15e7008869d3f302f",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "ONIX": [
+      {
+        "path": "Graphics/Characters/FA_ONIX.png",
+        "bytes": 12087,
+        "sha256": "0a6625af51366f38c5e0ee834d75a6d30547967628fa8e7adc596bf965613d89",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/ONIX.png",
+        "bytes": 5001,
+        "sha256": "53a481af28bf7ac658608e8a58b6464aaa81f378356fbadb1e1d7ba116da0fdc",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/ONIX.png",
+        "bytes": 12087,
+        "sha256": "0a6625af51366f38c5e0ee834d75a6d30547967628fa8e7adc596bf965613d89",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/ONIX.png",
+        "bytes": 5285,
+        "sha256": "aea2984648fcb38b9ba8f0429153b1438480c3d322fcbd9e1c28b613acd08767",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "DROWZEE": [
+      {
+        "path": "Graphics/Characters/DROWZEE.png",
+        "bytes": 3387,
+        "sha256": "e4d6582a558d2eb5ac35216ddb80762bdccbde16de8f653781b9296dab00feb9",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/FA_DROWZEE.png",
+        "bytes": 3361,
+        "sha256": "fc35dd042cfeba1a8fc1288d627ab4d0cdbb134e346a555431837147653608da",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_DROWZEE.png",
+        "bytes": 3361,
+        "sha256": "fc35dd042cfeba1a8fc1288d627ab4d0cdbb134e346a555431837147653608da",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/DROWZEE.png",
+        "bytes": 3361,
+        "sha256": "fc35dd042cfeba1a8fc1288d627ab4d0cdbb134e346a555431837147653608da",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/DROWZEE.png",
+        "bytes": 3387,
+        "sha256": "85b2b3b1e7969d53f7f6fece1826bdccd53eff57f93c49c7f69153d1e5cf080c",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "HYPNO": [
+      {
+        "path": "Graphics/Characters/HYPNO.png",
+        "bytes": 4019,
+        "sha256": "296d72af992f10972293ac3e46da6a1911f9344bae81f3792d9ac287b3a4d753",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_HYPNO.png",
+        "bytes": 3993,
+        "sha256": "31ab78d3e3b062e07c12d65909ca6eb5e0f6fb9139392ced4cd0d9368b020537",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/HYPNO.png",
+        "bytes": 3993,
+        "sha256": "31ab78d3e3b062e07c12d65909ca6eb5e0f6fb9139392ced4cd0d9368b020537",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/HYPNO.png",
+        "bytes": 4019,
+        "sha256": "d739de2b8d36f07c90f254ec9268a9d96a18f1f2331f15a03cd4e8b56a3f1396",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "KRABBY": [
+      {
+        "path": "Graphics/Characters/FA_KRABBY.png",
+        "bytes": 3241,
+        "sha256": "fff83004399904428e2e33c9b8a1c9b12de199b37c6eb23eb73ec3e957ee61af",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/KRABBY.png",
+        "bytes": 3241,
+        "sha256": "fff83004399904428e2e33c9b8a1c9b12de199b37c6eb23eb73ec3e957ee61af",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/KRABBY.png",
+        "bytes": 3267,
+        "sha256": "ba6b3f941d59dbbeee666c6b51cdc695d3e4e0bf2f6f64ad487a08b8d70fbe77",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "KINGLER": [
+      {
+        "path": "Graphics/Characters/FA_KINGLER.png",
+        "bytes": 5077,
+        "sha256": "675acdd677e270777183ba74607600df59041f7e384b59b1790ed36771f5d441",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/KINGLER.png",
+        "bytes": 5077,
+        "sha256": "675acdd677e270777183ba74607600df59041f7e384b59b1790ed36771f5d441",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/KINGLER.png",
+        "bytes": 5103,
+        "sha256": "100da474be6980941c3ffa72f8bc12a44fa57567a2663d4fef02f5a91d887f88",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "VOLTORB": [
+      {
+        "path": "Graphics/Characters/FA_VOLTORB.png",
+        "bytes": 2454,
+        "sha256": "7bdb9e787984d0e4cd396c26e7c101e100782719028387c82b89217780d97595",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/VOLTORB.png",
+        "bytes": 2454,
+        "sha256": "7bdb9e787984d0e4cd396c26e7c101e100782719028387c82b89217780d97595",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/VOLTORB.png",
+        "bytes": 2480,
+        "sha256": "5f599509b60b3a0dfd4d5ade9c82fbc73e8707f68bded088fb494e8a00329c27",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "ELECTRODE": [
+      {
+        "path": "Graphics/Characters/ELECTRODE.png",
+        "bytes": 3141,
+        "sha256": "0e2d084e84d21a55c1870ef451def60f6ad0f41db5ed7d856504bc3aea85d7f1",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/ELECTRODE.png",
+        "bytes": 3115,
+        "sha256": "2ca347c2a35535953c8b45fb5ef2cefbd78428b4c1d23bc96b5afcd08673665d",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/ELECTRODE.png",
+        "bytes": 3141,
+        "sha256": "c1b87b686289c76f2add35b7b24c2f495720d8301ebf79b3e8fdf7c03a9de7c3",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "EXEGGCUTE": [
+      {
+        "path": "Graphics/Characters/FA_EXEGGCUTE.png",
+        "bytes": 4779,
+        "sha256": "e6bb3f8fd6c509d55f8befb61f5af16d97c7a65efc0d2f0df443919ca4932d2b",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/EXEGGCUTE.png",
+        "bytes": 4779,
+        "sha256": "e6bb3f8fd6c509d55f8befb61f5af16d97c7a65efc0d2f0df443919ca4932d2b",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/EXEGGCUTE.png",
+        "bytes": 4805,
+        "sha256": "5a1f71915e6c9e257cebf3dbe116989901b78e5bf8798b6e8e87b07565260d86",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "EXEGGUTOR": [
+      {
+        "path": "Graphics/Characters/EXEGGUTOR.png",
+        "bytes": 4811,
+        "sha256": "677c24a6adfe5d0cbbfd8196dd91319fadf3f033add8d7a0e4c8fb7d2b44ddef",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/FA_EXEGGUTOR.png",
+        "bytes": 4785,
+        "sha256": "f4e562fc144e7dcf9a55561b8b2622093912c2cb3e2910879f918323ab18608f",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/EXEGGUTOR.png",
+        "bytes": 4785,
+        "sha256": "f4e562fc144e7dcf9a55561b8b2622093912c2cb3e2910879f918323ab18608f",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/EXEGGUTOR.png",
+        "bytes": 4811,
+        "sha256": "fd15a3695a1d87694efc0d88dfd615ec0cdf02f8cfc7ec9c6ec4e7f546e56301",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "CUBONE": [
+      {
+        "path": "Graphics/Characters/CUBONE.png",
+        "bytes": 3504,
+        "sha256": "acd2c3cdaf6e7595408c949379d273dd8e86b5f80d62fb2c3d6a79d9a447f5fc",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/FA_CUBONE.png",
+        "bytes": 3478,
+        "sha256": "99ef67bd231edce1950526af2317b0a3f598f16c4493255b3adf9e4fee7b76da",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/CUBONE.png",
+        "bytes": 3478,
+        "sha256": "99ef67bd231edce1950526af2317b0a3f598f16c4493255b3adf9e4fee7b76da",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/CUBONE.png",
+        "bytes": 3504,
+        "sha256": "687d509d72c5ba55f0ab397ae33872af8c21b74936e6f979b96e4f357ffcaffb",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "MAROWAK": [
+      {
+        "path": "Graphics/Characters/MAROWAK.png",
+        "bytes": 3994,
+        "sha256": "a943f7098baf5b76c29ced98f71a55edcbe8c14dfc6ef1be28ccc3a91f5921a4",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/MAROWAK.png",
+        "bytes": 3968,
+        "sha256": "c872deb85bc16d2d30ab660271b877f48edd2d9b5aad415f5320b9d1629ec89c",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/MAROWAK.png",
+        "bytes": 3994,
+        "sha256": "b97f9f2f12d94b0c57e5f26956822cdc1419e7e1c1d004f5e4e22924258db6ba",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "HITMONLEE": [
+      {
+        "path": "Graphics/Characters/NM_Followers/HITMONLEE.png",
+        "bytes": 3642,
+        "sha256": "4c3345f6345157c8da7e005923ac22bdb55dfcc3e869c31d995be8599b0c4dcb",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/HITMONLEE.png",
+        "bytes": 3668,
+        "sha256": "539c58b1736b0c93e473dcee265889ed2a7f8d22393dc6597bab8c2fe595cb7a",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "HITMONCHAN": [
+      {
+        "path": "Graphics/Characters/FA_HITMONCHAN.png",
+        "bytes": 3530,
+        "sha256": "219b0bc86b860adc888fb38094b2b388f735dc21cc5b6a6c37429ca115d89109",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/HITMONCHAN.png",
+        "bytes": 3530,
+        "sha256": "219b0bc86b860adc888fb38094b2b388f735dc21cc5b6a6c37429ca115d89109",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/HITMONCHAN.png",
+        "bytes": 3556,
+        "sha256": "d5b2ecf5732938d29e11d6ae8481a10446c38eb24ca0650a6425d8c9aea68add",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "LICKITUNG": [
+      {
+        "path": "Graphics/Characters/LICKITUNG.png",
+        "bytes": 3813,
+        "sha256": "81fc3dc85d7df7629a53cf50db31a4035bde191d328c2e70e20bdfad76b477a3",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/LICKITUNG.png",
+        "bytes": 3787,
+        "sha256": "62dbec328d687dc40a2afd06e57b89487a9d7bf0348ece7dbee24d1f4f5a582d",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/LICKITUNG.png",
+        "bytes": 3813,
+        "sha256": "718f75d58590fd44c5a56cc9f8f52e6e6f1ae95f8699404736c45634abc3b64b",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "KOFFING": [
+      {
+        "path": "Graphics/Characters/FA_KOFFING.png",
+        "bytes": 3943,
+        "sha256": "7c489369c069597310d0afa1430425c13fe318343238c5ca08665a5568fa2725",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/KOFFING.png",
+        "bytes": 3943,
+        "sha256": "7c489369c069597310d0afa1430425c13fe318343238c5ca08665a5568fa2725",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/KOFFING.png",
+        "bytes": 3969,
+        "sha256": "d8296b463aa7c16db93b07daea1381f15fb7fea8504cb4a448c8efd8a184d4e3",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "WEEZING": [
+      {
+        "path": "Graphics/Characters/FA_WEEZING.png",
+        "bytes": 5204,
+        "sha256": "b0d9abc7c57d65809dc9fd0c12f51be6943f357a377b1e38b8158d1cd271d050",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/WEEZING.png",
+        "bytes": 5230,
+        "sha256": "9de86b045eb9010ea66090290dd20287a59ea392cb09f6d059411ceaefe3d133",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/WEEZING.png",
+        "bytes": 5204,
+        "sha256": "b0d9abc7c57d65809dc9fd0c12f51be6943f357a377b1e38b8158d1cd271d050",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/WEEZING.png",
+        "bytes": 5230,
+        "sha256": "0f1b452e491c72f466074410aca95a3e596e3de6ce04ec47bbf18d3a20cd49f1",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "RHYHORN": [
+      {
+        "path": "Graphics/Characters/FA_RHYHORN.png",
+        "bytes": 3282,
+        "sha256": "6f40ccf99590dfbab3ae23e0b297a68104a616ad089fca231298aca7cdeb8ccd",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/RHYHORN.png",
+        "bytes": 3282,
+        "sha256": "6f40ccf99590dfbab3ae23e0b297a68104a616ad089fca231298aca7cdeb8ccd",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/RHYHORN.png",
+        "bytes": 3308,
+        "sha256": "824f346bb99ebfd46971ca0c03217b4de4d7a2d488e9879fe3f734776f226b55",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "RHYDON": [
+      {
+        "path": "Graphics/Characters/NM_Followers/RHYDON.png",
+        "bytes": 4455,
+        "sha256": "9a8466125df149118e2eb621a74751be522879a5ba5dd8fe18566af33f431bad",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/RHYDON.png",
+        "bytes": 4481,
+        "sha256": "ab4fbae10d6e7d68df9d34a70c3ed3dc4a174b08b50f6202d4b71d2afe88cec0",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "CHANSEY": [
+      {
+        "path": "Graphics/Characters/CHANSEY.png",
+        "bytes": 4045,
+        "sha256": "859542467fefc716862ca5da3fdb747dc4db408656cc5e18ae7137e417fcd80a",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/FA_CHANSEY.png",
+        "bytes": 3116,
+        "sha256": "3f6c89d068089829e522a8dcd38d7ce010c9850f7b5523464108846ceb1c9245",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/CHANSEY.png",
+        "bytes": 3116,
+        "sha256": "3f6c89d068089829e522a8dcd38d7ce010c9850f7b5523464108846ceb1c9245",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/CHANSEY.png",
+        "bytes": 3142,
+        "sha256": "69fc8ae806016c077cdfb14149efea99877702158be5de82f3c7ddc8cb62da6f",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "TANGELA": [
+      {
+        "path": "Graphics/Characters/FA_TANGELA.png",
+        "bytes": 3459,
+        "sha256": "ed722211895f9185bbe737427e20f5d5dbb326b688dc88a2e6a2b63338ae0de1",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/TANGELA.png",
+        "bytes": 3459,
+        "sha256": "ed722211895f9185bbe737427e20f5d5dbb326b688dc88a2e6a2b63338ae0de1",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/TANGELA.png",
+        "bytes": 3485,
+        "sha256": "40cd34a08843a6a892b8b2abe49079b3316aed6aa7d1e030626288b2ab92f9d6",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "KANGASKHAN": [
+      {
+        "path": "Graphics/Characters/FA_KANGASKHAN.png",
+        "bytes": 4766,
+        "sha256": "1cff18f50b41b5686fe4dbdd37bac656a4d1a6085159e95f0c09f28654095023",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/KANGASKHAN.png",
+        "bytes": 4792,
+        "sha256": "68820127f3fe857b7361df71720c23c28d448a7ebfa88d8d7ddc564b3ddcaa60",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_KANGASKHAN.png",
+        "bytes": 4766,
+        "sha256": "1cff18f50b41b5686fe4dbdd37bac656a4d1a6085159e95f0c09f28654095023",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/KANGASKHAN.png",
+        "bytes": 4766,
+        "sha256": "1cff18f50b41b5686fe4dbdd37bac656a4d1a6085159e95f0c09f28654095023",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/KANGASKHAN.png",
+        "bytes": 4792,
+        "sha256": "a5d6cf6911a5b839991263f42eab68178cc875f4ce11d02580ca9f88a142ded3",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "HORSEA": [
+      {
+        "path": "Graphics/Characters/FA_HORSEA.png",
+        "bytes": 3160,
+        "sha256": "ce10c3ffaa6c2bab79dac88a36164da1e72d964e500cae4cd6734cbfe947513f",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/HORSEA.png",
+        "bytes": 3160,
+        "sha256": "ce10c3ffaa6c2bab79dac88a36164da1e72d964e500cae4cd6734cbfe947513f",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/HORSEA.png",
+        "bytes": 3186,
+        "sha256": "53bab077f72c439228a2ebb561c51d04ee49c57fcfccf04e11756bc803b45d82",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "SEADRA": [
+      {
+        "path": "Graphics/Characters/FA_SEADRA.png",
+        "bytes": 4570,
+        "sha256": "9f5624926403fb77546be60df589771bea8fd0ecac669abe858e668f82f7a9d5",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/SEADRA.png",
+        "bytes": 4570,
+        "sha256": "9f5624926403fb77546be60df589771bea8fd0ecac669abe858e668f82f7a9d5",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/SEADRA.png",
+        "bytes": 4596,
+        "sha256": "198f5b9931e8162ee51ac055490316f59335171de18499b44e742d97e7b5d505",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "GOLDEEN": [
+      {
+        "path": "Graphics/Characters/FA_GOLDEEN.png",
+        "bytes": 4154,
+        "sha256": "fb5b7507f680abee79e58ecebde837b8c96ff1cceec48c958f2eb555faa5bb34",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/GOLDEEN.png",
+        "bytes": 4180,
+        "sha256": "3f89bb0ba47850cef52eb97d669b633e4e7dd666a26d207998bc4d49739747ff",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/GOLDEEN.png",
+        "bytes": 4154,
+        "sha256": "fb5b7507f680abee79e58ecebde837b8c96ff1cceec48c958f2eb555faa5bb34",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/GOLDEEN.png",
+        "bytes": 4180,
+        "sha256": "10330940b531d3188039156a432c373d712068457fbd44185d120ab5dca95c2b",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "SEAKING": [
+      {
+        "path": "Graphics/Characters/NM_Followers/SEAKING.png",
+        "bytes": 5227,
+        "sha256": "514b87eee420a1ddf2bb6a3da37bf5ea47e0af6d0bf10a15746d1bb5a490d02b",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/SEAKING.png",
+        "bytes": 5253,
+        "sha256": "ed8d2eb1469579df40f759866d5b29840b6e540c1b72a73a588dbe09cb77034e",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "STARYU": [
+      {
+        "path": "Graphics/Characters/FA_STARYU.png",
+        "bytes": 2915,
+        "sha256": "cc2449e311077888fbdee5cb2a165227246b5d06ca76c266719d2bc6a2322e37",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/STARYU.png",
+        "bytes": 2941,
+        "sha256": "288e04e5dbadd3aa773f557e7fddbee492508ae53f20802e19e3fa3a9fb1fef3",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/STARYU.png",
+        "bytes": 2915,
+        "sha256": "cc2449e311077888fbdee5cb2a165227246b5d06ca76c266719d2bc6a2322e37",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/STARYU.png",
+        "bytes": 2941,
+        "sha256": "b8c4626000439054b56bfd8105706b0645ede5626189d5a714fc9e7a88fb1626",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "STARMIE": [
+      {
+        "path": "Graphics/Characters/FA_STARMIE.png",
+        "bytes": 4116,
+        "sha256": "17432a58f9d2eb1f3065aab3cb02913cb53eb60c10cb8aa4d0ec59e078ac5f6a",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/STARMIE.png",
+        "bytes": 4142,
+        "sha256": "d35a1f2e584c88bbd782e6e6b44ae0f672de12ba764e48f0ee693e097d0b685f",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/STARMIE.png",
+        "bytes": 4116,
+        "sha256": "17432a58f9d2eb1f3065aab3cb02913cb53eb60c10cb8aa4d0ec59e078ac5f6a",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/STARMIE.png",
+        "bytes": 4142,
+        "sha256": "6731b8e7a31f1a4c20fb59868565f420d09331a56d3e09851e8151eece3f4af3",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "MRMIME": [
+      {
+        "path": "Graphics/Characters/FA_MRMIME.png",
+        "bytes": 4487,
+        "sha256": "d1fb226b8288f35efdb1a5797d6ec0af0a078e0c298d6fdf4abbb4a7d7a33b3e",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/MRMIME.png",
+        "bytes": 4487,
+        "sha256": "d1fb226b8288f35efdb1a5797d6ec0af0a078e0c298d6fdf4abbb4a7d7a33b3e",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/MRMIME.png",
+        "bytes": 4513,
+        "sha256": "edbf0d6c7aeb02b7161f51dfb21cfb85271d6bfb730ffd93eaf203660a517056",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "SCYTHER": [
+      {
+        "path": "Graphics/Characters/FA_SCYTHER.png",
+        "bytes": 4747,
+        "sha256": "73215cae38390d0b184118904b07964db605342d0167750ddf9e26dd0e55d5d8",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/SCYTHER.png",
+        "bytes": 4773,
+        "sha256": "eefa4e2e739e9b5dd8cb40fe696d258e2a51896b3dce3765c442d0b6063af345",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/SCYTHER.png",
+        "bytes": 4747,
+        "sha256": "73215cae38390d0b184118904b07964db605342d0167750ddf9e26dd0e55d5d8",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/SCYTHER.png",
+        "bytes": 4773,
+        "sha256": "307c8fe8a2d82f10edf4d13abad84d893778e4ee9c8d6727d2261df8b82a8409",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "JYNX": [
+      {
+        "path": "Graphics/Characters/FA_JYNX.png",
+        "bytes": 4588,
+        "sha256": "3e4603df41c0bc41e830a2308c16ae3770d5749a4cf1cfb29f065adf51ae9de8",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/JYNX.png",
+        "bytes": 4614,
+        "sha256": "e110e81810343eb92b97af63805db4d502e984f0d635e73f0cc539cc10645d47",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/JYNX.png",
+        "bytes": 4588,
+        "sha256": "3e4603df41c0bc41e830a2308c16ae3770d5749a4cf1cfb29f065adf51ae9de8",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/JYNX.png",
+        "bytes": 4614,
+        "sha256": "da904a6d6b31374a7040557398dccffc7e5354b9842640447f02c89480f23bb0",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "ELECTABUZZ": [
+      {
+        "path": "Graphics/Characters/FA_ELECTABUZZ.png",
+        "bytes": 4355,
+        "sha256": "c6c7beb1cfb6dfed93e03efab2f47556c67d7019298d608f90fa8675169eb215",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/ELECTABUZZ.png",
+        "bytes": 4355,
+        "sha256": "c6c7beb1cfb6dfed93e03efab2f47556c67d7019298d608f90fa8675169eb215",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/ELECTABUZZ.png",
+        "bytes": 4381,
+        "sha256": "ca3a2ba68d2091d0497b8c1ca9c551b67e8f3c57c392f03b27d1162c08e90260",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "MAGMAR": [
+      {
+        "path": "Graphics/Characters/MAGMAR.png",
+        "bytes": 5227,
+        "sha256": "6778e159d8da6bbe07c6215824f3caf5be80355c23c54253cab59827e11e1c25",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/MAGMAR.png",
+        "bytes": 5201,
+        "sha256": "87d0c5a0036649d0e749e964543d4c40f1c0d6b38c255d33dcc4d952d669a14b",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/MAGMAR.png",
+        "bytes": 5227,
+        "sha256": "a2bc268e91586947083b08fed4406d69aba1fa77128db4a80ff0c94d21955a4b",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "PINSIR": [
+      {
+        "path": "Graphics/Characters/FA_PINSIR.png",
+        "bytes": 4434,
+        "sha256": "cb38aa037db6d8434eed2f98bc54ff1b11871aa25d6b6ac42f661a3c0dcfae66",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_PINSIR.png",
+        "bytes": 4434,
+        "sha256": "cb38aa037db6d8434eed2f98bc54ff1b11871aa25d6b6ac42f661a3c0dcfae66",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/PINSIR.png",
+        "bytes": 4434,
+        "sha256": "cb38aa037db6d8434eed2f98bc54ff1b11871aa25d6b6ac42f661a3c0dcfae66",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/PINSIR.png",
+        "bytes": 4460,
+        "sha256": "98f29ac8c52f4e3bd0515b3c0cb5158310e87bc7d53b725bdc709722abff4906",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "TAUROS": [
+      {
+        "path": "Graphics/Characters/FA_TAUROS.png",
+        "bytes": 5056,
+        "sha256": "694f402c6986e29a8960824f92dc73908f32e5a6ced62e67e26f1c6f52f7b642",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/TAUROS.png",
+        "bytes": 5082,
+        "sha256": "5642203dd63fb29a962d5369db6e349532b64c7d63b8e6d49c2fcf5af2049ba8",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/TAUROS.png",
+        "bytes": 5056,
+        "sha256": "694f402c6986e29a8960824f92dc73908f32e5a6ced62e67e26f1c6f52f7b642",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/TAUROS.png",
+        "bytes": 5082,
+        "sha256": "1b3613ae821d976d22d5dd579701dbcdc23e3c788d69412e768fcce717fa6c7c",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "MAGIKARP": [
+      {
+        "path": "Graphics/Characters/FA_MAGIKARP.png",
+        "bytes": 4575,
+        "sha256": "e4e2bce8d6fd3638aabd88984cd579a0dd44c0af316e8c24948261d77dc47b3f",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/MAGIKARP.png",
+        "bytes": 4601,
+        "sha256": "2c675f7cc00f11dd72e3b676490f3b94ab283514b07eb7b91abf3eb39316d4fc",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/MAGIKARP.png",
+        "bytes": 4575,
+        "sha256": "e4e2bce8d6fd3638aabd88984cd579a0dd44c0af316e8c24948261d77dc47b3f",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/MAGIKARP.png",
+        "bytes": 4601,
+        "sha256": "02715030c2ace9829272a7f85a59429d3ad8534597348fcacfc56b940a23be2f",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "GYARADOS": [
+      {
+        "path": "Graphics/Characters/FA_GYARADOS.png",
+        "bytes": 8398,
+        "sha256": "9f06d904f109c02e733ad5f5f0ea32545bef5e0a6b0de0e3120e6c22eed9cd93",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/GYARADOS.png",
+        "bytes": 4846,
+        "sha256": "3b5d2df995e7a84aea29dbda69458f0539d91fa477c4669dedec7c3b4355f790",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/GYARADOS.png",
+        "bytes": 8398,
+        "sha256": "9f06d904f109c02e733ad5f5f0ea32545bef5e0a6b0de0e3120e6c22eed9cd93",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/GYARADOS.png",
+        "bytes": 8424,
+        "sha256": "5ca951507eab2d6028433adbf12039dbc14897cea6c5f6adc561708e392ec362",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "LAPRAS": [
+      {
+        "path": "Graphics/Characters/FA_LAPRAS.png",
+        "bytes": 4761,
+        "sha256": "19c019e748eb05dd8b89f275b75f6e1a3f61ee2c92ac6f7f43cf655b0fd8cfb6",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/LAPRAS.png",
+        "bytes": 4787,
+        "sha256": "760f3c233fc750c4be644221a2b174e628760e1619d928dec483333c96b16ede",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/LAPRAS.png",
+        "bytes": 4761,
+        "sha256": "19c019e748eb05dd8b89f275b75f6e1a3f61ee2c92ac6f7f43cf655b0fd8cfb6",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/LAPRAS.png",
+        "bytes": 4787,
+        "sha256": "48c648779140ea4d64e5f8ec3e96f156ded6cb6b6c0db27cbc538d6d76953292",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "DITTO": [
+      {
+        "path": "Graphics/Characters/DITTO.png",
+        "bytes": 2351,
+        "sha256": "d064545a10b9ef38d0eeb54dd78285ed1159acd006ff5473975b9c202776c299",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/FA_DITTO.png",
+        "bytes": 2325,
+        "sha256": "3639172052e62d10d8b868f33149c239dd1ee5eb0dda86e281e6f3c3501d255a",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_DITTO.png",
+        "bytes": 2325,
+        "sha256": "3639172052e62d10d8b868f33149c239dd1ee5eb0dda86e281e6f3c3501d255a",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/DITTO.png",
+        "bytes": 2325,
+        "sha256": "3639172052e62d10d8b868f33149c239dd1ee5eb0dda86e281e6f3c3501d255a",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/DITTO.png",
+        "bytes": 2351,
+        "sha256": "9e360d5938d4e7a7e14bbaea48117879ca0b54abd49402672a8872610d0dafe8",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "EEVEE": [
+      {
+        "path": "Graphics/Characters/EEVEE.png",
+        "bytes": 3227,
+        "sha256": "a250317adb8e8bdac550f1d1734fd30f4087c42e0b38705d1ab003a06beb859e",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/FA_EEVEE.png",
+        "bytes": 3201,
+        "sha256": "af43bb581100d34cc88383af47ae35db7aaeb06699f7e2b34c26efcf4d514d58",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_EEVEE.png",
+        "bytes": 3201,
+        "sha256": "af43bb581100d34cc88383af47ae35db7aaeb06699f7e2b34c26efcf4d514d58",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/EEVEE.png",
+        "bytes": 3201,
+        "sha256": "af43bb581100d34cc88383af47ae35db7aaeb06699f7e2b34c26efcf4d514d58",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/EEVEE.png",
+        "bytes": 3227,
+        "sha256": "f16ed460b7a6dfae1f6ddf2407f836add6b29b878deee918b2981d55d6a823d3",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "VAPOREON": [
+      {
+        "path": "Graphics/Characters/NM_VAPOREON.png",
+        "bytes": 5114,
+        "sha256": "25f36a3d0eda15e6743558845557819719ea1fcddd0dda709adda401948ff6bd",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/VAPOREON.png",
+        "bytes": 5114,
+        "sha256": "25f36a3d0eda15e6743558845557819719ea1fcddd0dda709adda401948ff6bd",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/VAPOREON.png",
+        "bytes": 5140,
+        "sha256": "30ac9719053ad0258ff3546acf7209744698938af7b84e03604331fcca690381",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "JOLTEON": [
+      {
+        "path": "Graphics/Characters/FA_JOLTEON.png",
+        "bytes": 4051,
+        "sha256": "61fc60279632a92d1a26bf76ec2679417546add81bd6bd815f05d7aa78e6c9d1",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/JOLTEON.png",
+        "bytes": 4051,
+        "sha256": "61fc60279632a92d1a26bf76ec2679417546add81bd6bd815f05d7aa78e6c9d1",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/JOLTEON.png",
+        "bytes": 4077,
+        "sha256": "cb241649cd904be6f2482513c78df9bfb2f7580f693633d6de8b627936a5fb50",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "FLAREON": [
+      {
+        "path": "Graphics/Characters/NM_FLAREON.png",
+        "bytes": 4834,
+        "sha256": "7226c270289ef4c0f77242f5ff791766bd5981bb5dbcab336cde758d6bcd87b0",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/FLAREON.png",
+        "bytes": 4834,
+        "sha256": "7226c270289ef4c0f77242f5ff791766bd5981bb5dbcab336cde758d6bcd87b0",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/FLAREON.png",
+        "bytes": 4860,
+        "sha256": "da50201c9b7ed81357cb451f245f1914010672ef4106e694a50fc196bd059aa9",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "PORYGON": [
+      {
+        "path": "Graphics/Characters/FA_PORYGON.png",
+        "bytes": 3173,
+        "sha256": "b3c4c81479b8207dc8fecf6a12b5bc66aa35bf92e7546ec0d4303d1acdc91a9e",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_PORYGON.png",
+        "bytes": 3173,
+        "sha256": "b3c4c81479b8207dc8fecf6a12b5bc66aa35bf92e7546ec0d4303d1acdc91a9e",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/PORYGON.png",
+        "bytes": 3199,
+        "sha256": "a2aeee71e892321e00cf888c8b975f584902c58996f3cc3a8f5cc5a6f36ade01",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/PORYGON.png",
+        "bytes": 3173,
+        "sha256": "b3c4c81479b8207dc8fecf6a12b5bc66aa35bf92e7546ec0d4303d1acdc91a9e",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/PORYGON.png",
+        "bytes": 3199,
+        "sha256": "a347b6e40bed872fad61d09b432652a122dfa38b12ceb73f85e94783a26ead0c",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "OMANYTE": [
+      {
+        "path": "Graphics/Characters/FA_OMANYTE.png",
+        "bytes": 3043,
+        "sha256": "a6799a6c6d06aa7aa92c2925dd33116e8c3fb0dace869c5483844c4f0b920b98",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/OMANYTE.png",
+        "bytes": 3043,
+        "sha256": "a6799a6c6d06aa7aa92c2925dd33116e8c3fb0dace869c5483844c4f0b920b98",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/OMANYTE.png",
+        "bytes": 3069,
+        "sha256": "83f73b8813066ad0a9b8694ea8baed0a4e78afdbf82359a86bf0c01088f28ac2",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "OMASTAR": [
+      {
+        "path": "Graphics/Characters/FA_OMASTAR.png",
+        "bytes": 4580,
+        "sha256": "2414d0f1f14baa55cc0c5bc6ffc390b9fa5ffcbf74579aa938ac25a66394c4ca",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/OMASTAR.png",
+        "bytes": 4580,
+        "sha256": "2414d0f1f14baa55cc0c5bc6ffc390b9fa5ffcbf74579aa938ac25a66394c4ca",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/OMASTAR.png",
+        "bytes": 4606,
+        "sha256": "098c8827a6dd17c80d520957ff40ef305bf1aee968be74dcd7c753cfc132e10d",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "KABUTO": [
+      {
+        "path": "Graphics/Characters/FA_KABUTO.png",
+        "bytes": 2638,
+        "sha256": "bbf0b61a89934b28f2d960a5ffa153dd3ec52ec61af25cb45ec2a5e5c25fcdee",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/KABUTO.png",
+        "bytes": 2664,
+        "sha256": "72b65e4e7dbdaa5f941a0186ce2b22a2f2a1688ad496a7c6d1c97590ea730c21",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/KABUTO.png",
+        "bytes": 2638,
+        "sha256": "bbf0b61a89934b28f2d960a5ffa153dd3ec52ec61af25cb45ec2a5e5c25fcdee",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/KABUTO.png",
+        "bytes": 2664,
+        "sha256": "090bc2e8bd5466fd5797d19e27a4e8787ce1c53fce05aa34d61f1fe2a85f498f",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "KABUTOPS": [
+      {
+        "path": "Graphics/Characters/FA_KABUTOPS.png",
+        "bytes": 4453,
+        "sha256": "d39662e24330d2de23b9d278ea297592393cc27b99e5e1388d9106b0ccba96d4",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/KABUTOPS.png",
+        "bytes": 4453,
+        "sha256": "d39662e24330d2de23b9d278ea297592393cc27b99e5e1388d9106b0ccba96d4",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/KABUTOPS.png",
+        "bytes": 4479,
+        "sha256": "0fa54c92c8d875b3fbee5c2bbb2057eaf6e627a1eb075097fc8ee63a798fa13a",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "AERODACTYL": [
+      {
+        "path": "Graphics/Characters/AERODACTYL.png",
+        "bytes": 5545,
+        "sha256": "06d23478d8696fe82d3cbd945e1fc2ac668b34858581ad33579dc2020dcff245",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/FA_AERODACTYL.png",
+        "bytes": 5519,
+        "sha256": "58eb1c8c7f504d919cda362c7ad92bb6a914d3d41e1b7eb2e771aa784d8a37a1",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/AERODACTYL.png",
+        "bytes": 5519,
+        "sha256": "58eb1c8c7f504d919cda362c7ad92bb6a914d3d41e1b7eb2e771aa784d8a37a1",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/AERODACTYL.png",
+        "bytes": 5545,
+        "sha256": "9dc01e2faac4a015dd97d920e79a21e0e1a08b4cebc20320fbddffcf01a9358d",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "SNORLAX": [
+      {
+        "path": "Graphics/Characters/FA_SNORLAX.png",
+        "bytes": 4737,
+        "sha256": "c043e5a580735a6541d535aa58c93abac5b1401446d91c4032e75092c9144212",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/SNORLAX.png",
+        "bytes": 4737,
+        "sha256": "c043e5a580735a6541d535aa58c93abac5b1401446d91c4032e75092c9144212",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/SNORLAX.png",
+        "bytes": 4763,
+        "sha256": "28632f5cf6205ab487b0008e6b10d6bc1279f0a20352c3932f435dfe0c79645c",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "ARTICUNO": [
+      {
+        "path": "Graphics/Characters/ARTICUNO.png",
+        "bytes": 6545,
+        "sha256": "edd21b5e676babcac2eab8f7761f2d0bd7608baaf4e0ba6cbb454e89afa71ee2",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/FA_ARTICUNO.png",
+        "bytes": 6519,
+        "sha256": "68614545963ff2edd8c64b86f641a779d6017950eb61e80efc14fe92e1908b5c",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/ARTICUNO.png",
+        "bytes": 6519,
+        "sha256": "68614545963ff2edd8c64b86f641a779d6017950eb61e80efc14fe92e1908b5c",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/ARTICUNO.png",
+        "bytes": 6545,
+        "sha256": "d8445b3f03f168d381f706a6da453aeedd6e1b24f38ca504124b1a253c45982d",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "ZAPDOS": [
+      {
+        "path": "Graphics/Characters/FA_ZAPDOS.png",
+        "bytes": 5500,
+        "sha256": "48f8c0040143503bfcbd3ac37c0cdf4778528ebc0d21686aba3a928264538a52",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/ZAPDOS.png",
+        "bytes": 5526,
+        "sha256": "1a4a8de4f7c8515728953858e5d2a46e685e88c89c1da106109e15ed798512c1",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/ZAPDOS.png",
+        "bytes": 5500,
+        "sha256": "48f8c0040143503bfcbd3ac37c0cdf4778528ebc0d21686aba3a928264538a52",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/ZAPDOS.png",
+        "bytes": 5526,
+        "sha256": "5dde658ccf3b5544114da4ccc5c1efde533134f968593a2246d5c85854e434ce",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "MOLTRES": [
+      {
+        "path": "Graphics/Characters/FA_MOLTRES.png",
+        "bytes": 6478,
+        "sha256": "4408c2c55618b7ad3541487735bbad2314c4eaae6ea88a2386a869e4e96ad142",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/MOLTRES.png",
+        "bytes": 6504,
+        "sha256": "854a0bf405161b80bbc9d71f72a2886dceae1bc2070e91d646e38530693cf981",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/MOLTRES.png",
+        "bytes": 6478,
+        "sha256": "4408c2c55618b7ad3541487735bbad2314c4eaae6ea88a2386a869e4e96ad142",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/MOLTRES.png",
+        "bytes": 6504,
+        "sha256": "47414a2dc6fe27ae906ae7421e1439a7deb17c8158aaac0393f0fced603d1926",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "DRATINI": [
+      {
+        "path": "Graphics/Characters/FA_DRATINI.png",
+        "bytes": 3982,
+        "sha256": "26e7fca47b88d6398df3ee9c24d3d5bd08891931b20c53d2815efb24912b973a",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/DRATINI.png",
+        "bytes": 3982,
+        "sha256": "26e7fca47b88d6398df3ee9c24d3d5bd08891931b20c53d2815efb24912b973a",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/DRATINI.png",
+        "bytes": 4008,
+        "sha256": "7208e7b61884dda271ae5294765d7c234626621f5ceab5bf059d351698805c93",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "DRAGONAIR": [
+      {
+        "path": "Graphics/Characters/FA_DRAGONAIR.png",
+        "bytes": 5543,
+        "sha256": "5f7b8d0ca27b139e3ffc3d120395863662cbda46ece43720019b06aefc536b2c",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/DRAGONAIR.png",
+        "bytes": 5543,
+        "sha256": "5f7b8d0ca27b139e3ffc3d120395863662cbda46ece43720019b06aefc536b2c",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/DRAGONAIR.png",
+        "bytes": 5569,
+        "sha256": "4f6178f2bef7061a9fdc1e84fb130af9faf8c55f02a59f14640e0597e4500dee",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "DRAGONITE": [
+      {
+        "path": "Graphics/Characters/FA_DRAGONITE.png",
+        "bytes": 5462,
+        "sha256": "f99def3123ce09420b3d36c1f90f559d4dd8a105ba534a39b26d8ab1ec75536f",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/DRAGONITE.png",
+        "bytes": 5462,
+        "sha256": "f99def3123ce09420b3d36c1f90f559d4dd8a105ba534a39b26d8ab1ec75536f",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/DRAGONITE.png",
+        "bytes": 5488,
+        "sha256": "b1bf810b471528386e744902e5846177dc588afce611383b3d13d26ca628355f",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "MEWTWO": [
+      {
+        "path": "Graphics/Characters/FA_MEWTWO.png",
+        "bytes": 5181,
+        "sha256": "a2a62096ecfaa501226cf71cd4be045b93514ec04e76c23bc3455b7da6e92627",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/MEWTWO.png",
+        "bytes": 5207,
+        "sha256": "67d2cbf139f02eb41ba7dcd2e9483633a452647f2db031fda3147812a1e556bf",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/MEWTWO.png",
+        "bytes": 5181,
+        "sha256": "a2a62096ecfaa501226cf71cd4be045b93514ec04e76c23bc3455b7da6e92627",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/MEWTWO.png",
+        "bytes": 5207,
+        "sha256": "463e87313266b009e558f226b9516bc2f14fc5cab3e1ae3dce1103a5c9be1d07",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ],
+    "MEW": [
+      {
+        "path": "Graphics/Characters/MEW.png",
+        "bytes": 3901,
+        "sha256": "86930c2dff9d8153a554e35a6d49e5742292e42c8ebfb4e7ea274e785c662c42",
+        "size": null,
+        "four_by_four_cells": false
+      },
+      {
+        "path": "Graphics/Characters/NM_Followers/MEW.png",
+        "bytes": 3875,
+        "sha256": "d0a0544430dd7dc61e04257ffc797e8165987aed4b3d6e0fe4f55067e70aa3e0",
+        "size": [
+          256,
+          256
+        ],
+        "four_by_four_cells": true
+      },
+      {
+        "path": "Graphics/Characters/Followers/MEW.png",
+        "bytes": 3901,
+        "sha256": "4eb9954e9d4f2ad662462c548ced94e0201bdb6c3ac2639b307fffaf2a90b22b",
+        "size": null,
+        "four_by_four_cells": false
+      }
+    ]
+  }
+}

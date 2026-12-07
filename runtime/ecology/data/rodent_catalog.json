@@ -1,0 +1,892 @@
+{
+  "schema": 1,
+  "tables": {
+    "species": {
+      "RATTATA": {
+        "$class": "GameData::Species",
+        "id": "RATTATA",
+        "species": "RATTATA",
+        "form": 0,
+        "real_name": "小拉达",
+        "real_form_name": null,
+        "real_category": "鼠",
+        "real_pokedex_entry": "门牙会终生生长。但要是长得太长，就 会因无法进食而饿死。",
+        "pokedex_form": 0,
+        "types": [
+          "NORMAL"
+        ],
+        "base_stats": {
+          "HP": 30,
+          "ATTACK": 56,
+          "DEFENSE": 35,
+          "SPECIAL_ATTACK": 25,
+          "SPECIAL_DEFENSE": 35,
+          "SPEED": 72
+        },
+        "evs": {
+          "ATTACK": 6,
+          "HP": 0,
+          "DEFENSE": 0,
+          "SPECIAL_ATTACK": 0,
+          "SPECIAL_DEFENSE": 0,
+          "SPEED": 0
+        },
+        "base_exp": 51,
+        "growth_rate": "Medium",
+        "gender_ratio": "Female50Percent",
+        "catch_rate": 255,
+        "happiness": 50,
+        "moves": [
+          [
+            1,
+            "TAILWHIP"
+          ],
+          [
+            1,
+            "TACKLE"
+          ],
+          [
+            4,
+            "QUICKATTACK"
+          ],
+          [
+            7,
+            "FOCUSENERGY"
+          ],
+          [
+            10,
+            "BITE"
+          ],
+          [
+            13,
+            "LASERFOCUS"
+          ],
+          [
+            16,
+            "TAKEDOWN"
+          ],
+          [
+            19,
+            "ASSURANCE"
+          ],
+          [
+            22,
+            "CRUNCH"
+          ],
+          [
+            25,
+            "SUCKERPUNCH"
+          ],
+          [
+            28,
+            "SUPERFANG"
+          ],
+          [
+            31,
+            "DOUBLEEDGE"
+          ],
+          [
+            34,
+            "ENDEAVOR"
+          ]
+        ],
+        "tutor_moves": [
+          "TERABLAST",
+          "ATTRACT",
+          "BLIZZARD",
+          "BODYSLAM",
+          "CAPTIVATE",
+          "CHARGEBEAM",
+          "CONFIDE",
+          "COUNTER",
+          "COVET",
+          "CUT",
+          "DEFENSECURL",
+          "DIG",
+          "DOUBLEEDGE",
+          "DOUBLETEAM",
+          "ENDEAVOR",
+          "ENDURE",
+          "FACADE",
+          "FRUSTRATION",
+          "GRASSKNOT",
+          "HEADBUTT",
+          "HIDDENPOWER",
+          "ICEBEAM",
+          "ICYWIND",
+          "IRONTAIL",
+          "LASTRESORT",
+          "MIMIC",
+          "MUDSLAP",
+          "NATURALGIFT",
+          "PLUCK",
+          "PROTECT",
+          "RAINDANCE",
+          "REST",
+          "RETALIATE",
+          "RETURN",
+          "ROCKSMASH",
+          "ROUND",
+          "SECRETPOWER",
+          "SHADOWBALL",
+          "SHOCKWAVE",
+          "SLEEPTALK",
+          "SLUDGEBOMB",
+          "SNORE",
+          "SUBSTITUTE",
+          "SUCKERPUNCH",
+          "SUNNYDAY",
+          "SUPERFANG",
+          "SWAGGER",
+          "SWIFT",
+          "TAUNT",
+          "THIEF",
+          "THUNDER",
+          "THUNDERBOLT",
+          "THUNDERWAVE",
+          "UPROAR",
+          "UTURN",
+          "WILDCHARGE",
+          "WORKUP",
+          "ZENHEADBUTT"
+        ],
+        "egg_moves": [
+          "BITE",
+          "COUNTER",
+          "FINALGAMBIT",
+          "FLAMEWHEEL",
+          "FURYSWIPES",
+          "LASTRESORT",
+          "REVENGE",
+          "REVERSAL",
+          "SCREECH",
+          "UPROAR",
+          "BIDE",
+          "BUBBLEBEAM",
+          "HYPERFANG",
+          "MEFIRST",
+          "PURSUIT",
+          "RAGE",
+          "REFRESH",
+          "SKULLBASH",
+          "STOCKPILE",
+          "SWALLOW",
+          "SWITCHEROO",
+          "WATERGUN"
+        ],
+        "abilities": [
+          "RUNAWAY",
+          "GUTS"
+        ],
+        "hidden_abilities": [
+          "HUSTLE"
+        ],
+        "wild_item_common": [],
+        "wild_item_uncommon": [
+          "CHILANBERRY"
+        ],
+        "wild_item_rare": [],
+        "egg_groups": [
+          "Field"
+        ],
+        "hatch_steps": 3840,
+        "incense": null,
+        "offspring": [],
+        "evolutions": [
+          [
+            "RATICATE",
+            "Level",
+            20,
+            false
+          ]
+        ],
+        "height": 3,
+        "weight": 35,
+        "color": "Purple",
+        "shape": "Quadruped",
+        "habitat": "Grassland",
+        "generation": 1,
+        "flags": [],
+        "mega_stone": null,
+        "mega_move": null,
+        "unmega_form": 0,
+        "mega_message": 0,
+        "no_dynamax": false,
+        "gmax_height": null,
+        "real_gmax_name": null,
+        "real_gmax_dex": null
+      },
+      "RATICATE": {
+        "$class": "GameData::Species",
+        "id": "RATICATE",
+        "species": "RATICATE",
+        "form": 0,
+        "real_name": "拉达",
+        "real_form_name": null,
+        "real_category": "鼠",
+        "real_pokedex_entry": "据说会用后脚上小小的蹼泅水渡海，穿 越岛屿来躲避敌人的追击。",
+        "pokedex_form": 0,
+        "types": [
+          "NORMAL"
+        ],
+        "base_stats": {
+          "HP": 55,
+          "ATTACK": 81,
+          "DEFENSE": 60,
+          "SPECIAL_ATTACK": 50,
+          "SPECIAL_DEFENSE": 70,
+          "SPEED": 97
+        },
+        "evs": {
+          "ATTACK": 7,
+          "HP": 0,
+          "DEFENSE": 0,
+          "SPECIAL_ATTACK": 0,
+          "SPECIAL_DEFENSE": 0,
+          "SPEED": 0
+        },
+        "base_exp": 145,
+        "growth_rate": "Medium",
+        "gender_ratio": "Female50Percent",
+        "catch_rate": 127,
+        "happiness": 50,
+        "moves": [
+          [
+            0,
+            "SCARYFACE"
+          ],
+          [
+            1,
+            "TACKLE"
+          ],
+          [
+            1,
+            "TAILWHIP"
+          ],
+          [
+            1,
+            "QUICKATTACK"
+          ],
+          [
+            1,
+            "FOCUSENERGY"
+          ],
+          [
+            1,
+            "SWORDSDANCE"
+          ],
+          [
+            4,
+            "QUICKATTACK"
+          ],
+          [
+            7,
+            "FOCUSENERGY"
+          ],
+          [
+            10,
+            "BITE"
+          ],
+          [
+            13,
+            "LASERFOCUS"
+          ],
+          [
+            16,
+            "TAKEDOWN"
+          ],
+          [
+            19,
+            "ASSURANCE"
+          ],
+          [
+            24,
+            "CRUNCH"
+          ],
+          [
+            29,
+            "SUCKERPUNCH"
+          ],
+          [
+            34,
+            "SUPERFANG"
+          ],
+          [
+            39,
+            "DOUBLEEDGE"
+          ],
+          [
+            44,
+            "ENDEAVOR"
+          ]
+        ],
+        "tutor_moves": [
+          "TERABLAST",
+          "ATTRACT",
+          "BLIZZARD",
+          "BODYSLAM",
+          "CAPTIVATE",
+          "CHARGEBEAM",
+          "CONFIDE",
+          "COUNTER",
+          "COVET",
+          "CUT",
+          "DEFENSECURL",
+          "DIG",
+          "DOUBLEEDGE",
+          "DOUBLETEAM",
+          "ENDEAVOR",
+          "ENDURE",
+          "FACADE",
+          "FRUSTRATION",
+          "GIGAIMPACT",
+          "GRASSKNOT",
+          "HEADBUTT",
+          "HIDDENPOWER",
+          "HYPERBEAM",
+          "ICEBEAM",
+          "ICYWIND",
+          "IRONTAIL",
+          "LASTRESORT",
+          "MIMIC",
+          "MUDSLAP",
+          "NATURALGIFT",
+          "PLUCK",
+          "PROTECT",
+          "RAINDANCE",
+          "REST",
+          "RETALIATE",
+          "RETURN",
+          "ROAR",
+          "ROCKSMASH",
+          "ROUND",
+          "SECRETPOWER",
+          "SHADOWBALL",
+          "SHOCKWAVE",
+          "SLEEPTALK",
+          "SLUDGEBOMB",
+          "SNORE",
+          "STOMPINGTANTRUM",
+          "STRENGTH",
+          "SUBSTITUTE",
+          "SUCKERPUNCH",
+          "SUNNYDAY",
+          "SUPERFANG",
+          "SWAGGER",
+          "SWIFT",
+          "SWORDSDANCE",
+          "TAUNT",
+          "THIEF",
+          "THROATCHOP",
+          "THUNDER",
+          "THUNDERBOLT",
+          "THUNDERWAVE",
+          "UPROAR",
+          "WILDCHARGE",
+          "WORKUP",
+          "ZENHEADBUTT"
+        ],
+        "egg_moves": [
+          "FINALGAMBIT",
+          "FLAMEWHEEL",
+          "FURYSWIPES",
+          "BIDE",
+          "BUBBLEBEAM",
+          "HYPERFANG",
+          "MEFIRST",
+          "PURSUIT",
+          "RAGE",
+          "REFRESH",
+          "SKULLBASH",
+          "STOCKPILE",
+          "SWALLOW",
+          "SWITCHEROO",
+          "WATERGUN"
+        ],
+        "abilities": [
+          "RUNAWAY",
+          "GUTS"
+        ],
+        "hidden_abilities": [
+          "HUSTLE"
+        ],
+        "wild_item_common": [],
+        "wild_item_uncommon": [
+          "CHILANBERRY"
+        ],
+        "wild_item_rare": [],
+        "egg_groups": [
+          "Field"
+        ],
+        "hatch_steps": 3840,
+        "incense": null,
+        "offspring": [],
+        "evolutions": [
+          [
+            "RATTATA",
+            "Level",
+            20,
+            true
+          ]
+        ],
+        "height": 7,
+        "weight": 185,
+        "color": "Brown",
+        "shape": "Quadruped",
+        "habitat": "Grassland",
+        "generation": 1,
+        "flags": [],
+        "mega_stone": null,
+        "mega_move": null,
+        "unmega_form": 0,
+        "mega_message": 0,
+        "no_dynamax": false,
+        "gmax_height": null,
+        "real_gmax_name": null,
+        "real_gmax_dex": null
+      }
+    },
+    "moves": {
+      "ASSURANCE": {
+        "$class": "GameData::Move",
+        "id": "ASSURANCE",
+        "real_name": "恶意追击",
+        "type": "DARK",
+        "category": 0,
+        "base_damage": 60,
+        "accuracy": 100,
+        "total_pp": 10,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "DoublePowerIfTargetLostHPThisTurn",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "如果此回合内对手已 经受到伤害的话，招 式威力会变成２倍。",
+        "contest_type": "SMART",
+        "contest_hearts": 1,
+        "contest_jam": 0,
+        "contest_function_code": "DoesBetterLaterPerformed",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "The appeal works better the later it is performed in a turn."
+      },
+      "BITE": {
+        "$class": "GameData::Move",
+        "id": "BITE",
+        "real_name": "咬住",
+        "type": "DARK",
+        "category": 0,
+        "base_damage": 60,
+        "accuracy": 100,
+        "total_pp": 25,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "FlinchTarget",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove",
+          "Biting"
+        ],
+        "effect_chance": 30,
+        "real_description": "用尖锐的牙咬住对手 进行攻击。有时会使 对手畏缩。",
+        "contest_type": "TOUGH",
+        "contest_hearts": 1,
+        "contest_jam": 3,
+        "contest_function_code": "StartleOthersThatMoved",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles those that have made appeals."
+      },
+      "CRUNCH": {
+        "$class": "GameData::Move",
+        "id": "CRUNCH",
+        "real_name": "咬碎",
+        "type": "DARK",
+        "category": 0,
+        "base_damage": 80,
+        "accuracy": 100,
+        "total_pp": 15,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "LowerTargetDefense1",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove",
+          "Biting"
+        ],
+        "effect_chance": 20,
+        "real_description": "用利牙咬碎对手进行 攻击。有时会降低对 手的防御。",
+        "contest_type": "TOUGH",
+        "contest_hearts": 1,
+        "contest_jam": 4,
+        "contest_function_code": "StartleOtherInFront",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles the last Pokémon to act before the user."
+      },
+      "DOUBLEEDGE": {
+        "$class": "GameData::Move",
+        "id": "DOUBLEEDGE",
+        "real_name": "舍身冲撞",
+        "type": "NORMAL",
+        "category": 0,
+        "base_damage": 120,
+        "accuracy": 100,
+        "total_pp": 15,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "RecoilThirdOfDamageDealt",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "拼命地猛撞向对手进 行攻击。自己也会受 到不小的伤害。",
+        "contest_type": "TOUGH",
+        "contest_hearts": 6,
+        "contest_jam": 0,
+        "contest_function_code": "EasilyStartled",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "After this move, the user is more easily startled."
+      },
+      "ENDEAVOR": {
+        "$class": "GameData::Move",
+        "id": "ENDEAVOR",
+        "real_name": "蛮干",
+        "type": "NORMAL",
+        "category": 0,
+        "base_damage": 1,
+        "accuracy": 100,
+        "total_pp": 5,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "LowerTargetHPToUserHP",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "给予伤害，使对手的 ＨＰ变得和自己的Ｈ Ｐ一样。",
+        "contest_type": "TOUGH",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "DoesGreatWhenLast",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "The appeal works great if performed last."
+      },
+      "FOCUSENERGY": {
+        "$class": "GameData::Move",
+        "id": "FOCUSENERGY",
+        "real_name": "聚气",
+        "type": "NORMAL",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 30,
+        "target": "User",
+        "priority": 0,
+        "function_code": "RaiseUserCriticalHitRate2",
+        "flags": [
+          "ZPower_ACCURACY_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "深深地吸口气，集中 精神。自己的攻击会 变得容易击中要害。",
+        "contest_type": "COOL",
+        "contest_hearts": 1,
+        "contest_jam": 3,
+        "contest_function_code": "StartleOthersThatMoved",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles those that have made appeals."
+      },
+      "LASERFOCUS": {
+        "$class": "GameData::Move",
+        "id": "LASERFOCUS",
+        "real_name": "磨砺",
+        "type": "NORMAL",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 30,
+        "target": "User",
+        "priority": 0,
+        "function_code": "EnsureNextCriticalHit",
+        "flags": [
+          "ZPower_ATTACK_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "集中精神，下次攻击 必定会击中要害。",
+        "contest_type": "SMART",
+        "contest_hearts": 0,
+        "contest_jam": 0,
+        "contest_function_code": "DoubleNextAppeal",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "User earns double the score in it's next appeal."
+      },
+      "QUICKATTACK": {
+        "$class": "GameData::Move",
+        "id": "QUICKATTACK",
+        "real_name": "电光一闪",
+        "type": "NORMAL",
+        "category": 0,
+        "base_damage": 40,
+        "accuracy": 100,
+        "total_pp": 30,
+        "target": "NearOther",
+        "priority": 1,
+        "function_code": "None",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "以迅雷不及掩耳之势 扑向对手。必定能够 先制攻击。",
+        "contest_type": "COOL",
+        "contest_hearts": 3,
+        "contest_jam": 0,
+        "contest_function_code": "DoNextMoveEarlier",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Causes the user to move earlier on the next turn."
+      },
+      "SCARYFACE": {
+        "$class": "GameData::Move",
+        "id": "SCARYFACE",
+        "real_name": "鬼面",
+        "type": "NORMAL",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 100,
+        "total_pp": 10,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "LowerTargetSpeed2",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "ZPower_SPEED_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "用恐怖的脸瞪着对手 ，使其害怕，从而大 幅降低对手的速度。",
+        "contest_type": "TOUGH",
+        "contest_hearts": 2,
+        "contest_jam": 1,
+        "contest_function_code": "StartleOtherWithJudgeAttention",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles the Pokémon that has the judge's attention."
+      },
+      "SUCKERPUNCH": {
+        "$class": "GameData::Move",
+        "id": "SUCKERPUNCH",
+        "real_name": "突袭",
+        "type": "DARK",
+        "category": 0,
+        "base_damage": 70,
+        "accuracy": 100,
+        "total_pp": 5,
+        "target": "NearOther",
+        "priority": 1,
+        "function_code": "FailsIfTargetActed",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "可以比对手先攻击。 对手使出的招式如果 不是攻击招式则会失 败。",
+        "contest_type": "SMART",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "DoesGreatWhenFirst",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "The appeal works great if performed first."
+      },
+      "SUPERFANG": {
+        "$class": "GameData::Move",
+        "id": "SUPERFANG",
+        "real_name": "愤怒门牙",
+        "type": "NORMAL",
+        "category": 0,
+        "base_damage": 1,
+        "accuracy": 90,
+        "total_pp": 10,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "FixedDamageHalfTargetHP",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "用锋利的门牙猛烈地 咬住对手进行攻击。 对手的ＨＰ减半。",
+        "contest_type": "TOUGH",
+        "contest_hearts": 2,
+        "contest_jam": 1,
+        "contest_function_code": "StartleOthersGoodAppeals",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Startles all Pokémon, more so those that made good appeals."
+      },
+      "SWORDSDANCE": {
+        "$class": "GameData::Move",
+        "id": "SWORDSDANCE",
+        "real_name": "剑舞",
+        "type": "NORMAL",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 0,
+        "total_pp": 10,
+        "target": "User",
+        "priority": 0,
+        "function_code": "RaiseUserAttack2",
+        "flags": [
+          "Dance",
+          "ZPower_ResetStats"
+        ],
+        "effect_chance": 0,
+        "real_description": "激烈地跳起战舞提高 气势。大幅提高自己 的攻击。",
+        "contest_type": "BEAUTY",
+        "contest_hearts": 1,
+        "contest_jam": 0,
+        "contest_function_code": "GetPumpedUp",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "Ups the user's spirit. Helps prevent nervousness."
+      },
+      "TACKLE": {
+        "$class": "GameData::Move",
+        "id": "TACKLE",
+        "real_name": "撞击",
+        "type": "NORMAL",
+        "category": 0,
+        "base_damage": 40,
+        "accuracy": 100,
+        "total_pp": 35,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "None",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "用整个身体撞向对手 进行攻击。",
+        "contest_type": "TOUGH",
+        "contest_hearts": 4,
+        "contest_jam": 0,
+        "contest_function_code": "Basic",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "A highly appealing move."
+      },
+      "TAILWHIP": {
+        "$class": "GameData::Move",
+        "id": "TAILWHIP",
+        "real_name": "摇尾巴",
+        "type": "NORMAL",
+        "category": 2,
+        "base_damage": 0,
+        "accuracy": 100,
+        "total_pp": 30,
+        "target": "AllNearFoes",
+        "priority": 0,
+        "function_code": "LowerTargetDefense1",
+        "flags": [
+          "CanProtect",
+          "CanMirrorMove",
+          "ZPower_ATTACK_1"
+        ],
+        "effect_chance": 0,
+        "real_description": "可爱地左右摇晃尾巴 ，诱使对手疏忽大意 。会降低对手的防御 。",
+        "contest_type": "CUTE",
+        "contest_hearts": 2,
+        "contest_jam": 0,
+        "contest_function_code": "DoesGreatWhenLast",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "The appeal works great if performed last."
+      },
+      "TAKEDOWN": {
+        "$class": "GameData::Move",
+        "id": "TAKEDOWN",
+        "real_name": "猛撞",
+        "type": "NORMAL",
+        "category": 0,
+        "base_damage": 90,
+        "accuracy": 85,
+        "total_pp": 20,
+        "target": "NearOther",
+        "priority": 0,
+        "function_code": "RecoilQuarterOfDamageDealt",
+        "flags": [
+          "Contact",
+          "CanProtect",
+          "CanMirrorMove"
+        ],
+        "effect_chance": 0,
+        "real_description": "以惊人的气势撞向对 手进行攻击。自己也 会受到少许伤害。",
+        "contest_type": "TOUGH",
+        "contest_hearts": 6,
+        "contest_jam": 0,
+        "contest_function_code": "EasilyStartled",
+        "contest_flags": [
+          ""
+        ],
+        "contest_description": "After this move, the user is more easily startled."
+      }
+    },
+    "abilities": {
+      "GUTS": {
+        "$class": "GameData::Ability",
+        "id": "GUTS",
+        "real_name": "毅力",
+        "real_description": "如果变为异常状态，会拿 出毅力，攻击会提高。",
+        "flags": []
+      },
+      "HUSTLE": {
+        "$class": "GameData::Ability",
+        "id": "HUSTLE",
+        "real_name": "活力",
+        "real_description": "自己的攻击变高，但命中 率会降低。",
+        "flags": []
+      },
+      "RUNAWAY": {
+        "$class": "GameData::Ability",
+        "id": "RUNAWAY",
+        "real_name": "逃跑",
+        "real_description": "一定能从野生宝可梦那儿 逃走。",
+        "flags": []
+      }
+    }
+  }
+}

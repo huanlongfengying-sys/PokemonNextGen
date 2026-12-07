@@ -1,0 +1,20 @@
+﻿# Main-thread responsiveness, 2026-12-06
+
+## Retained changes
+- Unified existing isolated region worker on persistent authenticated loopback TCP; one process, one connection, one cached model. Regular region ticks and remote transfer jobs use the same existing bounded compressed framing. No public listener or secondary journal. Legacy child stdin compatibility path remains, not the production transport.
+- A transient failure no longer silently switches source-runtime background updates to synchronous restore. Original owner and elapsed debt retained; retry at 1/2/4/8 seconds. Explicit sync mode and unsupported export fallback unchanged.
+- Reuse read-only stationary body contexts for regional migration, canopy/refuge search and detached arrival probes; preserve exact geometry, resource availability, support and tie ordering. Use ThingGrid-derived regional index for refuge candidates and one blocker mask per query.
+- Adapt existing biological work queue to competition and hourly entities using stable ordered task cursors (RimWorld TickList/LongEvent principles previously studied locally). No new external donor this turn. Competition one eligible actor per work unit; hourly 32 soil/plant rows per unit, spring spread and germination remain ordered atomic stages. All biological stages finish before the next physical tick or save.
+- Opt-in main-frame profiling identifies simulation, visual sync, background region, migration and presentation costs. Added a 45-second actual GPU frame-gap acceptance test, retains 10x gate.
+
+## Acceptance evidence
+Logs in .motion-unification/responsive-dec06/.
+- reuse.log exit0: 3 real regional jobs in PID5632; one launch, same-region continuation 130.564ms, termination confirmed.
+- retry.log exit0: two exact remote snapshots/valid envelope, main peak0.68ms. Actual cancellation of the QA-owned worker retained original snapshots, retry completed third map, one expected failure, async mode remained enabled.
+- landing.log exit0: 240 search comparisons, 87 nonempty, 320 detached-body comparisons, 7355.123 -> 2819.937ms. landing-final.log exit0 after regional-index addition: same checks, 6245.059 -> 1174.626ms (81.19% reduction). These are scoped queries, not a global game speed multiplier.
+- competition.log exit0: independent pre-refactor algorithm vs resumable execution, 2 complete equal snapshots, 472 units, 93.585 -> 87.914ms, max unit10.593ms.
+- hourly.log exit0: independent original hourly code vs slices on actual formal model fixtures at minute60 and 1440; 5284 soil cells, 7857 resources, 414 units each, exact complete snapshots. Hourly 170.185 -> 167.413ms total, max unit13.948ms. Daily 948.372 -> 1059.965ms total, max unit20.681ms. Daily total cost increased; responsiveness only, no skipped work.
+- gpu.log 45.007s, 296, actual4.2904x, p95 38.04ms, max180.943ms, six >100ms, zero >500ms, 11 remote updates zero failures; source changed during test (own additional changes), not a controlled comparison.
+- gpu-final.log 45.004s, 296, actual4.83031x, p95 34.379ms, max164.464ms, four >100ms, zero >500ms, 12 remote updates zero failures; fingerprints identical. Still FAILED 10x and p95 <=33.3ms. Peak internal realtime_combat 161.792ms in a single fixed step; hourly stage before latest slicing 115.629ms. Profiling did not prove specific combat subroutine.
+- Formal save not written by QA. No Git publication. Remaining active-map migrations/player travel synchronous, startup full-envelope validation, high-activity 10x, long-term multi-region world throughput and exported runtime support. No claim user freeze eliminated.
+- Final gpu-hourly.log: 45.009s actual4.833157x, 2449 frames, P95 33.644ms, P99 61.781ms, max154.403ms, 3 frames >100ms, zero >500ms, 11 remote commits, zero failures, debt232.952s. All logged >100ms frames were combat; no hourly long frame in this sample. 10x gate still failed. Full 45s sample does not establish absence of freezes in all gameplay. Persistent remote-to-remote transfer after unified transport not separately rerun in this attempt; prior isolated socket transaction was exact.

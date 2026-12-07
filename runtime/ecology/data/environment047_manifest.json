@@ -1,0 +1,30 @@
+{
+    "env7_burrow":  {
+                        "source_sha256":  "ECC1E8E46206384B961EB4DAFEF981425FEC620D21D83C1E0E3D33FDAA84CCAB",
+                        "sha256":  "54F25D0BAB0FDC1C5EDAD3327042BA3EA815BE400158B64A51F19DD28F7D2E3B",
+                        "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Characters\\DMWildReserve_burrow.png",
+                        "crop":  [
+                                     0,
+                                     0,
+                                     32,
+                                     32
+                                 ]
+                    },
+    "env7_grass":  {
+                       "source_sha256":  "4B871D25722326F336A1090574EA7EFF9A0B0B75F035041740BBB42C0043C066",
+                       "sha256":  "F9FE1DE0044C32F5DFBB709A0789B032B05C55E27719B6E456353D1E2A3B9AFC",
+                       "source":  "env3_grass.png",
+                       "crop":  [
+                                    0,
+                                    32,
+                                    32,
+                                    28
+                                ]
+                   },
+    "env7_dust":  {
+                      "source_sha256":  "2E29BFA8F6F5A15135626C5A00FE4C581CE8F9927AB56BD43216BE4051333936",
+                      "operation":  "native color pixels, feathered transparent outer contour",
+                      "sha256":  "37F093332ADB97AED5DC8B5AE5E99111288D5357634050E88467A992C16C7636",
+                      "source":  "bird_dust_ground.png"
+                  }
+}

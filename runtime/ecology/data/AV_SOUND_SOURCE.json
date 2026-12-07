@@ -1,0 +1,34 @@
+[
+    {
+        "source":  "D:\\PKSA-final\\mkxp-z\\Audio\\SE\\HS8_Sand.ogg",
+        "sha256":  "9fd67649dae0cad596d15de2b8a4c81c2ca0dd3ffba1fe99b4db97b652f03012",
+        "key":  "earth_contact",
+        "target_sha256":  "9fd67649dae0cad596d15de2b8a4c81c2ca0dd3ffba1fe99b4db97b652f03012",
+        "target":  "runtime/ecology/data/se_earth_contact.ogg",
+        "license_status":  "Existing local game audio, private project only; redistribution rights not established"
+    },
+    {
+        "source":  "D:\\PKSA-final\\mkxp-z\\Audio\\SE\\RB_jump.ogg",
+        "sha256":  "e23abfeb4eb4f327a22a88f1eaf29be22a90e9cdfd91cd70ec32846c361f16c1",
+        "key":  "leap",
+        "target_sha256":  "e23abfeb4eb4f327a22a88f1eaf29be22a90e9cdfd91cd70ec32846c361f16c1",
+        "target":  "runtime/ecology/data/se_leap.ogg",
+        "license_status":  "Existing local game audio, private project only; redistribution rights not established"
+    },
+    {
+        "source":  "D:\\PKSA-final\\mkxp-z\\Audio\\SE\\RB_Bubble Pop Single.ogg",
+        "sha256":  "d57535431f70edcc4ef44c7805e4cb110bb812d263b0fcdb8248ea1a0d7f01f7",
+        "key":  "sip_contact",
+        "target_sha256":  "d57535431f70edcc4ef44c7805e4cb110bb812d263b0fcdb8248ea1a0d7f01f7",
+        "target":  "runtime/ecology/data/se_sip_contact.ogg",
+        "license_status":  "Existing local game audio, private project only; redistribution rights not established"
+    },
+    {
+        "source":  "D:\\PKSA-final\\mkxp-z\\Audio\\SE\\PT_PRSFX- Swallow.wav",
+        "sha256":  "a6d1bd50d10855fe32ec948be4cbb58fe1d5b7ed50b70ce38a198ae845f63815",
+        "key":  "chew_contact",
+        "target_sha256":  "a6d1bd50d10855fe32ec948be4cbb58fe1d5b7ed50b70ce38a198ae845f63815",
+        "target":  "runtime/ecology/data/se_chew_contact.wav",
+        "license_status":  "Existing local game audio, private project only; redistribution rights not established"
+    }
+]

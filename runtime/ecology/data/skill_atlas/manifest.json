@@ -1,0 +1,467 @@
+{
+  "FIRE": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\015-Fire01.png",
+    "sha256": "d16a344e7e7163e57ecccc42f28e4ee35ec71f391108391e48a642ce66dadc36",
+    "size": [
+      960,
+      384
+    ],
+    "cell": 192,
+    "frames": [
+      0,
+      1,
+      2,
+      3,
+      5,
+      6,
+      7
+    ]
+  },
+  "ELECTRIC": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\017-Thunder01.png",
+    "sha256": "9611dd58d6ebf71de72cb2272a1390bb31da78984d188eef363fcd49a9855442",
+    "size": [
+      960,
+      384
+    ],
+    "cell": 192,
+    "frames": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ]
+  },
+  "WATER": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\018-Water01.png",
+    "sha256": "23f5495adb0a3fa4af195f20c02d969c9c7e8a5f7fea1e73887cff539174b60d",
+    "size": [
+      960,
+      576
+    ],
+    "cell": 192,
+    "frames": [
+      0,
+      1,
+      2,
+      3,
+      6,
+      7,
+      8,
+      9
+    ]
+  },
+  "GROUND": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\rockice.png",
+    "sha256": "fdcdf923a7117dd909082a6ca982edb6c3f30718459818da2583dcbd0c498b9c",
+    "size": [
+      960,
+      576
+    ],
+    "cell": 192,
+    "frames": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ]
+  },
+  "FLYING": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\Wind1.png",
+    "sha256": "64ca93e105cdf889ecdbf60905e54656f228ad2716d216cd46bccf9f609a67ec",
+    "size": [
+      960,
+      576
+    ],
+    "cell": 192,
+    "frames": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ]
+  },
+  "DARK": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\022-Darkness01.png",
+    "sha256": "99092ebfe42c43f4f073f2355656dfd49c6d7ad55b934e61af7c2648c8fd2a27",
+    "size": [
+      960,
+      576
+    ],
+    "cell": 192,
+    "frames": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ]
+  },
+  "NORMAL": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\023-Burst01.png",
+    "sha256": "7fea13bb38907f40e0e2cf43bd06f6ff3824f4adfd68f3d41f2e79eacb4933ba",
+    "size": [
+      960,
+      384
+    ],
+    "cell": 192,
+    "frames": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ]
+  },
+  "HEAL": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\028-State01.png",
+    "sha256": "817ebeb90d033e5bf9695cf0fc2c4a2e63501828d71995ab47ad33009625db85",
+    "size": [
+      960,
+      384
+    ],
+    "cell": 192,
+    "frames": [
+      5,
+      6
+    ]
+  },
+  "PSYCHIC": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\028-State01.png",
+    "sha256": "817ebeb90d033e5bf9695cf0fc2c4a2e63501828d71995ab47ad33009625db85",
+    "size": [
+      960,
+      384
+    ],
+    "cell": 192,
+    "frames": [
+      0,
+      4
+    ]
+  },
+  "POISON": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\poison.png",
+    "sha256": "febf086ad159f8228b1e2c7f86a52a9a1d360396168931c867a911c5918a7c72",
+    "size": [
+      960,
+      576
+    ],
+    "cell": 192,
+    "frames": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ]
+  },
+  "GRASS": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\grass.png",
+    "sha256": "4c6d8301f50adfeaeb29f7abbde77110914a14c5ea87ce19a36412c47cd395b1",
+    "size": [
+      960,
+      384
+    ],
+    "cell": 192,
+    "frames": [
+      0,
+      1,
+      2,
+      3,
+      5,
+      6,
+      7
+    ]
+  },
+  "GHOST": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\ghost1.png",
+    "sha256": "96ec28649f3fa05025fe0e701613ff656d4c36a8c5da8fa3c1b490209ea787f0",
+    "size": [
+      960,
+      576
+    ],
+    "cell": 192,
+    "frames": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ]
+  },
+  "DRAGON": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\dragon claw.png",
+    "sha256": "07cd4c42082e425cdd0b61790a4350f5e79a4571cb11cb5a026edecfc0aad7fb",
+    "size": [
+      960,
+      576
+    ],
+    "cell": 192,
+    "frames": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ]
+  },
+  "ROCK": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\rockice.png",
+    "sha256": "fdcdf923a7117dd909082a6ca982edb6c3f30718459818da2583dcbd0c498b9c",
+    "size": [
+      960,
+      576
+    ],
+    "cell": 192,
+    "frames": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ]
+  },
+  "FIGHTING": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\003-Attack01.png",
+    "sha256": "f887335b036275090162ba36af569aa42be1e607d3a5c106a7d3caa329a58a1e",
+    "size": [
+      960,
+      384
+    ],
+    "cell": 192,
+    "frames": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ]
+  },
+  "STEEL": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\008-Weapon03.png",
+    "sha256": "b621e8fd7fe26f2bfa345411de761974ba2e4198fca911be2cb7b3633c91b318",
+    "size": [
+      960,
+      768
+    ],
+    "cell": 192,
+    "frames": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ]
+  },
+  "FAIRY": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\028-State01.png",
+    "sha256": "817ebeb90d033e5bf9695cf0fc2c4a2e63501828d71995ab47ad33009625db85",
+    "size": [
+      960,
+      384
+    ],
+    "cell": 192,
+    "frames": [
+      0,
+      1,
+      7
+    ]
+  },
+  "BUG": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\grass2.png",
+    "sha256": "fe778b6ec81eed6c9d070cff9337d7e91509ddf460dd53845595a50470f61275",
+    "size": [
+      960,
+      576
+    ],
+    "cell": 192,
+    "frames": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ]
+  },
+  "ICE": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\rockice.png",
+    "sha256": "fdcdf923a7117dd909082a6ca982edb6c3f30718459818da2583dcbd0c498b9c",
+    "size": [
+      960,
+      576
+    ],
+    "cell": 192,
+    "frames": [
+      5,
+      6,
+      7,
+      8,
+      9
+    ]
+  },
+  "VFX_RING": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\Light1.png",
+    "sha256": "6a897f8f991be9132c8f3b6b0f3b44a6216971bbd45036397e630d05bf84a7be",
+    "size": [
+      960,
+      576
+    ],
+    "cell": 192,
+    "frames": [
+      0
+    ]
+  },
+  "VFX_FLASH": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\Light1.png",
+    "sha256": "6a897f8f991be9132c8f3b6b0f3b44a6216971bbd45036397e630d05bf84a7be",
+    "size": [
+      960,
+      576
+    ],
+    "cell": 192,
+    "frames": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ]
+  },
+  "VFX_BLAST": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\030-Explosion01.png",
+    "sha256": "122b636c50d73db2dee27ff38e6ebaa9f1a0069531197fe5746da85a1813591e",
+    "size": [
+      960,
+      384
+    ],
+    "cell": 192,
+    "frames": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ]
+  },
+  "VFX_SPARK": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\PRAS- Explosions.png",
+    "sha256": "26a89c7a664869c9c321ea07ec7a426e88986a496273fdd33069f06d89babffc",
+    "size": [
+      768,
+      576
+    ],
+    "cell": 192,
+    "frames": [
+      9
+    ]
+  },
+  "VFX_SMOKE": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\PRAS- Smokescreen.png",
+    "sha256": "f6a9b29b23611494ea1b1de2cb7eb51f5a217fc342909a80622d29d111923fa7",
+    "size": [
+      960,
+      384
+    ],
+    "cell": 192,
+    "frames": [
+      1,
+      2,
+      3,
+      7
+    ]
+  },
+  "VFX_FLAME": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\PRAS- Fire.png",
+    "sha256": "3ee989d37e7a05fb2a5f9e4b05d46eabe3c3cd9f4964fead22c9b05ce5a58917",
+    "size": [
+      960,
+      2688
+    ],
+    "cell": 192,
+    "frames": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ]
+  },
+  "VFX_ORB": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\PRAS- Aura Sphere.png",
+    "sha256": "5f2c2959c7d064e88924afc6741584e76cde14fa707ea69a0cce6f5c78be4b42",
+    "size": [
+      960,
+      192
+    ],
+    "cell": 192,
+    "frames": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  "VFX_SLASH": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\PRAS- Slash.png",
+    "sha256": "eda8f9323c6074401392ad9529b96b47fc4aa6e0ae4df1ee80d50d3c019cf4eb",
+    "size": [
+      960,
+      2496
+    ],
+    "cell": 192,
+    "frames": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      9,
+      10,
+      11
+    ]
+  },
+  "VFX_STEAM": {
+    "source": "宝可梦噩梦汉化版\\source_review\\Pokemon Nightmare\\Graphics\\Animations\\PRAS- Steam Eruption.png",
+    "sha256": "97e0950e0aefa98f5750b26ab3b62be5f7bf91c76dbbe2d497b7e45f4226bed5",
+    "size": [
+      960,
+      768
+    ],
+    "cell": 192,
+    "frames": [
+      5,
+      6,
+      7,
+      8
+    ]
+  }
+}

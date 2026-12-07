@@ -1,0 +1,34 @@
+{
+    "RATTATA":  {
+                    "sha256":  "FD9B98148E4B8FB2559726C5F404F2EB14BDC2FC1F426DF7508B5B7259BE98A8",
+                    "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Icons\\PT_Footprints\\footprint019.png"
+                },
+    "BUTTERFREE":  {
+                       "sha256":  "6BF386EC057B56DDED3DE1A4F6B90B91F87F1D6095F8944B71608479112A8F12",
+                       "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Icons\\PT_Footprints\\footprint012.png"
+                   },
+    "PIDGEY":  {
+                   "sha256":  "91471DD52771189E64133173C152B6F930C299EE5ADBC4A50F025AD2EA50F028",
+                   "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Icons\\PT_Footprints\\footprint016.png"
+               },
+    "PIDGEOTTO":  {
+                      "sha256":  "894120DE33871B2AC5FF308F62E14B0385CEBA3AE186C51011EAFFEF1736A39F",
+                      "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Icons\\PT_Footprints\\footprint017.png"
+                  },
+    "PIDGEOT":  {
+                    "sha256":  "0E727E0EB36FCDC702DB7C5AA2E3F9A795F36FF9DFDA80EC80FDDD05B527028C",
+                    "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Icons\\PT_Footprints\\footprint018.png"
+                },
+    "RATICATE":  {
+                     "sha256":  "60157B6698D7A270D1E9249DE331CB493C5B78AF782C7841EC7A7B530992DCBC",
+                     "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Icons\\PT_Footprints\\footprint020.png"
+                 },
+    "CATERPIE":  {
+                     "sha256":  "E1528F4C664FA093BADE012358502795F88192D9B255EFA5351CDA5E7B1A7FAC",
+                     "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Icons\\PT_Footprints\\footprint010.png"
+                 },
+    "METAPOD":  {
+                    "sha256":  "9423DBF97E033D531F681D5A6856EAB97F7A0745438D00BF6C3CDA8B4D9A35AC",
+                    "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Icons\\PT_Footprints\\footprint011.png"
+                }
+}

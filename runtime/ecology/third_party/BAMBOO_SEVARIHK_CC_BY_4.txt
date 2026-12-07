@@ -1,0 +1,6 @@
+Bamboo Tiles by Sevarihk
+Source: https://opengameart.org/content/bamboo-tiles
+License: Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+Adaptation: extracted the 64 x 168 pixel bamboo sprite at (176,120) from the source atlas; displayed at half scale in the ecology world.
+Asset: runtime/ecology/data/env17_bamboo.png

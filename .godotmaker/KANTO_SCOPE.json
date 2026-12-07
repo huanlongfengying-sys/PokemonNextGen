@@ -1,0 +1,1592 @@
+{
+  "scope": "original Kanto national dex 001-151, base forms; induced Gen I evolution graph, no automatic later-gen additions",
+  "source_sha256": "eae8ce9159df34f9280f2b507c5286711b3891d6c4d79e3d2acff32cbd242837",
+  "species": [
+    "BULBASAUR",
+    "IVYSAUR",
+    "VENUSAUR",
+    "CHARMANDER",
+    "CHARMELEON",
+    "CHARIZARD",
+    "SQUIRTLE",
+    "WARTORTLE",
+    "BLASTOISE",
+    "CATERPIE",
+    "METAPOD",
+    "BUTTERFREE",
+    "WEEDLE",
+    "KAKUNA",
+    "BEEDRILL",
+    "PIDGEY",
+    "PIDGEOTTO",
+    "PIDGEOT",
+    "RATTATA",
+    "RATICATE",
+    "SPEAROW",
+    "FEAROW",
+    "EKANS",
+    "ARBOK",
+    "PIKACHU",
+    "RAICHU",
+    "SANDSHREW",
+    "SANDSLASH",
+    "NIDORANfE",
+    "NIDORINA",
+    "NIDOQUEEN",
+    "NIDORANmA",
+    "NIDORINO",
+    "NIDOKING",
+    "CLEFAIRY",
+    "CLEFABLE",
+    "VULPIX",
+    "NINETALES",
+    "JIGGLYPUFF",
+    "WIGGLYTUFF",
+    "ZUBAT",
+    "GOLBAT",
+    "ODDISH",
+    "GLOOM",
+    "VILEPLUME",
+    "PARAS",
+    "PARASECT",
+    "VENONAT",
+    "VENOMOTH",
+    "DIGLETT",
+    "DUGTRIO",
+    "MEOWTH",
+    "PERSIAN",
+    "PSYDUCK",
+    "GOLDUCK",
+    "MANKEY",
+    "PRIMEAPE",
+    "GROWLITHE",
+    "ARCANINE",
+    "POLIWAG",
+    "POLIWHIRL",
+    "POLIWRATH",
+    "ABRA",
+    "KADABRA",
+    "ALAKAZAM",
+    "MACHOP",
+    "MACHOKE",
+    "MACHAMP",
+    "BELLSPROUT",
+    "WEEPINBELL",
+    "VICTREEBEL",
+    "TENTACOOL",
+    "TENTACRUEL",
+    "GEODUDE",
+    "GRAVELER",
+    "GOLEM",
+    "PONYTA",
+    "RAPIDASH",
+    "SLOWPOKE",
+    "SLOWBRO",
+    "MAGNEMITE",
+    "MAGNETON",
+    "FARFETCHD",
+    "DODUO",
+    "DODRIO",
+    "SEEL",
+    "DEWGONG",
+    "GRIMER",
+    "MUK",
+    "SHELLDER",
+    "CLOYSTER",
+    "GASTLY",
+    "HAUNTER",
+    "GENGAR",
+    "ONIX",
+    "DROWZEE",
+    "HYPNO",
+    "KRABBY",
+    "KINGLER",
+    "VOLTORB",
+    "ELECTRODE",
+    "EXEGGCUTE",
+    "EXEGGUTOR",
+    "CUBONE",
+    "MAROWAK",
+    "HITMONLEE",
+    "HITMONCHAN",
+    "LICKITUNG",
+    "KOFFING",
+    "WEEZING",
+    "RHYHORN",
+    "RHYDON",
+    "CHANSEY",
+    "TANGELA",
+    "KANGASKHAN",
+    "HORSEA",
+    "SEADRA",
+    "GOLDEEN",
+    "SEAKING",
+    "STARYU",
+    "STARMIE",
+    "MRMIME",
+    "SCYTHER",
+    "JYNX",
+    "ELECTABUZZ",
+    "MAGMAR",
+    "PINSIR",
+    "TAUROS",
+    "MAGIKARP",
+    "GYARADOS",
+    "LAPRAS",
+    "DITTO",
+    "EEVEE",
+    "VAPOREON",
+    "JOLTEON",
+    "FLAREON",
+    "PORYGON",
+    "OMANYTE",
+    "OMASTAR",
+    "KABUTO",
+    "KABUTOPS",
+    "AERODACTYL",
+    "SNORLAX",
+    "ARTICUNO",
+    "ZAPDOS",
+    "MOLTRES",
+    "DRATINI",
+    "DRAGONAIR",
+    "DRAGONITE",
+    "MEWTWO",
+    "MEW"
+  ],
+  "families": [
+    {
+      "root": "BULBASAUR",
+      "members": [
+        "BULBASAUR",
+        "IVYSAUR",
+        "VENUSAUR"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "CHARMANDER",
+      "members": [
+        "CHARMANDER",
+        "CHARMELEON",
+        "CHARIZARD"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "SQUIRTLE",
+      "members": [
+        "SQUIRTLE",
+        "WARTORTLE",
+        "BLASTOISE"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "CATERPIE",
+      "members": [
+        "CATERPIE",
+        "METAPOD",
+        "BUTTERFREE"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "WEEDLE",
+      "members": [
+        "WEEDLE",
+        "KAKUNA",
+        "BEEDRILL"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "PIDGEY",
+      "members": [
+        "PIDGEY",
+        "PIDGEOTTO",
+        "PIDGEOT"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "RATTATA",
+      "members": [
+        "RATTATA",
+        "RATICATE"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "SPEAROW",
+      "members": [
+        "SPEAROW",
+        "FEAROW"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "EKANS",
+      "members": [
+        "EKANS",
+        "ARBOK"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "PIKACHU",
+      "members": [
+        "PIKACHU",
+        "RAICHU"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "SANDSHREW",
+      "members": [
+        "SANDSHREW",
+        "SANDSLASH"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "NIDORANfE",
+      "members": [
+        "NIDORANfE",
+        "NIDORINA",
+        "NIDOQUEEN"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "NIDORANmA",
+      "members": [
+        "NIDORANmA",
+        "NIDORINO",
+        "NIDOKING"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "CLEFAIRY",
+      "members": [
+        "CLEFAIRY",
+        "CLEFABLE"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "VULPIX",
+      "members": [
+        "VULPIX",
+        "NINETALES"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "JIGGLYPUFF",
+      "members": [
+        "JIGGLYPUFF",
+        "WIGGLYTUFF"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "ZUBAT",
+      "members": [
+        "ZUBAT",
+        "GOLBAT"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "ODDISH",
+      "members": [
+        "ODDISH",
+        "GLOOM",
+        "VILEPLUME"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "PARAS",
+      "members": [
+        "PARAS",
+        "PARASECT"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "VENONAT",
+      "members": [
+        "VENONAT",
+        "VENOMOTH"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "DIGLETT",
+      "members": [
+        "DIGLETT",
+        "DUGTRIO"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "MEOWTH",
+      "members": [
+        "MEOWTH",
+        "PERSIAN"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "PSYDUCK",
+      "members": [
+        "PSYDUCK",
+        "GOLDUCK"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "MANKEY",
+      "members": [
+        "MANKEY",
+        "PRIMEAPE"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "GROWLITHE",
+      "members": [
+        "GROWLITHE",
+        "ARCANINE"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "POLIWAG",
+      "members": [
+        "POLIWAG",
+        "POLIWHIRL",
+        "POLIWRATH"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "ABRA",
+      "members": [
+        "ABRA",
+        "KADABRA",
+        "ALAKAZAM"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "MACHOP",
+      "members": [
+        "MACHOP",
+        "MACHOKE",
+        "MACHAMP"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "BELLSPROUT",
+      "members": [
+        "BELLSPROUT",
+        "WEEPINBELL",
+        "VICTREEBEL"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "TENTACOOL",
+      "members": [
+        "TENTACOOL",
+        "TENTACRUEL"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "GEODUDE",
+      "members": [
+        "GEODUDE",
+        "GRAVELER",
+        "GOLEM"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "PONYTA",
+      "members": [
+        "PONYTA",
+        "RAPIDASH"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "SLOWPOKE",
+      "members": [
+        "SLOWPOKE",
+        "SLOWBRO"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "MAGNEMITE",
+      "members": [
+        "MAGNEMITE",
+        "MAGNETON"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "FARFETCHD",
+      "members": [
+        "FARFETCHD"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "DODUO",
+      "members": [
+        "DODUO",
+        "DODRIO"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "SEEL",
+      "members": [
+        "SEEL",
+        "DEWGONG"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "GRIMER",
+      "members": [
+        "GRIMER",
+        "MUK"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "SHELLDER",
+      "members": [
+        "SHELLDER",
+        "CLOYSTER"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "GASTLY",
+      "members": [
+        "GASTLY",
+        "HAUNTER",
+        "GENGAR"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "ONIX",
+      "members": [
+        "ONIX"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "DROWZEE",
+      "members": [
+        "DROWZEE",
+        "HYPNO"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "KRABBY",
+      "members": [
+        "KRABBY",
+        "KINGLER"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "VOLTORB",
+      "members": [
+        "VOLTORB",
+        "ELECTRODE"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "EXEGGCUTE",
+      "members": [
+        "EXEGGCUTE",
+        "EXEGGUTOR"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "CUBONE",
+      "members": [
+        "CUBONE",
+        "MAROWAK"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "HITMONLEE",
+      "members": [
+        "HITMONLEE"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "HITMONCHAN",
+      "members": [
+        "HITMONCHAN"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "LICKITUNG",
+      "members": [
+        "LICKITUNG"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "KOFFING",
+      "members": [
+        "KOFFING",
+        "WEEZING"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "RHYHORN",
+      "members": [
+        "RHYHORN",
+        "RHYDON"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "CHANSEY",
+      "members": [
+        "CHANSEY"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "TANGELA",
+      "members": [
+        "TANGELA"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "KANGASKHAN",
+      "members": [
+        "KANGASKHAN"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "HORSEA",
+      "members": [
+        "HORSEA",
+        "SEADRA"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "GOLDEEN",
+      "members": [
+        "GOLDEEN",
+        "SEAKING"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "STARYU",
+      "members": [
+        "STARYU",
+        "STARMIE"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "MRMIME",
+      "members": [
+        "MRMIME"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "SCYTHER",
+      "members": [
+        "SCYTHER"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "JYNX",
+      "members": [
+        "JYNX"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "ELECTABUZZ",
+      "members": [
+        "ELECTABUZZ"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "MAGMAR",
+      "members": [
+        "MAGMAR"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "PINSIR",
+      "members": [
+        "PINSIR"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "TAUROS",
+      "members": [
+        "TAUROS"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "MAGIKARP",
+      "members": [
+        "MAGIKARP",
+        "GYARADOS"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "LAPRAS",
+      "members": [
+        "LAPRAS"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "DITTO",
+      "members": [
+        "DITTO"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "EEVEE",
+      "members": [
+        "EEVEE",
+        "VAPOREON",
+        "JOLTEON",
+        "FLAREON"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "PORYGON",
+      "members": [
+        "PORYGON"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "OMANYTE",
+      "members": [
+        "OMANYTE",
+        "OMASTAR"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "KABUTO",
+      "members": [
+        "KABUTO",
+        "KABUTOPS"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "AERODACTYL",
+      "members": [
+        "AERODACTYL"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "SNORLAX",
+      "members": [
+        "SNORLAX"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "ARTICUNO",
+      "members": [
+        "ARTICUNO"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "ZAPDOS",
+      "members": [
+        "ZAPDOS"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "MOLTRES",
+      "members": [
+        "MOLTRES"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "DRATINI",
+      "members": [
+        "DRATINI",
+        "DRAGONAIR",
+        "DRAGONITE"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "MEWTWO",
+      "members": [
+        "MEWTWO"
+      ],
+      "initial_count": 4
+    },
+    {
+      "root": "MEW",
+      "members": [
+        "MEW"
+      ],
+      "initial_count": 4
+    }
+  ],
+  "outside_scope_evolution_links": [
+    [
+      "GOLBAT",
+      "CROBAT",
+      "Happiness",
+      null
+    ],
+    [
+      "GLOOM",
+      "BELLOSSOM",
+      "Item",
+      "SUNSTONE"
+    ],
+    [
+      "MEOWTH",
+      "PERRSERKER",
+      "None",
+      null
+    ],
+    [
+      "PRIMEAPE",
+      "ANNIHILAPE",
+      "LevelUseMoveCount",
+      "RAGEFIST"
+    ],
+    [
+      "POLIWHIRL",
+      "POLITOED",
+      "TradeItem",
+      "KINGSROCK"
+    ],
+    [
+      "SLOWPOKE",
+      "SLOWKING",
+      "TradeItem",
+      "KINGSROCK"
+    ],
+    [
+      "SLOWPOKE",
+      "SLOWKING",
+      "Item",
+      "XZ_BOTREGALE"
+    ],
+    [
+      "MAGNETON",
+      "MAGNEZONE",
+      "Item",
+      "THUNDERSTONE"
+    ],
+    [
+      "FARFETCHD",
+      "SIRFETCHD",
+      "None",
+      null
+    ],
+    [
+      "ONIX",
+      "STEELIX",
+      "TradeItem",
+      "METALCOAT"
+    ],
+    [
+      "ONIX",
+      "STEELIX",
+      "Item",
+      "XZ_BOTFERRO"
+    ],
+    [
+      "LICKITUNG",
+      "LICKILICKY",
+      "HasMove",
+      "ROLLOUT"
+    ],
+    [
+      "RHYDON",
+      "RHYPERIOR",
+      "TradeItem",
+      "PROTECTOR"
+    ],
+    [
+      "RHYDON",
+      "RHYPERIOR",
+      "Item",
+      "XZ_BOTTRAPANO"
+    ],
+    [
+      "CHANSEY",
+      "BLISSEY",
+      "Happiness",
+      null
+    ],
+    [
+      "TANGELA",
+      "TANGROWTH",
+      "HasMove",
+      "ANCIENTPOWER"
+    ],
+    [
+      "SEADRA",
+      "KINGDRA",
+      "TradeItem",
+      "DRAGONSCALE"
+    ],
+    [
+      "SEADRA",
+      "KINGDRA",
+      "Item",
+      "XZ_BOTDRAGO"
+    ],
+    [
+      "MRMIME",
+      "MRRIME",
+      "None",
+      null
+    ],
+    [
+      "SCYTHER",
+      "SCIZOR",
+      "TradeItem",
+      "METALCOAT"
+    ],
+    [
+      "SCYTHER",
+      "KLEAVOR",
+      "Item",
+      "BLACKAUGURITE"
+    ],
+    [
+      "SCYTHER",
+      "SCIZOR",
+      "Item",
+      "XZ_BOTCHELE"
+    ],
+    [
+      "ELECTABUZZ",
+      "ELECTIVIRE",
+      "TradeItem",
+      "ELECTIRIZER"
+    ],
+    [
+      "ELECTABUZZ",
+      "ELECTIVIRE",
+      "Item",
+      "XZ_BOTSAETTA"
+    ],
+    [
+      "MAGMAR",
+      "MAGMORTAR",
+      "TradeItem",
+      "MAGMARIZER"
+    ],
+    [
+      "MAGMAR",
+      "MAGMORTAR",
+      "Item",
+      "XZ_BOTINFERNO"
+    ],
+    [
+      "EEVEE",
+      "LEAFEON",
+      "Item",
+      "LEAFSTONE"
+    ],
+    [
+      "EEVEE",
+      "GLACEON",
+      "Item",
+      "ICESTONE"
+    ],
+    [
+      "EEVEE",
+      "SYLVEON",
+      "HappinessMoveType",
+      "FAIRY"
+    ],
+    [
+      "EEVEE",
+      "ESPEON",
+      "HappinessDay",
+      null
+    ],
+    [
+      "EEVEE",
+      "UMBREON",
+      "HappinessNight",
+      null
+    ],
+    [
+      "PORYGON",
+      "PORYGON2",
+      "TradeItem",
+      "UPGRADE"
+    ],
+    [
+      "PORYGON",
+      "PORYGON2",
+      "Item",
+      "XZ_BOTVIRTUALE"
+    ]
+  ],
+  "asset_inventory": {
+    "BULBASAUR": {
+      "normal": true,
+      "shiny": true
+    },
+    "IVYSAUR": {
+      "normal": true,
+      "shiny": true
+    },
+    "VENUSAUR": {
+      "normal": true,
+      "shiny": true
+    },
+    "CHARMANDER": {
+      "normal": true,
+      "shiny": true
+    },
+    "CHARMELEON": {
+      "normal": true,
+      "shiny": true
+    },
+    "CHARIZARD": {
+      "normal": true,
+      "shiny": true
+    },
+    "SQUIRTLE": {
+      "normal": false,
+      "shiny": true
+    },
+    "WARTORTLE": {
+      "normal": true,
+      "shiny": true
+    },
+    "BLASTOISE": {
+      "normal": true,
+      "shiny": true
+    },
+    "CATERPIE": {
+      "normal": true,
+      "shiny": true
+    },
+    "METAPOD": {
+      "normal": true,
+      "shiny": true
+    },
+    "BUTTERFREE": {
+      "normal": true,
+      "shiny": true
+    },
+    "WEEDLE": {
+      "normal": true,
+      "shiny": true
+    },
+    "KAKUNA": {
+      "normal": true,
+      "shiny": true
+    },
+    "BEEDRILL": {
+      "normal": true,
+      "shiny": true
+    },
+    "PIDGEY": {
+      "normal": true,
+      "shiny": true
+    },
+    "PIDGEOTTO": {
+      "normal": true,
+      "shiny": true
+    },
+    "PIDGEOT": {
+      "normal": true,
+      "shiny": true
+    },
+    "RATTATA": {
+      "normal": true,
+      "shiny": true
+    },
+    "RATICATE": {
+      "normal": true,
+      "shiny": true
+    },
+    "SPEAROW": {
+      "normal": true,
+      "shiny": true
+    },
+    "FEAROW": {
+      "normal": true,
+      "shiny": true
+    },
+    "EKANS": {
+      "normal": true,
+      "shiny": true
+    },
+    "ARBOK": {
+      "normal": true,
+      "shiny": true
+    },
+    "PIKACHU": {
+      "normal": true,
+      "shiny": true
+    },
+    "RAICHU": {
+      "normal": true,
+      "shiny": true
+    },
+    "SANDSHREW": {
+      "normal": true,
+      "shiny": true
+    },
+    "SANDSLASH": {
+      "normal": false,
+      "shiny": true
+    },
+    "NIDORANfE": {
+      "normal": true,
+      "shiny": true
+    },
+    "NIDORINA": {
+      "normal": false,
+      "shiny": true
+    },
+    "NIDOQUEEN": {
+      "normal": true,
+      "shiny": true
+    },
+    "NIDORANmA": {
+      "normal": true,
+      "shiny": true
+    },
+    "NIDORINO": {
+      "normal": true,
+      "shiny": true
+    },
+    "NIDOKING": {
+      "normal": false,
+      "shiny": true
+    },
+    "CLEFAIRY": {
+      "normal": true,
+      "shiny": true
+    },
+    "CLEFABLE": {
+      "normal": true,
+      "shiny": true
+    },
+    "VULPIX": {
+      "normal": true,
+      "shiny": true
+    },
+    "NINETALES": {
+      "normal": true,
+      "shiny": true
+    },
+    "JIGGLYPUFF": {
+      "normal": true,
+      "shiny": true
+    },
+    "WIGGLYTUFF": {
+      "normal": true,
+      "shiny": true
+    },
+    "ZUBAT": {
+      "normal": false,
+      "shiny": true
+    },
+    "GOLBAT": {
+      "normal": true,
+      "shiny": true
+    },
+    "ODDISH": {
+      "normal": true,
+      "shiny": true
+    },
+    "GLOOM": {
+      "normal": true,
+      "shiny": true
+    },
+    "VILEPLUME": {
+      "normal": false,
+      "shiny": true
+    },
+    "PARAS": {
+      "normal": true,
+      "shiny": true
+    },
+    "PARASECT": {
+      "normal": true,
+      "shiny": true
+    },
+    "VENONAT": {
+      "normal": true,
+      "shiny": true
+    },
+    "VENOMOTH": {
+      "normal": true,
+      "shiny": true
+    },
+    "DIGLETT": {
+      "normal": true,
+      "shiny": true
+    },
+    "DUGTRIO": {
+      "normal": false,
+      "shiny": true
+    },
+    "MEOWTH": {
+      "normal": true,
+      "shiny": true
+    },
+    "PERSIAN": {
+      "normal": false,
+      "shiny": true
+    },
+    "PSYDUCK": {
+      "normal": true,
+      "shiny": true
+    },
+    "GOLDUCK": {
+      "normal": true,
+      "shiny": true
+    },
+    "MANKEY": {
+      "normal": true,
+      "shiny": true
+    },
+    "PRIMEAPE": {
+      "normal": true,
+      "shiny": true
+    },
+    "GROWLITHE": {
+      "normal": true,
+      "shiny": true
+    },
+    "ARCANINE": {
+      "normal": true,
+      "shiny": true
+    },
+    "POLIWAG": {
+      "normal": true,
+      "shiny": true
+    },
+    "POLIWHIRL": {
+      "normal": true,
+      "shiny": true
+    },
+    "POLIWRATH": {
+      "normal": true,
+      "shiny": true
+    },
+    "ABRA": {
+      "normal": true,
+      "shiny": true
+    },
+    "KADABRA": {
+      "normal": true,
+      "shiny": true
+    },
+    "ALAKAZAM": {
+      "normal": true,
+      "shiny": true
+    },
+    "MACHOP": {
+      "normal": true,
+      "shiny": true
+    },
+    "MACHOKE": {
+      "normal": true,
+      "shiny": true
+    },
+    "MACHAMP": {
+      "normal": true,
+      "shiny": true
+    },
+    "BELLSPROUT": {
+      "normal": true,
+      "shiny": true
+    },
+    "WEEPINBELL": {
+      "normal": true,
+      "shiny": true
+    },
+    "VICTREEBEL": {
+      "normal": false,
+      "shiny": true
+    },
+    "TENTACOOL": {
+      "normal": true,
+      "shiny": true
+    },
+    "TENTACRUEL": {
+      "normal": true,
+      "shiny": true
+    },
+    "GEODUDE": {
+      "normal": true,
+      "shiny": true
+    },
+    "GRAVELER": {
+      "normal": true,
+      "shiny": true
+    },
+    "GOLEM": {
+      "normal": true,
+      "shiny": true
+    },
+    "PONYTA": {
+      "normal": true,
+      "shiny": true
+    },
+    "RAPIDASH": {
+      "normal": true,
+      "shiny": true
+    },
+    "SLOWPOKE": {
+      "normal": true,
+      "shiny": true
+    },
+    "SLOWBRO": {
+      "normal": true,
+      "shiny": true
+    },
+    "MAGNEMITE": {
+      "normal": true,
+      "shiny": true
+    },
+    "MAGNETON": {
+      "normal": true,
+      "shiny": true
+    },
+    "FARFETCHD": {
+      "normal": true,
+      "shiny": true
+    },
+    "DODUO": {
+      "normal": true,
+      "shiny": true
+    },
+    "DODRIO": {
+      "normal": true,
+      "shiny": true
+    },
+    "SEEL": {
+      "normal": true,
+      "shiny": true
+    },
+    "DEWGONG": {
+      "normal": true,
+      "shiny": true
+    },
+    "GRIMER": {
+      "normal": true,
+      "shiny": true
+    },
+    "MUK": {
+      "normal": true,
+      "shiny": true
+    },
+    "SHELLDER": {
+      "normal": true,
+      "shiny": true
+    },
+    "CLOYSTER": {
+      "normal": true,
+      "shiny": true
+    },
+    "GASTLY": {
+      "normal": true,
+      "shiny": true
+    },
+    "HAUNTER": {
+      "normal": true,
+      "shiny": true
+    },
+    "GENGAR": {
+      "normal": true,
+      "shiny": true
+    },
+    "ONIX": {
+      "normal": true,
+      "shiny": true
+    },
+    "DROWZEE": {
+      "normal": true,
+      "shiny": true
+    },
+    "HYPNO": {
+      "normal": false,
+      "shiny": true
+    },
+    "KRABBY": {
+      "normal": true,
+      "shiny": true
+    },
+    "KINGLER": {
+      "normal": true,
+      "shiny": true
+    },
+    "VOLTORB": {
+      "normal": true,
+      "shiny": true
+    },
+    "ELECTRODE": {
+      "normal": false,
+      "shiny": true
+    },
+    "EXEGGCUTE": {
+      "normal": true,
+      "shiny": true
+    },
+    "EXEGGUTOR": {
+      "normal": true,
+      "shiny": true
+    },
+    "CUBONE": {
+      "normal": true,
+      "shiny": true
+    },
+    "MAROWAK": {
+      "normal": false,
+      "shiny": true
+    },
+    "HITMONLEE": {
+      "normal": false,
+      "shiny": true
+    },
+    "HITMONCHAN": {
+      "normal": true,
+      "shiny": true
+    },
+    "LICKITUNG": {
+      "normal": false,
+      "shiny": true
+    },
+    "KOFFING": {
+      "normal": true,
+      "shiny": true
+    },
+    "WEEZING": {
+      "normal": true,
+      "shiny": true
+    },
+    "RHYHORN": {
+      "normal": true,
+      "shiny": true
+    },
+    "RHYDON": {
+      "normal": false,
+      "shiny": true
+    },
+    "CHANSEY": {
+      "normal": true,
+      "shiny": true
+    },
+    "TANGELA": {
+      "normal": true,
+      "shiny": true
+    },
+    "KANGASKHAN": {
+      "normal": true,
+      "shiny": true
+    },
+    "HORSEA": {
+      "normal": true,
+      "shiny": true
+    },
+    "SEADRA": {
+      "normal": true,
+      "shiny": true
+    },
+    "GOLDEEN": {
+      "normal": true,
+      "shiny": true
+    },
+    "SEAKING": {
+      "normal": false,
+      "shiny": true
+    },
+    "STARYU": {
+      "normal": true,
+      "shiny": true
+    },
+    "STARMIE": {
+      "normal": true,
+      "shiny": true
+    },
+    "MRMIME": {
+      "normal": true,
+      "shiny": true
+    },
+    "SCYTHER": {
+      "normal": true,
+      "shiny": true
+    },
+    "JYNX": {
+      "normal": true,
+      "shiny": true
+    },
+    "ELECTABUZZ": {
+      "normal": true,
+      "shiny": true
+    },
+    "MAGMAR": {
+      "normal": false,
+      "shiny": true
+    },
+    "PINSIR": {
+      "normal": true,
+      "shiny": true
+    },
+    "TAUROS": {
+      "normal": true,
+      "shiny": true
+    },
+    "MAGIKARP": {
+      "normal": true,
+      "shiny": true
+    },
+    "GYARADOS": {
+      "normal": true,
+      "shiny": true
+    },
+    "LAPRAS": {
+      "normal": true,
+      "shiny": true
+    },
+    "DITTO": {
+      "normal": true,
+      "shiny": true
+    },
+    "EEVEE": {
+      "normal": true,
+      "shiny": true
+    },
+    "VAPOREON": {
+      "normal": false,
+      "shiny": true
+    },
+    "JOLTEON": {
+      "normal": true,
+      "shiny": true
+    },
+    "FLAREON": {
+      "normal": false,
+      "shiny": true
+    },
+    "PORYGON": {
+      "normal": true,
+      "shiny": true
+    },
+    "OMANYTE": {
+      "normal": true,
+      "shiny": true
+    },
+    "OMASTAR": {
+      "normal": true,
+      "shiny": true
+    },
+    "KABUTO": {
+      "normal": true,
+      "shiny": true
+    },
+    "KABUTOPS": {
+      "normal": true,
+      "shiny": true
+    },
+    "AERODACTYL": {
+      "normal": true,
+      "shiny": true
+    },
+    "SNORLAX": {
+      "normal": true,
+      "shiny": true
+    },
+    "ARTICUNO": {
+      "normal": true,
+      "shiny": true
+    },
+    "ZAPDOS": {
+      "normal": true,
+      "shiny": true
+    },
+    "MOLTRES": {
+      "normal": true,
+      "shiny": true
+    },
+    "DRATINI": {
+      "normal": true,
+      "shiny": true
+    },
+    "DRAGONAIR": {
+      "normal": true,
+      "shiny": true
+    },
+    "DRAGONITE": {
+      "normal": true,
+      "shiny": true
+    },
+    "MEWTWO": {
+      "normal": true,
+      "shiny": true
+    },
+    "MEW": {
+      "normal": false,
+      "shiny": true
+    }
+  },
+  "initial_population": 316,
+  "status": "input manifest, not implementation or acceptance"
+}

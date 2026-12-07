@@ -1,0 +1,366 @@
+{
+    "env3_broadleaf":  {
+                           "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_newforest.png",
+                           "width":  88,
+                           "sha256":  "1C0D8B414B6C6242E2E5606F873BA78044B177CBBD16031DB10133D30B0E8766",
+                           "operation":  "original alpha crop",
+                           "crop":  [
+                                        8,
+                                        282,
+                                        88,
+                                        196
+                                    ],
+                           "source_sha256":  "A2A2B01BBE0E084B5554444E1AA6E204633AC06ABC45C149382F9AF9CD09C1B2",
+                           "height":  196
+                       },
+    "env3_ancient_oak":  {
+                             "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_newforest.png",
+                             "width":  108,
+                             "sha256":  "052998638B8E80346461BB0EFE69D2B7C25D06A72A08D366825F73DDED2F8120",
+                             "operation":  "original alpha crop",
+                             "crop":  [
+                                          138,
+                                          1034,
+                                          108,
+                                          210
+                                      ],
+                             "source_sha256":  "A2A2B01BBE0E084B5554444E1AA6E204633AC06ABC45C149382F9AF9CD09C1B2",
+                             "height":  210
+                         },
+    "env3_bush_strawberry_3":  {
+                                   "crop":  [
+
+                                            ],
+                                   "fruit_source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Items\\DM_CROP_STRAWBERRY.png",
+                                   "width":  64,
+                                   "source":  "D:\\PKSA-final\\PokemonNextGen\\runtime\\ecology\\data\\env3_shrub.png",
+                                   "source_sha256":  "EFE10B08E25724DC69BE98ABE6D40A05A3995D54ACAD1ECD5D6839F1EDCDEC02",
+                                   "height":  46,
+                                   "fruit_sha256":  "BC05212BB9EA0EC14822EC93E59CAC2FDD8320B6D6EFB2F398FF9F79EC0A0BF9",
+                                   "operation":  "original native shrub with native fruit overlays",
+                                   "sha256":  "A6A4A89F9576329A03005AF3C30150905FE796372EB2848795CC4FC7885BE569"
+                               },
+    "env3_bush_blueberry_2":  {
+                                  "crop":  [
+
+                                           ],
+                                  "fruit_source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Items\\DM_CROP_BLUEBERRY.png",
+                                  "width":  64,
+                                  "source":  "D:\\PKSA-final\\PokemonNextGen\\runtime\\ecology\\data\\env3_shrub.png",
+                                  "source_sha256":  "EFE10B08E25724DC69BE98ABE6D40A05A3995D54ACAD1ECD5D6839F1EDCDEC02",
+                                  "height":  46,
+                                  "fruit_sha256":  "D881414E4A21AFDFDAE618BC8F7FA19F5CBB5F1FED796F18908FAFB31FDB39A6",
+                                  "operation":  "original native shrub with native fruit overlays",
+                                  "sha256":  "8035DACE3DE0FF0C71A35486F6C10C70A954F9C828CA6FB2C96E9482EA6EB74E"
+                              },
+    "env3_strawberry_2":  {
+                              "source":  "D:\\PKSA-final\\PokemonNextGen\\runtime\\ecology\\data\\env_strawberry_2.png",
+                              "width":  18,
+                              "sha256":  "C088A48043B18AC2B866CCBEF7B2716A86C9CF537D5C54F6C17C045208C45867",
+                              "operation":  "material-specific palette substitution; preserve fruit colors",
+                              "crop":  [
+
+                                       ],
+                              "source_sha256":  "159566E6E10D47565381888A76238E3F6218C7BC6A8167FC909DAA9ED15328F7",
+                              "height":  16
+                          },
+    "env3_grass":  {
+                       "source":  "D:\\PKSA-final\\PokemonNextGen\\runtime\\ecology\\data\\tall_grass_refuge.png",
+                       "width":  32,
+                       "sha256":  "4B871D25722326F336A1090574EA7EFF9A0B0B75F035041740BBB42C0043C066",
+                       "operation":  "material-specific palette substitution; preserve fruit colors",
+                       "crop":  [
+
+                                ],
+                       "source_sha256":  "96AAB61E72ACB2A07E09C4F98C5CB77110D0800F231D7FEEEB8A7D3BC16B1A34",
+                       "height":  64
+                   },
+    "env3_bush_strawberry_2":  {
+                                   "crop":  [
+
+                                            ],
+                                   "fruit_source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Items\\DM_CROP_STRAWBERRY.png",
+                                   "width":  64,
+                                   "source":  "D:\\PKSA-final\\PokemonNextGen\\runtime\\ecology\\data\\env3_shrub.png",
+                                   "source_sha256":  "EFE10B08E25724DC69BE98ABE6D40A05A3995D54ACAD1ECD5D6839F1EDCDEC02",
+                                   "height":  46,
+                                   "fruit_sha256":  "BC05212BB9EA0EC14822EC93E59CAC2FDD8320B6D6EFB2F398FF9F79EC0A0BF9",
+                                   "operation":  "original native shrub with native fruit overlays",
+                                   "sha256":  "78B8939B6673A0BECCA5397DBE29DA2650CCAE535AB66E3C8CF5B18A668BFD80"
+                               },
+    "env3_bush_blueberry_3":  {
+                                  "crop":  [
+
+                                           ],
+                                  "fruit_source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Items\\DM_CROP_BLUEBERRY.png",
+                                  "width":  64,
+                                  "source":  "D:\\PKSA-final\\PokemonNextGen\\runtime\\ecology\\data\\env3_shrub.png",
+                                  "source_sha256":  "EFE10B08E25724DC69BE98ABE6D40A05A3995D54ACAD1ECD5D6839F1EDCDEC02",
+                                  "height":  46,
+                                  "fruit_sha256":  "D881414E4A21AFDFDAE618BC8F7FA19F5CBB5F1FED796F18908FAFB31FDB39A6",
+                                  "operation":  "original native shrub with native fruit overlays",
+                                  "sha256":  "BCDCABF2FC29048B1D1DBC30E85EF4E4D053695BB89A5AE3DE7DCA023AC7DC4E"
+                              },
+    "env3_strawberry_3":  {
+                              "source":  "D:\\PKSA-final\\PokemonNextGen\\runtime\\ecology\\data\\env_strawberry_3.png",
+                              "width":  26,
+                              "sha256":  "ED2CD29916701E48A8BF3D890587A46CBDD6B348AF95172585DA7146D47178DF",
+                              "operation":  "material-specific palette substitution; preserve fruit colors",
+                              "crop":  [
+
+                                       ],
+                              "source_sha256":  "FED906F71E2A976039EABCC79B93F03F7149FD74F97D3C29A6439F181304BB14",
+                              "height":  22
+                          },
+    "env3_berry_2":  {
+                         "source":  "D:\\PKSA-final\\PokemonNextGen\\runtime\\ecology\\data\\env_berry_2.png",
+                         "width":  22,
+                         "sha256":  "5F7DE6EBF71E05741185761458237C565CB379717FC0F58179C663472D86F413",
+                         "operation":  "material-specific palette substitution; preserve fruit colors",
+                         "crop":  [
+
+                                  ],
+                         "source_sha256":  "3EAB946C21C1FE1DEC5DEAA50073D373500CDFAE73DE830E8FDBE71B1DFF400F",
+                         "height":  17
+                     },
+    "env3_ground":  {
+                        "source":  "D:\\PKSA-final\\PokemonNextGen\\runtime\\ecology\\data\\terrain.png",
+                        "width":  64,
+                        "sha256":  "22D0FD3197B1EADD7E54A7A42EB02F7DEB2ED6C0A504DFF7D9084CC2E91105AE",
+                        "operation":  "ground-only palette substitution",
+                        "crop":  [
+                                     32,
+                                     0,
+                                     64,
+                                     32
+                                 ],
+                        "source_sha256":  "16B20C83A75B05FF28DA50EF1DD77A20A141A61C37A2C7BC820EFBF033B7DAD7",
+                        "height":  32
+                    },
+    "env3_stump":  {
+                       "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_newforest.png",
+                       "width":  56,
+                       "sha256":  "758B3E24065DA9C67CEA2F7E7B449E233E1040BA9F08412400699E72AD6147AC",
+                       "operation":  "original alpha crop",
+                       "crop":  [
+                                    4,
+                                    1258,
+                                    56,
+                                    50
+                                ],
+                       "source_sha256":  "A2A2B01BBE0E084B5554444E1AA6E204633AC06ABC45C149382F9AF9CD09C1B2",
+                       "height":  50
+                   },
+    "env3_rock_alt":  {
+                          "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_newforest.png",
+                          "width":  28,
+                          "sha256":  "BF792FA1C011AD2AE7DD5D225BD71C3ED042F7654BCA0B7D28C43DBD75FC8499",
+                          "operation":  "original alpha crop",
+                          "crop":  [
+                                       98,
+                                       674,
+                                       28,
+                                       30
+                                   ],
+                          "source_sha256":  "A2A2B01BBE0E084B5554444E1AA6E204633AC06ABC45C149382F9AF9CD09C1B2",
+                          "height":  30
+                      },
+    "env3_rock":  {
+                      "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_newforest.png",
+                      "width":  28,
+                      "sha256":  "D78444EA92315EC41FCB6AB4B8D1D0952AACCEB5567388903640903A831C18C5",
+                      "operation":  "original alpha crop",
+                      "crop":  [
+                                   130,
+                                   676,
+                                   28,
+                                   28
+                               ],
+                      "source_sha256":  "A2A2B01BBE0E084B5554444E1AA6E204633AC06ABC45C149382F9AF9CD09C1B2",
+                      "height":  28
+                  },
+    "env3_flower_alt":  {
+                            "source":  "D:\\PKSA-final\\PokemonNextGen\\runtime\\ecology\\data\\flower_alt.png",
+                            "width":  160,
+                            "sha256":  "2F0711C498A3717C126E4687C793AEA3691D6BAA0D824E5C3334516B041E366D",
+                            "operation":  "material-specific palette substitution; preserve fruit colors",
+                            "crop":  [
+
+                                     ],
+                            "source_sha256":  "87B74D66761328A58F9E343F677B272CD34E2156F1B0D75024D3C3B703BDE80B",
+                            "height":  32
+                        },
+    "env3_berry_4":  {
+                         "source":  "D:\\PKSA-final\\PokemonNextGen\\runtime\\ecology\\data\\env_berry_4.png",
+                         "width":  26,
+                         "sha256":  "E01731CBDBA09A9CCE3F1EFE6AAF1351A8EB1363C8419AD4E09F70890D2D04F3",
+                         "operation":  "material-specific palette substitution; preserve fruit colors",
+                         "crop":  [
+
+                                  ],
+                         "source_sha256":  "96E70ED9B6C4E0E12E076CBBF0358437BF0B58E32E43337CF0C9B8949EE03BDE",
+                         "height":  19
+                     },
+    "env3_young_oak":  {
+                           "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_newforest.png",
+                           "width":  64,
+                           "sha256":  "7E6F23B46A0D9C3E11C0FEE0AA5421A3C3D5F45489C39F0668761F963A2BA0AF",
+                           "operation":  "original alpha crop",
+                           "crop":  [
+                                        0,
+                                        20,
+                                        64,
+                                        74
+                                    ],
+                           "source_sha256":  "A2A2B01BBE0E084B5554444E1AA6E204633AC06ABC45C149382F9AF9CD09C1B2",
+                           "height":  74
+                       },
+    "env3_berry_1":  {
+                         "source":  "D:\\PKSA-final\\PokemonNextGen\\runtime\\ecology\\data\\env_berry_1.png",
+                         "width":  17,
+                         "sha256":  "D72E54053AD5B2716428AC321481FE317E6620A29CADB48C04199DA24887AE09",
+                         "operation":  "material-specific palette substitution; preserve fruit colors",
+                         "crop":  [
+
+                                  ],
+                         "source_sha256":  "4E4F4B3570F515BCCA567BE2375CBF4ADE3502CB2CB44E3D0146CBC99A866F2E",
+                         "height":  13
+                     },
+    "env3_young_pine":  {
+                            "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_newforest.png",
+                            "width":  32,
+                            "sha256":  "07A2EDDEF30DB5B1DF452C175A476B83ACEC6B6F6A0839AE25CBFCF1FCBC62CB",
+                            "operation":  "original alpha crop",
+                            "crop":  [
+                                         64,
+                                         20,
+                                         32,
+                                         74
+                                     ],
+                            "source_sha256":  "A2A2B01BBE0E084B5554444E1AA6E204633AC06ABC45C149382F9AF9CD09C1B2",
+                            "height":  74
+                        },
+    "env3_strawberry_4":  {
+                              "source":  "D:\\PKSA-final\\PokemonNextGen\\runtime\\ecology\\data\\env_strawberry_4.png",
+                              "width":  28,
+                              "sha256":  "3E16CA4B535A91E42F38F4C4EE82452975FDFB13A15F39713BCEB54F575BFF1E",
+                              "operation":  "material-specific palette substitution; preserve fruit colors",
+                              "crop":  [
+
+                                       ],
+                              "source_sha256":  "BECC0C463855CDC8DF29825AB65325B62D2BC4EEB25A68E4C97FC4AA76E0E49A",
+                              "height":  28
+                          },
+    "env3_bush_strawberry_1":  {
+                                   "crop":  [
+
+                                            ],
+                                   "fruit_source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Items\\DM_CROP_STRAWBERRY.png",
+                                   "width":  64,
+                                   "source":  "D:\\PKSA-final\\PokemonNextGen\\runtime\\ecology\\data\\env3_shrub.png",
+                                   "source_sha256":  "EFE10B08E25724DC69BE98ABE6D40A05A3995D54ACAD1ECD5D6839F1EDCDEC02",
+                                   "height":  46,
+                                   "fruit_sha256":  "BC05212BB9EA0EC14822EC93E59CAC2FDD8320B6D6EFB2F398FF9F79EC0A0BF9",
+                                   "operation":  "original native shrub with native fruit overlays",
+                                   "sha256":  "9CB2ACD2FD60402BA5C5CE3B3E2B3AE91544BD4723C4772A9A906F8911B86972"
+                               },
+    "env3_shrub":  {
+                       "source":  "D:\\PKSA-final\\PokemonNextGen\\runtime\\ecology\\data\\shrub_refuge.png",
+                       "width":  64,
+                       "sha256":  "EFE10B08E25724DC69BE98ABE6D40A05A3995D54ACAD1ECD5D6839F1EDCDEC02",
+                       "operation":  "material-specific palette substitution; preserve fruit colors",
+                       "crop":  [
+
+                                ],
+                       "source_sha256":  "5DC4748321C04AE1B5068BAB717E2F48A379A584755247DFB9EDF37A1B9DAB49",
+                       "height":  46
+                   },
+    "env3_strawberry_1":  {
+                              "source":  "D:\\PKSA-final\\PokemonNextGen\\runtime\\ecology\\data\\env_strawberry_1.png",
+                              "width":  16,
+                              "sha256":  "FE1544E55FE406FD84EA05C7F9A5B182E78E9594022C9DA42ACEA3C5CCA2AC58",
+                              "operation":  "material-specific palette substitution; preserve fruit colors",
+                              "crop":  [
+
+                                       ],
+                              "source_sha256":  "626303DB0C3557FDF1BCB488EC822AD81B962652A06F2167396863E9315F80C8",
+                              "height":  12
+                          },
+    "env3_oak":  {
+                     "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_forest.png",
+                     "width":  112,
+                     "sha256":  "1C302F3CF61A37332D0345716C25A1E14C9784BC536FB4E240176F42A670F722",
+                     "operation":  "original alpha crop",
+                     "crop":  [
+                                  136,
+                                  992,
+                                  112,
+                                  128
+                              ],
+                     "source_sha256":  "C3EC9C6841ADE193AAF31734416683CE2B74964EE73B5CF4B92D36F0B2053E29",
+                     "height":  128
+                 },
+    "env3_pine":  {
+                      "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_newforest.png",
+                      "width":  108,
+                      "sha256":  "1090D1232DC9039D26130B058554CF3D9177A8AEED3ADFB3FF0407AFEA580053",
+                      "operation":  "original alpha crop",
+                      "crop":  [
+                                   10,
+                                   1034,
+                                   108,
+                                   210
+                               ],
+                      "source_sha256":  "A2A2B01BBE0E084B5554444E1AA6E204633AC06ABC45C149382F9AF9CD09C1B2",
+                      "height":  210
+                  },
+    "env3_bush_blueberry_1":  {
+                                  "crop":  [
+
+                                           ],
+                                  "fruit_source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Items\\DM_CROP_BLUEBERRY.png",
+                                  "width":  64,
+                                  "source":  "D:\\PKSA-final\\PokemonNextGen\\runtime\\ecology\\data\\env3_shrub.png",
+                                  "source_sha256":  "EFE10B08E25724DC69BE98ABE6D40A05A3995D54ACAD1ECD5D6839F1EDCDEC02",
+                                  "height":  46,
+                                  "fruit_sha256":  "D881414E4A21AFDFDAE618BC8F7FA19F5CBB5F1FED796F18908FAFB31FDB39A6",
+                                  "operation":  "original native shrub with native fruit overlays",
+                                  "sha256":  "5671B856858D7B503B1A9F37F55FBC3550C4F31FEFDA71D72DEB0088BABF2D17"
+                              },
+    "env3_berry_3":  {
+                         "source":  "D:\\PKSA-final\\PokemonNextGen\\runtime\\ecology\\data\\env_berry_3.png",
+                         "width":  24,
+                         "sha256":  "4D6AFC9DC19E066A3DCD3A3999DD6CEB7961D4581F3C3FAB840D3B8384CAED23",
+                         "operation":  "material-specific palette substitution; preserve fruit colors",
+                         "crop":  [
+
+                                  ],
+                         "source_sha256":  "1CD657D3417A1F3B7D1E24AF20CAB3BD3A9730650B0133280CCB64C26425F8AD",
+                         "height":  19
+                     },
+    "env3_flower":  {
+                        "source":  "D:\\PKSA-final\\PokemonNextGen\\runtime\\ecology\\data\\flower.png",
+                        "width":  160,
+                        "sha256":  "4ACEFE3F5E79282692E3E28522A6FD88890EA2B45E0BB6FDBD271B6D801CB0D8",
+                        "operation":  "material-specific palette substitution; preserve fruit colors",
+                        "crop":  [
+
+                                 ],
+                        "source_sha256":  "340E8900D0E5F55F75F8700847B24CB04E6326AE9D404A52F54301DEF1EAE865",
+                        "height":  32
+                    },
+    "env3_grass_low":  {
+                           "source":  "D:\\PKSA-final\\mkxp-z\\Graphics\\Tilesets\\NH_newforest.png",
+                           "width":  32,
+                           "sha256":  "B9BC37BE22C26E6A2DE8D4006973BC12F5C32416592EC604CBCD63DC617ACDE4",
+                           "operation":  "original alpha crop",
+                           "crop":  [
+                                        0,
+                                        96,
+                                        32,
+                                        32
+                                    ],
+                           "source_sha256":  "A2A2B01BBE0E084B5554444E1AA6E204633AC06ABC45C149382F9AF9CD09C1B2",
+                           "height":  32
+                       }
+}

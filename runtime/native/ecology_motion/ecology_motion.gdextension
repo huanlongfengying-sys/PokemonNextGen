@@ -1,0 +1,7 @@
+[configuration]
+entry_symbol = "nextgen_motion_init"
+compatibility_minimum = "4.7"
+reloadable = false
+
+[libraries]
+windows.x86_64 = "res://runtime/native/ecology_motion/nextgen_ecology_motion_v7.dll"

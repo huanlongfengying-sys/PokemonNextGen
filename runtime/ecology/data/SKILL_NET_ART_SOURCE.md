@@ -1,0 +1,1 @@
+Unmodified squareweb.png, Christina Lee (electronsandsuch), CC0, https://opengameart.org/content/2d-spider-webs ; https://opengameart.org/sites/default/files/webs_0.zip . SHA256 E4D2B376FC92510527946EEB8D613D4E6FF251BB50E7581FBA2654F370F63193

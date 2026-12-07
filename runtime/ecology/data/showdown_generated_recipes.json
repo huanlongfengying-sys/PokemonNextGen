@@ -1,0 +1,531 @@
+{
+  "AERIALACE": {
+    "carrier": "part_contact",
+    "cooldown": 66,
+    "cost": 960,
+    "native_function": "None",
+    "native_power": 60,
+    "part": "claw",
+    "source_flags": [
+      "contact",
+      "distance",
+      "metronome",
+      "mirror",
+      "protect",
+      "slicing"
+    ]
+  },
+  "AQUATAIL": {
+    "carrier": "body_contact",
+    "cooldown": 84,
+    "cost": 1200,
+    "native_function": "None",
+    "native_power": 90,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "AURASPHERE": {
+    "carrier": "ball",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "None",
+    "native_power": 80,
+    "part": "",
+    "source_flags": [
+      "bullet",
+      "distance",
+      "metronome",
+      "mirror",
+      "protect",
+      "pulse"
+    ]
+  },
+  "BRANCHPOKE": {
+    "carrier": "body_contact",
+    "cooldown": 54,
+    "cost": 780,
+    "native_function": "None",
+    "native_power": 40,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "mirror",
+      "protect"
+    ]
+  },
+  "CUT": {
+    "carrier": "part_contact",
+    "cooldown": 60,
+    "cost": 900,
+    "native_function": "None",
+    "native_power": 50,
+    "part": "claw",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect",
+      "slicing"
+    ]
+  },
+  "DARKPULSE": {
+    "carrier": "line",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "FlinchTarget",
+    "native_power": 80,
+    "part": "",
+    "source_flags": [
+      "distance",
+      "metronome",
+      "mirror",
+      "protect",
+      "pulse"
+    ]
+  },
+  "DRAGONCLAW": {
+    "carrier": "body_contact",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "None",
+    "native_power": 80,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "DRAGONHAMMER": {
+    "carrier": "body_contact",
+    "cooldown": 84,
+    "cost": 1200,
+    "native_function": "None",
+    "native_power": 90,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "DRAGONPULSE": {
+    "carrier": "line",
+    "cooldown": 84,
+    "cost": 1140,
+    "native_function": "None",
+    "native_power": 85,
+    "part": "",
+    "source_flags": [
+      "distance",
+      "metronome",
+      "mirror",
+      "protect",
+      "pulse"
+    ]
+  },
+  "DRILLPECK": {
+    "carrier": "body_contact",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "None",
+    "native_power": 80,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "distance",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "ENERGYBALL": {
+    "carrier": "ball",
+    "cooldown": 84,
+    "cost": 1200,
+    "native_function": "LowerTargetSpDef1",
+    "native_power": 90,
+    "part": "",
+    "source_flags": [
+      "bullet",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "FAIRYWIND": {
+    "carrier": "line",
+    "cooldown": 54,
+    "cost": 780,
+    "native_function": "None",
+    "native_power": 40,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect",
+      "wind"
+    ]
+  },
+  "FALSESURRENDER": {
+    "carrier": "body_contact",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "None",
+    "native_power": 80,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "mirror",
+      "protect"
+    ]
+  },
+  "FEINTATTACK": {
+    "carrier": "body_contact",
+    "cooldown": 66,
+    "cost": 960,
+    "native_function": "None",
+    "native_power": 60,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "FOCUSBLAST": {
+    "carrier": "ball",
+    "cooldown": 102,
+    "cost": 1380,
+    "native_function": "LowerTargetSpDef1",
+    "native_power": 120,
+    "part": "",
+    "source_flags": [
+      "bullet",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "HIGHHORSEPOWER": {
+    "carrier": "body_contact",
+    "cooldown": 90,
+    "cost": 1200,
+    "native_function": "None",
+    "native_power": 95,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "HORNATTACK": {
+    "carrier": "body_contact",
+    "cooldown": 72,
+    "cost": 1020,
+    "native_function": "None",
+    "native_power": 65,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "HYPERDRILL": {
+    "carrier": "body_contact",
+    "cooldown": 90,
+    "cost": 1260,
+    "native_function": "None",
+    "native_power": 100,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "mirror"
+    ]
+  },
+  "HYPERFANG": {
+    "carrier": "part_contact",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "FlinchTarget",
+    "native_power": 80,
+    "part": "mouth",
+    "source_flags": [
+      "bite",
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "KOWTOWCLEAVE": {
+    "carrier": "part_contact",
+    "cooldown": 84,
+    "cost": 1140,
+    "native_function": "None",
+    "native_power": 85,
+    "part": "claw",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect",
+      "slicing"
+    ]
+  },
+  "MEGAHORN": {
+    "carrier": "body_contact",
+    "cooldown": 102,
+    "cost": 1380,
+    "native_function": "None",
+    "native_power": 120,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "MEGAKICK": {
+    "carrier": "body_contact",
+    "cooldown": 102,
+    "cost": 1380,
+    "native_function": "None",
+    "native_power": 120,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "MEGAPUNCH": {
+    "carrier": "body_contact",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "None",
+    "native_power": 80,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect",
+      "punch"
+    ]
+  },
+  "MIGHTYCLEAVE": {
+    "carrier": "part_contact",
+    "cooldown": 90,
+    "cost": 1200,
+    "native_function": "None",
+    "native_power": 95,
+    "part": "claw",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "slicing"
+    ]
+  },
+  "MISTBALL": {
+    "carrier": "ball",
+    "cooldown": 72,
+    "cost": 1020,
+    "native_function": "LowerTargetSpAtk1",
+    "native_power": 70,
+    "part": "",
+    "source_flags": [
+      "bullet",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "POUND": {
+    "carrier": "body_contact",
+    "cooldown": 54,
+    "cost": 780,
+    "native_function": "None",
+    "native_power": 40,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "POWERWHIP": {
+    "carrier": "body_contact",
+    "cooldown": 102,
+    "cost": 1380,
+    "native_function": "None",
+    "native_power": 120,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "SHADOWPUNCH": {
+    "carrier": "body_contact",
+    "cooldown": 66,
+    "cost": 960,
+    "native_function": "None",
+    "native_power": 60,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect",
+      "punch"
+    ]
+  },
+  "SLAM": {
+    "carrier": "body_contact",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "None",
+    "native_power": 80,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "nonsky",
+      "protect"
+    ]
+  },
+  "SLUDGEBOMB": {
+    "carrier": "ball",
+    "cooldown": 84,
+    "cost": 1200,
+    "native_function": "PoisonTarget",
+    "native_power": 90,
+    "part": "",
+    "source_flags": [
+      "bullet",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "SMARTSTRIKE": {
+    "carrier": "body_contact",
+    "cooldown": 72,
+    "cost": 1020,
+    "native_function": "None",
+    "native_power": 70,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "STRENGTH": {
+    "carrier": "body_contact",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "None",
+    "native_power": 80,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "VINEWHIP": {
+    "carrier": "body_contact",
+    "cooldown": 60,
+    "cost": 840,
+    "native_function": "None",
+    "native_power": 45,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "VISEGRIP": {
+    "carrier": "part_contact",
+    "cooldown": 66,
+    "cost": 900,
+    "native_function": "None",
+    "native_power": 55,
+    "part": "claw",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "WATERPULSE": {
+    "carrier": "line",
+    "cooldown": 66,
+    "cost": 960,
+    "native_function": "ConfuseTarget",
+    "native_power": 60,
+    "part": "",
+    "source_flags": [
+      "distance",
+      "metronome",
+      "mirror",
+      "protect",
+      "pulse"
+    ]
+  },
+  "XSCISSOR": {
+    "carrier": "part_contact",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "None",
+    "native_power": 80,
+    "part": "claw",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect",
+      "slicing"
+    ]
+  },
+  "ZAPCANNON": {
+    "carrier": "ball",
+    "cooldown": 102,
+    "cost": 1380,
+    "native_function": "ParalyzeTarget",
+    "native_power": 120,
+    "part": "",
+    "source_flags": [
+      "bullet",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  }
+}

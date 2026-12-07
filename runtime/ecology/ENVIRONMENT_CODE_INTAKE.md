@@ -1,0 +1,9 @@
+# Environment code and asset intake — mandatory project rule
+
+Owner instruction, 2026-12-05: this rule applies to ALL ecosystem entities and mechanics, not merely the current batch.
+
+- Assets: search suitable local assets first, then compatible web assets, then AI-generated artwork. No hand-drawn makeshift placeholders. Preserve the unified palette, scale and visual style. Verify actual rendered scene before claiming visual completion.
+- Code: search existing local donor repositories and mature public repositories before writing a replacement. Inspect actual source, license, engine version, dependencies, and data ownership. Copy/import compatible implementation (or port the smallest necessary interface) instead of merely reading it and recreating it. Do not duplicate an already authoritative resource, clock, movement, inventory or save owner.
+- Keep attribution, license, upstream commit, original path, destination path and actual integration call sites. A cloned/read-only repository is a candidate, NOT a completed port. Explain incompatible code and licensing exclusions explicitly. Do not copy unclear-license code or mix copyleft code into this project without resolving distribution obligations.
+- All new entity classes: plant growth, collection, water, destructibility, habitat, climbing, simulation and later categories follow this same process. Run actual engine tests, conservation/reload and negative cases; distinguish fixtures from naturally occurring behavior and GPU visual acceptance. Never claim all done based solely on imports or tests of individual helpers.
+- Work in independently complete batches, preserve concurrent work, production saves and memory floor; no force-reset, no duplicate repository downloads if local donor exists.
