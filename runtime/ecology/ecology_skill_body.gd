@@ -68,15 +68,19 @@ static func program_state(a:Dictionary,recipe:Dictionary,origin:Variant,heading:
 		return {"point":at,"heading":heading,"speed":1.0,"anchored":release>0 and age<=release,"travel":0.0,"registers":{},"part":part,"extension":1.0,"contact_enabled":release==0 or age>release}
 	return VM.sample_spatial(code,"line",origin,heading,age,trace,1.0,false,local_point,part,{},0,{},null,Formation.release_tick(recipe))
 static func valid_trace(trace:Variant,age:int,spatial:bool,code:Array=[])->bool:
-	if not trace is Dictionary or trace.size()!=2+(1 if trace.has("sensors") else 0) or not trace.get("targets") is Array or trace.targets.size()!=age or not trace.get("bounces") is Array or not trace.bounces.is_empty(): return false
+	if not trace is Dictionary or trace.size()!=2+(1 if trace.has("sensors") else 0)+(1 if trace.has("locks") else 0) or not trace.get("targets") is Array or trace.targets.size()!=age or not trace.get("bounces") is Array or not trace.bounces.is_empty(): return false
+	if trace.has("locks") and (not trace.locks is Array or trace.locks.size()!=age or not trace.locks.all(func(uid):return uid is String and not uid.is_empty())):return false
 	return VM.sensors_valid(code,trace,age) and trace.targets.all(func(x):return Motor.valid_triple(x,Coordinates.MAX_COORD) if spatial else Motor.valid_pair(x,Coordinates.MAX_COORD))
 static func record_trace(w,a:Dictionary,b:Dictionary,attack:Dictionary,target:Variant,age:int)->Dictionary:
 	var code:=Delivery.code(attack.program,0)
 	if not VM.reactive(code): return {}
-	if not attack.has("body_trace"): attack.body_trace={"targets":[],"bounces":[]}
+	if not attack.has("body_trace"):
+		attack.body_trace={"targets":[],"bounces":[]}
+		if w.duels.get(w.duel_of(a.uid),{}).get("group",false):attack.body_trace.locks=[]
 	var tr:Dictionary=attack.body_trace
 	if tr.targets.size()==age-1:
 		tr.targets.append(Motor.pack3(target) if target is Vector3 else Motor.pack(target))
+		if tr.has("locks"):tr.locks.append(b.uid)
 		VM.record_sensors(w,a,b,code,tr)
 	return tr
 static func can_reach(a:Dictionary,b:Dictionary,move:String,recipe:Dictionary={},w=null)->bool:

@@ -33,7 +33,7 @@ func run()->void:
 	var bad:=p.duplicate(true);bad.delivery.start=8
 	check(P.compile(bad).is_empty(),"reject transfer before detachment")
 	bad=p.duplicate(true);bad.vm=[{"op":"track","rate":10}]
-	check(P.compile(bad).is_empty(),"reject unsupported reactive world history")
+	check(not P.compile(bad).is_empty(),"reactive world history now supported")
 	game.ecology_view.sync_actors(false);game.ecology_view.selected=a.uid;game.player_research_button.pressed.emit();await process_frame
 	var ed=game.ecology_view.skill_editor
 	check(is_instance_valid(ed) and ed.visible,"formal research editor")

@@ -1026,6 +1026,7 @@ static func valid(w,s:Dictionary,actors:Dictionary)->bool:
 			var body_vm:bool=Program.melee(str(p.get("program",{}).get("base",""))) and Program.VM.reactive(p.get("program",{}).get("vm",[]))
 			if p.has("body_trace")!=(body_vm and int(m.age)>0): return false
 			if p.has("body_trace") and not BodySkill.valid_trace(p.body_trace,int(m.age),s.get("airborne_combat",false),p.program.get("vm",[])): return false
+			if p.get("body_trace",{}).has("locks") and (not s.get("group",false) or not p.body_trace.locks.all(func(uid):return uid in s.ids and Group.opposing(s,a.uid,uid))):return false
 			if p.has("origin") and not Motor.valid_triple(p.origin,Coordinates.MAX_COORD): return false
 			if Program.spatial_shift(str(p.get("program",{}).get("base",""))) and (not p.has("origin") or int(m.age)!=int(r.ticks)-int(p.start) or int(m.age)>=maxi(1,int(p.program.space.phase)) or Motor.point3(w,a).distance_to(Motor.unpack3(p.origin))>0.002 or not SpaceSkill.ready(w,s,a,p.program)): return false
 			if Program.ranged(str(p.get("program",{}).get("base","TACKLE"))) and (not p.has("origin") or not (Compound.valid_pending(p,int(m.age),s.get("airborne_combat",false),m.air_heading if s.get("airborne_combat",false) else m.heading) if p.program.carrier=="compound" else AirSkill.valid_pending(p,int(m.age),s,uid) if s.get("airborne_combat",false) else Carrier.valid_pending(p,int(m.age),s,uid)) or (not s.get("spatial_bout",false) and Motor.point3(w,a).distance_to(Motor.unpack3(p.origin))>0.01)): return false

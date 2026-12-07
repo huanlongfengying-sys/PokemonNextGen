@@ -362,7 +362,7 @@ static func compile_contact(recipe:Variant)->Dictionary:
 		var d:=Delivery.compile(recipe.delivery)
 		if d.is_empty() or (not ranged(str(recipe.base)) and not Formation.world(recipe)): return {}
 		if Formation.world(recipe):
-			if Formation.release_tick(out)==0 or not d.get("drift",false) or d.has("seek") or d.has("fuse") or d.has("weights") or d.start<=Formation.release_tick(out) or d.start+d.interval*(d.count-1)>60 or out.get("payload",[])!=[{"kind":"damage","share":100}] or VM.reactive(out.get("vm",[])):return {}
+			if Formation.release_tick(out)==0 or not d.get("drift",false) or d.has("seek") or d.has("fuse") or d.has("weights") or d.start<=Formation.release_tick(out) or d.start+d.interval*(d.count-1)>60 or out.get("payload",[])!=[{"kind":"damage","share":100}]:return {}
 		out.delivery=d
 	if Delivery.children(out).any(func(c):return c.get("delivery",out.get("delivery",{})).has("weights")):
 		if out.get("coalesce",false) or out.has("fork_after") or out.has("merge_after") or recipe.has("topology"):return {}

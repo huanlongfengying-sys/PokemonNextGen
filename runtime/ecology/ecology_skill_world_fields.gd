@@ -13,13 +13,20 @@ static func frame(w)->int:
 	return floori(float(w.minute)/5.0)*w.realtime_clock_steps()+w.rt_subtick
 static func id_for(r:Dictionary)->String:
 	return str(r.session)+":"+str(int(r.attack))
-static func state(r:Dictionary,at_age:int=-1,motion:Array=[])->Dictionary:
+static func state(r:Dictionary,at_age:int=-1,motion:Array=[],formation_trace:Dictionary={})->Dictionary:
 	var p:Dictionary=r.program; var age:int=int(p.delivery.start) if at_age<0 else at_age
 	var o:=M.unpack3(r.field_origin)
 	var v:Dictionary
 	if Part.Formation.world(p):
 		var spatial:bool=r.has("field_air_heading")
-		v=Part.program_state(r.formation_body,p,o if spatial else Vector2(o.x,o.y),M.unpack3(r.field_air_heading) if spatial else M.unpack(r.field_heading),age)
+		var trace:=formation_trace.duplicate(true)
+		if not trace.is_empty():
+			for sample in motion.slice(0,maxi(0,age-int(p.delivery.start))):
+				var at:Array=sample.get("at",[])
+				trace.targets.append(at if spatial else at.slice(0,2))
+				if trace.has("sensors"):trace.sensors.append(sample.sensors)
+				if trace.has("locks"):trace.locks.append(sample.get("uid",""))
+		v=Part.program_state(r.formation_body,p,o if spatial else Vector2(o.x,o.y),M.unpack3(r.field_air_heading) if spatial else M.unpack(r.field_heading),age,trace)
 		v.shape="ball";v.bounces=v.get("bounces",0)
 		if not spatial:v.point=Vector3(v.point.x,v.point.y,o.z)
 		return v
@@ -56,7 +63,7 @@ static func state(r:Dictionary,at_age:int=-1,motion:Array=[])->Dictionary:
 static func drifting(f:Dictionary)->bool:
 	return f.paid.program.delivery.get("drift",false)
 static func seeking(f:Dictionary)->bool:
-	return f.paid.program.delivery.has("seek")
+	return f.paid.program.delivery.has("seek") or f.has("formation_trace")
 static func fusing(f:Dictionary)->bool:
 	return f.paid.program.delivery.get("fuse",false)
 static func tracked(f:Dictionary)->bool:
@@ -69,7 +76,7 @@ static func fusion_seed(r:Dictionary,age:int,motion:Array)->Dictionary:
 static func current_seed(f:Dictionary,when:int,motion:Array)->Dictionary:
 	return fusion_seed(f.paid,int(f.paid.program.delivery.start)+when-int(f.start),motion)
 static func state_at(f:Dictionary,when:int,motion:Array=[])->Dictionary:
-	return state(f.paid,int(f.paid.program.delivery.start)+maxi(0,when-int(f.start)),motion) if drifting(f) else state(f.paid)
+	return state(f.paid,int(f.paid.program.delivery.start)+maxi(0,when-int(f.start)),motion,f.get("formation_trace",{})) if drifting(f) else state(f.paid)
 static func center_at(f:Dictionary,when:int,motion:Array=[])->Vector3:
 	return state_at(f,when,motion).point if drifting(f) else M.unpack3(f.center)
 static func visible_state(row:Dictionary)->Dictionary:
@@ -84,10 +91,15 @@ static func promote(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->bool
 		if e.kind=="rt_move_released" and e.uid==a.uid and e.data.session==s.id and e.data.attack==m.attack.id: paid=e.data; break
 	if paid.is_empty() or w.world_fields.has(id): return false
 	if Part.Formation.world(p) and paid.get("formation_body",{})!=Part.body_descriptor(a):return false
-	var st:=state(paid)
+	var trace:Dictionary={}
+	if Part.Formation.world(p) and Part.VM.reactive(p.get("vm",[])):
+		trace=m.attack.get("body_trace",{}).duplicate(true)
+		if not Part.valid_trace(trace,int(p.delivery.start),paid.has("field_air_heading"),p.get("vm",[])):return false
+	var st:=state(paid,-1,[],trace)
 	if not st.anchored and not p.delivery.get("drift",false): return false
 	var targets:Array=paid.world_targets.duplicate()
 	var f:Dictionary={"id":id,"owner":a.uid,"targets":targets,"hostile":paid.world_hostile,"paid":paid.duplicate(true),"start":frame(w),"center":M.pack3(st.point),"shape":st.shape}
+	if not trace.is_empty():f.formation_trace=trace
 	w.world_fields[id]={"field":f,"next":1}
 	if drifting(f): w.world_fields[id].last_frame=int(f.start)
 	if tracked(f): w.world_fields[id].motion=[]
@@ -355,6 +367,18 @@ static func observe(w,f:Dictionary,center:Vector3)->Dictionary:
 		var distance:=center.distance_to(at)
 		if distance>=best or (not f.paid.has("field_air_heading") and absf(center.z-at.z)>16.0) or not w.Habitat.sight_clear(w,center+Vector3(0,0,8),at+Vector3(0,0,8)): continue
 		best=distance; result={"uid":uid,"at":M.pack3(at)}
+	if f.has("formation_trace"):
+		var keys:=Part.VM.live_keys(f.paid.program.get("vm",[]))
+		if not keys.is_empty():
+			var sensor:Dictionary={}
+			var b:Dictionary=w.animals.get(result.get("uid",""),a)
+			sensor=Part.VM.Operations.live_sample(w,a,b,keys)
+			if result.is_empty():
+				for k in keys:
+					if k.begins_with("target_") or k=="visible":sensor[k]=0
+			elif "visible" in keys:sensor.visible=1
+			if "source_height" in keys:sensor.source_height=snappedf(absf(center.z),0.01)
+			result.sensors=sensor
 	return result
 static func valid_motion(f:Dictionary,v:Variant,when:int,prior:Array=[])->bool:
 	if not tracked(f): return v is Array and v.is_empty()
@@ -363,7 +387,12 @@ static func valid_motion(f:Dictionary,v:Variant,when:int,prior:Array=[])->bool:
 		var sample:Variant=v[i]
 		if not sample is Dictionary: return false
 		if sample.has("fusion") and (not fusing(f) or i>=prior.size()): return false
-		if not sample.keys().all(func(k):return k in ["uid","at","fusion"]): return false
+		if not sample.keys().all(func(k):return k in ["uid","at","fusion","sensors"]): return false
+		var keys:=Part.VM.live_keys(f.paid.program.get("vm",[])) if f.has("formation_trace") else []
+		if sample.has("sensors")!=not keys.is_empty() or (not keys.is_empty() and not Part.VM.Operations.valid_sample(sample.sensors,keys)):return false
+		if not sample.has("uid") and sample.has("sensors"):
+			for k in keys:
+				if (k.begins_with("target_") or k=="visible") and sample.sensors[k]!=0:return false
 		if not sample.has("uid") and not sample.has("at"): continue
 		if not seeking(f) or sample.get("uid") not in f.targets or not M.valid_triple(sample.get("at"),Coordinates.MAX_COORD): return false
 		var center:=center_at(f,int(f.start)+i,v)
@@ -477,7 +506,7 @@ static func authorized(w,a:Dictionary,b:Dictionary,amount:int,context:Dictionary
 	var proof:Dictionary=context.world_field; var row:Dictionary=w.world_fields.get(proof.id,{})
 	return not row.is_empty() and row.next==proof.slot and proof.frame==frame(w) and proof.frame==due_frame(row.field,int(proof.slot)) and allowed_at(w,row.field,a,b)
 static func valid_field(w,f:Variant,actors:Dictionary)->bool:
-	if not f is Dictionary or f.size()!=8+(2 if f.has("lane") else 0)+(2 if f.has("activation") else 0) or not f.get("id") is String or not actors.has(f.get("owner")) or not f.get("targets") is Array or f.targets.is_empty() or f.targets.size()>3 or not f.get("hostile") is bool or not D.integer(f.get("start")) or f.start<0 or not M.valid_triple(f.get("center"),maxf(w.map_width,w.map_height)*32.0+96.0): return false
+	if not f is Dictionary or f.size()!=8+(2 if f.has("lane") else 0)+(2 if f.has("activation") else 0)+(1 if f.has("formation_trace") else 0) or not f.get("id") is String or not actors.has(f.get("owner")) or not f.get("targets") is Array or f.targets.is_empty() or f.targets.size()>3 or not f.get("hostile") is bool or not D.integer(f.get("start")) or f.start<0 or not M.valid_triple(f.get("center"),maxf(w.map_width,w.map_height)*32.0+96.0): return false
 	var r:Variant=f.get("paid")
 	if not r is Dictionary or not r.get("session") is String or not r.session.begins_with("spar:") or not D.integer(r.get("attack")) or r.attack<1 or r.attack>w.Realtime.MAX_RECORD_ATTACKS or not D.integer(r.get("tick")) or not r.get("program") is Dictionary or not w.Realtime.Program.valid_program(r.program) or not D.world_field(r.program) or r.get("move")!=r.program.base or not S.valid_cost(r,r.move): return false
 	if f.has("lane"):
@@ -503,14 +532,17 @@ static func valid_field(w,f:Variant,actors:Dictionary)->bool:
 		if not uid is String or uid==f.owner or not actors.has(uid) or seen.has(uid): return false
 		seen[uid]=true
 	if r.has("formation_body")!=Part.Formation.world(r.program) or (r.has("formation_body") and not Part.valid_descriptor(r.formation_body,r.move)):return false
-	var st:=state(r)
+	var reactive:=Part.Formation.world(r.program) and Part.VM.reactive(r.program.get("vm",[]))
+	if f.has("formation_trace")!=reactive or (reactive and not Part.valid_trace(f.formation_trace,int(r.program.delivery.start),r.has("field_air_heading"),r.program.get("vm",[]))):return false
+	if reactive and f.formation_trace.has("locks") and not f.formation_trace.locks.all(func(uid):return uid in f.targets):return false
+	var st:=state(r,-1,[],f.get("formation_trace",{}))
 	return (st.anchored or drifting(f)) and st.shape==f.shape and st.point.distance_to(M.unpack3(f.center))<0.002
 static func valid_history(w,snapshot:Dictionary,actors:Dictionary)->bool:
 	var pending:Variant=snapshot.get("world_fields",{})
 	if not pending is Dictionary or pending.size()>MAX_FIELDS or (not pending.is_empty() and not snapshot.get("realtime_combat_enabled",false)): return false
 	var now:int=floori(float(snapshot.minute)/5.0)*(w.CONTINUOUS_CLOCK_STEPS if snapshot.get("continuous_space_enabled",false) else 48)+int(snapshot.get("rt_subtick",0))
 	var paid:Dictionary={}; var promoted:Dictionary={}; var next:Dictionary={}; var hits:Dictionary={}; var sessions:Dictionary={}; var closed:Dictionary={}
-	var prefixes:Dictionary={}
+	var prefixes:Dictionary={};var formation_contacts:Dictionary={}
 	var fusion_frames:Dictionary={}; var transferred:Dictionary={}; var prior_contacts:Dictionary={}; var native_slots:Dictionary={}
 	var events:Array=snapshot.events
 	for e in events:
@@ -524,6 +556,7 @@ static func valid_history(w,snapshot:Dictionary,actors:Dictionary)->bool:
 			if Part.Formation.world(d.get("program",{})):
 				var key:=id_for({"session":d.session,"attack":d.rt.attack})
 				if promoted.has(key) or native_slots.has(lane_id) or int(c.get("life_slot",-1))!=0:return false
+				formation_contacts[key]=c.get("trace",{})
 			native_slots[lane_id]=maxi(int(native_slots.get(lane_id,-1)),int(c.get("life_slot",c.get("native",{}).get("life_slot",0))))
 			prior_contacts[int(d.serial)]={"owner":e.uid,"data":d}
 		if e.kind=="world_field_promoted":
@@ -534,6 +567,7 @@ static func valid_history(w,snapshot:Dictionary,actors:Dictionary)->bool:
 			if r.is_empty() and events.size()<500: return false
 			if Part.Formation.world(d.paid.program):
 				if int(native_slots.get(d.id+"/0",-1))>0:return false
+				if formation_contacts.has(d.id) and not w.Realtime.EntityRuntime.Dynamic.same_seed(formation_contacts[d.id],d.get("formation_trace",{})):return false
 			if d.has("lane"):
 				if int(native_slots.get(d.id,-1))>0: return false
 				if d.has("activation"):

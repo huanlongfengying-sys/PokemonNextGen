@@ -214,7 +214,7 @@ static func valid_history(duels:Dictionary,events:Array)->bool:
 				var previous:Array=lock_prefix.get(trace_key,[])
 				if locks.size()<previous.size() or locks.slice(0,previous.size())!=previous: return false
 				lock_prefix[trace_key]=locks.duplicate()
-			elif groups.has(d.session) and not contact_trace.is_empty() and c.get("shape")!="part_contact": return false
+			elif groups.has(d.session) and not contact_trace.is_empty() and c.get("shape")!="part_contact" and d.program.get("carrier")!="part_contact": return false
 			var rows:Array=actual.get(k,[]); var idx:=Delivery.contact_index(d.program,c)
 			if seen(rows,idx): return false
 			if Delivery.active(d.program):
