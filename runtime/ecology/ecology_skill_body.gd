@@ -66,7 +66,7 @@ static func program_state(a:Dictionary,recipe:Dictionary,origin:Variant,heading:
 		var at:Variant=local_point.call(heading,float(age if release==0 else mini(age,release)),1.0,part)
 		if release>0 and age>release:at+=heading*float(age-release)*float(Carrier.SPECS.ball.speed)*Motor.DT
 		return {"point":at,"heading":heading,"speed":1.0,"anchored":release>0 and age<=release,"travel":0.0,"registers":{},"part":part,"extension":1.0,"contact_enabled":release==0 or age>release}
-	return VM.sample_spatial(code,"line",origin,heading,age,trace,1.0,false,local_point,part)
+	return VM.sample_spatial(code,"line",origin,heading,age,trace,1.0,false,local_point,part,{},0,{},null,Formation.release_tick(recipe))
 static func valid_trace(trace:Variant,age:int,spatial:bool,code:Array=[])->bool:
 	if not trace is Dictionary or trace.size()!=2+(1 if trace.has("sensors") else 0) or not trace.get("targets") is Array or trace.targets.size()!=age or not trace.get("bounces") is Array or not trace.bounces.is_empty(): return false
 	return VM.sensors_valid(code,trace,age) and trace.targets.all(func(x):return Motor.valid_triple(x,Coordinates.MAX_COORD) if spatial else Motor.valid_pair(x,Coordinates.MAX_COORD))
@@ -88,7 +88,7 @@ static func can_reach(a:Dictionary,b:Dictionary,move:String,recipe:Dictionary={}
 	var p:=recipe if not recipe.is_empty() else {"base":move}
 	var trace:Dictionary={"targets":[],"bounces":[]}
 	if VM.reactive(p.get("vm",[])):
-		for i in range(ACTIVE):
+		for i in range(Formation.life(p)):
 			trace.targets.append(Motor.pack(target))
 			if w!=null: VM.record_sensors(w,a,b,p.get("vm",[]),trace)
 	var previous:Vector2=program_state(a,p,origin,heading,0,trace).point
@@ -101,6 +101,14 @@ static func can_reach(a:Dictionary,b:Dictionary,move:String,recipe:Dictionary={}
 	# Admit only within the original measured anatomy, not remote hits.
 	if not VM.live_keys(p.get("vm",[])).is_empty(): return can_reach(a,b,move)
 	return false
+static func body_descriptor(a:Dictionary)->Dictionary:
+	var d:Dictionary={"species_id":str(a.get("battle_transform",{}).get("species",a.species_id)),"size_value":Profiles.Size.percentile(a),"is_egg":false}
+	if a.has("body_shape"):d.body_shape={"factor":a.body_shape.factor}
+	return d
+static func valid_descriptor(a:Variant,move:String)->bool:
+	if not a is Dictionary or a.size()!=3+(1 if a.has("body_shape") else 0) or not Profiles.FAMILY.has(a.get("species_id","")) or a.get("is_egg")!=false or not a.has("size_value") or not Profiles.Size.valid(a):return false
+	if a.has("body_shape") and (not a.body_shape is Dictionary or a.body_shape.size()!=1 or not VM.integer(a.body_shape.get("factor")) or a.body_shape.factor<70 or a.body_shape.factor>100):return false
+	return permits(a,move)
 static func sweep(w,a:Dictionary,b:Dictionary,m:Dictionary)->Dictionary:
 	var move:String=m.attack.program.base
 	var origin:=Motor.point(a); var heading:=Motor.unpack(m.heading)
@@ -112,15 +120,19 @@ static func sweep(w,a:Dictionary,b:Dictionary,m:Dictionary)->Dictionary:
 	if current.part!=part_for(a,move): a.activity="bite" if current.part in ["mouth","beak"] else "slash"
 	var to:Vector2=current.point
 	var shape:=Formation.shape(m.attack.program)
-	var t:=Carrier.live_fraction(w,b,from,to,Motor.point(b),shape) if current.get("contact_enabled",true) and not w.Realtime.SpaceSkill.phased(w,b) else -1.0
+	var world_owned:=Formation.world(m.attack.program)
+	var first_due:bool=not world_owned or age==int(m.attack.program.delivery.start) and m.attack.branch_rows.is_empty()
+	var t:=Carrier.live_fraction(w,b,from,to,Motor.point(b),shape) if first_due and current.get("contact_enabled",true) and not w.Realtime.SpaceSkill.phased(w,b) else -1.0
 	var end:=from.lerp(to,t) if t>=0 else to
 	var proof:Dictionary={"part":current.part,"age":age,"heading":Motor.pack(heading),"from":Motor.pack(from),"to":Motor.pack(end)}
 	if not trace.is_empty(): proof.trace=trace.duplicate(true)
+	if world_owned:proof.merge({"branch":0,"share":100,"life_slot":0,"long_field":true})
 	if (not a.has("underground") and not w.Habitat.sight_clear(w,Vector3(origin.x,origin.y,8),Vector3(end.x,end.y,8))) or Carrier.first_blocker(w,a,b,from,end,shape)>=0 or Carrier.first_blocker(w,a,b,origin,end,shape)>=0: return {"reason":"blocked","proof":proof}
 	if t>=0 and current.get("contact_enabled",true): return {"reason":"contact","proof":proof}
 	return {"reason":"missed" if age>=Formation.life(m.attack.program) else "","proof":proof}
 static func valid_contact(a:Dictionary,b:Dictionary,move:String,origin:Vector2,target:Vector2,p:Variant,recipe:Dictionary={})->bool:
-	if not PARTS.has(move) or not permits(a,move) or not p is Dictionary or p.size()!=5+(1 if p.has("trace") else 0): return false
+	if not PARTS.has(move) or not permits(a,move) or not p is Dictionary or p.size()!=5+(1 if p.has("trace") else 0)+(4 if Formation.world(recipe) else 0): return false
+	if Formation.world(recipe) and (p.get("branch")!=0 or p.get("share")!=100 or p.get("life_slot")!=0 or not Delivery.valid_contact(recipe,p)):return false
 	if not Motor.valid_pair(p.get("heading"),1) or not Motor.valid_pair(p.get("from"),Coordinates.MAX_COORD) or not Motor.valid_pair(p.get("to"),Coordinates.MAX_COORD): return false
 	if not (p.get("age") is int or p.get("age") is float) or not is_finite(float(p.age)) or p.age<1 or p.age>Formation.life(recipe) or p.age!=int(p.age): return false
 	var h:=Motor.unpack(p.heading)

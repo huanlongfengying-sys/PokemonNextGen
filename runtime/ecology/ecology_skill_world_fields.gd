@@ -8,6 +8,7 @@ const S=preload("res://runtime/ecology/ecology_combat_stamina.gd")
 const MaterialRules=preload("res://runtime/ecology/ecology_skill_material.gd")
 const Collision=preload("res://runtime/ecology/ecology_skill_collision_fusion.gd")
 const MAX_FIELDS:=32
+const Part=preload("res://runtime/ecology/ecology_skill_body.gd")
 static func frame(w)->int:
 	return floori(float(w.minute)/5.0)*w.realtime_clock_steps()+w.rt_subtick
 static func id_for(r:Dictionary)->String:
@@ -16,6 +17,12 @@ static func state(r:Dictionary,at_age:int=-1,motion:Array=[])->Dictionary:
 	var p:Dictionary=r.program; var age:int=int(p.delivery.start) if at_age<0 else at_age
 	var o:=M.unpack3(r.field_origin)
 	var v:Dictionary
+	if Part.Formation.world(p):
+		var spatial:bool=r.has("field_air_heading")
+		v=Part.program_state(r.formation_body,p,o if spatial else Vector2(o.x,o.y),M.unpack3(r.field_air_heading) if spatial else M.unpack(r.field_heading),age)
+		v.shape="ball";v.bounces=v.get("bounces",0)
+		if not spatial:v.point=Vector3(v.point.x,v.point.y,o.z)
+		return v
 	var seed:=fusion_seed(r,age,motion)
 	if not seed.is_empty():
 		var spatial:=r.has("field_air_heading")
@@ -76,6 +83,7 @@ static func promote(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->bool
 	for e in w.events:
 		if e.kind=="rt_move_released" and e.uid==a.uid and e.data.session==s.id and e.data.attack==m.attack.id: paid=e.data; break
 	if paid.is_empty() or w.world_fields.has(id): return false
+	if Part.Formation.world(p) and paid.get("formation_body",{})!=Part.body_descriptor(a):return false
 	var st:=state(paid)
 	if not st.anchored and not p.delivery.get("drift",false): return false
 	var targets:Array=paid.world_targets.duplicate()
@@ -138,7 +146,7 @@ static func overlaps(w,f:Dictionary,b:Dictionary,target:Vector3,when:int=-1,moti
 	if not st.contact_enabled: return false
 	var c:=center_at(f,at,motion)
 	var previous:=center_at(f,at-1,motion) if drifting(f) else c
-	var shape:String=st.shape
+	var shape:String=Part.Formation.shape(f.paid.program) if Part.Formation.world(f.paid.program) else st.shape
 	if f.paid.has("field_air_heading"):
 		return w.Realtime.AirSkill.fraction(previous,c,target,w.Realtime.AirSkill.extent(b,shape))>=0
 	if absf(target.z-c.z)>(w.Realtime.AirSkill.extent(b,shape).z if M.Jump.active(b) else 16.0): return false
@@ -148,7 +156,7 @@ static func allowed_at(w,f:Dictionary,a:Dictionary,b:Dictionary)->bool:
 	var now:=frame(w)
 	var motion:Array=w.world_fields.get(f.id,{}).get("motion",[])
 	if not authorized_target(w,f,a,b) or not overlaps(w,f,b,M.point3(w,b),now,motion): return false
-	var c:=center_at(f,now,motion); var shape:String=state_at(f,now,motion).shape
+	var c:=center_at(f,now,motion); var shape:String=Part.Formation.shape(f.paid.program) if Part.Formation.world(f.paid.program) else state_at(f,now,motion).shape
 	if f.paid.has("field_air_heading"): return w.Realtime.AirSkill.obstacle(w,a,b,c,c,shape).is_empty()
 	return w.Realtime.Carrier.terrain_fraction(w,Vector2(c.x,c.y),Vector2(c.x,c.y),shape)<0
 static func share(f:Dictionary,slot:int)->int:
@@ -303,15 +311,18 @@ static func advance_drift(w,id:String,row:Dictionary,now:int)->void:
 	if tracked(f) and now==last+1: row.motion.append(observe(w,f,previous.point) if seeking(f) else {})
 	var current:=state_at(f,now if now==last+1 else last,row.get("motion",[]))
 	var from:Vector3=previous.point; var to:Vector3=current.point
+	var shape:String=Part.Formation.shape(f.paid.program) if Part.Formation.world(f.paid.program) else current.shape
 	var reason:=""
 	var reaction:Dictionary={}
 	if now!=last+1: reason="clock_gap"
 	elif f.paid.has("field_air_heading"):
 		var a:Dictionary=w.animals.get(f.owner,{}); var b:Dictionary=w.animals.get(f.targets[0],{})
-		if not w.Realtime.AirSkill.obstacle(w,a,b,from,to,current.shape,w.animals.keys()).is_empty(): reason="obstacle"
+		if not w.Realtime.AirSkill.obstacle(w,a,b,from,to,shape,f.targets if Part.Formation.world(f.paid.program) else w.animals.keys()).is_empty(): reason="obstacle"
 	else:
 		var start:=Vector2(from.x,from.y); var end:=Vector2(to.x,to.y)
-		var obstacle:float=w.Realtime.Carrier.terrain_fraction(w,start,end,current.shape)
+		var obstacle:float=w.Realtime.Carrier.terrain_fraction(w,start,end,shape)
+		if Part.Formation.world(f.paid.program):
+			obstacle=w.Realtime.Carrier.first_blocker(w,w.animals[f.owner],w.animals[f.targets[0]],start,end,shape,f.targets)
 		if obstacle>=0: reason="obstacle"
 		var p:Dictionary=f.paid.program
 		if p.get("materialize",false) or not current_seed(f,last,row.get("motion",[])).is_empty():
@@ -491,6 +502,7 @@ static func valid_field(w,f:Variant,actors:Dictionary)->bool:
 	for uid in f.targets:
 		if not uid is String or uid==f.owner or not actors.has(uid) or seen.has(uid): return false
 		seen[uid]=true
+	if r.has("formation_body")!=Part.Formation.world(r.program) or (r.has("formation_body") and not Part.valid_descriptor(r.formation_body,r.move)):return false
 	var st:=state(r)
 	return (st.anchored or drifting(f)) and st.shape==f.shape and st.point.distance_to(M.unpack3(f.center))<0.002
 static func valid_history(w,snapshot:Dictionary,actors:Dictionary)->bool:
@@ -506,9 +518,12 @@ static func valid_history(w,snapshot:Dictionary,actors:Dictionary)->bool:
 		if e.kind in ["spar_started","group_spar_started","group_conflict_started","bird_air_battle_started"]: sessions[str(d.get("session",""))]={"kind":e.kind,"uid":e.uid,"data":d}
 		if e.kind=="rt_move_released" and (D.world_field(d.get("program",{})) or D.world_lanes(d.get("program",{}))): paid[id_for(d)]={"owner":e.uid,"data":d}
 		if e.kind=="battle_action" and d.get("rt",{}).get("branch_partial",false):
-			var c:Dictionary=d.rt.get("carrier",d.rt.get("air_contact",{}))
+			var c:Dictionary=d.rt.get("carrier",d.rt.get("air_contact",d.rt.get("body",{})))
 			var lane_id:=id_for({"session":d.session,"attack":d.rt.attack})+"/"+str(int(c.get("branch",0)))
 			if transferred.has(lane_id): return false
+			if Part.Formation.world(d.get("program",{})):
+				var key:=id_for({"session":d.session,"attack":d.rt.attack})
+				if promoted.has(key) or native_slots.has(lane_id) or int(c.get("life_slot",-1))!=0:return false
 			native_slots[lane_id]=maxi(int(native_slots.get(lane_id,-1)),int(c.get("life_slot",c.get("native",{}).get("life_slot",0))))
 			prior_contacts[int(d.serial)]={"owner":e.uid,"data":d}
 		if e.kind=="world_field_promoted":
@@ -517,6 +532,8 @@ static func valid_history(w,snapshot:Dictionary,actors:Dictionary)->bool:
 			var r:Dictionary=paid.get(id_for(original),{})
 			if not r.is_empty() and (r.owner!=d.owner or JSON.stringify(r.data,"",true)!=JSON.stringify(original,"",true)): return false
 			if r.is_empty() and events.size()<500: return false
+			if Part.Formation.world(d.paid.program):
+				if int(native_slots.get(d.id+"/0",-1))>0:return false
 			if d.has("lane"):
 				if int(native_slots.get(d.id,-1))>0: return false
 				if d.has("activation"):
@@ -662,14 +679,14 @@ static func valid_history(w,snapshot:Dictionary,actors:Dictionary)->bool:
 	# A handed-off branch may never remain spendable in its original motor,
 	# even if the world field has already finished.
 	for f in promoted.values():
-		if not f.has("lane"): continue
+		if not f.has("lane") and not Part.Formation.world(f.paid.program): continue
 		var s:Dictionary=snapshot.get("duels",{}).get(f.paid.session,{})
 		var attack:Dictionary=s.get("rt",{}).get("motors",{}).get(f.owner,{}).get("attack",{})
-		if int(attack.get("id",-1))==int(f.paid.attack) and not int(attack.get("spent_children",0))&(1<<int(f.lane)): return false
+		if int(attack.get("id",-1))==int(f.paid.attack) and (not f.has("lane") or not int(attack.get("spent_children",0))&(1<<int(f.lane))): return false
 	for row in pending.values():
 		var f:Dictionary=row.field
-		if not f.has("lane"): continue
+		if not f.has("lane") and not Part.Formation.world(f.paid.program): continue
 		var s:Dictionary=snapshot.get("duels",{}).get(f.paid.session,{})
 		var attack:Dictionary=s.get("rt",{}).get("motors",{}).get(f.owner,{}).get("attack",{})
-		if int(attack.get("id",-1))==int(f.paid.attack) and not int(attack.get("spent_children",0))&(1<<int(f.lane)): return false
+		if int(attack.get("id",-1))==int(f.paid.attack) and (not f.has("lane") or not int(attack.get("spent_children",0))&(1<<int(f.lane))): return false
 	return true

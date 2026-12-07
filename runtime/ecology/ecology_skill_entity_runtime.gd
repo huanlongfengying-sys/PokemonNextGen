@@ -30,7 +30,8 @@ static func step_native(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,sp
 		if s.rt.ending!="" or swept.reason!="":
 			w.Realtime.Program.Branch.finish(w,s,a,b,m,"interrupted" if s.rt.ending!="" else swept.reason)
 		elif allow_transfer:
-			w.Realtime.Fields.detach(w,s,a,b,m)
+			var moved:bool=w.Realtime.Fields.detach(w,s,a,b,m)
+			if not moved and w.Realtime.Program.Formation.world(m.attack.program) and int(m.age)>=int(m.attack.program.delivery.start):w.Realtime.Program.Branch.finish(w,s,a,b,m,"interrupted")
 	elif swept.reason!="":
 		w.Realtime.resolve(w,s,a,b,m,swept.reason,swept.proof)
 static func live_keys(w)->Dictionary:

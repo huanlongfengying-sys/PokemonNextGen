@@ -33,7 +33,9 @@ var output_quote:=Label.new()
 var formation_toggle:=CheckBox.new()
 var compression:=SpinBox.new()
 var spin_rate:=SpinBox.new()
+var shear_rate:=SpinBox.new()
 var release_tick:=SpinBox.new()
+var world_throw:=CheckBox.new()
 var pulse_count:=SpinBox.new()
 var pulse_gap:=SpinBox.new()
 var pulse_start:=SpinBox.new()
@@ -131,16 +133,19 @@ func _ready()->void:
 	compression.min_value=25;compression.max_value=100;compression.step=5;compression.value=50;compression.suffix="%"
 	spin_rate.min_value=0;spin_rate.max_value=1800;spin_rate.step=100;spin_rate.value=900;spin_rate.suffix=" rpm"
 	row(v,"压缩后半径比例",compression);row(v,"内部旋转速度",spin_rate)
+	shear_rate.min_value=0;shear_rate.max_value=100;shear_rate.step=5;shear_rate.suffix="%";row(v,"内外层流速差",shear_rate);shear_rate.value_changed.connect(func(_x):refresh())
 	release_tick.min_value=0;release_tick.max_value=12;release_tick.step=1;release_tick.suffix=" 帧"
 	row(v,"投掷时机（0为接触）",release_tick)
+	world_throw.text="独立飞行（战斗结束后保留）";row(v,"投掷物",world_throw)
+	world_throw.toggled.connect(func(_on):refresh())
 	release_tick.value_changed.connect(func(_x):refresh())
 	formation_toggle.toggled.connect(func(on):
 		if not on:output_scale.set_value_no_signal(100)
 		refresh())
 	compression.value_changed.connect(func(_x):refresh());spin_rate.value_changed.connect(func(_x):refresh())
 	for control in [pulse_count,pulse_gap,pulse_start]:control.step=1
-	pulse_count.min_value=1;pulse_count.max_value=4;pulse_count.value=1
-	pulse_gap.min_value=2;pulse_gap.max_value=58;pulse_gap.value=10;pulse_gap.suffix=" 帧"
+	pulse_count.min_value=1;pulse_count.max_value=Program.Delivery.MAX_STREAM_SLOTS;pulse_count.value=1
+	pulse_gap.min_value=1;pulse_gap.max_value=58;pulse_gap.value=10;pulse_gap.suffix=" 帧"
 	pulse_start.min_value=1;pulse_start.max_value=58;pulse_start.value=7;pulse_start.suffix=" 帧"
 	row(v,"周期触发次数",pulse_count);row(v,"触发间隔",pulse_gap);row(v,"首触发时间",pulse_start)
 	for name in ["均匀输出","前强后弱","前弱后强","自定义比例"]:pulse_curve.add_item(name)
@@ -197,7 +202,7 @@ func _ready()->void:
 	structural_toggle.text="递归结构组合";row(v,"物理组合",structural_toggle);structural_toggle.toggled.connect(func(_x):refresh())
 	reaction_interval.min_value=0; reaction_interval.max_value=60; reaction_interval.step=1; row(v,"反应间隔 / 帧（0为即时）",reaction_interval); reaction_interval.value_changed.connect(func(_x):refresh())
 	v.add_child(preview); preview.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	base.item_selected.connect(func(_i): output_scale.set_value_no_signal(100);formation_toggle.set_pressed_no_signal(false); populate_carriers(); refresh()); carrier.item_selected.connect(func(_i):refresh()); fan.item_selected.connect(func(_i):preserved_split=[]; refresh()); delay.value_changed.connect(func(_x):refresh()); condition.item_selected.connect(func(_i):refresh())
+	base.item_selected.connect(func(_i): output_scale.set_value_no_signal(100);formation_toggle.set_pressed_no_signal(false);world_throw.set_pressed_no_signal(false); populate_carriers(); refresh()); carrier.item_selected.connect(func(_i):refresh()); fan.item_selected.connect(func(_i):preserved_split=[]; refresh()); delay.value_changed.connect(func(_x):refresh()); condition.item_selected.connect(func(_i):refresh())
 	archive.item_selected.connect(load_archive); confirmed.connect(submit)
 	chain_mode.add_item("顺序"); chain_mode.add_item("条件选择"); row(v,"技能链模式",chain_mode)
 	chain_length.min_value=2; chain_length.max_value=8; chain_length.step=1; chain_length.value=2; row(v,"指令数",chain_length)
@@ -230,10 +235,12 @@ func sync_pulse_controls()->void:
 	pulse_curve.select(0 if weights.is_empty() else 1 if weights==curve_weights(weights.size(),true) else 2 if weights==curve_weights(weights.size(),false) else 3)
 static func curve_weights(count:int,front:bool)->Array:
 	var weights:Array=[];var prefix:=0;var total:=count*(count+1)/2
+	var floor_share:=1 if count>4 else 0
+	var pool:=100-count*floor_share
 	for i in range(count):
 		var old:=prefix
 		prefix+=count-i if front else i+1
-		weights.append(floori(100.0*prefix/total)-floori(100.0*old/total))
+		weights.append(floor_share+floori(float(pool)*prefix/total)-floori(float(pool)*old/total))
 	return weights
 func apply_pulse_controls()->void:
 	if loading:return
@@ -242,12 +249,15 @@ func apply_pulse_controls()->void:
 		if fan.selected<=0:multi_toggle.set_pressed_no_signal(false)
 	else:
 		var count:=int(pulse_count.value)
-		var start:=mini(int(pulse_start.value),60-2*(count-1))
+		var dense:bool=count>4 or pulse_gap.value==1
+		var minimum_gap:=1 if dense else 2
+		var start:=mini(int(pulse_start.value),60-minimum_gap*(count-1))
 		pulse_start.set_value_no_signal(start)
 		var interval:=mini(int(pulse_gap.value),floori(float(60-start)/(count-1)))
 		pulse_gap.set_value_no_signal(interval)
 		var prior_weights:Array=delivery_policy.get("weights",[])
 		delivery_policy={"mode":"pulse","start":start,"interval":interval,"count":count}
+		if dense:delivery_policy.stream=true
 		if pulse_curve.selected in [1,2]:delivery_policy.weights=curve_weights(count,pulse_curve.selected==1)
 		elif pulse_curve.selected==3:
 			if prior_weights.size()==count:delivery_policy.weights=prior_weights
@@ -382,7 +392,9 @@ func set_recipe(p:Dictionary)->void:
 	formation_toggle.set_pressed_no_signal(p.has("formation"))
 	compression.set_value_no_signal(p.get("formation",{}).get("compression",50))
 	spin_rate.set_value_no_signal(p.get("formation",{}).get("spin",900))
+	shear_rate.set_value_no_signal(p.get("formation",{}).get("shear",0))
 	release_tick.set_value_no_signal(p.get("formation",{}).get("release",0))
+	world_throw.set_pressed_no_signal(Program.Formation.world(p))
 	preserved_split=p.get("split",[]).duplicate(true)
 	vm_code=p.get("vm",[]).duplicate(true)
 	fusion_code=p.get("after_fusion",[]).duplicate(true)
@@ -460,7 +472,15 @@ func draft(split_override:Array=[])->Dictionary:
 	if multi_toggle.button_pressed: p.multi=true
 	if formation_toggle.button_pressed:
 		p.formation={"compression":int(compression.value),"spin":int(spin_rate.value)}
-		if release_tick.value>0:p.formation.release=int(release_tick.value)
+		if shear_rate.value>0:p.formation.shear=int(shear_rate.value)
+		if release_tick.value>0:
+			p.formation.release=int(release_tick.value)
+			if world_throw.button_pressed:
+				p.delivery=delivery_policy.duplicate(true) if delivery_policy.get("world",false) and delivery_policy.start>p.formation.release else {"mode":"pulse","start":int(release_tick.value)+1,"interval":4,"count":4,"detach":true,"world":true,"drift":true}
+				p.multi=true
+				if not p.has("payload"):p.payload=[{"kind":"damage","share":100}]
+		if (not world_throw.button_pressed or release_tick.value<=0) and p.get("delivery",{}).get("world",false):p.erase("delivery");p.erase("multi")
+	elif Program.Capability.part_for(id)!="" and p.get("delivery",{}).get("world",false):p.erase("delivery");p.erase("multi")
 	if output_scale.value>100:p.output=int(output_scale.value)
 	return Program.compile(p)
 func setup_fan()->void:
@@ -494,6 +514,8 @@ func refresh()->void:
 	var cap_cast:bool=base.selected>=0 and base.get_selected_metadata()==Program.Capability.ID
 	var part:bool=base.selected>=0 and Program.Capability.part_for(str(base.get_selected_metadata()))!=""
 	formation_toggle.get_parent().visible=part;compression.get_parent().visible=part and formation_toggle.button_pressed;spin_rate.get_parent().visible=compression.get_parent().visible;release_tick.get_parent().visible=compression.get_parent().visible
+	shear_rate.get_parent().visible=compression.get_parent().visible
+	world_throw.get_parent().visible=part and formation_toggle.button_pressed and release_tick.value>0
 	output_scale.editable=cap_cast or part and formation_toggle.button_pressed
 	output_quote.text="高输出仅用于直接能量攻击（含分支与周期）。" if p.is_empty() else "实际体力消耗 %.1f SP"% (float(Program.Energy.battle_cost(world,actor,p))/Program.Stamina.UNIT)
 	if p.has("formation"):
@@ -502,7 +524,8 @@ func refresh()->void:
 		var d:Dictionary=p.delivery
 		var seconds:float=float(d.start+d.interval*(d.count-1))/60.0
 		output_quote.text+=" / 末次触发 %.2f秒 / 名义 %.1f SP每秒"%[seconds,float(Program.Energy.battle_cost(world,actor,p))/Program.Stamina.UNIT/maxf(seconds,0.01)]
-		if d.has("weights"):output_quote.text+=" / "+str(d.weights)+"%"
+		if d.get("stream",false):output_quote.text+=" / "+str(d.count)+" 连续采样"
+		if d.has("weights") and d.count<=8:output_quote.text+=" / "+str(d.weights)+"%"
 	get_ok_button().disabled=not valid or (p.get("base")=="TACKLE" and p.get("mix",{}).size()<2)
 	var research:Dictionary=actor.get("skill_research",{})
 	var progress:="尚未开始研发 · 需要真实友好切磋"

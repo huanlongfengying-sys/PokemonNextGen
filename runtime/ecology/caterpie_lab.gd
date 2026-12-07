@@ -932,12 +932,14 @@ func sync_field_views()->void:
 				for kind in actual.get("visual_materials",{}): visual_materials[kind]=int(visual_materials.get(kind,0))+int(actual.visual_materials[kind])
 			visual_mix=Model.Realtime.Program.Payload.Chemistry.impact_mix(visual_materials)
 			var visual_program:Dictionary={"mix":visual_mix if not visual_mix.is_empty() else p.mix,"visual_materials":visual_materials}
+			if p.has("formation"):visual_program.formation=p.formation;span=Model.Realtime.Program.Formation.radius(p)*2.0
 			if shape=="net":
 				sprite.texture=animator.texture("skill_net"); sprite.position=pos; sprite.rotation=0
 				sprite.scale=Vector2.ONE*span*scale/maxf(sprite.texture.get_width(),sprite.texture.get_height()); sprite.modulate=Model.Realtime.Program.color(p).lerp(Color.WHITE,0.35); sprite.modulate.a=0.95 if active_phase else 0.65; sprite.show()
 			else:
 				var visual:Dictionary=animator.BattleVFX.Semantics.describe(visual_program,shape,"field"); var heading:Vector2=Vector2(live_state.heading.x,live_state.heading.y)
-				animator.skill_atlas.apply_sprite(sprite,visual.art,age,pos,span*scale,Vector2(1.5,0.65) if shape=="line" else Vector2.ONE,heading.angle() if shape=="line" else 0.0,0.95 if active_phase else 0.65)
+				animator.skill_atlas.apply_sprite(sprite,"VFX_RING" if p.has("formation") else visual.art,age,pos,span*scale,Vector2(1.5,0.65) if shape=="line" else Vector2.ONE,Model.Realtime.Program.Formation.phase(p,age) if p.has("formation") else heading.angle() if shape=="line" else 0.0,0.95 if active_phase else 0.65)
+			animator.sync_formation_core(sprite,p,age)
 			animator.BattleVFX.sync(sprite,animator,visual_program,shape,"field",Vector2.ZERO,span*scale,Vector2(live_state.heading.x,live_state.heading.y),age,1.2)
 	for key in field_views.keys():
 		if wanted.has(key): continue

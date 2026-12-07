@@ -680,6 +680,7 @@ func update(node:Node2D,a:Dictionary,delta:float,speed:float=1.0,near:bool=true)
 		visual_skill.visual_part=node.get_meta("rt_visual_part","")
 		visual_skill.visual_speed=Vector2(node.get_meta("rt_travel",Vector2.ZERO)).length()*60.0
 		BattleVFX.sync(glow,self,visual_skill,"ball" if skill.has("formation") and dash_glow else str(skill.get("carrier","ball")) if dash_glow else "ball","flight" if dash_glow else "status",Vector2.ZERO,span,node.get_meta("rt_heading",Vector2.RIGHT),tick,1.0)
+	sync_formation_core(glow,skill if dash_glow and glow.visible else {},tick)
 	var offsets:Array=node.get_meta("rt_carrier_offsets",[])
 	var flight:bool=near and a.alive and node.get_meta("rt_phase","")=="dash" and SkillProgram.valid_program(skill) and SkillProgram.ranged(str(skill.get("base","TACKLE")))
 	var bound:bool=near and a.alive and bool(node.get_meta("rt_net_bound",false))
@@ -695,7 +696,9 @@ func update(node:Node2D,a:Dictionary,delta:float,speed:float=1.0,near:bool=true)
 		var net:Sprite2D=node.get_node(names[i])
 		var l1:Sprite2D=node.get_node("SkillMix%dA"%i); var l2:Sprite2D=node.get_node("SkillMix%dB"%i)
 		l1.hide(); l2.hide(); net.visible=flight and i<offsets.size()
-		if not net.visible: continue
+		if not net.visible:
+			sync_formation_core(net,{},tick)
+			continue
 		var visible_form:String=visible_forms[i] if i<visible_forms.size() else skill.get("carrier","")
 		var recipes:Array=node.get_meta("rt_carrier_recipes",[])
 		var lane:Dictionary=recipes[i] if i<recipes.size() else skill
@@ -725,6 +728,7 @@ func update(node:Node2D,a:Dictionary,delta:float,speed:float=1.0,near:bool=true)
 				var component:Dictionary=visual.components[1+posmod(j-1+int(tick/12)*2,count)]
 				var ratio:float=float(component.share)
 				skill_atlas.apply_sprite(layer,component.art,tick+j*4,at+Vector2(cos(tick*0.18+j*PI),sin(tick*0.18+j*PI))*span*0.15,span*(0.28+sqrt(ratio)*0.65),stretch,rotation,0.88)
+		sync_formation_core(net,lane,tick)
 		var dir:Vector2=headings[i] if i<headings.size() else offsets[i].normalized()
 		BattleVFX.sync(net,self,lane,visible_form,"flight",Vector2.ZERO,span,dir,tick,(1.0+0.15*minf(3.0,float(lane_elements.size()-1)))*sqrt(float(lane.get("output",100))/100.0))
 	var wave:Sprite2D=node.get_node("SkillWave")
@@ -905,3 +909,18 @@ func update(node:Node2D,a:Dictionary,delta:float,speed:float=1.0,near:bool=true)
 		node.set_meta("groom_burst",cycle); burst(node,a,action,cycle)
 	if not near or not particles_enabled: fx.emitting=false
 	fx.position=effect_anchor(s,a,clip,action); node.set_meta("phase",p.phase)
+
+## Reuse the actual atlas texture; the inner ring shares the parent
+## transform and budget, and is pooled only when differential flow exists.
+func sync_formation_core(sprite:Sprite2D,p:Dictionary,tick:int)->void:
+	var core:Sprite2D=sprite.get_node_or_null("FormationCore")
+	if not p.get("formation",{}).has("shear") or not sprite.visible:
+		if core!=null:core.hide()
+		return
+	if core==null:
+		core=Sprite2D.new();core.name="FormationCore";core.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR;sprite.add_child(core)
+	core.texture=sprite.texture
+	core.scale=Vector2.ONE*0.55
+	var flow:=SkillProgram.Formation.flow(p,tick)
+	core.rotation=float(flow.core_phase)-float(flow.shell_phase)
+	core.modulate=Color(1.0,0.85,0.55,0.9);core.show()

@@ -22,7 +22,7 @@ static func total(rows:Array)->int:
 	for r in rows: amount+=int(r.amount)
 	return amount
 static func contact(r:Dictionary)->Dictionary:
-	return r.get("carrier",r.get("air_contact",{}))
+	return r.get("carrier",r.get("air_contact",r.get("body",{})))
 static func row(d:Dictionary,hit:int)->Dictionary:
 	return {"index":Delivery.contact_index(d.program,contact(d.rt)),"serial":int(d.serial),"hit":hit,"amount":int(d.damage),"effect":d.effect,"target":d.target}
 static func valid_rows(p:Dictionary,rows:Variant,mask:int=-1)->bool:

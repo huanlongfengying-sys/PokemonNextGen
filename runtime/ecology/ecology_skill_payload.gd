@@ -249,7 +249,7 @@ static func effect_damage(x:Dictionary)->void:
 	if not damage_row.is_empty():
 		var c:Dictionary=x.get("carrier",{})
 		var damage_program:=Capability.compound_leaf(p,int(c.branch)) if p.get("carrier")=="compound" else p
-		var potential:int=w.Realtime.damage(w,a,b,Chemistry.damage_recipe(damage_program,c.get("native",c)))
+		var potential:int=w.Realtime.damage(w,a,b,Chemistry.damage_recipe(damage_program,c.get("native",c)),-1.0,int(c.get("native",c).get("age",0)))
 		x.amount=floori(float(potential)*contact_share*int(damage_row.share)/10000.0)
 		proof.payload_budget.potential=potential
 		if x.amount>0 and x.has("damage_transaction"):

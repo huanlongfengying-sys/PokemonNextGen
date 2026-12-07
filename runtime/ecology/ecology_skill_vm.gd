@@ -193,7 +193,7 @@ static func sample_cached(code:Array,initial:String,origin:Variant,heading:Varia
 	bucket.states.append(checkpoint)
 	return result
 ## The identical instruction interpreter owns 2D and 3D continuation.
-static func sample_spatial(code:Array,initial:String,origin:Variant,heading:Variant,age:int,trace:Dictionary,initial_speed:float=1.0,initial_anchor:bool=false,local_point:Callable=Callable(),initial_part:String="",initial_registers:Dictionary={},world_seek:int=0,resume:Dictionary={},capture:Variant=null)->Dictionary:
+static func sample_spatial(code:Array,initial:String,origin:Variant,heading:Variant,age:int,trace:Dictionary,initial_speed:float=1.0,initial_anchor:bool=false,local_point:Callable=Callable(),initial_part:String="",initial_registers:Dictionary={},world_seek:int=0,resume:Dictionary={},capture:Variant=null,release_at:int=0)->Dictionary:
 	var spatial:=origin is Vector3
 	var local:=local_point.is_valid(); var phase:=0.0
 	var extension:=1.0
@@ -211,6 +211,10 @@ static func sample_spatial(code:Array,initial:String,origin:Variant,heading:Vari
 		registers=state.registers.duplicate(true);extension=float(state.extension);part=state.part;sweep_from=state.sweep_from;acceleration=float(state.acceleration);goal_speed=float(state.goal_speed)
 		tracking=float(resume.tracking);phase=float(resume.phase);root_task=resume.root_task.duplicate(true)
 	for tick in range(begin,end):
+		if local and release_at>0 and tick>=release_at:
+			# Retain the actual endpoint, task stack, registers, steering,
+			# velocity and contact gate. Only the actuator changes.
+			local=false;form="ball"
 		sweep_from=point
 		var target:Variant=target_at(trace,tick)
 		while pc<MAX_OPS:
@@ -332,6 +336,7 @@ static func sample_spatial(code:Array,initial:String,origin:Variant,heading:Vari
 					var step:Variant=last_heading*float(SPEEDS[form])*speed/60.0
 					point+=step; travel+=step.length()
 	var result:Dictionary={"point":point,"shape":form,"heading":last_heading,"anchored":anchored,"reflect_left":reflect_left,"pc":pc,"travel":travel,"speed":speed,"bounces":reflected_count,"contact_enabled":contact_enabled,"registers":registers,"extension":extension,"part":part,"sweep_from":sweep_from,"acceleration":acceleration,"goal_speed":goal_speed}
+	if release_at>0 and end<=release_at:result.contact_enabled=false
 	if capture is Dictionary:
 		capture.merge({"tick":end,"state":result.duplicate(true),"root_task":root_task.duplicate(true),"tracking":tracking,"phase":phase},true)
 	return result

@@ -38,7 +38,7 @@ static func can_reach(w,a:Dictionary,b:Dictionary,move:String,recipe:Dictionary=
 	var p:=recipe if not recipe.is_empty() else {"base":move}
 	var trace:Dictionary={"targets":[],"bounces":[]}
 	if VM.reactive(p.get("vm",[])):
-		for i in range(Part.ACTIVE):
+		for i in range(Part.Formation.life(p)):
 			trace.targets.append(Motor.pack3(target))
 			VM.record_sensors(w,a,b,p.get("vm",[]),trace)
 	for age in range(1,Part.Formation.life(p)+1):
@@ -83,9 +83,11 @@ static func sweep(w,a:Dictionary,b:Dictionary,m:Dictionary,only_branch:int=-1)->
 		if local and current.part!=Part.part_for(a,move): a.activity="bite" if current.part in ["mouth","beak"] else "slash"
 		var to:Vector3=current.point if local else point(a,move,shape,origin,heading,age)
 		var collision_shape:=Part.Formation.shape(recipe) if local else shape
-		var t:=fraction(from,to,target,extent(b,collision_shape)) if current.get("contact_enabled",true) else -1.0; var end:=from.lerp(to,t) if t>=0 else to
+		var first_due:bool=not Part.Formation.world(recipe) or age==int(recipe.delivery.start) and m.attack.branch_rows.is_empty()
+		var t:=fraction(from,to,target,extent(b,collision_shape)) if first_due and current.get("contact_enabled",true) else -1.0; var end:=from.lerp(to,t) if t>=0 else to
 		var proof:Dictionary={"origin":Motor.pack3(origin),"base_heading":Motor.pack3(base_heading),"from":Motor.pack3(from),"to":Motor.pack3(end),"age":age,"shape":shape,"branch":i,"share":int(child.share),"angle":int(child.angle),"delay":delay}
 		if not trace.is_empty(): proof.trace=trace.duplicate(true)
+		if Part.Formation.world(recipe):proof.merge({"life_slot":0,"long_field":true})
 		if not local:
 			var wall:=obstacle(w,a,b,from,end,shape)
 			if Guard.intercept(w,a,m,proof,float(wall.get("fraction",-1.0)),{},i,0):
@@ -93,7 +95,7 @@ static func sweep(w,a:Dictionary,b:Dictionary,m:Dictionary,only_branch:int=-1)->
 		if blocked(w,a,b,origin,from,end,collision_shape) or (local and blocked(w,a,b,origin,origin,end,collision_shape)):
 			mask|=1<<i; continue
 		if t>=0 and current.get("contact_enabled",true):
-			if recipe.get("multi",false): m.attack.spent_children=mask|(1<<i)
+			if recipe.get("multi",false) and not Part.Formation.world(recipe): m.attack.spent_children=mask|(1<<i)
 			return {"reason":"contact","proof":proof}
 		if age>=limit: mask|=1<<i
 	if not local: m.attack.spent_children=mask

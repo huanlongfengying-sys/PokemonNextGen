@@ -219,6 +219,7 @@ static func launch(w,s:Dictionary,a:Dictionary,m:Dictionary)->bool:
 	if Program.Delivery.detachable(program):
 		receipt.field_origin=m.attack.origin.duplicate(); receipt.field_heading=m.heading.duplicate()
 		if s.get("airborne_combat",false): receipt.field_air_heading=m.air_heading.duplicate()
+	if Program.Formation.world(program):receipt.formation_body=BodySkill.body_descriptor(a)
 	if Program.Delivery.world_field(program) or Program.Delivery.world_lanes(program):
 		receipt.world_targets=s.ids.filter(func(uid):return Group.opposing(s,a.uid,uid)); receipt.world_targets.sort()
 		receipt.world_hostile=s.get("hostile",false); receipt.world_frame=w.WorldFields.frame(w)
@@ -242,11 +243,11 @@ static func effective_stat(w,a:Dictionary,stat:String)->float:
 	var s:Dictionary=w.duels.get(w.duel_of(a.uid),{})
 	if s.get("phase")!="realtime": return base
 	return Boost.modified(base,Boost.stage(s,s.rt.motors[a.uid],stat)+Sound.stage(s,s.rt.motors[a.uid],stat)+Secondary.stage(s,s.rt.motors[a.uid],stat))
-static func damage(w,a:Dictionary,b:Dictionary,program:Dictionary={},power_override:float=-1.0)->int:
+static func damage(w,a:Dictionary,b:Dictionary,program:Dictionary={},power_override:float=-1.0,formation_age:int=0)->int:
 	var move:Dictionary=Program.Capability.damage_record(program) if Program.Capability.internal(str(program.get("base",""))) else w.individual.catalog.get_record("moves",program.get("base","TACKLE"))
 	var aa:Dictionary=w.individual.stats(a); var bb:Dictionary=w.individual.stats(b)
 	var mult:float=w.Combat.effectiveness(w,a,b,str(move.type))*Items.type_factor(a,str(move.type))
-	if not program.is_empty(): mult=Program.weighted_multiplier(w,a,b,program)*Program.Energy.factor(w,a,program)*float(Stamina.output_percent(program))/100.0*Program.Formation.power_factor(program)
+	if not program.is_empty(): mult=Program.weighted_multiplier(w,a,b,program)*Program.Energy.factor(w,a,program)*float(Stamina.output_percent(program))/100.0*Program.Formation.power_factor(program,formation_age)
 	if mult<=0: return 0
 	var special:bool=int(move.category)==1
 	var base:=floorf(floorf((floorf(2*float(a.level)/5)+2)*(float(move.base_damage) if power_override<0 else power_override)*effective_stat(w,a,"SPECIAL_ATTACK" if special else "ATTACK")/maxf(1,effective_stat(w,b,"SPECIAL_DEFENSE" if special else "DEFENSE")))/50)+2
@@ -368,9 +369,10 @@ static func _resolve(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,reaso
 			var result:=Program.Payload.apply(w,s,a,b,m,proof,old)
 			amount=result.amount; effect=result.effect
 			var impact_recipe:Dictionary=Program.Capability.compound_leaf(m.attack.program,int(carrier.get("branch",0))) if m.attack.program.get("carrier")=="compound" else m.attack.program
-			if amount>0 and effect=="damage" and Program.Formation.impulse_factor(impact_recipe)>0.0:
+			var impact_age:=int(carrier.get("native",carrier).get("age",0))
+			if amount>0 and effect=="damage" and Program.Formation.impulse_factor(impact_recipe,impact_age)>0.0:
 				var victim:Dictionary=s.rt.motors[b.uid]
-				var impulse:float=w.SpatialMotion.hit_impulse(a,b,"TACKLE",amount,w.individual.stats(b).HP)*Program.Formation.impulse_factor(impact_recipe)
+				var impulse:float=w.SpatialMotion.hit_impulse(a,b,"TACKLE",amount,w.individual.stats(b).HP)*Program.Formation.impulse_factor(impact_recipe,impact_age)
 				var v:=Profiles.Size.impulse_response(b,impulse,Profiles.get_profile(b))*96.0
 				victim.recoil=Motor.pack((Motor.point(b)-Motor.point(a)).normalized()*minf(v,Motor.COMBAT_MAX_PX));victim.stun=18
 				proof.impulse=snappedf(impulse,0.000001);proof.recoil=victim.recoil.duplicate();proof.hp_max=w.individual.stats(b).HP
@@ -386,7 +388,7 @@ static func _resolve(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,reaso
 				proof.status_effect=state
 				effect="status" if state.applied else "miss"
 		else:
-			amount=Counter.damage(w,a,b,m.attack.program,m.attack.counter) if move=="COUNTER" else damage(w,a,b,Program.Payload.Chemistry.damage_recipe(m.attack.get("program",{}),carrier))
+			amount=Counter.damage(w,a,b,m.attack.program,m.attack.counter) if move=="COUNTER" else damage(w,a,b,Program.Payload.Chemistry.damage_recipe(m.attack.get("program",{}),carrier),-1.0,int(carrier.get("age",0)))
 		if not proof.has("payload_budget") and carrier.has("share"): amount=floori(float(amount)*float(carrier.share)/100.0)
 		if not proof.has("payload_budget") and amount>0:
 			if Program.melee(move):
@@ -415,9 +417,9 @@ static func _resolve(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,reaso
 					victim.net_material="energy"
 					proof.net_until=victim.net_until
 					w.event("net_bound",b.uid,{"session":s.id,"attack":m.attack.id,"until":victim.net_until,"source":a.uid})
-				elif (not Program.ranged(move) and not Program.melee(move) and not Program.area(move)) or Program.Formation.impulse_factor(m.attack.get("program",{}))>0.0:
+				elif (not Program.ranged(move) and not Program.melee(move) and not Program.area(move)) or Program.Formation.impulse_factor(m.attack.get("program",{}),int(carrier.get("age",0)))>0.0:
 					var impulse:float=w.SpatialMotion.hit_impulse(a,b,"TACKLE",amount,w.individual.stats(b).HP)
-					if m.attack.get("program",{}).has("formation"):impulse*=Program.Formation.impulse_factor(m.attack.program)
+					if m.attack.get("program",{}).has("formation"):impulse*=Program.Formation.impulse_factor(m.attack.program,int(carrier.get("age",0)))
 					var v:=Profiles.Size.impulse_response(b,impulse,Profiles.get_profile(b))*96.0
 					victim.recoil=Motor.pack((Motor.point(b)-Motor.point(a)).normalized()*minf(v,Motor.COMBAT_MAX_PX)); victim.stun=18
 					proof.impulse=snappedf(impulse,0.000001); proof.recoil=victim.recoil.duplicate(); proof.hp_max=w.individual.stats(b).HP
@@ -807,6 +809,8 @@ static func _step_actor(w,s:Dictionary,a:Dictionary,b:Dictionary)->void:
 			m.velocity=[0.0,0.0]; a.activity="bite" if BodySkill.PARTS[move] in ["mouth","beak"] else "slash"
 			var local_hit:=BodySkill.sweep(w,a,b,m)
 			if local_hit.reason!="": resolve(w,s,a,b,m,local_hit.reason,local_hit.proof)
+			if not m.attack.is_empty() and Program.Formation.world(m.attack.program) and int(m.age)>=int(m.attack.program.delivery.start):
+				if s.rt.ending!="" or not Fields.detach(w,s,a,b,m):Program.Branch.finish(w,s,a,b,m,"interrupted")
 			return
 		if m.attack.get("program",{}).get("base")=="PROTECT":
 			m.velocity=[0.0,0.0]; a.activity="guard"
@@ -1162,7 +1166,7 @@ static func valid_proof(w,d:Dictionary,a:Dictionary,b:Dictionary,damage_hit:bool
 		if r.has("grip"):
 			if not damage_hit or d.move not in Grip.MOVES or not Grip.valid(r.grip,int(r.tick),[r.grip.get("holder"),d.target]) or r.grip.victim!=d.target or r.grip.move!=d.move or r.grip.tick!=r.tick or r.grip.attack!=r.attack or r.grip.source!=r.source or r.grip.target!=r.target: return false
 			if r.has("source_z")!=r.grip.has("source_z") or r.has("source_z") and (r.source_z!=r.grip.source_z or r.target_z!=r.grip.target_z): return false
-		if r.has("recoil") and Program.Formation.impulse_factor(d.get("program",{}))<=0.0: return false
+		if r.has("recoil") and Program.Formation.impulse_factor(d.get("program",{}),int(r.get("body",r.get("air_contact",{})).get("age",0)))<=0.0: return false
 		if damage_hit or r.reason=="guard_blocked":
 			if r.reason not in ["contact","guard_blocked"]: return false
 			if r.has("source_z"):
@@ -1187,12 +1191,14 @@ static func valid_proof(w,d:Dictionary,a:Dictionary,b:Dictionary,damage_hit:bool
 		if not w.Combat.integral(r.get("hp_max")) or r.hp_max<d.hp_before: return false
 		var actual:float=w.SpatialMotion.hit_impulse(a,b,"TACKLE",int(d.damage),int(r.hp_max))
 		var impact_recipe:Dictionary=d.get("program",{})
+		var contact:Dictionary=r.get("carrier",r.get("air_contact",r.get("body",{})))
+		var impact_age:=int(contact.get("native",contact).get("age",0))
 		if compound:
 			var lane:int=int(r.get("carrier",r.get("air_contact",{})).get("branch",-1))
 			if lane<0 or lane>=impact_recipe.split.size():return false
 			impact_recipe=Program.Capability.compound_leaf(impact_recipe,lane)
-			if Program.Formation.impulse_factor(impact_recipe)<=0.0:return false
-		if impact_recipe.has("formation"):actual*=Program.Formation.impulse_factor(impact_recipe)
+			if Program.Formation.impulse_factor(impact_recipe,impact_age)<=0.0:return false
+		if impact_recipe.has("formation"):actual*=Program.Formation.impulse_factor(impact_recipe,impact_age)
 		if absf(float(r.impulse)-actual)>0.000002: return false
 		var expected:Vector2=(target-source).normalized()*minf(Profiles.Size.impulse_response(b,float(r.impulse),Profiles.get_profile(b))*96.0,Motor.COMBAT_MAX_PX)
 		if expected.distance_to(Motor.unpack(r.recoil))>0.001: return false

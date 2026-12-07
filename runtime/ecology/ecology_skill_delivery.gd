@@ -13,7 +13,8 @@ const LEGACY_BRANCHES:=6
 const MAX_BRANCHES:=100/5
 const MAX_SLOTS:=4
 const MAX_SEQUENCE_SLOTS:=8
-const MAX_CONTACTS:=MAX_BRANCHES*MAX_SLOTS*3
+const MAX_STREAM_SLOTS:=60
+const MAX_CONTACTS:=MAX_BRANCHES*MAX_STREAM_SLOTS
 const FIELD_MAX_AGE:=180
 const WORLD_MAX_AGE:=14400
 static func integer(v:Variant)->bool:
@@ -55,7 +56,9 @@ static func compile(v:Variant)->Dictionary:
 	# World source contributions are percentage tokens. A pulse must
 	# own at least one token; the resource budget, not legacy slot width,
 	# bounds this graph. Ordinary legacy contact indices are unchanged.
-	if v.count>(100 if v.get("mode")=="pulse" and v.get("world",false)==true else MAX_SLOTS): return {}
+	var stream:bool=v.get("stream",false)==true
+	if v.has("stream") and (not v.stream is bool or not stream or v.mode!="pulse" or v.has("detach") or v.has("targets")):return {}
+	if v.count>(100 if v.get("mode")=="pulse" and v.get("world",false)==true else MAX_STREAM_SLOTS if stream else MAX_SLOTS): return {}
 	var out:Dictionary={"mode":v.mode,"count":int(v.count)}
 	if v.mode=="pulse":
 		var detached:bool=v.get("detach",false)==true
@@ -71,13 +74,14 @@ static func compile(v:Variant)->Dictionary:
 		var spread:Variant=v.get("targets",1)
 		if v.has("targets") and (not integer(spread) or spread<2 or spread>3): return {}
 		if v.has("targets"): out.targets=int(spread)
-		if v.size()!=(5 if detached else 4)+(1 if v.has("targets") else 0)+(1 if world else 0)+(1 if drift else 0)+(1 if v.has("seek") else 0)+(1 if fuse else 0)+(1 if v.has("weights") else 0) or not integer(v.get("start")) or not integer(v.get("interval")) or v.start<1 or v.start>60 or v.interval<2 or v.start+v.interval*(v.count-1)>(FIELD_MAX_AGE if v.has("seek") or fuse else WORLD_MAX_AGE if world else FIELD_MAX_AGE if detached else 60): return {}
+		if v.size()!=(5 if detached else 4)+(1 if v.has("targets") else 0)+(1 if world else 0)+(1 if drift else 0)+(1 if v.has("seek") else 0)+(1 if fuse else 0)+(1 if v.has("weights") else 0)+(1 if stream else 0) or not integer(v.get("start")) or not integer(v.get("interval")) or v.start<1 or v.start>60 or v.interval<(1 if stream else 2) or v.start+v.interval*(v.count-1)>(FIELD_MAX_AGE if v.has("seek") or fuse else WORLD_MAX_AGE if world else FIELD_MAX_AGE if detached else 60): return {}
 		if detached: out.detach=true
 		if world: out.world=true
 		if drift: out.drift=true
 		if v.has("seek"): out.seek=int(seek)
 		if fuse: out.fuse=true
 		out.start=int(v.start); out.interval=int(v.interval)
+		if stream:out.stream=true
 		if v.has("weights"):
 			if detached or v.has("targets") or not v.weights is Array or v.weights.size()!=int(v.count):return {}
 			var total:=0;var weights:Array=[]

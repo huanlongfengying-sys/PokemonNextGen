@@ -360,10 +360,21 @@ static func compile_contact(recipe:Variant)->Dictionary:
 			if child.get("payload",out.get("payload",[])).is_empty(): return {}
 	if recipe.has("delivery"):
 		var d:=Delivery.compile(recipe.delivery)
-		if d.is_empty() or not ranged(str(recipe.base)): return {}
+		if d.is_empty() or (not ranged(str(recipe.base)) and not Formation.world(recipe)): return {}
+		if Formation.world(recipe):
+			if Formation.release_tick(out)==0 or not d.get("drift",false) or d.has("seek") or d.has("fuse") or d.has("weights") or d.start<=Formation.release_tick(out) or d.start+d.interval*(d.count-1)>60 or out.get("payload",[])!=[{"kind":"damage","share":100}] or VM.reactive(out.get("vm",[])):return {}
 		out.delivery=d
 	if Delivery.children(out).any(func(c):return c.get("delivery",out.get("delivery",{})).has("weights")):
 		if out.get("coalesce",false) or out.has("fork_after") or out.has("merge_after") or recipe.has("topology"):return {}
+	# Continuous output is a finite sequence of physics-tick energy slices.
+	# Each slice must own a positive paid allocation; no fractional free hits.
+	for i in range(Delivery.children(out).size()):
+		var d:=Delivery.policy(out,i)
+		if not d.get("stream",false):continue
+		var lane:Dictionary=Delivery.children(out)[i]
+		if out.base!=Capability.ID or not Stamina.output_allowed(recipe) or lane.get("payload",out.get("payload",[{"kind":"damage","share":100}]))!=[{"kind":"damage","share":100}]:return {}
+		for j in range(int(d.count)):
+			if Delivery.share(out,{"branch":i,"share":lane.share,"life_slot":j})<1:return {}
 	# World-native effects share the same component registry. Effects
 	# whose actual owner is still a duel motor remain unavailable until
 	# that state is migrated, rather than silently granting a fake effect.
@@ -392,6 +403,7 @@ static func compile_contact(recipe:Variant)->Dictionary:
 			var d:=Delivery.policy(out,i)
 			if not d.get("detach",false): continue
 			var code:Array=Delivery.code(out,i)
+			if Formation.world(out):continue
 			if code.is_empty() or VM.reactive(code): return {}
 			if d.get("drift",false):
 				# A world-owned trajectory has no duel target or fusion lock.
@@ -454,6 +466,9 @@ static func compile_compound(raw:Dictionary,out:Dictionary)->Dictionary:
 		var leaf:=compile_contact(Capability.compound_leaf(out.merged({"split":[lane]}),0))
 		if leaf.is_empty(): return {}
 		if out.get("coalesce",false) and leaf.get("delivery",{}).has("weights"):return {}
+		if leaf.get("delivery",{}).get("stream",false):
+			for j in range(int(leaf.delivery.count)):
+				if Delivery.share(leaf,{"branch":0,"share":int(c.share),"life_slot":j})<1:return {}
 		if out.get("coalesce",false) and leaf.carrier!="part_contact" and VM.reactive(Delivery.code(leaf,0)): return {}
 		if Delivery.world_field(leaf):
 			if out.get("coalesce",false) or c.carrier=="part_contact" or int(leaf.delivery.count)>int(c.share) or int(leaf.delivery.start)>60: return {}
@@ -546,6 +561,7 @@ static func recipe_key(recipe:Variant)->String:
 	if p.has("formation"):
 		parts.append("formation:%d:%d"%[p.formation.compression,p.formation.spin])
 		if p.formation.has("release"):parts.append("release:"+str(p.formation.release))
+		if p.formation.has("shear"):parts.append("shear:"+str(p.formation.shear))
 	if p.has("delay"): parts.append("wait:"+str(p.delay))
 	if p.has("fork_after"): parts.append("fork:"+str(p.fork_after))
 	if p.has("merge_after"): parts.append("merge:"+str(p.merge_after))
@@ -1166,6 +1182,7 @@ static func describe(recipe:Dictionary)->String:
 	if recipe.has("formation"):
 		name_text+=" / %d%% / %d rpm"%[recipe.formation.compression,recipe.formation.spin]
 		if recipe.formation.has("release"):name_text+=" / %d"%recipe.formation.release+"f"
+		if recipe.formation.has("shear"):name_text+=" / 剪切%d%%"%recipe.formation.shear
 	if recipe.has("split"): name_text+=" · %d分支"%recipe.split.size()
 	if recipe.has("fork_after"): name_text+=" · 飞行%d帧后分裂"%recipe.fork_after
 	if recipe.has("merge_after"): name_text+=" · %d帧合流"%recipe.merge_after
