@@ -128,6 +128,7 @@ static func start(w,first:String,second:String,research:bool=false,trainer:Strin
 	if (not trainer_challenge_ready(w,a) or not trainer_challenge_ready(w,b) if trainer!="" else not eligible(w,a,research) or not eligible(w,b,research)) or (trainer=="" and a.species_id!=b.species_id and not (research and w.realtime_combat_enabled and research_pair(a,b))) or w.distance(w.pos(a.cell),w.pos(b.cell))>5: return false
 	if not Traits.willing(a,b,"social") or not Traits.willing(b,a,"social"):
 		w.event("spar_declined",a.uid,{"partner":b.uid}); a.spar_retry=w.minute+60; return false
+	if not w.admit_combat([first,second],trainer!=""):return false
 	var slots:=venue(w,a,b)
 	if slots.is_empty(): return false
 	if w.realtime_combat_enabled:
@@ -149,6 +150,7 @@ static func start(w,first:String,second:String,research:bool=false,trainer:Strin
 ## reachable local neighborhood. Search does not create practice receipts.
 static func research_opportunity(w)->bool:
 	if not w.realtime_combat_enabled or w.minute%15!=0 or w.minute%1440<360 or w.minute%1440>=1080: return false
+	if w.work_limits_enabled() and w.work_combat_count()+2>w.WORK_COMBAT_LIMIT-4:return false
 	var ids:Array=w.animals.keys(); ids.sort()
 	var ready:Array=[]
 	for uid in ids:
@@ -172,14 +174,16 @@ static func research_opportunity(w)->bool:
 			if not Traits.willing(a,b,"social") or not Traits.willing(b,a,"social"): continue
 			var interest:float=Traits.interest(b,"exercise")*(1.0-float(b.activity_saturation.exercise)/100.0)
 			if interest+float(Traits.traits(b).courage)*0.8<0.85: continue
-			peers.append({"b":b,"distance":dist})
-		peers.sort_custom(func(x,y):return x.distance<y.distance if x.distance!=y.distance else x.b.uid<y.b.uid)
+			peers.append({"b":b,"distance":dist,"teacher":Realtime.Program.mentor_prospect(w,a,b)})
+		peers.sort_custom(func(x,y):return x.teacher if x.teacher!=y.teacher else x.distance<y.distance if x.distance!=y.distance else x.b.uid<y.b.uid)
 		for item in peers:
 			var b:Dictionary=item.b
 			if item.distance<=5:
 				if venue(w,a,b).is_empty(): continue
 				Realtime.Program.prepare_autonomous(w,a,b)
-				Realtime.Program.prepare_autonomous(w,b,a)
+				# Keep the qualified teacher's actual practiced technique for
+				# this accepted demonstration; never award a lesson here.
+				if not item.teacher:Realtime.Program.prepare_autonomous(w,b,a)
 				if start(w,a.uid,b.uid,true): return true
 			else:
 				var here:Vector2i=w.pos(a.cell); var there:Vector2i=w.pos(b.cell)
@@ -223,6 +227,7 @@ static func start_defense(w,defender:String,attacker:String)->bool:
 			if e.kind=="hit" and e.uid==defender and e.data.get("attacker")==attacker and e.data.get("hostile",false)==true and e.data.get("session","")=="" and e.minute==a.get("last_hit_minute",-1): verified=true
 	if not verified: return false
 	if not legal_spacing(a,b,w.pos(b.cell)-w.pos(a.cell),true): return false
+	if not w.admit_combat([defender,attacker],true):return false
 	for p in [a,b]:
 		w.Social.cancel(w,p); w.Leisure.remove(w,p,"danger"); w.Courtship.cancel(w,p)
 	var id:String="spar:%08d"%w.next_duel; w.next_duel+=1
@@ -239,6 +244,7 @@ static func start_hunt(w,a:Dictionary,b:Dictionary)->bool:
 	if w.duel_of(a.uid)!="" or w.duel_of(b.uid)!="" or not w.Defense.grounded(a) or not w.Defense.grounded(b) or w.Defense.concealed(w,b): return false
 	var urgent:bool=w.Birds.urgent_hunt(w,a)
 	if a.energy<35 or Vitals.percent(a)<(50 if urgent else 70) or (not urgent and (a.hunger>=(95 if w.Birds.formal_hunts(w) else 75) or a.thirst>=70)) or not legal_spacing(a,b,w.pos(b.cell)-w.pos(a.cell),true): return false
+	if not w.admit_combat([a.uid,b.uid],true):return false
 	for p in [a,b]:
 		w.Social.cancel(w,p); w.Leisure.remove(w,p,"danger"); w.Courtship.cancel(w,p)
 	var id:String="spar:%08d"%w.next_duel; w.next_duel+=1
@@ -254,6 +260,7 @@ static func start_competition(w,a:Dictionary,b:Dictionary,claim:Dictionary)->boo
 	if not w.Competition.same_claim(warning.data,claim): return false
 	if not w.Defense.grounded(a) or not w.Defense.grounded(b) or a.energy<50 or b.energy<50 or a.sleep_pressure>=65 or b.sleep_pressure>=65 or not Realtime.native_ready(a) or not Realtime.native_ready(b) or not can_continue(a,false,true) or not can_continue(b,false,true): return false
 	if not w.Competition.encounter_spacing(w,a,b): return false
+	if not w.admit_combat([a.uid,b.uid],true):return false
 	for p in [a,b]:
 		w.Social.cancel(w,p); w.Leisure.remove(w,p,"danger"); w.Courtship.cancel(w,p)
 	var id:String="spar:%08d"%w.next_duel; w.next_duel+=1
@@ -269,6 +276,7 @@ static func start_spatial(w,a:Dictionary,b:Dictionary,trainer:String)->bool:
 	if not w.get_script().get_script_constant_map().get("SPATIAL_WATER_READY",false) and (Realtime.AirSkill.Water.submerged(a) or Realtime.AirSkill.Water.submerged(b)): return false
 	if trainer=="" or a.get("trainer_id","")!=trainer or b.get("trainer_id","")==trainer or a.uid==b.uid or not w.realtime_combat_enabled or not w.continuous_space_enabled or not load_types(): return false
 	if not w.trainers.has(trainer) or w.duel_of(a.uid)!="" or w.duel_of(b.uid)!="": return false
+	if not w.admit_combat([a.uid,b.uid],true):return false
 	for p in [a,b]:
 		if not w.visible_body(p) or not p.alive or p.hp<=0 or p.is_egg or p.attached!="" or p.has("rt_walk") or (p.has("rt_space") and not Realtime.AirSkill.Water.ready(p)) or not Realtime.supported(p) or not can_continue(p,false,true) or p.leisure_id!="" or p.play_partner!="" or not p.courtship.is_empty() or w.Defense.active(p) or w.rampage_ids.has(p.uid) or int(p.get("spar_retry",0))>w.minute: return false
 		if w.Birds.dependent(p) or not Realtime.native_ready(p): return false
@@ -291,6 +299,7 @@ static func start_air(w,a:Dictionary,b:Dictionary,kind:String)->bool:
 	if (not Profiles.flies(a) if kind in ["spar","hunt"] else not Profiles.bird(a)) or not Realtime.supported(a) or not Realtime.supported(b) or w.Birds.dependent(a) or w.Birds.dependent(b): return false
 	if w.duel_of(a.uid)!="" or w.duel_of(b.uid)!="" or not Realtime.native_ready(a): return false
 	if a.energy<40 or b.hp<=0 or not a.alive or not b.alive: return false
+	if not w.admit_combat([a.uid,b.uid],kind!="spar"):return false
 	for p in [a,b]:
 		if p.attached!="" or p.has("rt_space") or p.has("rt_walk") or p.has("rt_air"): return false
 	var source:=Realtime.Motor.point3(w,a); var target:=Realtime.Motor.point3(w,b)
@@ -518,6 +527,7 @@ static func tick(w)->void:
 		elif not can_continue(actor) or not can_continue(target): finish(w,id,"interrupted")
 	# Autonomous opportunity, not a scripted combat event. At most one new
 	# bout per quarter hour; biological/relationship/venue gates remain strict.
+	if w.work_limits_enabled() and w.work_combat_count()+2>w.WORK_COMBAT_LIMIT-4:return
 	if w.minute%15!=0 or w.minute%1440<360 or w.minute%1440>=1080: return
 	var ids:Array=w.animals.keys(); ids.sort()
 	for uid in ids:

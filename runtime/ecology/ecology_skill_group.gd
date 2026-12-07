@@ -93,6 +93,12 @@ static func detach_ready(w)->void:
 		for uid in ids:
 			if s.rt.motors[uid].has("trainer_tactic"): tactics[uid]=s.rt.motors[uid].trainer_tactic
 		var leaving:Array=s.ids.filter(func(uid):return uid not in ids)
+		# An old save may already exceed the new admission budget. Let its
+		# existing battles drain; never tear down a session that cannot resume.
+		var retained:=0
+		for part in parts:
+			if part.size()>=2:retained+=part.size()
+		if w.work_limits_enabled() and w.work_combat_count()-s.ids.size()+retained>w.WORK_COMBAT_LIMIT:continue
 		w.Combat.finish(w,sid,"interrupted")
 		for part in parts:
 			if part.size()<2: continue
@@ -153,6 +159,8 @@ static func reconcile(w)->void:
 	ids=ids.filter(func(uid):return edges.any(func(row):return uid in [row.source,row.target]))
 	if not size_valid(ids.size(),true) or not connected(ids,edges) or ids.any(func(uid):return not Motor.clear(w,w.animals[uid],Motor.point(w.animals[uid]),Motor.point(w.animals[uid]))):
 		w.field_requests.pop_front(); return
+	# Keep existing paid sessions intact while the new group is over budget.
+	if not w.admit_combat(ids,true):return
 	var tactics:Dictionary={}
 	for sid in parents:
 		var s:Dictionary=w.duels[sid]
@@ -302,6 +310,7 @@ static func start(w,ids:Array,hostile:bool=false,provided_edges:Array=[],parents
 			var b:Dictionary=w.animals[other]
 			if not hostile and (w.region_id(w.pos(a.cell))!=w.region_id(w.pos(b.cell)) or Motor.point(a).distance_to(Motor.point(b))>128.0 or not w.Combat.Traits.willing(a,b,"social") or not w.Combat.Traits.willing(b,a,"social")): return false
 		unique[uid]=true; slots.append(a.cell.duplicate()); stages[uid]={"def":0,"speed":0}
+	if not w.admit_combat(ids,hostile):return false
 	var id:String="spar:%08d"%w.next_duel; w.next_duel+=1
 	var s:Dictionary={"id":id,"ids":ids.duplicate(),"slots":slots,"phase":"realtime","started":w.minute,"turn":0,"first":ids[0],"last_action":-1,"physical_spacing":true,"group":true,"stages":stages}
 	if hostile:

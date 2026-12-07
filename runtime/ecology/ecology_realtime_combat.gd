@@ -138,7 +138,7 @@ static func arm(w,s:Dictionary,a:Dictionary,b:Dictionary)->bool:
 	if program.is_empty() and (Command.move_pending(s,a) or Program.chain_active(s,a) or pp_entry(a,"TACKLE").is_empty()): return false
 	var move:String=program.get("base","TACKLE")
 	if not Cognition.visible(w,a,b) and (not Program.sound(move) or not Sound.can_hear(w,a,b)): return false
-	if not Stamina.available(a,move,Program.Energy.discount(w,a,program),program): return false
+	if not Stamina.available(a,move,Program.Energy.discount(w,a,program),program) or not w.admit_carrier(a,program): return false
 	var delta:=Motor.point(b)-Motor.point(a)
 	var span:Vector3=w.SpatialMotion.volume(a)+w.SpatialMotion.volume(b)
 	var reach:=maxf(span.x,span.y)
@@ -180,6 +180,7 @@ static func launch(w,s:Dictionary,a:Dictionary,m:Dictionary)->bool:
 				var flat:=Vector2(aim.x,aim.y)
 				if flat.length_squared()>0.001:m.heading=Motor.pack(flat.normalized());face(a,flat)
 				if s.get("airborne_combat",false):m.air_heading=Motor.pack3(aim.normalized())
+	if not w.admit_carrier(a,program):m.phase="ready";m.age=0;return false
 	var payment:=Stamina.spend(a,move,control,program)
 	if payment.is_empty(): m.phase="ready"; m.age=0; return false
 	s.rt.launched=int(s.rt.launched)+1
@@ -511,7 +512,7 @@ static func air_arm(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->bool
 	var program:=Program.selected(w,s,a)
 	if program.is_empty() and (Command.move_pending(s,a) or Program.chain_active(s,a) or pp_entry(a,"TACKLE").is_empty()): return false
 	var move:String=program.get("base","TACKLE")
-	if not Stamina.available(a,move,Program.Energy.discount(w,a,program),program): return false
+	if not Stamina.available(a,move,Program.Energy.discount(w,a,program),program) or not w.admit_carrier(a,program): return false
 	if Program.sound(move) and not Sound.can_hear(w,a,b): return false
 	var span:Vector3=w.SpatialMotion.volume(a)+w.SpatialMotion.volume(b)
 	if Program.melee(move) and not AirSkill.can_reach(w,a,b,move,program): return false

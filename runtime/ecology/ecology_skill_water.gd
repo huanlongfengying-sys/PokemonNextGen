@@ -43,6 +43,7 @@ static func start(w,a:Dictionary,b:Dictionary)->bool:
 	if f.distance_to(t)>128 or f.distance_to(t)<1 or not segment(w,f,t): return false
 	for p in [a,b]:
 		if not w.Realtime.Program.prepare_innate_trial(w,p,{"water_combat":true}): return false
+	if not w.admit_combat([a.uid,b.uid]):return false
 	var id:String="spar:%08d"%w.next_duel; w.next_duel+=1
 	var s:Dictionary={"id":id,"ids":[a.uid,b.uid],"slots":[a.cell.duplicate(),b.cell.duplicate()],"phase":"assemble","started":w.minute,"turn":0,"first":a.uid,"last_action":-1,"physical_spacing":true,"airborne_combat":true,"water_combat":true,"stages":{a.uid:{"def":0,"speed":0},b.uid:{"def":0,"speed":0}}}
 	w.duels[id]=s; w.Realtime.begin(w,s)

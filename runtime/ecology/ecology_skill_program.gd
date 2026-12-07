@@ -1597,6 +1597,7 @@ static func prepare_autonomous(w,a:Dictionary,partner:Dictionary={})->bool:
 		if not configure(w,a,next.recipe,next.method): return false
 		clear_chain(a)
 		return true
+	if learn_from_mentor(w,a): return true
 	if composite_ready(a):
 		var plan:=GrammarResearch.design_chain(w,a,w.Realtime.Program,hash(str(a.personal_id)+":composite"))
 		if not plan.is_empty() and configure_chain(w,a,plan,true):
@@ -1612,7 +1613,6 @@ static func prepare_autonomous(w,a:Dictionary,partner:Dictionary={})->bool:
 		if not repaired.is_empty() and configure(w,a,repaired,"grammar"):return true
 		var optimized:=efficiency_candidate(w,a,partner)
 		if not optimized.is_empty() and configure(w,a,optimized,"grammar"): return true
-	if learn_from_mentor(w,a): return true
 	var candidate:=candidate_selection(w,a)
 	return not candidate.is_empty() and configure(w,a,candidate.recipe,candidate.method)
 static func wants_research(w,a:Dictionary)->bool:
@@ -1623,7 +1623,7 @@ static func wants_research(w,a:Dictionary)->bool:
 	var r:Dictionary=a.get("skill_research",{})
 	if not r.is_empty() and r.hits<MASTERY_HITS and r.trials<12: return knows(w,a,r.recipe)
 	if not r.is_empty() and r.hits>=MASTERY_HITS and not r.equipped: return knows(w,a,r.recipe)
-	return not next_candidate(w,a).is_empty()
+	return not mentor_offer(w,a).is_empty() or not next_candidate(w,a).is_empty()
 ## Mentoring inferred from actual paid demonstrations experienced by
 ## the student. Native learnset/tutor compatibility and an empty move slot
 ## are required for a new base move. Mastery is never copied.
@@ -1635,11 +1635,26 @@ static func can_learn_base(w,a:Dictionary,move:String)->bool:
 	var species:Dictionary=w.individual.species(a)
 	if move in species.get("tutor_moves",[]): return true
 	return species.get("moves",[]).any(func(m):return m[1]==move and int(m[0])<=int(a.level))
+## A local prospective teacher is only a scheduling preference. It
+## grants no recipe or mastery until actual paid demonstrations exist.
+static func mentor_compatible(w,a:Dictionary,p:Dictionary)->bool:
+	if p.is_empty() or records(a).has(recipe_key(p)) or not can_learn_base(w,a,p.base):return false
+	if Capability.internal(p.base):return knows(w,a,p)
+	var known:Dictionary={}
+	for t in Energy.elements(w,a):known[t]=true
+	var move:Dictionary=w.individual.catalog.get_record("moves",p.base)
+	if Energy.blocked(w,a,str(move.get("type",""))):return false
+	known[str(move.get("type",""))]=true
+	return p.mix.keys().all(func(t):return known.has(t) or t=="NORMAL" and p.base=="TACKLE")
+static func mentor_prospect(w,a:Dictionary,b:Dictionary)->bool:
+	if a.uid==b.uid or int(a.relationships.get(b.uid,{}).get("trust",0))<45:return false
+	var r:Dictionary=b.get("skill_research",{})
+	return r.get("equipped",false) and int(r.get("hits",0))>=MASTERY_HITS and not b.has("skill_chain") and mentor_compatible(w,a,r.recipe)
 static func mentor_offer(w,a:Dictionary)->Dictionary:
 	if not w.Combat.eligible(w,a): return {}
 	var observed:Dictionary={}; var existing:=records(a)
-	for e in w.events:
-		if e.kind!="battle_action" or e.uid==a.uid: continue
+	for e in w.recent_events("battle_action"):
+		if e.uid==a.uid: continue
 		var d:Dictionary=e.data
 		if not demonstrated_damage(d,a.uid) or not valid_program(d.get("program")) or not w.Realtime.Stamina.valid_cost(d,str(d.move)): continue
 		var mentor:Dictionary=w.animals.get(e.uid,{})
@@ -1654,16 +1669,7 @@ static func mentor_offer(w,a:Dictionary)->Dictionary:
 		observed[id]=item
 	for item in observed.values():
 		if item.sessions.size()<MENTOR_SESSIONS: continue
-		if Capability.internal(item.recipe.base):
-			if knows(w,a,item.recipe): return item
-			continue
-		var known:Dictionary={}
-		for t in Energy.elements(w,a):known[t]=true
-		var move:Dictionary=w.individual.catalog.get_record("moves",item.recipe.base)
-		if Energy.blocked(w,a,str(move.get("type",""))):continue
-		known[str(move.get("type",""))]=true
-		if not item.recipe.mix.keys().all(func(t):return known.has(t) or t=="NORMAL" and item.recipe.base=="TACKLE"): continue
-		return item
+		if mentor_compatible(w,a,item.recipe):return item
 	return {}
 static func learn_from_mentor(w,a:Dictionary)->bool:
 	var offer:=mentor_offer(w,a)

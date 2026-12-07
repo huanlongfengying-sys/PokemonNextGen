@@ -77,6 +77,7 @@ static func target(w,a:Dictionary,state:Dictionary)->Dictionary:
 static func begin(w,a:Dictionary,b:Dictionary)->bool:
 	if not may_engage(w,a) or not ground_candidate(w,a,b) or (b.uid==w.rampage_ids[a.uid].last and w.minute<int(w.rampage_ids[a.uid].get("target_retry",0))) or not w.Defense.grounded(a) or w.duel_of(a.uid)!="" or not w.Combat.load_types(): return false
 	if Motor.point(a).distance_to(Motor.point(b))>ENGAGE or not Motor.clear(w,a,Motor.point(a),Motor.point(a)) or not Motor.clear(w,b,Motor.point(b),Motor.point(b)): return false
+	if not w.admit_combat([a.uid,b.uid],true):return false
 	for p in [a,b]:
 		Motor.cancel_walk(p)
 		w.Social.cancel(w,p); w.Leisure.remove(w,p,"danger"); w.Courtship.cancel(w,p); w.Defense.clear(w,p,"rampage")

@@ -301,6 +301,7 @@ static func _perf_impl_queue_ground(w,a:Dictionary,to:Vector2i,activity:String,a
 	if not admission.is_empty() and w.get_meta("exact_shared_admission",true) and not a.has("underground") and w.space_segments.is_empty():
 		if not w.SpatialMotion.permits(w,a,Vector3(start.x,start.y,0),Vector3(dest.x,dest.y,0),admission):return false
 	elif not clear(w,a,start,dest):return false
+	if not w.admit_motion(a,false):return false
 	a.rt_walk={"goal":w.xy(to),"velocity":[0.0,0.0],"blocked":0,"activity":activity}
 	a.activity=activity
 	return true
@@ -715,6 +716,7 @@ static func queue_exercise(w,a:Dictionary,action:String,session:String)->bool:
 	var origin:=Vector3(a.cell[0]*32,a.cell[1]*32,0)
 	var route:=exercise_route(a,origin,action,int(a.direction))
 	if not route3_clear(w,a,route): return false
+	if not w.admit_motion(a,true):return false
 	a.rt_space={"from":pack3(origin),"to":pack3(origin),"point":pack3(origin),"route":route,"leg":1,"velocity":0.0,"cell":a.cell.duplicate(),"band":0,"air":false,"tree":"","slot":-1,"host":"","action":action,"blocked":0,"returning":false,"session":session,"exercise_direction":int(a.direction)}
 	if not valid_space(w,a,w.resources): a.erase("rt_space"); return false
 	a.activity=action; w.event("exercise_started",a.uid,{"mode":action,"session":session,"route":route.duplicate(true)})
@@ -753,6 +755,7 @@ static func queue_dive(w,a:Dictionary,target:Vector2i)->bool:
 	var host:="dive:%d:%d"%[target.x,target.y]
 	var route:=route3(w,a,origin,origin,host,"water_dive",w.resources)
 	if not dive_valid(w,a,route,w.water_cells,w.resources,w.minute): return false
+	if not w.admit_motion(a,true):return false
 	a.rt_space={"from":pack3(origin),"to":pack3(origin),"point":pack3(origin),"route":route,"leg":1,"velocity":0.0,"cell":a.cell.duplicate(),"band":0,"air":false,"tree":"","slot":-1,"host":host,"action":"water_dive","blocked":0,"returning":false}
 	if not valid_space(w,a,w.resources,w.water_cells) or not route3_clear(w,a,route):
 		a.erase("rt_space"); return false
@@ -834,6 +837,7 @@ static func queue_terrain(w,a:Dictionary,dest:Vector2i,mode:String,resource:Stri
 		for i in range(1,w.distance(p,dest)):
 			if not w.Entities.liquid_at(w,p+step*i): return false
 	var route:=route3(w,a,origin,to,resource,mode,w.resources)
+	if not w.admit_motion(a,true):return false
 	a.rt_space={"from":pack3(origin),"to":pack3(to),"point":pack3(origin),"route":route,"leg":1,"velocity":0.0,"cell":w.xy(dest),"band":0,"air":false,"tree":"","slot":-1,"host":resource,"action":mode,"blocked":0,"returning":false}
 	if not valid_space(w,a,w.resources,w.water_cells) or not route3_clear(w,a,route):
 		a.erase("rt_space"); return false
@@ -846,6 +850,7 @@ static func queue_contact(w,a:Dictionary,site:Dictionary,action:String)->bool:
 	var origin:=Vector3(point(a).x,point(a).y,0)
 	var dest:=Vector3(site.stand.x,site.stand.y,0)
 	if origin.distance_to(dest)<0.001 or not clear3(w,a,origin,dest): return false
+	if not w.admit_motion(a,true):return false
 	a.rt_space={"from":pack3(origin),"to":pack3(dest),"point":pack3(origin),"route":[pack3(origin),pack3(dest)],"leg":1,"velocity":0.0,"cell":a.cell.duplicate(),"band":0,"air":false,"tree":"","slot":-1,"host":"","action":action,"blocked":0,"returning":false}
 	if action=="food_approach": a.rt_space.resource=site.resource
 	if not valid_space(w,a,w.resources): a.erase("rt_space"); return false
@@ -880,6 +885,7 @@ static func _perf_impl_queue_space(w,a:Dictionary,to:Vector3,cell:Vector2i,band:
 	if tree!="" and (not w.resources.has(tree) or not w.SpatialMotion.branch_load_clear(w,a,w.resources[tree],slot)): return false
 	var route:=route3(w,a,origin,to,host,action,w.resources)
 	if not route3_clear(w,a,route,query): return false
+	if not w.admit_motion(a,true):return false
 	a.rt_space={"from":pack3(origin),"to":pack3(to),"point":pack3(origin),"route":route,"leg":1,"velocity":0.0,"cell":w.xy(cell),"band":band,"air":air,"tree":tree,"slot":slot,"host":host,"action":action,"blocked":0,"returning":false}
 	if not valid_space(w,a,w.resources): a.erase("rt_space"); return false
 	a.activity=action

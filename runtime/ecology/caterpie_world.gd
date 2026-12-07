@@ -2040,6 +2040,71 @@ func perf_add(label:String,start:int)->void:
 func cave_motion_active(a:Dictionary)->bool:
 	var cave:Dictionary=a.get("underground",{})
 	return not cave.is_empty() and (cave.has("motion") or cave.has("local_point"))
+# Admission limits apply to new jobs only. Existing authoritative jobs
+# drain normally (including saves made before the limit was introduced).
+# No new persistent queue or clock; blocked intentions are retried by
+# the existing biological and player schedulers.
+const WORK_MOTION_LIMIT:=64
+const WORK_SPACE_LIMIT:=32
+const WORK_COMBAT_LIMIT:=16
+const WORK_CARRIER_LIMIT:=24
+var work_motion_deferred:=0
+var work_combat_deferred:=0
+var work_carrier_deferred:=0
+func work_limits_enabled()->bool:
+	return expanded_formal_kanto and get_meta("work_limits_enabled",true)
+func work_priority(a:Dictionary)->bool:
+	return a.get("trainer_id","")!="" or Defense.active(a) or rampage_ids.has(a.uid) or float(a.hunger)>=75.0 or float(a.thirst)>=78.0 or a.has("rt_air") or SpatialMotion.airborne(a)
+func work_near(a:Dictionary)->bool:
+	return player_obstacle.x>=0 and distance(pos(a.cell),player_obstacle)<=12
+func work_motion_counts()->Vector2i:
+	var count:=Vector2i.ZERO
+	for a in animals.values():
+		if a.has("rt_walk") or a.has("rt_space"):count.x+=1
+		if a.has("rt_space"):count.y+=1
+	return count
+func admit_motion(a:Dictionary,spatial:bool)->bool:
+	if not work_limits_enabled() or work_priority(a):return true
+	var n:=work_motion_counts()
+	var reserve:=0 if work_near(a) else 8
+	if n.x>=WORK_MOTION_LIMIT-reserve or (spatial and n.y>=WORK_SPACE_LIMIT-reserve):
+		work_motion_deferred+=1
+		return false
+	return true
+func work_combat_count()->int:
+	var count:=0
+	for s in duels.values():count+=s.ids.size()
+	return count
+func admit_combat(ids:Array,urgent:bool=false)->bool:
+	if not work_limits_enabled():return true
+	var existing:Dictionary={}
+	for s in duels.values():
+		for uid in s.ids:existing[uid]=true
+	var priority:=urgent
+	for uid in ids:
+		if animals.has(uid) and work_priority(animals[uid]):priority=true
+		existing[uid]=true
+	if existing.size()>WORK_COMBAT_LIMIT-(0 if priority else 4):
+		work_combat_deferred+=1
+		return false
+	return true
+func work_carrier_cost(p:Dictionary)->int:
+	if p.is_empty() or not (Realtime.Program.has_vm(p) or Realtime.Program.has_payload(p) or p.has("formation") or p.has("split")):return 0
+	return maxi(1,Realtime.Program.Delivery.children(p).size())
+func work_carrier_count()->int:
+	var n:=world_fields.size()
+	for s in duels.values():
+		for m in s.get("rt",{}).get("motors",{}).values():n+=work_carrier_cost(m.get("attack",{}).get("program",{}))
+		for f in s.get("rt",{}).get("fields",{}).values():n+=work_carrier_cost(f.get("attack",{}).get("program",{}))
+	return n
+func admit_carrier(a:Dictionary,p:Dictionary)->bool:
+	if not work_limits_enabled():return true
+	var cost:=work_carrier_cost(p)
+	if cost==0:return true
+	if work_carrier_count()+cost>WORK_CARRIER_LIMIT-(0 if work_priority(a) else 6):
+		work_carrier_deferred+=1
+		return false
+	return true
 func motor_active(a:Dictionary)->bool:
 	return (a.has("underground") if not exact_inactive_cave_skip_enabled else cave_motion_active(a)) or a.has("rt_walk") or (continuous_space_enabled and (a.has("rt_air") or a.has("rt_space") or a.has("corpse_height")))
 func isolated_motion_queue()->bool:

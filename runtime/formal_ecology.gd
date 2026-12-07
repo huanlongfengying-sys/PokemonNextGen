@@ -487,6 +487,10 @@ func refresh_player_hud(delta:float)->void:
 	var waiting:int=trainer_input_queue.size()+(0 if player_intent.is_empty() else 1)
 	if waiting>0:player_hud_clock.text+="  · 待办 %d"%waiting
 	player_speed_button.tooltip_text="目标 ×%d / 实际 ×%.2f / 待模拟 %.2f 秒"%[int(ecology_time_multiplier),live_actual_speed,maxf(0.0,ecology.rt_fraction)]
+	if ecology.work_limits_enabled():
+		var n:Vector2i=ecology.work_motion_counts()
+		player_speed_button.tooltip_text+="\n移动 %d/%d · 空间 %d/%d · 战斗 %d/%d · 复杂载体 %d/%d\n危急移动优先，已开始的动作继续结算。"%[n.x,ecology.WORK_MOTION_LIMIT,n.y,ecology.WORK_SPACE_LIMIT,ecology.work_combat_count(),ecology.WORK_COMBAT_LIMIT,ecology.work_carrier_count(),ecology.WORK_CARRIER_LIMIT]
+
 	player_speed_button.select(player_speed_button.get_item_index(int(ecology_time_multiplier)))
 	player_tools.position=Vector2(maxf(8,get_viewport().get_visible_rect().size.x-player_tools.size.x-10),10)
 	player_research_button.disabled=not is_instance_valid(ecology_view)

@@ -25,6 +25,7 @@ func run()->void:
 	root.add_child(game);await process_frame
 	if OS.get_environment("ECOLOGY_QA_CURRENT")!="1" and not preload("res://tools/qa_formal_dense_fixture.gd").prepare(game):quit(1);return
 	var w=game.ecology
+	w.set_meta("work_limits_enabled",false)
 	if w==null or not preload("res://tools/qa_formal_founder_policy.gd").valid(w):quit(1);return
 	if OS.get_environment("ECOLOGY_QA_BATCH")=="0":w.native_batch_enabled=false
 	elif OS.get_environment("ECOLOGY_QA_BATCH")=="1":w.native_batch_enabled=true

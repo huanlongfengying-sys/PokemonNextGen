@@ -65,8 +65,8 @@ var live_speed_window:=0.0
 var live_speed_steps:=0
 var live_actual_speed:=0.0
 # Real-time performance target, not a clamp on requested simulation time.
-const LIVE_SIM_BUDGET_USEC:=12000
-const LIVE_SIM_CATCHUP_BUDGET_USEC:=20000
+const LIVE_SIM_BUDGET_USEC:=8000
+const LIVE_SIM_CATCHUP_BUDGET_USEC:=10000
 var live_adaptive_budget_enabled:=true
 var live_last_sim_budget_usec:=LIVE_SIM_BUDGET_USEC
 func live_simulation_budget()->int:

@@ -244,6 +244,7 @@ static func start_spar(w,a:Dictionary,b:Dictionary)->bool:
 	if not w.Combat.legal_spacing(a,b,pos(b.underground.cell)-pos(a.underground.cell),true): return false
 	if not floor_clear(c,a,Motor.point(a)) or not floor_clear(c,b,Motor.point(b)) or not combat_clear(w,a,Motor.point(a),Motor.point(a)) or not combat_clear(w,b,Motor.point(b),Motor.point(b)): return false
 	if tile(c,pos(a.underground.cell)).room in ["nursery","passage","storage"] or tile(c,pos(b.underground.cell)).room in ["nursery","passage","storage"]: return false
+	if not w.admit_combat([a.uid,b.uid]):return false
 	var id:String="spar:%08d"%w.next_duel; w.next_duel+=1
 	var s:Dictionary={"id":id,"ids":[a.uid,b.uid],"slots":[a.underground.cell.duplicate(),b.underground.cell.duplicate()],"phase":"assemble","started":w.minute,"turn":0,"first":a.uid,"last_action":-1,"physical_spacing":true,"cave":c.id,"stages":{a.uid:{"def":0,"speed":0},b.uid:{"def":0,"speed":0}}}
 	w.duels[id]=s
