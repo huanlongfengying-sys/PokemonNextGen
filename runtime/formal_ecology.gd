@@ -1419,6 +1419,10 @@ func apply_snapshot(value:Variant)->bool:
 	for n in [value.get("map"),value.get("direction"),value.cell[0],value.cell[1]]:
 		if not (n is int or n is float) or float(n)!=floor(float(n)):return false
 	if not STEPS.has(int(value.direction)) or not EcologyRelease.can_open(value,ecology_spatial_enabled,ecology_size_enabled,ecology_realtime_enabled,ecology_continuous_ground_enabled,ecology_continuous_space_enabled):return false
+	if not value.ecology.get("totals",{}).get("population_density_full",false) and int(value.ecology.get("totals",{}).get("population_pair_version",0))<Ecology.PopulationLimit.PAIR_VERSION:
+		var migration:=RegionSession.pair_population(value)
+		if not migration.ok:print("PAIR_MIGRATION_REFUSED ",migration);return false
+		value=migration.state
 	var meta:Variant=value.regional_world
 	var validated:Dictionary={}
 	if not RegionSession.validate_envelope(meta,value.ecology,validated):return false

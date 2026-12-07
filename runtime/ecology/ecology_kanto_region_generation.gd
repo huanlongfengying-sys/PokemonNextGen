@@ -200,7 +200,7 @@ static func founders(w,spec:Dictionary)->bool:
     if w.Profiles.prey_for({"species_id":entry.species},a):prey_count+=1
    if prey_count<8 or predators_count*5>=w.animals.size():continue
   var count:=mini(2 if p.get("social_mode","")=="solitary" or pred else 4,(budget if pred else producers_limit)-w.animals.size())
-  if w.has_meta("region_id"):count=mini(count,1)
+  if w.has_meta("region_id"):count=mini(count,w.PopulationLimit.FAMILY_LIMIT)
   if p.body=="aquatic":count=mini(count,aquatic_limit-admitted_aquatic)
   var daily:=maxi(1,int(ceil(float(p.meal)*float(p.hunger_rate)*288.0/55.0)))*count
   if not pred and daily>int(food_budget.get(diet,0)):continue
@@ -250,6 +250,7 @@ static func founders(w,spec:Dictionary)->bool:
   if p.body=="aquatic":admitted_aquatic+=admitted
   if pred:predators_count+=admitted
   else:food_budget[diet]=int(food_budget.get(diet,0))-daily*admitted/maxi(1,count)
+ if not w.totals.get("population_density_full",false):w.PopulationLimit.connect_households(w)
  w.HomeRanges.initialize(w)
  w.totals.kanto_founders_installed=true;w.totals.bird_family_installed=true;w.totals.rodent_family_installed=true
  # Complete native habitat initialization before this region can be saved.

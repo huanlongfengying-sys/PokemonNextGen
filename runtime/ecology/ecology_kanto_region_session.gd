@@ -219,6 +219,29 @@ static func advance_remote_toward(w,goal:int,budget:int,tier:int)->bool:
  w.set_meta("remote_event_span",0 if tier<=0 else 4 if tier==1 else 8)
  return advance_toward(w,goal,budget)
 
+## One-time household migration of the existing native envelope. No file I/O.
+static func pair_population(value:Dictionary)->Dictionary:
+ var meta:Dictionary=value.get("regional_world",{})
+ if meta.is_empty():return {"ok":false,"reason":"missing_envelope"}
+ var states:Dictionary={meta.active:value.ecology}
+ for id in meta.dormant:states[id]=decode(meta.dormant[id])
+ var directory:=identity_directory(states)
+ if not directory.get("ok",false):return {"ok":false,"reason":"identity_directory"}
+ var result:=value.duplicate(true)
+ for id in states:
+  var w:=restore_native(id,states[id],directory.known)
+  if w==null:return {"ok":false,"region":id,"reason":"source_restore"}
+  if w.totals.get("population_density_full",false) or int(w.totals.get("population_pair_version",0))>=w.PopulationLimit.PAIR_VERSION:continue
+  var r:Dictionary=w.PopulationLimit.pair_migration(w)
+  if not r.ok:return {"ok":false,"region":id,"detail":r}
+  var next:=w.snapshot()
+  if not validate_native(id,next,directory.known):return {"ok":false,"region":id,"reason":"result_restore"}
+  states[id]=next
+  if id==meta.active:result.ecology=next
+  else:result.regional_world.dormant[id]=encode(next)
+  print("PAIR_REGION ",id," ",r," population=",w.animals.size())
+ if not identity_directory(states).get("ok",false):return {"ok":false,"reason":"result_directory"}
+ return {"ok":true,"state":result}
 ## All-or-nothing migration of the formal regional envelope. No file I/O.
 static func reactivate_population(value:Dictionary)->Dictionary:
  var meta:Dictionary=value.get("regional_world",{})

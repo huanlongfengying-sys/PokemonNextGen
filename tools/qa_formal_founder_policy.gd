@@ -8,7 +8,7 @@ static func valid(w)->bool:
 	if not plan is Dictionary or not plan.get("founders") is Array:return false
 	var expected:Dictionary={};var families:Dictionary={}
 	var full:bool=w.totals.get("population_density_full",false)
-	for row in plan.founders:
+	for row in (plan.founders if full else w.PopulationLimit.founder_rows(w,plan.founders)):
 		if row.species in w.KantoTrialMap.RETIRED_SPECIES:continue
 		var family:String=w.PopulationLimit.family(w,{"species_id":row.species})
 		if not full and int(families.get(family,0))>=w.PopulationLimit.FAMILY_LIMIT:continue

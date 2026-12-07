@@ -43,14 +43,14 @@ static func admit(w,id:String,a:Dictionary,kin:bool=false)->bool:
 	var accepted:=false
 	for uid in g.members:
 		var b:Dictionary=w.animals[uid]
-		if kin and uid in a.parents and b.alive: accepted=true; break
+		if kin and (uid in a.parents or a.get("family_guardian","")==uid) and b.alive: accepted=true; break
 		if not kin and compatible(w,a,b): accepted=true; break
 	if not accepted: return false
 	if g.get("mission",{}).get("kind","")=="migration": end_mission(w,g,"membership_changed")
 	g.members[a.uid]=w.minute; w.event("tribe_joined",a.uid,{"tribe":id,"kin":kin}); return true
 static func inherit(w,a:Dictionary)->void:
 	if mature(a): return
-	for parent in a.parents:
+	for parent in a.parents+([a.family_guardian] if a.has("family_guardian") else []):
 		var id:=group_of(w,parent)
 		if id!="" and admit(w,id,a,true): return
 static func clear_leader(w,g:Dictionary,reason:String)->void:

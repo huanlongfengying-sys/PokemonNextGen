@@ -1647,7 +1647,7 @@ static func mentor_compatible(w,a:Dictionary,p:Dictionary)->bool:
 	known[str(move.get("type",""))]=true
 	return p.mix.keys().all(func(t):return known.has(t) or t=="NORMAL" and p.base=="TACKLE")
 static func mentor_rank(w,a:Dictionary,b:Dictionary)->int:
-	if b.uid in a.parents:return 2
+	if b.uid in a.parents or a.get("family_guardian","")==b.uid:return 2
 	var id:String=w.Tribes.group_of(w,a.uid)
 	return 1 if id!="" and id==w.Tribes.group_of(w,b.uid) else 0
 static func mentor_prospect(w,a:Dictionary,b:Dictionary)->bool:

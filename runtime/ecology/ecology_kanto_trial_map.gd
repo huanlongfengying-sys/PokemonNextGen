@@ -133,14 +133,10 @@ static func install_expanded_founders(w,rows:Array)->bool:
 	var sectors:Array=sector_land.keys(); sectors.sort()
 	var family_sites:Dictionary={}; var index:=0
 	var expected:Dictionary={}; var ordered:Array=[]
-	var seen_families:Dictionary={}
-	for row in rows:
+	var selected_rows:Array=w.PopulationLimit.founder_rows(w,rows) if w.has_meta("region_id") and not w.totals.get("population_density_full",false) else rows
+	for row in selected_rows:
 		if row.species in RETIRED_SPECIES: continue
 		if not w.Profiles.FAMILY.has(row.species) or row.species not in w.kanto_catalog.founder_roots: return false
-		if w.has_meta("region_id") and not w.totals.get("population_density_full",false):
-			var key:String=w.PopulationLimit.family(w,{"species_id":row.species})
-			if seen_families.has(key):continue
-			seen_families[key]=true
 		expected[row.species]=int(expected.get(row.species,0))+1
 		ordered.append(row)
 	# Water-bound hunters cannot reach isolated ponds by walking. Admit
@@ -199,6 +195,7 @@ static func install_expanded_founders(w,rows:Array)->bool:
 	if families.size()!=expected.size() or w.animals.size()!=ordered.size(): return false
 	for id in expected:
 		if families.get(id,0)!=expected[id]: return false
+	if w.has_meta("region_id") and not w.totals.get("population_density_full",false):w.PopulationLimit.connect_households(w)
 	w.HomeRanges.initialize(w)
 	w.totals.kanto_founders_installed=true
 	w.totals.bird_family_installed=true

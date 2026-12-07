@@ -45,7 +45,7 @@ static func flank(w,a:Dictionary,b:Dictionary)->Vector2:
 	return Vector2.ZERO
 static func allies(w,a:Dictionary,b:Dictionary)->bool:
 	var g:String=w.Tribes.group_of(w,a.uid)
-	return (g!="" and g==w.Tribes.group_of(w,b.uid)) or a.uid in b.parents or b.uid in a.parents or int(a.relationships.get(b.uid,{}).get("trust",0))>=55 or int(b.relationships.get(a.uid,{}).get("trust",0))>=55
+	return (g!="" and g==w.Tribes.group_of(w,b.uid)) or a.uid in b.parents or b.uid in a.parents or w.PopulationLimit.guardian_pair(a,b) or int(a.relationships.get(b.uid,{}).get("trust",0))>=55 or int(b.relationships.get(a.uid,{}).get("trust",0))>=55
 static func center(w,a:Dictionary)->Variant:
 	if Profiles.solitary(a) and a.has("ecology_home"): return w.pos(a.ecology_home)
 	var g:String=w.Tribes.group_of(w,a.uid)

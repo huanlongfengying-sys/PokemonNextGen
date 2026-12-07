@@ -28,7 +28,7 @@ func run()->void:
   var wild_count:=0
   for a in after.animals.values():
    if after.PopulationLimit.wild(a):wild_count+=1
-  if wild_count!=after.PopulationLimit.selected(after).size() or after.trainers!=trainers or not protected.keys().all(func(uid):return after.animals.has(uid)) or before!=after.animals.size()+int(result.removed):
+  if wild_count!=after.PopulationLimit.selected(after).values().reduce(func(n,ids):return n+ids.size(),0) or after.trainers!=trainers or not protected.keys().all(func(uid):return after.animals.has(uid)) or before!=after.animals.size()+int(result.removed):
    print("INVARIANT_FAIL ",id);quit(1);return
   old_total+=before;new_total+=after.animals.size();archived_total+=int(result.removed)
   print("FAMILY_PASS ",id," ",before," -> ",after.animals.size()," wild_families=",wild_count," archived=",result.removed)

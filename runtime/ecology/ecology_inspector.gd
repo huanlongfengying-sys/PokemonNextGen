@@ -125,9 +125,12 @@ func show_actor(w,a:Dictionary,name_zh:String,action_zh:String)->void:
 	if not a.courtship.is_empty(): relations.text+="\n求偶对象 #"+str(a.courtship.partner).get_slice(":",2)
 	if not friends.is_empty(): relations.text+="\n最熟悉：#%s  好感 %d  信任 %d\n共同接触 %d分钟"%[str(friends[0][0]).get_slice(":",2),friends[0][1],friends[0][2],friends[0][3]]
 	if not a.parents.is_empty(): relations.text+="\n亲代："+" / ".join(a.parents.map(func(id):return "#"+str(id).get_slice(":",2)))
-	var children:=0
+	if a.has("family_guardian"):relations.text+="\n养母：#"+str(a.family_guardian).get_slice(":",2)
+	var children:=0;var adopted:=0
 	for other in w.animals.values():
 		if a.uid in other.parents: children+=1
+		if other.get("family_guardian","")==a.uid:adopted+=1
+	if adopted>0:relations.text+="\n养子：%d只"%adopted
 	if children>0: relations.text+="\n后代：%d只"%children
 	if a.play_partner!="": relations.text+="\n玩伴：#"+str(a.play_partner).get_slice(":",2)
 	var recent:Array[String]=[]; var names:Dictionary={"eat_leaf":"食叶","nectar":"采蜜","drink":"饮水","pollinate":"授粉","play_completed":"玩耍","groom_completed":"清洁","evolution":"进化","hatch":"孵化","egg_laid":"出生","spar_started":"接受切磋","spar_finished":"完成切磋","spar_cancelled":"切磋中断","hit":"受击","death":"死亡"}

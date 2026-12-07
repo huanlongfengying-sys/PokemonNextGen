@@ -17,7 +17,7 @@ static func ready(w,a:Dictionary)->bool:
 		return a.alive and not a.is_egg and a.hp>0 and not Injury.needs_rest(a) and a.age>=2880 and bool(p.get("mobile",false)) and a.hunger<40 and a.thirst<48 and Vitals.percent(a)>=80 and a.energy>52 and a.sleep_pressure<65 and w.minute-int(a.last_breed)>=2880
 	return a.alive and not a.is_egg and a.hp>0 and not Injury.needs_rest(a) and not breed.is_empty() and a.get(breed.age_field,0)>=breed.minutes and a.get(breed.food_field,0)>=ceili(float(breed.food)*(w.Profiles.Size.demand(a,p) if breed.scaled else 1.0)) and a.hunger<40 and a.thirst<48 and Vitals.percent(a)>=80 and a.energy>52 and a.sleep_pressure<65 and w.minute-int(a.last_breed)>=2880
 static func related(a:Dictionary,b:Dictionary)->bool:
-	if a.uid in b.parents or b.uid in a.parents: return true
+	if a.uid in b.parents or b.uid in a.parents or a.get("family_guardian","")==b.uid or b.get("family_guardian","")==a.uid: return true
 	for p in a.parents:
 		if p in b.parents: return true
 	return false

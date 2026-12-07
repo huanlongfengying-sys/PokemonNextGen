@@ -2532,6 +2532,7 @@ func restore(s:Variant,materialize:bool=true) -> bool:
 		if int(converted.spin_minutes) not in [0,5,10]: return false
 		if not s.get("trainers",{}) is Dictionary or not Relations.validate(converted,relationship_ids,int(s.minute),s.get("trainers",{})): return false
 		if not Competition.valid_memories(self,converted,relationship_ids): return false
+		if not PopulationLimit.valid_guardian(self,converted,relationship_ids):return false
 		if not FoodSearch.valid(self,converted,int(s.minute)): return false
 		if not RegionalMigration.valid(self,converted,int(s.minute)) or not RegionalHistory.arrival_valid(self,converted,s):return false
 		if converted.has("ecology_home"):
