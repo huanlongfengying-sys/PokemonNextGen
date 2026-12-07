@@ -154,9 +154,20 @@ static func knockout_air(w,a:Dictionary)->void:
 	else: a.rt_position=pack(Vector2(p.x,p.y))
 static func speed(stat:float,cap:float=TEST_MAX_PX,modifier:float=1.0)->float:
 	return clampf(sqrt(clampf(stat/SPEED_REFERENCE,0.0,1.0))*maxf(0.0,modifier),0.0,1.0)*cap
+static func locomotion_health_percent(w,a:Dictionary)->float:
+	if not w.get_meta("motor_hp_cache_enabled",true):return Vitals.percent(a)
+	if not a.has("uid") or not a.get("iv") is Dictionary or not a.get("ev") is Dictionary:
+		return Vitals.percent(a)
+	var sig:Array=[a.species_id,a.level,a.iv.get("HP",0),a.ev.get("HP",0)]
+	var prior:Dictionary=w.motor_hp_max_cache.get(a.uid,{})
+	if prior.get("sig",[])!=sig:
+		if w.motor_hp_max_cache.size()>maxi(512,w.animals.size()*2):w.motor_hp_max_cache.clear()
+		prior={"sig":sig,"maximum":Vitals.maximum(a)}
+		w.motor_hp_max_cache[a.uid]=prior
+	return clampf((float(a.get("hp",0))+float(a.get("hp_residual",0.0)))*100.0/maxi(1,int(prior.maximum)),0.0,100.0)
 static func locomotion_speed(w,a:Dictionary,mode:String)->float:
 	if not Profiles.mobile(a): return 0.0
-	var condition:=lerpf(0.45,1.0,clampf(Vitals.percent(a)/100.0,0.0,1.0))*lerpf(0.5,1.0,clampf(float(a.energy)/100.0,0,1))
+	var condition:=lerpf(0.45,1.0,clampf(locomotion_health_percent(w,a)/100.0,0.0,1.0))*lerpf(0.5,1.0,clampf(float(a.energy)/100.0,0,1))
 	if Profiles.bird(a) and a.has("bird_carry"): condition*=0.85
 	if a.has("material_carry"): condition*=0.8
 	if w.environment_enabled: condition*=w.Entities.Thermal.speed(a)

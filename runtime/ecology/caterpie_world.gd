@@ -95,6 +95,7 @@ const HomeRanges=preload("res://runtime/ecology/ecology_home_ranges.gd")
 const Competition=preload("res://runtime/ecology/ecology_competition.gd")
 var kanto_test_profile := false
 var geometry_shape_cache:Dictionary={}
+var motor_hp_max_cache:Dictionary={}
 # Runtime policy of the official scene; legacy saves retain their identities.
 var formal_predation_enabled:=false
 var kanto_catalog:Dictionary={}
