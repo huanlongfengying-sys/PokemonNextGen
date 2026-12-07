@@ -101,11 +101,20 @@ static func choose_cached(w,uid:String,node:Dictionary,path:Array,guard:Callable
 ## Full upstream ability lifecycle runs the ordered effect resources.
 ## The supplied callbacks are adapters, not independent game ledgers.
 ## No upstream Cost/Vital component is attached to ecology creatures.
+# Load the actual addon bridge once during formal scene initialization,
+# after autoloads exist. Holding the Script prevents lazy re-compilation
+# at the first paid carrier. No simulated action or receipt is executed.
+static var effects_script:Script
+static func warm_effects()->int:
+	var started:=Time.get_ticks_usec()
+	if effects_script==null:effects_script=load("res://runtime/ecology/ecology_skill_framework_effects.gd")
+	return Time.get_ticks_usec()-started
 static func execute_effects(metadata:Dictionary,steps:Array[Callable])->bool:
 	# SceneTree --script preloads game scripts before autoload names are
 	# registered. Resolve the full AbilityInstance implementation only
 	# after startup, just as the upstream regression runner loads cases.
-	return load("res://runtime/ecology/ecology_skill_framework_effects.gd").execute(metadata,steps)
+	warm_effects()
+	return effects_script.execute(metadata,steps)
 ## Run one synchronous, immutable native-contact event. Each invocation
 ## owns its local dispatcher, avoiding cross-world subscribers. Upstream
 ## dispatcher owns nested delivery limits; no parallel HP or SP state.
@@ -123,7 +132,11 @@ static func contact(metadata:Dictionary,apply_native:Callable)->Dictionary:
 static func step_field(w,key:String,step:Callable)->bool:
 	var runner:Variant=w.field_runners.get(key)
 	if runner==null:
-		runner=load("res://runtime/ecology/ecology_skill_framework_effects.gd").new_field_runner()
+		var started:=Time.get_ticks_usec() if w.perf_collect else 0
+		warm_effects()
+		if w.perf_collect:w.perf_add("combat_framework_load",started);started=Time.get_ticks_usec()
+		runner=effects_script.new_field_runner()
+		if w.perf_collect:w.perf_add("combat_framework_create",started)
 		w.field_runners[key]=runner
 		field_starts+=1
 	var active:bool=runner.tick(step)

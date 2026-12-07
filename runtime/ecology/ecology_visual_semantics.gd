@@ -8,6 +8,7 @@ const FORMS=["line","ball","net","cloud","part_contact","body_contact","area","s
 const SELF=["self_boost","self_heal","self_morph","self_space","copy","transform","barrier"]
 const Graph=preload("res://runtime/ecology/ecology_material_graph.gd")
 static func form(p:Dictionary,shape:String="")->String:
+	if p.has("formation"):return "ball"
 	var actual:String=str(p.get("visual_form",""))
 	if actual in FORMS:return actual
 	var declared:String=str(p.get("carrier",""))

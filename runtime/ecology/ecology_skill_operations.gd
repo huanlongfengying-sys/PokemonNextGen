@@ -62,7 +62,7 @@ static func known_roots(w,a:Dictionary,P)->Array:
 	var roots:Array=[]
 	for slot in a.moves:
 		if P.FORMS.has(slot.id) and slot.id not in roots: roots.append(slot.id)
-	for move in P.Capability.available_bases(a):
+	for move in P.Capability.available_bases(a,w):
 		if P.FORMS.has(move) and move not in roots: roots.append(move)
 	return roots
 static func family(P,p:Dictionary)->String:

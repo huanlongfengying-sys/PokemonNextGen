@@ -2,6 +2,7 @@ extends RefCounted
 ## An internal execution opcode, not an extra learned Pokemon move.
 ## Only the species profile can authorize its innate energy and initial form.
 const Profiles=preload("res://runtime/ecology/ecology_profiles.gd")
+const Energy=preload("res://runtime/ecology/ecology_energy_mastery.gd")
 const ID:="CAPABILITY_CAST"
 const BOOST:="CAPABILITY_BOOST"
 const HEAL:="CAPABILITY_HEAL"
@@ -55,8 +56,8 @@ static func bases(profile:Dictionary)->Array:
 	return out
 static func profile_ready(profile:Dictionary)->bool:
 	return not bases(profile).is_empty()
-static func available_bases(a:Dictionary)->Array:
-	return bases(Profiles.get_profile(a)) if ready(a) else []
+static func available_bases(a:Dictionary,w=null)->Array:
+	return bases(Energy.profile(w,a) if w!=null else Profiles.get_profile(a)) if ready(a) else []
 static func ready(a:Dictionary)->bool:
 	return not a.get("is_egg",false) and not a.has("battle_transform") and profile_ready(Profiles.get_profile(a))
 static func permits_profile(profile:Dictionary,p:Dictionary)->bool:
@@ -75,7 +76,7 @@ static func permits_profile(profile:Dictionary,p:Dictionary)->bool:
 static func compound_leaf(p:Dictionary,i:int)->Dictionary:
 	var c:Dictionary=p.split[i]
 	var leaf:Dictionary={"base":part_id(c.part) if c.carrier=="part_contact" else ID,"carrier":c.carrier,"mix":c.get("mix",p.mix),"payload":c.payload}
-	for k in ["vm","materialize","reaction_interval","structural","after_fusion"]:
+	for k in ["vm","materialize","reaction_interval","structural","after_fusion","formation"]:
 		if c.has(k): leaf[k]=c[k]
 		elif p.has(k): leaf[k]=p[k]
 	if p.get("coalesce",false) and c.carrier!="part_contact":
@@ -95,17 +96,17 @@ static func activated_leaf(p:Dictionary,i:int,activation:Dictionary={})->Diction
 	code.append_array(leaf.get("vm",[]))
 	if not code.is_empty(): leaf.vm=code
 	return leaf
-static func permits(a:Dictionary,p:Dictionary)->bool:
-	return ready(a) and permits_profile(Profiles.get_profile(a),p)
+static func permits(a:Dictionary,p:Dictionary,w=null)->bool:
+	return ready(a) and permits_profile(Energy.profile(w,a) if w!=null else Profiles.get_profile(a),p)
 static func effect_permitted_profile(profile:Dictionary,p:Dictionary,row:Dictionary)->bool:
 	var effect:Dictionary=Operations.INNATE_EFFECTS.get(row.get("technique",""),{})
 	if effect.is_empty() or effect.kind!=row.get("kind") or not profile_ready(profile): return false
 	if effect.has("form") and effect.form not in profile.get("techniques",[]): return false
 	return effect.energy.any(func(t):return t in profile.get("innate_energy",[]) and int(p.get("mix",{}).get(t,0))>0)
-static func candidates(a:Dictionary)->Array:
+static func candidates(a:Dictionary,w=null)->Array:
 	var out:Array=[]
 	if not ready(a): return out
-	var profile:=Profiles.get_profile(a)
+	var profile:=Energy.profile(w,a) if w!=null else Profiles.get_profile(a)
 	for form in FORMS:
 		if form not in profile.techniques: continue
 		for element in ELEMENTS:

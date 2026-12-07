@@ -154,23 +154,13 @@ static func knockout_air(w,a:Dictionary)->void:
 	else: a.rt_position=pack(Vector2(p.x,p.y))
 static func speed(stat:float,cap:float=TEST_MAX_PX,modifier:float=1.0)->float:
 	return clampf(sqrt(clampf(stat/SPEED_REFERENCE,0.0,1.0))*maxf(0.0,modifier),0.0,1.0)*cap
-static func locomotion_health_percent(w,a:Dictionary)->float:
-	if not w.get_meta("motor_hp_cache_enabled",true):return Vitals.percent(a)
-	if not a.has("uid") or not a.get("iv") is Dictionary or not a.get("ev") is Dictionary:
-		return Vitals.percent(a)
-	var sig:Array=[a.species_id,a.level,a.iv.get("HP",0),a.ev.get("HP",0)]
-	var prior:Dictionary=w.motor_hp_max_cache.get(a.uid,{})
-	if prior.get("sig",[])!=sig:
-		if w.motor_hp_max_cache.size()>maxi(512,w.animals.size()*2):w.motor_hp_max_cache.clear()
-		prior={"sig":sig,"maximum":Vitals.maximum(a)}
-		w.motor_hp_max_cache[a.uid]=prior
-	return clampf((float(a.get("hp",0))+float(a.get("hp_residual",0.0)))*100.0/maxi(1,int(prior.maximum)),0.0,100.0)
-static func locomotion_speed(w,a:Dictionary,mode:String)->float:
-	if not Profiles.mobile(a): return 0.0
-	var condition:=lerpf(0.45,1.0,clampf(locomotion_health_percent(w,a)/100.0,0.0,1.0))*lerpf(0.5,1.0,clampf(float(a.energy)/100.0,0,1))
-	if Profiles.bird(a) and a.has("bird_carry"): condition*=0.85
+static func locomotion_speed(w,a:Dictionary,mode:String,profile:Dictionary={})->float:
+	if profile.is_empty():profile=Profiles.get_profile(a)
+	if a.has("containment") or not bool(profile.get("mobile",false)) or a.is_egg or not a.alive or int(a.hp)<=0 or a.has("underground"): return 0.0
+	var condition:=lerpf(0.45,1.0,clampf(Vitals.percent(a)/100.0,0.0,1.0))*lerpf(0.5,1.0,clampf(float(a.energy)/100.0,0,1))
+	if profile.get("body","")=="bird" and a.has("bird_carry"): condition*=0.85
 	if a.has("material_carry"): condition*=0.8
-	if w.environment_enabled: condition*=w.Entities.Thermal.speed(a)
+	if w.environment_enabled: condition*=w.Entities.Thermal.speed(a,profile)
 	if a.get("status")=="PARALYSIS": condition*=0.5
 	if a.get("status") in ["SLEEP","FROZEN"]: return 0.0
 	return speed(w.individual.speed_stat(a),TEST_MAX_PX,float(MODE_MULTIPLIERS.get(mode,1.0))*condition)
@@ -180,7 +170,8 @@ static func actor_speed(w,a:Dictionary,multiplier:float=1.0)->float:
 	return clampf(w.individual.speed_stat(a)*multiplier*condition/SPEED_REFERENCE,0.0,1.0)*COMBAT_MAX_PX*(0.0 if a.get("status") in ["SLEEP","FROZEN"] else 0.5 if a.get("status")=="PARALYSIS" else 1.0)
 static func accelerate(a:Dictionary,v:Vector2,desired:Vector2,dt:float=DT,derived_inertia:float=-1.0)->Vector2:
 	var inertia:=maxf(0.1,Profiles.Size.inertia(a,Profiles.get_profile(a)) if derived_inertia<0.0 else derived_inertia)
-	var rate:=maxf(v.length(),desired.length())/maxf(0.01,(0.12 if desired.length()<v.length() or v.dot(desired)<0 else 0.18)*inertia)
+	var current_speed:=v.length(); var target_speed:=desired.length()
+	var rate:=maxf(current_speed,target_speed)/maxf(0.01,(0.12 if target_speed<current_speed or v.dot(desired)<0 else 0.18)*inertia)
 	return v.move_toward(desired,rate*dt).limit_length(TEST_MAX_PX)
 static func clear(w,a:Dictionary,from:Vector2,to:Vector2,known_shape:Array=[])->bool:
 	return clear3(w,a,Vector3(from.x,from.y,0),Vector3(to.x,to.y,0),known_shape)
@@ -358,12 +349,16 @@ static func _perf_impl_walk_proposal(w,a:Dictionary)->Array:
 	var job:Dictionary=a.rt_walk
 	var from:=point(a); var goal:Vector2i=w.pos(job.goal); var target:=Vector2(goal)*32.0
 	var delta:=target-from; var remaining:=delta.length()
-	var vmax:float=(swim_speed(w,a,from,delta.normalized()) if Profiles.aquatic_resident(a) else locomotion_speed(w,a,"escape" if a.get("defense",{}).get("phase","")=="flee" or job.activity in ["chase","race_run"] else "bird_walk" if Profiles.bird(a) else "rodent_walk" if Profiles.rodent(a) else "crawl"))*w.Entities.Next.speed_factor(w,a)
+	var profile:Dictionary=Profiles.get_profile(a)
+	var aquatic:bool=profile.get("body","")=="aquatic" and int(profile.get("swim_depth",0))>0
+	var mode:String="escape" if a.get("defense",{}).get("phase","")=="flee" or job.activity in ["chase","race_run"] else "bird_walk" if profile.get("body","")=="bird" else "rodent_walk" if profile.get("behavior","")=="burrower" else "crawl"
+	var direction:=delta.normalized()
+	var vmax:float=(swim_speed(w,a,from,direction) if aquatic else locomotion_speed(w,a,mode,profile))*w.Entities.Next.speed_factor(w,a)
 	var shape:Array=w.SpatialMotion.cached_shape(w,a)
 	var raw_inertia:float=shape[3]
 	var inertia:=maxf(0.1,raw_inertia)
 	var stopping_speed:=sqrt(2.0*maxf(vmax,0.01)/(0.12*inertia)*remaining)
-	var desired:=delta.normalized()*minf(vmax,stopping_speed)
+	var desired:=direction*minf(vmax,stopping_speed)
 	var velocity:=accelerate(a,unpack(job.velocity),desired,DT,raw_inertia)
 	var step:=velocity*DT
 	if step.length()>=remaining: step=delta
@@ -456,29 +451,25 @@ static func advance_walk_batch(w,ids:Array,start:int)->int:
 # Native integration across a bounded event-free interval. The script
 # supplies the exact live shape/terrain data and retains every event
 # boundary. No native actor, path or resource is a second owner.
-static func advance_ground_span(w,ids:Array,steps:int)->int:
-	if ids.is_empty() or steps<2 or not w.size_variation_enabled or not w.native_index_enabled or not w.native_collision_enabled or not w.SpatialMotion.native_available() or not ClassDB.class_has_method("NextGenMotionNative","ground_span"):return 0
-	if not w.space_segments.is_empty():return 0
-	# The native interval is limited to ordinary dry walking without
-	# callbacks, attachment, shared activities or condition changes.
-	for uid in ids:
-		var a:Dictionary=w.animals.get(uid,{})
-		if a.is_empty() or not a.has("rt_walk") or a.has("rt_space") or a.has("rt_air") or a.has("corpse_height") or a.has("underground") or a.attached!="" or a.leisure_id!="" or a.play_partner!="" or not a.courtship.is_empty() or a.has("material_carry") or a.has("bird_carry") or Profiles.aquatic_resident(a) or w.SpatialMotion.airborne(a) or a.get("status") in ["PARALYSIS","SLEEP","FROZEN"]:return 0
-		if not navigation_allowed(w,a) or not ground_actor(a) or (w.environment_enabled and not Profiles.flies(a) and float(a.energy)<8.0):return 0
-	var index:Dictionary=w.SpatialMotion.grid_refresh(w,w.motion_index_cache)
-	w.motion_index_cache=index
-	if not index.has("native_rows"):return 0
-	var jobs:=PackedFloat64Array();var solids:=PackedVector3Array()
-	for uid in ids:
-		var a:Dictionary=w.animals[uid]
-		if not index.native_slots.has(uid):return 0
-		var slot:int=index.native_slots[uid]
-		var shape:Array=w.SpatialMotion.cached_shape(w,a)
-		var full:Vector3=shape[0];var core:Vector3=shape[2]
-		var cell:Vector2i=w.pos(a.cell);var center:=Vector2(cell)*32.0;var from:=point(a)
-		if not w.walkable(cell) or index.native_rows[slot*3]!=Vector3(from.x,from.y,0):return 0
-		if center.x-16.0-full.x< -16.0 or center.y-16.0-full.y< -16.0 or center.x+16.0+full.x>(w.map_width-0.5)*32.0 or center.y+16.0+full.y>(w.map_height-0.5)*32.0:return 0
-		var first:=int(solids.size()/2)
+static func native_ground_eligible(w,a:Dictionary)->bool:
+	if a.is_empty() or not a.has("rt_walk") or a.has("rt_space") or a.has("rt_air") or a.has("corpse_height") or a.has("underground") or a.attached!="" or a.leisure_id!="" or a.play_partner!="" or not a.courtship.is_empty() or a.has("material_carry") or a.has("bird_carry") or Profiles.aquatic_resident(a) or w.SpatialMotion.airborne(a) or a.get("status") in ["PARALYSIS","SLEEP","FROZEN"]:return false
+	if not navigation_allowed(w,a) or not ground_actor(a) or (w.environment_enabled and not Profiles.flies(a) and float(a.energy)<8.0):return false
+	return true
+static func append_native_ground_job(w,a:Dictionary,index:Dictionary,buffers:Dictionary,ordered_run:bool=false)->bool:
+	if not index.native_slots.has(a.uid):return false
+	var slot:int=index.native_slots[a.uid]
+	var shape:Array=w.SpatialMotion.cached_shape(w,a)
+	var full:Vector3=shape[0];var core:Vector3=shape[2]
+	var cell:Vector2i=w.pos(a.cell);var center:=Vector2(cell)*32.0;var from:=point(a)
+	if not w.walkable(cell) or index.native_rows[slot*3]!=Vector3(from.x,from.y,0):return false
+	if center.x-16.0-full.x< -16.0 or center.y-16.0-full.y< -16.0 or center.x+16.0+full.x>(w.map_width-0.5)*32.0 or center.y+16.0+full.y>(w.map_height-0.5)*32.0:return false
+	var first:=int(buffers.solids.size()/2)
+	# Static terrain is owned by the world. The cache contains only derived
+	# collision rows and is discarded at each biology minute or geometry edit.
+	var cache:Dictionary=w.native_ground_static_cache
+	var record:Dictionary=cache.get(a.uid,{})
+	if not w.duels.is_empty() or record.get("minute",-1)!=w.minute or record.get("cell",Vector2i(-1,-1))!=cell or record.get("core",Vector3.ZERO)!=core or record.get("environment",null)!=w.environment_enabled:
+		var terrain:=PackedVector3Array()
 		var radius:=16.0 if w.environment_enabled else 8.0
 		var low:=Vector2i(floori((center.x-16.0-core.x-radius)/32.0),floori((center.y-16.0-core.y-radius)/32.0))
 		var high:=Vector2i(ceili((center.x+16.0+core.x+radius)/32.0),ceili((center.y+16.0+core.y+radius)/32.0))
@@ -486,15 +477,35 @@ static func advance_ground_span(w,ids:Array,steps:int)->int:
 			var r:Dictionary=w.resources[row[1]]
 			if not w.Entities.solid(r):continue
 			var support:Vector3=w.Entities.trunk(r);var p:Vector2i=row[0]
-			solids.append(Vector3(p.x*32.0,p.y*32.0,support.z));solids.append(core+support)
-		for p in [w.player_obstacle,w.player_previous]:
-			if w.inside(p):
-				solids.append(Vector3(p.x*32.0,p.y*32.0,0));solids.append(full+Vector3(10,10,24))
-		var job:Dictionary=a.rt_walk
-		var target:=Vector2(w.pos(job.goal))*32.0;var velocity:=unpack(job.velocity)
-		var mode:float=MODE_MULTIPLIERS.get("escape" if a.get("defense",{}).get("phase","")=="flee" or job.activity in ["chase","race_run"] else "bird_walk" if Profiles.bird(a) else "rodent_walk" if Profiles.rodent(a) else "crawl",1.0)
-		jobs.append_array(PackedFloat64Array([slot,target.x,target.y,velocity.x,velocity.y,float(a.energy),sqrt(clampf(w.individual.speed_stat(a)/SPEED_REFERENCE,0.0,1.0)),lerpf(0.45,1.0,clampf(Vitals.percent(a)/100.0,0.0,1.0)),mode,w.Entities.Thermal.speed(a) if w.environment_enabled else 1.0,float(shape[3]),w.Entities.Next.speed_factor(w,a),w.movement_energy_factor(),center.x,center.y,1 if Profiles.flies(a) or not w.environment_enabled else 0,first,int(solids.size()/2)-first,int(a.direction)]))
-	var result:Variant=ClassDB.class_call_static("NextGenMotionNative","ground_span",index.native_rows,jobs,solids,mini(steps,32))
+			terrain.append(Vector3(p.x*32.0,p.y*32.0,support.z));terrain.append(core+support)
+		record={"minute":w.minute,"cell":cell,"core":core,"environment":w.environment_enabled,"terrain":terrain}
+		if cache.size()>=512:cache.clear()
+		cache[a.uid]=record
+	buffers.solids.append_array(record.terrain)
+	for p in [w.player_obstacle,w.player_previous]:
+		if w.inside(p):
+			buffers.solids.append(Vector3(p.x*32.0,p.y*32.0,0));buffers.solids.append(full+Vector3(10,10,24))
+	var job:Dictionary=a.rt_walk
+	var target:=Vector2(w.pos(job.goal))*32.0;var velocity:=unpack(job.velocity)
+	var mode:float=MODE_MULTIPLIERS.get("escape" if a.get("defense",{}).get("phase","")=="flee" or job.activity in ["chase","race_run"] else "bird_walk" if Profiles.bird(a) else "rodent_walk" if Profiles.rodent(a) else "crawl",1.0)
+	buffers.jobs.append_array(PackedFloat64Array([slot,target.x,target.y,velocity.x,velocity.y,float(a.energy),sqrt(clampf(w.individual.speed_stat(a)/SPEED_REFERENCE,0.0,1.0)),lerpf(0.45,1.0,clampf(Vitals.percent(a)/100.0,0.0,1.0)),mode,w.Entities.Thermal.speed(a) if w.environment_enabled else 1.0,float(shape[3]),w.Entities.Next.speed_factor(w,a),w.movement_energy_factor(),center.x,center.y,1 if Profiles.flies(a) or not w.environment_enabled else 0,first,int(buffers.solids.size()/2)-first,int(job.blocked) if ordered_run else int(a.direction)]))
+	return true
+static func advance_ground_span(w,ids:Array,steps:int)->int:
+	if ids.is_empty() or steps<2 or not w.size_variation_enabled or not w.native_index_enabled or not w.native_collision_enabled or not w.SpatialMotion.native_available() or not ClassDB.class_has_method("NextGenMotionNative","ground_span"):return 0
+	if not w.space_segments.is_empty():return 0
+	# The native interval is limited to ordinary dry walking without
+	# callbacks, attachment, shared activities or condition changes.
+	for uid in ids:
+		var a:Dictionary=w.animals.get(uid,{})
+		if not native_ground_eligible(w,a):return 0
+	var index:Dictionary=w.SpatialMotion.grid_refresh(w,w.motion_index_cache)
+	w.motion_index_cache=index
+	if not index.has("native_rows"):return 0
+	var buffers:Dictionary={"jobs":PackedFloat64Array(),"solids":PackedVector3Array()}
+	for uid in ids:
+		var a:Dictionary=w.animals[uid]
+		if not append_native_ground_job(w,a,index,buffers):return 0
+	var result:Variant=ClassDB.class_call_static("NextGenMotionNative","ground_span",index.native_rows,buffers.jobs,buffers.solids,mini(steps,32))
 	if not result is PackedFloat64Array or result.is_empty():return 0
 	var done:=int(result[0])
 	if done<=0 or done>steps or result.size()!=1+ids.size()*6:return 0
@@ -508,6 +519,79 @@ static func advance_ground_span(w,ids:Array,steps:int)->int:
 		w.SpatialMotion.grid_update(w,index,a)
 	w.native_ground_span_calls+=1;w.native_ground_span_steps+=done;w.native_ground_span_actor_steps+=done*ids.size()
 	return done
+# Same fixed-step native run for ordinary walkers interspersed with
+# complex actors. A prefix stops before every eventful/blocked actor.
+static func advance_ground_run(w,ids:Array,start:int)->int:
+	var index:Dictionary=w.motion_grid
+	if index.is_empty() or not index.has("native_rows") or not w.space_segments.is_empty() or not w.SpatialMotion.native_context_ready or not ClassDB.class_has_method("NextGenMotionNative","ground_run"):return 0
+	var token:int=w.SpatialMotion.native_context_token(index)
+	if token<=0:return 0
+	var buffers:Dictionary={"jobs":PackedFloat64Array(),"solids":PackedVector3Array()}
+	var candidates:Array=[]
+	var phase_reuse:bool=w.get_meta("native_ground_phase_reuse",true) and w.duels.is_empty() and w.world_fields.is_empty() and w.field_runners.is_empty() and w.rampage_ids.is_empty()
+	if not phase_reuse and not w.native_ground_phase_cache.is_empty():w.native_ground_phase_cache.clear()
+	var cache:Dictionary=w.native_ground_phase_cache.get(start,{}) if phase_reuse else {}
+	var reuse:bool=not cache.is_empty() and cache.minute==w.minute and cache.get("static_epoch",-1)==w.native_ground_static_epoch and cache.get("player_obstacle") == w.player_obstacle and cache.get("player_previous") == w.player_previous and start+cache.uids.size()<=ids.size()
+	if reuse:
+		for n in range(cache.uids.size()):
+			var a:Dictionary=w.animals.get(ids[start+n],{})
+			if a.is_empty() or a.uid!=cache.uids[n] or not native_ground_eligible(w,a) or index.native_slots.get(a.uid,-1)!=cache.slots[n] or a.cell!=cache.cells[n] or a.rt_walk.goal!=cache.goals[n] or a.rt_walk.activity!=cache.activities[n] or [a.energy,a.hp,a.rt_walk.velocity,a.rt_walk.blocked,a.get("defense",{}).get("phase", ""),a.get("status","")]!=cache.states[n]:
+				reuse=false;break
+			candidates.append(a)
+	if reuse:
+		buffers=cache.buffers
+		if not (cache.get("resident",false) and cache.get("token",-1)==token):
+			var jobs:PackedFloat64Array=buffers.jobs
+			for n in range(candidates.size()):
+				var a:Dictionary=candidates[n];var velocity:=unpack(a.rt_walk.velocity);var at:=n*19
+				jobs[at+3]=velocity.x;jobs[at+4]=velocity.y;jobs[at+5]=float(a.energy);jobs[at+18]=int(a.rt_walk.blocked)
+			buffers.jobs=jobs
+		w.set_meta("native_ground_packed_reuses",int(w.get_meta("native_ground_packed_reuses",0))+candidates.size())
+	else:
+		candidates.clear()
+		for i in range(start,mini(start+64,ids.size())):
+			var a:Dictionary=w.animals[ids[i]]
+			if not native_ground_eligible(w,a) or w.duel_of(a.uid)!="" or not append_native_ground_job(w,a,index,buffers,true):break
+			candidates.append(a)
+		if candidates.size()>=2 and phase_reuse:
+			var uids:Array=[];var slots:Array=[];var cells:Array=[];var goals:Array=[];var activities:Array=[];var states:Array=[]
+			for a in candidates:
+				uids.append(a.uid);slots.append(index.native_slots[a.uid]);cells.append(a.cell);goals.append(a.rt_walk.goal.duplicate());activities.append(a.rt_walk.activity)
+				states.append([a.energy,a.hp,a.rt_walk.velocity.duplicate(),a.rt_walk.blocked,a.get("defense",{}).get("phase", ""),a.get("status","")])
+			w.native_ground_phase_cache[start]={"minute":w.minute,"static_epoch":w.native_ground_static_epoch,"player_obstacle":w.player_obstacle,"player_previous":w.player_previous,"uids":uids,"slots":slots,"cells":cells,"goals":goals,"activities":activities,"states":states,"buffers":buffers}
+	if candidates.size()<2:return 0
+	var result:Variant=null
+	var resident:bool=phase_reuse and w.get_meta("native_ground_resident",true) and ClassDB.class_has_method("NextGenMotionNative","ground_prepare") and ClassDB.class_has_method("NextGenMotionNative","ground_run_prepared")
+	if resident:
+		if not reuse or not cache.get("resident",false) or cache.get("token",-1)!=token:
+			var prepared:Variant=ClassDB.class_call_static("NextGenMotionNative","ground_prepare",token,start,buffers.jobs,buffers.solids)
+			if prepared is int and prepared==candidates.size():
+				cache=w.native_ground_phase_cache[start];cache.token=token;cache.resident=true
+			else:resident=false
+		if resident:result=ClassDB.class_call_static("NextGenMotionNative","ground_run_prepared",token,start)
+	if result==null:result=ClassDB.class_call_static("NextGenMotionNative","ground_run",token,buffers.jobs,buffers.solids)
+	if not result is PackedFloat64Array or result.is_empty():
+		index.erase("native_context");return 0
+	var done:=int(result[0])
+	if done<0 or done>candidates.size() or result.size()!=1+done*6:
+		index.erase("native_context");return 0
+	for i in range(done):
+		var a:Dictionary=candidates[i];var at:=1+i*6
+		if int(result[at+5])==0:
+			a.rt_walk.velocity=[0.0,0.0];a.rt_walk.blocked=int(a.rt_walk.blocked)+1;a.activity=a.rt_walk.activity
+			if resident and not cache.is_empty():cache.states[i]=[a.energy,a.hp,a.rt_walk.velocity.duplicate(),a.rt_walk.blocked,a.get("defense",{}).get("phase", ""),a.get("status","")]
+			w.set_meta("native_ground_run_blocked",int(w.get_meta("native_ground_run_blocked",0))+1)
+			continue
+		a.cell=w.xy(w.pos(a.cell));a.rt_position=[result[at],result[at+1]]
+		a.rt_walk.velocity=[result[at+2],result[at+3]];a.rt_walk.blocked=0;a.activity=a.rt_walk.activity
+		a.energy=result[at+4];a.direction=int(result[at+5])
+		if resident and not cache.is_empty():cache.states[i]=[a.energy,a.hp,a.rt_walk.velocity.duplicate(),a.rt_walk.blocked,a.get("defense",{}).get("phase", ""),a.get("status","")]
+		var point_now:=point(a)
+		var shape:Array=w.SpatialMotion.cached_shape(w,a)
+		if not w.SpatialMotion.publish_walk_point(w,index,a,Vector3(point_now.x,point_now.y,0),shape,true):
+			w.SpatialMotion.grid_update(w,index,a)
+	if done>0:w.set_meta("native_ground_run_actors",int(w.get_meta("native_ground_run_actors",0))+done)
+	return -done if done>0 and done<candidates.size() else done
 # Detached restore checks the candidate world's terrain, never the
 # receiving world's still-empty live index.
 static func saved_walkable(w,a:Dictionary,p:Vector2i,water:Dictionary,resources:Dictionary,now:int,saved_solids:Variant=null)->bool:

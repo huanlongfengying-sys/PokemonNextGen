@@ -19,6 +19,8 @@ func _ready()->void:
 	ecology_continuous_ground_enabled=true
 	ecology_continuous_space_enabled=true
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	var bridge_us:int=Ecology.Realtime.Program.Framework.warm_effects()
+	print("FORMAL_COMBAT_BRIDGE_STARTUP_US ",bridge_us)
 	var parsed:Variant=JSON.parse_string(FileAccess.get_file_as_string("res://runtime/data/world.json"))
 	if not parsed is Dictionary: push_error("Missing native player asset contract"); return
 	world={"player_asset":parsed.player_asset}
@@ -77,6 +79,7 @@ func get_map_data(id:int)->Dictionary:
 	return r
 
 func load_map(id:int,target:Vector2i,facing:int=0,allow_door_arrival:bool=false)->bool:
+	player_bag_close()
 	if not is_ecology_map(id) and not is_cave_map(id): return false
 	player_nav_cancel();player_custody_visuals.clear()
 	if trainer_ball_flight!=null:
@@ -227,6 +230,11 @@ var player_nav_retry:=0.0
 var player_nav_failures:=0
 var player_click_fx:Node2D
 var player_hud:CanvasLayer
+var player_tools:PanelContainer
+var player_research_button:Button
+var player_energy_button:Button
+var player_energy_view:AcceptDialog
+const EnergyView=preload("res://runtime/ecology/ecology_energy_mastery_view.gd")
 var player_hud_panel:PanelContainer
 var player_hud_clock:Label
 var player_hud_notice:Label
@@ -324,7 +332,8 @@ func player_party_select(uid:String)->void:
 	var ids:=Training.team(ecology,Training.PLAYER)
 	if uid not in ids:return
 	trainer_cursor=ids.find(uid)
-	if is_instance_valid(ecology_view) and ecology_view.selected in ids:ecology_view.selected=""
+	if is_instance_valid(ecology_view):
+		ecology_view.selected=uid;ecology_view.update_hud()
 	trainer_panel_key="";trainer_panel_clock=0.0;player_party_key=""
 func player_party_toggle(uid:String)->void:
 	player_party_select(uid)
@@ -435,6 +444,39 @@ func make_player_hud()->void:
 	for n in [1,3,5,10]:player_speed_button.add_item("×%d"%n,n)
 	player_speed_button.item_selected.connect(func(i:int):set_ecology_speed(float(player_speed_button.get_item_id(i))))
 	player_hud_notice_panel.position=Vector2(10,94)
+	player_tools=PanelContainer.new();player_tools.theme=player_ui_theme;player_hud.add_child(player_tools)
+	var tools_row:=HBoxContainer.new();player_tools.add_child(tools_row)
+	player_research_button=Button.new();player_research_button.text="研发";player_research_button.icon=PlayerUI.item_icon("BLANKTM");player_research_button.focus_mode=Control.FOCUS_NONE;tools_row.add_child(player_research_button);player_research_button.pressed.connect(func():player_research_open())
+	var bag_button:=Button.new();bag_button.text="背包";bag_button.icon=PlayerUI.texture("ball_icon");bag_button.focus_mode=Control.FOCUS_NONE;tools_row.add_child(bag_button);bag_button.pressed.connect(player_bag_toggle)
+	player_energy_button=Button.new();player_energy_button.text="能量";player_energy_button.icon=PlayerUI.texture("star");player_energy_button.focus_mode=Control.FOCUS_NONE;tools_row.add_child(player_energy_button);player_energy_button.pressed.connect(func():player_energy_open())
+	for b in [player_research_button,bag_button,player_energy_button]:b.custom_minimum_size=Vector2(84,36);b.add_theme_constant_override("icon_max_width",24)
+func player_energy_open()->void:
+	if ecology==null or not is_instance_valid(ecology_view):return
+	var uid:String=ecology_view.selected if ecology.animals.has(ecology_view.selected) else trainer_battle_member()
+	if not ecology.animals.has(uid):player_feedback("请先选择宝可梦");return
+	if not is_instance_valid(player_energy_view):player_energy_view=EnergyView.new();add_child(player_energy_view)
+	player_energy_view.open_for(ecology,ecology.animals[uid])
+func player_research_open(uid:String="")->void:
+	if not trainer_input_ready() or not is_instance_valid(ecology_view) or busy or ecology.biology_pending():
+		player_feedback("当前正在结算，请稍后研发");return
+	if uid=="":uid=ecology_view.selected if ecology.animals.has(ecology_view.selected) else trainer_battle_member()
+	if not ecology.animals.has(uid):player_feedback("请先点击附近宝可梦");return
+	var a:Dictionary=ecology.animals[uid]
+	if ecology.duel_of(uid)!="":player_feedback("战斗结束后才能研发");return
+	if ecology.distance(cell,ecology.pos(a.cell))>4 or not ecology.visible_body(a):
+		player_feedback("请靠近并放出宝可梦");return
+	ecology_view.selected=uid;player_nav_cancel();ecology_view.request_research_editor(cell)
+	var ed=ecology_view.skill_editor
+	if not is_instance_valid(ed) or not ed.visible:player_feedback("该宝可梦现在无法研发");return
+	if not ed.equip_requested.is_connected(player_research_equip):ed.equip_requested.connect(player_research_equip)
+func player_research_equip()->void:
+	if not trainer_input_ready() or busy or ecology.biology_pending() or not is_instance_valid(ecology_view):return
+	var ed=ecology_view.skill_editor
+	if not is_instance_valid(ed) or ed.world!=ecology:return
+	var a:Dictionary=ed.actor
+	if not ecology.animals.has(a.get("uid","")) or not is_same(ecology.animals[a.uid],a) or ecology.distance(cell,ecology.pos(a.cell))>4 or not ecology.visible_body(a):return
+	if ecology.Realtime.Program.equip(ecology,a,true):
+		player_feedback("已装备研究招式");trainer_panel_key="";_commit_autosave()
 func refresh_player_hud(delta:float)->void:
 	if not is_instance_valid(player_hud) or ecology==null:return
 	player_hud_elapsed+=delta;player_hud_timeout=maxf(0.0,player_hud_timeout-delta)
@@ -446,6 +488,9 @@ func refresh_player_hud(delta:float)->void:
 	if waiting>0:player_hud_clock.text+="  · 待办 %d"%waiting
 	player_speed_button.tooltip_text="目标 ×%d / 实际 ×%.2f / 待模拟 %.2f 秒"%[int(ecology_time_multiplier),live_actual_speed,maxf(0.0,ecology.rt_fraction)]
 	player_speed_button.select(player_speed_button.get_item_index(int(ecology_time_multiplier)))
+	player_tools.position=Vector2(maxf(8,get_viewport().get_visible_rect().size.x-player_tools.size.x-10),10)
+	player_research_button.disabled=not is_instance_valid(ecology_view)
+	player_energy_button.disabled=not is_instance_valid(ecology_view)
 	player_party_panel.visible=is_ecology_map(map_id)
 	if player_hud_enabled and player_party_panel.visible:player_party_refresh()
 	var notice:=""
@@ -538,6 +583,7 @@ func player_nav_step(delta:float)->void:
 	if player_nav_failures>=12:
 		player_nav_cancel();region_notice("前方持续受阻，请重新选择目的地")
 func _physics_process(delta:float)->void:
+	if player_bag_open():return
 	# Right-click is the default. Manual movement is retained as an optional
 	# override and cancels the current destination, rather than fighting it.
 	if Input.is_action_pressed("ui_down") or Input.is_action_pressed("ui_left") or Input.is_action_pressed("ui_right") or Input.is_action_pressed("ui_up") or [KEY_W,KEY_A,KEY_S,KEY_D].any(func(k):return Input.is_physical_key_pressed(k)):
@@ -754,6 +800,12 @@ func trainer_notice(action:String,result:Dictionary)->void:
 var trainer_panel:PanelContainer
 var trainer_panel_layer:CanvasLayer
 var trainer_panel_status:Label
+var trainer_panel_portrait:TextureRect
+var trainer_panel_portrait_id:=""
+var trainer_panel_hp:ProgressBar
+var trainer_panel_sp:ProgressBar
+var trainer_panel_hp_skin:StyleBoxTexture
+var trainer_panel_hp_band:=-1
 var trainer_panel_buttons:VBoxContainer
 var trainer_panel_key:=""
 var trainer_panel_clock:=0.0
@@ -776,6 +828,11 @@ func trainer_ui_button(parent:Container,label:String,kind:String,value:String=""
 	return button
 
 func trainer_move_name(move:String)->String:
+	if move.begins_with("recipe:") and ecology!=null:
+		var uid:=trainer_battle_member()
+		if ecology.animals.has(uid):
+			var recipe:Dictionary=ecology.Realtime.Command.recipe_for(ecology,ecology.animals[uid],move)
+			if not recipe.is_empty():return "自创 · "+ecology.Realtime.Program.describe(recipe)
 	if ecology==null or not ecology.individual.catalog.has_record("moves",move): return move
 	var row:Dictionary=ecology.individual.catalog.get_record("moves",move)
 	return str(row.get("real_name",row.get("name",move)))
@@ -854,7 +911,7 @@ func trainer_context(screen:Vector2,world_menu:bool=false)->bool:
 		add_child(trainer_menu)
 		trainer_menu.id_pressed.connect(trainer_context_selected)
 	trainer_menu.clear(); trainer_menu_rows.clear()
-	trainer_menu_member=uid; trainer_menu_target=target
+	trainer_menu_member=uid; trainer_menu_target=picked if world_menu else target
 	if world_menu and is_ecology_map(map_id):
 		var a:Dictionary=ecology.animals[picked]
 		if is_instance_valid(player_click_fx):player_click_fx.queue_free()
@@ -862,6 +919,8 @@ func trainer_context(screen:Vector2,world_menu:bool=false)->bool:
 		player_click_fx=PlayerUI.pulse(actor_layer,Vector2(spot.x+16.0,spot.y+24.0-spot.z))
 		trainer_menu_item("接近","world","approach")
 		trainer_menu_item("观察","world","inspect")
+		trainer_menu_item("研发招式","research")
+		trainer_menu_item("关闭狂暴（G）" if ecology.rampage_ids.has(picked) else "开启狂暴（G）","rampage")
 		if Training.owned(a,Training.PLAYER):
 			trainer_menu_item("收回伙伴","world","toggle");trainer_menu_item("切换跟随方式","world","mode")
 		elif a.get("custody","")=="wild" and a.hp>0:
@@ -877,12 +936,12 @@ func trainer_context(screen:Vector2,world_menu:bool=false)->bool:
 			var session:Dictionary=ecology.duels[sid]
 			if picked in session.ids and ecology.Realtime.Group.opposing(session,uid,picked):
 				var member:Dictionary=ecology.animals[uid]
-				for slot in member.moves:
-					var move:String=slot.id
-					var recipe:Dictionary=ecology.Realtime.Program.native_recipe(ecology,move)
-					if not ecology.Realtime.Program.knows(ecology,member,recipe) or not ecology.Realtime.Program.venue_permits(session,move):continue
+				for move in player_skill_ids(member):
+					var recipe:Dictionary=ecology.Realtime.Command.recipe_for(ecology,member,move)
+					if not ecology.Realtime.Program.knows(ecology,member,recipe) or not ecology.Realtime.Program.venue_permits(session,str(recipe.get("base",""))):continue
 					trainer_menu_item("使用 "+trainer_move_name(move),"move",move)
-					var icon:=PlayerUI.type_icon(str(ecology.individual.catalog.get_record("moves",move).get("type","")))
+					var mix:Dictionary=recipe.get("mix",{})
+					var icon:=PlayerUI.type_icon(str(mix.keys()[0])) if not mix.is_empty() else null
 					if icon!=null:trainer_menu.set_item_icon(trainer_menu.item_count-1,icon);trainer_menu.set_item_icon_max_width(trainer_menu.item_count-1,32)
 			trainer_menu_item("快闪开！","evade");trainer_menu_item("拉开距离","retreat");trainer_menu_item("挡下来","guard")
 	elif motor.is_empty():
@@ -913,6 +972,10 @@ func trainer_context_selected(index:int)->void:
 		player_nav_cancel()
 		player_intent={"kind":item.value,"uid":trainer_menu_target,"point":player_resource_cell,"map":map_id,"world":ecology.get_instance_id(),"deadline":Time.get_ticks_msec()+25000}
 		player_intent_clock=0.0;player_intent_tick(0.0);return
+	if item.kind=="research":player_research_open(trainer_menu_target);return
+	if item.kind=="rampage":
+		if is_instance_valid(ecology_view):ecology_view.selected=trainer_menu_target
+		player_rampage_toggle();return
 	if item.kind=="world":
 		if item.value=="mode":trainer_notice("mode",trainer_action("mode",trainer_menu_target))
 		else:player_order(item.value,trainer_menu_target,trainer_menu_member,player_ball_choice)
@@ -923,6 +986,7 @@ func trainer_context_selected(index:int)->void:
 	trainer_battle_notice(item.kind,item.value,trainer_battle_action(item.kind,item.value,trainer_menu_target if item.kind in ["start","move"] else "",trainer_condition if item.kind=="move" else "always",trainer_menu_member))
 	trainer_panel_key=""; trainer_panel_clock=0.0
 func _unhandled_input(event:InputEvent)->void:
+	if player_bag_open():return
 	if not event is InputEventMouseButton or not event.pressed:return
 	if event.button_index==MOUSE_BUTTON_LEFT and trainer_input_ready():
 		var uid:=trainer_pick(event.position)
@@ -939,6 +1003,29 @@ func _unhandled_input(event:InputEvent)->void:
 	elif event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and trainer_input_ready():
 		player_zoom=clampf(player_zoom*(1.12 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1.0/1.12),0.8,1.8)
 		camera.zoom=Vector2.ONE*player_zoom;get_viewport().set_input_as_handled()
+func player_skill_ids(a:Dictionary)->Array:
+	var moves:Array=a.moves.map(func(slot):return str(slot.id))
+	var program=ecology.Realtime.Program
+	var active:Dictionary=a.get("skill_research",{})
+	if not active.is_empty() and active.get("equipped",false):
+		var custom:String="recipe:"+program.recipe_key(active.recipe)
+		if not ecology.Realtime.Command.recipe_for(ecology,a,custom).is_empty():moves.append(custom)
+	for p in program.chain_leaves(a.skill_chain) if a.has("skill_chain") else []:
+		var custom:String="recipe:"+program.recipe_key(p)
+		if custom not in moves and not program.native_valid(ecology,p) and not ecology.Realtime.Command.recipe_for(ecology,a,custom).is_empty():moves.append(custom)
+	return moves
+func player_battle_bar(parent:VBoxContainer,caption:String,texture:Texture2D)->ProgressBar:
+	var row:=HBoxContainer.new();parent.add_child(row)
+	var label:=Label.new();label.text=caption;label.custom_minimum_size.x=25;row.add_child(label)
+	var bar:=ProgressBar.new();bar.show_percentage=false;bar.custom_minimum_size=Vector2(136,9);bar.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(bar)
+	var fill:=StyleBoxTexture.new();fill.texture=texture;bar.add_theme_stylebox_override("fill",fill)
+	var back:=StyleBoxFlat.new();back.bg_color=Color("415263");bar.add_theme_stylebox_override("background",back)
+	return bar
+func player_hp_art(band:int)->Texture2D:
+	var key:="hpband:"+str(band)
+	if not PlayerUI.textures.has(key):
+		var atlas:=AtlasTexture.new();atlas.atlas=PlayerUI.texture("hp");atlas.region=Rect2(0,band*6,96,6);PlayerUI.textures[key]=atlas
+	return PlayerUI.textures[key]
 func trainer_panel_update()->void:
 	var member:=trainer_battle_member() if ecology!=null and (is_ecology_map(map_id) or is_cave_map(map_id)) else ""
 	if not player_hud_enabled or member=="" or (not is_instance_valid(cave_view) and (not is_instance_valid(ecology_view) or not ecology_view.hud_canvas.visible)):
@@ -952,7 +1039,7 @@ func trainer_panel_update()->void:
 	if not active:
 		if is_instance_valid(trainer_panel):trainer_panel.hide()
 		return
-	var moves:Array=a.moves.map(func(slot):return str(slot.id))
+	var moves:Array=player_skill_ids(a)
 	if not is_instance_valid(trainer_panel):
 		trainer_panel_layer=CanvasLayer.new()
 		trainer_panel_layer.layer=20
@@ -965,9 +1052,15 @@ func trainer_panel_update()->void:
 		trainer_panel_layer.add_child(trainer_panel)
 		var box:=VBoxContainer.new();box.add_theme_constant_override("separation",3)
 		trainer_panel.add_child(box)
+		var head:=HBoxContainer.new();box.add_child(head)
+		trainer_panel_portrait=TextureRect.new();trainer_panel_portrait.custom_minimum_size=Vector2(36,36);trainer_panel_portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;trainer_panel_portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;trainer_panel_portrait.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST;head.add_child(trainer_panel_portrait)
 		trainer_panel_status=Label.new()
-		trainer_panel_status.add_theme_font_size_override("font_size",14)
-		box.add_child(trainer_panel_status)
+		trainer_panel_status.add_theme_font_size_override("font_size",14);trainer_panel_status.size_flags_horizontal=Control.SIZE_EXPAND_FILL;trainer_panel_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;trainer_panel_status.custom_minimum_size.x=178
+		head.add_child(trainer_panel_status)
+		trainer_panel_hp=player_battle_bar(box,"HP",player_hp_art(0))
+		trainer_panel_sp=player_battle_bar(box,"SP",PlayerUI.stamina_texture());trainer_panel_sp.max_value=100.0
+		trainer_panel_hp_skin=trainer_panel_hp.get_theme_stylebox("fill")
+		trainer_panel_portrait_id="";trainer_panel_hp_band=-1
 		trainer_panel_buttons=VBoxContainer.new();trainer_panel_buttons.add_theme_constant_override("separation",3)
 		box.add_child(trainer_panel_buttons)
 		trainer_panel_key=""
@@ -976,6 +1069,12 @@ func trainer_panel_update()->void:
 	var states:Dictionary={"ready":"准备","windup":"蓄力","dash":"释放","recovery":"恢复","evade":"闪避"}
 	var selected:String=trainer_target()
 	var label:String=ecology.Profiles.name_of(a.species_id)
+	if trainer_panel_portrait_id!=a.species_id:
+		trainer_panel_portrait_id=a.species_id;trainer_panel_portrait.texture=PlayerUI.party_icon(a.species_id)
+	var maximum:float=maxf(1.0,ecology.Vitals.maximum(a))
+	trainer_panel_hp.max_value=maximum;trainer_panel_hp.value=a.hp;trainer_panel_sp.value=a.energy
+	var band:=0 if float(a.hp)/maximum>0.5 else 1 if float(a.hp)/maximum>0.2 else 2
+	if band!=trainer_panel_hp_band:trainer_panel_hp_band=band;trainer_panel_hp_skin.texture=player_hp_art(band)
 	trainer_panel_status.text="%s  HP %d/%d  SP %d%%  |  %s"%[label,a.hp,ecology.Vitals.maximum(a),int(a.energy), "球内" if Training.contained(a) else states.get(motor.get("phase"),"备战")]
 	if active:
 		trainer_panel_status.text+="\n战术："+tactic.get(motor.get("trainer_tactic","auto"),"自由发挥")
@@ -995,14 +1094,17 @@ func trainer_panel_update()->void:
 			var moves_grid:=GridContainer.new(); moves_grid.columns=2; trainer_panel_buttons.add_child(moves_grid)
 			for move in moves:
 				var button:=trainer_ui_button(moves_grid,trainer_move_name(move),"move",move)
-				button.disabled=not ecology.Realtime.Program.knows(ecology,a,ecology.Realtime.Program.native_recipe(ecology,move)) or not ecology.Realtime.Program.venue_permits(ecology.duels[sid],move)
+				var recipe:Dictionary=ecology.Realtime.Command.recipe_for(ecology,a,move)
+				button.disabled=not ecology.Realtime.Program.knows(ecology,a,recipe) or not ecology.Realtime.Program.venue_permits(ecology.duels[sid],str(recipe.get("base","")))
 				button.set_meta("move_id",move)
-				var record:Dictionary=ecology.individual.catalog.get_record("moves",move)
-				button.icon=PlayerUI.type_icon(str(record.get("type","")))
+				button.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+				button.custom_minimum_size.x=132
+				var mix:Dictionary=recipe.get("mix",{})
+				button.icon=PlayerUI.type_icon(str(mix.keys()[0])) if not mix.is_empty() else null
 				button.add_theme_constant_override("icon_max_width",36)
 				if button.disabled:button.tooltip_text="尚未掌握或当前环境无法使用"
 			var reaction:=HBoxContainer.new(); trainer_panel_buttons.add_child(reaction)
-			for pair in [["闪避 空格","evade"],["防御","guard"],["停下","stop"]]:
+			for pair in [["闪避","evade"],["防御","guard"],["停下","stop"]]:
 				trainer_ui_button(reaction,pair[0],pair[1])
 			var strategies:=OptionButton.new(); strategies.focus_mode=Control.FOCUS_NONE;strategies.add_theme_font_size_override("font_size",13)
 			var choices:Array=ecology.Realtime.Command.TACTICS
@@ -1023,17 +1125,30 @@ func trainer_panel_update()->void:
 		var move:String=btn.get_meta("move_id","")
 		if move=="":continue
 		var stamina=ecology.Realtime.Stamina
-		var cd:int=stamina.cooldown(a,move)
-		var cost:float=float(stamina.cost(move))/stamina.UNIT
+		var recipe:Dictionary=ecology.Realtime.Command.recipe_for(ecology,a,move)
+		var base_move:String=recipe.get("base",move)
+		var cd:int=stamina.cooldown(a,base_move)
+		var paid_cost:int=ecology.Realtime.Program.Energy.battle_cost(ecology,a,recipe) if not recipe.is_empty() else stamina.cost(base_move)
+		var cost:float=float(paid_cost)/stamina.UNIT
 		var waiting:bool=pending.get("kind")=="move" and pending.get("move")==move
-		btn.text=trainer_move_name(move)+(" · 待命" if waiting else " · %.1fs"%(float(cd)/60.0) if cd>0 else " · SP不足" if stamina.units(a)<stamina.cost(move) else "")
-		btn.disabled=not ecology.Realtime.Program.knows(ecology,a,ecology.Realtime.Program.native_recipe(ecology,move)) or not ecology.Realtime.Program.venue_permits(ecology.duels[sid],move)
+		btn.text=trainer_move_name(move)+(" · 待命" if waiting else " · %.1fs"%(float(cd)/60.0) if cd>0 else " · SP不足" if stamina.units(a)<paid_cost else "")
+		btn.disabled=not ecology.Realtime.Program.knows(ecology,a,recipe) or not ecology.Realtime.Program.venue_permits(ecology.duels[sid],base_move)
 		btn.tooltip_text=("当前环境或身体无法施展" if btn.disabled else "消耗 %.1f SP · 可预先下令"%cost)
+		if move.begins_with("recipe:") and not recipe.is_empty():btn.tooltip_text=ecology.Realtime.Program.describe(recipe)+"\n"+btn.tooltip_text
+		if not recipe.is_empty():
+			var factor:float=ecology.Realtime.Program.Energy.factor(ecology,a,recipe)
+			if factor>1.0:btn.tooltip_text+="\n同耗输出 +%.1f%%"%((factor-1.0)*100.0)
 	trainer_panel.reset_size()
 	trainer_panel.show()
 	trainer_panel.position=Vector2(12,maxf(12,get_viewport().get_visible_rect().size.y-trainer_panel.size.y-100))
 
 func _process(delta:float)->void:
+	if player_bag_pending!=0:
+		if ecology==null or ecology.get_instance_id()!=player_bag_pending or not trainer_input_ready():player_bag_pending=0
+		elif not ecology.biology_pending() and not busy:
+			player_bag_pending=0;player_bag_toggle()
+	if player_bag_open() and (player_bag_view.world!=ecology or not region_pending.is_empty()):player_bag_close()
+	if is_instance_valid(player_energy_view) and player_energy_view.visible and (player_energy_view.world!=ecology or not region_pending.is_empty()):player_energy_view.hide()
 	var phase_start:=Time.get_ticks_usec() if frame_profile_enabled else 0
 	if not region_wild_pending.is_empty():
 		var remote:bool=region_wild_pending.get("async",false)
@@ -1114,7 +1229,7 @@ func trainer_battle_key(event:InputEventKey)->bool:
 	if not trainer_input_ready() or not event.pressed or event.echo or event.ctrl_pressed or event.alt_pressed or (is_instance_valid(trainer_menu) and trainer_menu.visible): return false
 	var uid:=trainer_battle_member()
 	if uid=="": return false
-	if event.keycode==KEY_TAB:
+	if event.keycode==KEY_TAB and event.shift_pressed:
 		var ids:=Training.team(ecology,Training.PLAYER)
 		trainer_cursor=(ids.find(uid)+1)%ids.size()
 		trainer_panel_key=""; trainer_panel_clock=0.0
@@ -1127,12 +1242,60 @@ func trainer_battle_key(event:InputEventKey)->bool:
 		return true
 	return false
 
-# Intercept only the two battle shortcuts before GUI focus/navigation consumes
-# Tab or Space. Outside combat, Space remains the original interaction key.
+const BagView=preload("res://runtime/ecology/ecology_player_bag.gd")
+var player_bag_layer:CanvasLayer
+var player_bag_view:Control
+var player_bag_pending:=0
+func player_bag_open()->bool:
+	return is_instance_valid(player_bag_view) and player_bag_view.visible
+func player_bag_close()->void:
+	player_bag_pending=0
+	if is_instance_valid(player_bag_view):player_bag_view.close()
+func player_bag_toggle()->void:
+	if player_bag_open():player_bag_close();return
+	if player_bag_pending!=0:player_bag_pending=0;return
+	if not trainer_input_ready():
+		player_feedback("当前场景不能打开背包");return
+	if not ecology.trainers.has(Training.PLAYER):
+		if ecology.biology_pending() or busy:
+			player_bag_pending=ecology.get_instance_id();player_feedback("背包即将打开");return
+		if not Training.register(ecology,Training.PLAYER,Training.STARTER_BALLS):
+			player_feedback("无法初始化原生背包");return
+	if is_instance_valid(trainer_menu):trainer_menu.hide()
+	if is_instance_valid(player_ball_menu):player_ball_menu.hide()
+	if not is_instance_valid(player_bag_view):
+		player_bag_layer=CanvasLayer.new();player_bag_layer.layer=90;add_child(player_bag_layer)
+		player_bag_view=BagView.new();player_bag_layer.add_child(player_bag_view)
+		player_bag_view.closed.connect(player_bag_close)
+		player_bag_view.ball_selected.connect(func(id:String):
+			player_ball_choice=id;player_party_key="";player_bag_close()
+			player_feedback("已选择："+ecology.individual.catalog.display_name("items",id))
+		)
+	player_bag_view.open_with(ecology)
+# Debug aggression targets the actual selected visible body.
+func player_rampage_toggle()->bool:
+	if not trainer_input_ready() or not is_ecology_map(map_id) or not is_instance_valid(ecology_view):
+		player_feedback("当前场景不能切换狂暴");return false
+	var okay:bool=ecology_view.request_rampage(cell,true)
+	player_feedback(ecology_view.interaction_notice)
+	refresh_player_hud(0.0)
+	return okay
+# Intercept shortcuts before GUI focus consumes them.
 func _input(event:InputEvent)->void:
+	if input_enabled and event is InputEventKey and event.pressed and not event.echo:
+		if player_bag_open():
+			if event.keycode in [KEY_TAB,KEY_ESCAPE]:player_bag_close();get_viewport().set_input_as_handled()
+			elif event.keycode in [KEY_LEFT,KEY_RIGHT]:player_bag_view.set_pocket(player_bag_view.pocket+(-1 if event.keycode==KEY_LEFT else 1));get_viewport().set_input_as_handled()
+			elif event.keycode not in [KEY_UP,KEY_DOWN,KEY_ENTER]:get_viewport().set_input_as_handled()
+			return
+		if event.keycode==KEY_TAB and not event.shift_pressed and not event.ctrl_pressed and not event.alt_pressed:
+			player_bag_toggle();get_viewport().set_input_as_handled();return
+	if input_enabled and event is InputEventKey and event.keycode==KEY_G and event.pressed and not event.echo and not event.ctrl_pressed and not event.alt_pressed and not dialog_open and region_pending.is_empty() and not (is_instance_valid(region_panel) and region_panel.visible) and not (is_instance_valid(trainer_menu) and trainer_menu.visible):
+		player_rampage_toggle();get_viewport().set_input_as_handled();return
 	if event is InputEventKey and event.keycode in [KEY_TAB,KEY_SPACE] and trainer_battle_key(event):
 		get_viewport().set_input_as_handled()
 func _unhandled_key_input(event:InputEvent)->void:
+	if player_bag_open():get_viewport().set_input_as_handled();return
 	if input_enabled and event is InputEventKey and event.pressed and not event.echo:
 		if not region_pending.is_empty():
 			if event.keycode==KEY_ESCAPE:cancel_region_travel("已取消地区切换，原地区保留")
@@ -1144,6 +1307,8 @@ func _unhandled_key_input(event:InputEvent)->void:
 			get_viewport().set_input_as_handled();return
 		if not event.ctrl_pressed and not event.alt_pressed and trainer_battle_key(event):
 			get_viewport().set_input_as_handled(); return
+		if event.keycode==KEY_G and not event.ctrl_pressed and not event.alt_pressed and not dialog_open:
+			player_rampage_toggle();get_viewport().set_input_as_handled();return
 		if event.keycode==KEY_Q and not event.ctrl_pressed and not event.alt_pressed:
 			player_ball_picker();get_viewport().set_input_as_handled();return
 		if event.keycode==KEY_ESCAPE and not dialog_open:

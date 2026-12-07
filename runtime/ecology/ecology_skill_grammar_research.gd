@@ -112,7 +112,7 @@ static func build(rng:RandomNumberGenerator,w,a:Dictionary,P,budget:int,parents:
 		elif form==P.FORMS[base] or P.shape_known(a,form): forms.append(form)
 	if forms.is_empty(): return {}
 	var elements:Array=P.energy_types(w,a).duplicate()
-	if base==P.Capability.ID: elements=P.Capability.Profiles.get_profile(a).innate_energy.duplicate()
+	if base==P.Capability.ID: elements=P.energy_types(w,a)
 	if elements.is_empty(): return {}
 	elements.sort()
 	var count:=mixture_width(rng,elements)
@@ -227,7 +227,7 @@ static func feedback_candidate(rng:RandomNumberGenerator,w,a:Dictionary,P,record
 		var first:Dictionary=pick(rng,parents); var second:Dictionary=pick(rng,parents)
 		var p:Dictionary=first.solution.recipe.duplicate(true); var q:Dictionary=second.solution.recipe
 		var types:Array=P.energy_types(w,a).duplicate()
-		if P.Capability.internal(p.base): types=P.Capability.Profiles.get_profile(a).innate_energy.duplicate()
+		if P.Capability.internal(p.base): types=P.energy_types(w,a)
 		types.sort()
 		var x:Array=types.map(func(t):return float(p.mix.get(t,0))/100.0)
 		var y:Array=types.map(func(t):return float(q.mix.get(t,0))/100.0)
@@ -280,7 +280,7 @@ static func build_any(rng:RandomNumberGenerator,w,a:Dictionary,P,budget:int,pare
 ## New constructs enter the same compiler and evidence-based research journal.
 ## Candidate generation does not grant a hit, mastery, or paid resource.
 static func advanced_variant(rng:RandomNumberGenerator,w,a:Dictionary,P,kind:String="")->Dictionary:
-	var roots:Array=P.Capability.candidates(a).filter(func(x):return x.carrier in VM.SHAPES)
+	var roots:Array=P.Capability.candidates(a,w).filter(func(x):return x.carrier in VM.SHAPES)
 	if roots.is_empty(): return {}
 	if kind=="": kind=pick(rng,["fusion","field","compound_field"])
 	var raw:Dictionary={}
@@ -291,7 +291,7 @@ static func advanced_variant(rng:RandomNumberGenerator,w,a:Dictionary,P,kind:Str
 		raw.delivery={"mode":"pulse","start":rng.randi_range(6,12),"interval":rng.randi_range(8,16),"count":rng.randi_range(2,4),"detach":true,"world":true,"drift":true,"seek":rng.randi_range(3,10),"fuse":true}
 	elif kind=="compound_field":
 		var mix:Dictionary={}; var lanes:Array=[]
-		var body:Array=P.Capability.candidates(a).filter(func(x):return x.carrier=="part_contact")
+		var body:Array=P.Capability.candidates(a,w).filter(func(x):return x.carrier=="part_contact")
 		var first:Dictionary=pick(rng,body if not body.is_empty() else roots)
 		var second:Dictionary=pick(rng,roots)
 		var share:int=pick(rng,[30,40,50,60])
@@ -314,7 +314,7 @@ static func advanced_variant(rng:RandomNumberGenerator,w,a:Dictionary,P,kind:Str
 	var p:Dictionary=P.compile(raw)
 	return p if not p.is_empty() and P.knows(w,a,p) else {}
 static func compound_variant(rng:RandomNumberGenerator,w,a:Dictionary,P)->Dictionary:
-	var roots:Array=P.Capability.candidates(a).filter(func(x):return P.payload_allowed(x.base))
+	var roots:Array=P.Capability.candidates(a,w).filter(func(x):return P.payload_allowed(x.base))
 	var body:Array=roots.filter(func(x):return x.carrier=="part_contact")
 	var remote:Array=roots.filter(func(x):return x.carrier!="part_contact")
 	if roots.size()<2: return {}
@@ -412,7 +412,7 @@ static func build_any_base(rng:RandomNumberGenerator,w,a:Dictionary,P,budget:int
 	if roots.is_empty(): return {}
 	var base:String=pick(rng,roots)
 	if P.spatial_shift(base):
-		var available:Array=P.energy_types(w,a) if not P.Capability.internal(base) else P.Capability.Profiles.get_profile(a).innate_energy
+		var available:Array=P.energy_types(w,a) if not P.Capability.internal(base) else P.energy_types(w,a)
 		var space_types:Array=available.filter(func(t):return t in ["PSYCHIC","GHOST"])
 		if space_types.is_empty(): return {}
 		var t:String=pick(rng,space_types)
@@ -444,7 +444,7 @@ static func build_any_base(rng:RandomNumberGenerator,w,a:Dictionary,P,budget:int
 		var compiled_variant:Dictionary=P.compile(varied)
 		return material_variant(rng,w,a,P,compiled_variant if not compiled_variant.is_empty() and P.knows(w,a,compiled_variant) else candidate)
 	var elements:Array=P.energy_types(w,a)
-	if P.Capability.internal(base): elements=P.Capability.Profiles.get_profile(a).innate_energy.duplicate()
+	if P.Capability.internal(base): elements=P.energy_types(w,a)
 	if elements.is_empty(): return {}
 	var n:=mixture_width(rng,elements)
 	var mix:Dictionary={}; var weights:=partition(rng,n)

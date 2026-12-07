@@ -106,9 +106,10 @@ func stats(a:Dictionary)->Dictionary:
 # Exact formula dependencies, not a saved or separately advanced stat.
 func speed_stat(a:Dictionary)->float:
 	if a.get("battle_transform",{}).get("stats",{}).has("SPEED"): return float(a.battle_transform.stats.SPEED)
-	var sig:Array=[a.species_id,a.level,a.get("stat_nature",a.nature),a.iv.SPEED,a.ev.SPEED]
 	var prior:Dictionary=speed_cache.get(a.uid,{})
-	if prior.get("sig",[])!=sig:
+	var sig:Array=prior.get("sig",[])
+	if sig.size()!=5 or sig[0]!=a.species_id or sig[1]!=a.level or sig[2]!=a.get("stat_nature",a.nature) or sig[3]!=a.iv.SPEED or sig[4]!=a.ev.SPEED:
+		sig=[a.species_id,a.level,a.get("stat_nature",a.nature),a.iv.SPEED,a.ev.SPEED]
 		prior={"sig":sig,"value":float(stats(a).SPEED)}; speed_cache[a.uid]=prior
 	return float(prior.value)
 

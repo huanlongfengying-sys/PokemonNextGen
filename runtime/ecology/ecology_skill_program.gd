@@ -2,6 +2,9 @@ extends RefCounted
 const Operations=preload("res://runtime/ecology/ecology_skill_operations.gd")
 const Framework=preload("res://runtime/ecology/ecology_skill_framework.gd")
 const Capability=preload("res://runtime/ecology/ecology_skill_capabilities.gd")
+const Energy=preload("res://runtime/ecology/ecology_energy_mastery.gd")
+const Formation=preload("res://runtime/ecology/ecology_skill_formation.gd")
+const Wisdom=preload("res://runtime/ecology/ecology_combat_wisdom.gd")
 const Delivery=preload("res://runtime/ecology/ecology_skill_delivery.gd")
 const Branch=preload("res://runtime/ecology/ecology_skill_branches.gd")
 const Payload=preload("res://runtime/ecology/ecology_skill_payload.gd")
@@ -88,11 +91,7 @@ static func shape_allowed(move:String,shape:String)->bool:
 	if move==Capability.ID and shape=="compound": return true
 	return FORMS.get(move,"")==shape or ranged(move) and shape in ["ball","line","net","cloud"]
 static func energy_types(w,a:Dictionary)->Array:
-	var result:Array=w.Profiles.get_profile(a).get("innate_energy",[]).duplicate()
-	for slot in a.moves:
-		var t:Variant=w.individual.catalog.get_record("moves",slot.id).get("type")
-		if t in TYPES and t not in result: result.append(t)
-	return result
+	return Energy.elements(w,a)
 static func shape_known(a:Dictionary,shape:String)->bool:
 	if shape in a.get("battle_transform",{}).get("techniques",[]): return true
 	for slot in a.moves:
@@ -104,13 +103,20 @@ static func compile_graph(graph:Dictionary)->Dictionary:
 	if graph.size()!=3 or not integral(graph.get("version")) or graph.version!=1 or not FORMS.has(graph.get("base")) or not graph.get("nodes") is Array: return {}
 	var nodes:Array=graph.nodes
 	if nodes.size()<4 or nodes.size()>32: return {}
-	var payload:Array=[]; var code:Array=[]; var shape:=""; var mix:Dictionary={}; var phase:=0; var pattern:Array=[]; var delay:=0; var condition:Variant=""; var multi:=false; var delivery:Dictionary={}; var fork_after:=0; var merge_after:=0; var topology:Array=[]; var coalesce:=false; var couple:=false; var after_fusion:Array=[]; var materialize:=false;var structural:=false; var reaction_interval:=0; var spatial:Dictionary={}
+	var payload:Array=[]; var code:Array=[]; var shape:=""; var mix:Dictionary={}; var phase:=0; var pattern:Array=[]; var delay:=0; var condition:Variant=""; var multi:=false; var delivery:Dictionary={}; var fork_after:=0; var merge_after:=0; var topology:Array=[]; var coalesce:=false; var couple:=false; var after_fusion:Array=[]; var materialize:=false;var structural:=false; var reaction_interval:=0; var spatial:Dictionary={};var output:=100;var formation:Dictionary={}
 	for n in nodes:
 		if not n is Dictionary or not n.get("op") is String: return {}
 		match n.op:
 			"charge":
 				if phase!=0 or n.size()!=3 or n.get("type") not in TYPES or mix.has(n.type) or not integral(n.get("share")): return {}
 				mix[n.type]=n.share
+			"formation":
+				if phase!=1 or n.size()!=2 or not formation.is_empty():return {}
+				formation=Formation.compile(n.get("value"))
+				if formation.is_empty():return {}
+			"output":
+				if phase!=1 or output!=100 or n.size()!=2 or not integral(n.get("percent")) or n.percent<125 or n.percent>600 or int(n.percent)%25!=0:return {}
+				output=int(n.percent)
 			"shape":
 				if phase!=0 or mix.is_empty() or n.size()!=2 or not shape_allowed(str(graph.base),str(n.get("form",""))): return {}
 				shape=n.form; phase=1
@@ -182,6 +188,8 @@ static func compile_graph(graph:Dictionary)->Dictionary:
 			_: return {}
 	if phase!=3: return {}
 	var recipe:Dictionary={"base":graph.base,"carrier":shape,"mix":mix}
+	if output>100:recipe.output=output
+	if not formation.is_empty():recipe.formation=formation
 	if not spatial.is_empty(): recipe.space=spatial
 	if materialize: recipe.materialize=true
 	if structural:recipe.structural=true
@@ -206,6 +214,8 @@ static func graph_for(recipe:Dictionary)->Dictionary:
 	var nodes:Array=[]
 	for t in p.mix: nodes.append({"op":"charge","type":t,"share":p.mix[t]})
 	nodes.append({"op":"shape","form":p.carrier})
+	if p.has("output"):nodes.append({"op":"output","percent":p.output})
+	if p.has("formation"):nodes.append({"op":"formation","value":p.formation.duplicate(true)})
 	if p.has("space"): nodes.append({"op":"relocate","policy":p.space.duplicate(true)})
 	if p.get("materialize",false): nodes.append({"op":"materialize"})
 	if p.get("structural",false):nodes.append({"op":"structural"})
@@ -255,7 +265,14 @@ static func compile_contact(recipe:Variant)->Dictionary:
 		return out
 	if out.carrier=="compound": return compile_compound(recipe,out)
 	for key in recipe:
-		if key not in ["base","carrier","mix","split","delay","condition","vm","payload","multi","delivery","fork_after","merge_after","topology","coalesce","couple","after_fusion","materialize","reaction_interval","structural"]: return {}
+		if key not in ["base","carrier","mix","split","delay","condition","vm","payload","multi","delivery","fork_after","merge_after","topology","coalesce","couple","after_fusion","materialize","reaction_interval","structural","output","formation"]: return {}
+	if recipe.has("formation"):
+		if not Formation.allowed(recipe):return {}
+		out.formation=Formation.compile(recipe.formation)
+		if out.formation.is_empty():return {}
+	if recipe.has("output"):
+		if not integral(recipe.output) or recipe.output<125 or recipe.output>600 or int(recipe.output)%25!=0 or not Stamina.output_allowed(recipe):return {}
+		out.output=int(recipe.output)
 	if recipe.has("materialize"):
 		if recipe.materialize!=true or not recipe.materialize is bool or not payload_allowed(str(recipe.base)) or not recipe.has("payload"): return {}
 		out.materialize=true
@@ -345,6 +362,8 @@ static func compile_contact(recipe:Variant)->Dictionary:
 		var d:=Delivery.compile(recipe.delivery)
 		if d.is_empty() or not ranged(str(recipe.base)): return {}
 		out.delivery=d
+	if Delivery.children(out).any(func(c):return c.get("delivery",out.get("delivery",{})).has("weights")):
+		if out.get("coalesce",false) or out.has("fork_after") or out.has("merge_after") or recipe.has("topology"):return {}
 	# World-native effects share the same component registry. Effects
 	# whose actual owner is still a duel motor remain unavailable until
 	# that state is migrated, rather than silently granting a fake effect.
@@ -422,7 +441,7 @@ static func compile_compound(raw:Dictionary,out:Dictionary)->Dictionary:
 		out.couple=true
 	var total:=0; var elements:Dictionary={}; var lanes:Array=[]
 	for c in raw.split:
-		if not c is Dictionary or not c.keys().all(func(k):return k in ["carrier","part","angle","share","mix","vm","payload","materialize","reaction_interval","structural","after","delivery","after_fusion"]) or c.get("carrier") not in ["part_contact","line","ball","net","cloud"]: return {}
+		if not c is Dictionary or not c.keys().all(func(k):return k in ["carrier","part","angle","share","mix","vm","payload","materialize","reaction_interval","structural","after","delivery","after_fusion","formation"]) or c.get("carrier") not in ["part_contact","line","ball","net","cloud"]: return {}
 		# Anatomical lanes stay attached to their bodies. Their measured
 		# contacts can activate later free carriers which may physically fuse.
 		if out.get("coalesce",false) and c.carrier=="part_contact" and c.has("after_fusion"): return {}
@@ -434,6 +453,7 @@ static func compile_compound(raw:Dictionary,out:Dictionary)->Dictionary:
 		lane.payload=c.get("payload",[{"kind":"damage","share":100}])
 		var leaf:=compile_contact(Capability.compound_leaf(out.merged({"split":[lane]}),0))
 		if leaf.is_empty(): return {}
+		if out.get("coalesce",false) and leaf.get("delivery",{}).has("weights"):return {}
 		if out.get("coalesce",false) and leaf.carrier!="part_contact" and VM.reactive(Delivery.code(leaf,0)): return {}
 		if Delivery.world_field(leaf):
 			if out.get("coalesce",false) or c.carrier=="part_contact" or int(leaf.delivery.count)>int(c.share) or int(leaf.delivery.start)>60: return {}
@@ -442,7 +462,7 @@ static func compile_compound(raw:Dictionary,out:Dictionary)->Dictionary:
 		lane={"carrier":leaf.carrier,"angle":int(c.angle),"share":int(c.share),"payload":leaf.payload}
 		if c.has("part"): lane.part=c.part
 		if c.has("mix"): lane.mix=leaf.mix
-		for k in ["vm","materialize","reaction_interval","structural","delivery","after_fusion"]:
+		for k in ["vm","materialize","reaction_interval","structural","delivery","after_fusion","formation"]:
 			if leaf.has(k): lane[k]=leaf[k]
 		if c.has("after"):
 			var dep:Variant=c.after
@@ -463,7 +483,7 @@ static func knows(w,a:Dictionary,recipe:Dictionary,require_vitality:bool=true)->
 	if recipe.is_empty(): return false
 	if a.is_egg or (require_vitality and (not a.alive or a.hp<=0)): return false
 	if recipe.get("carrier")=="compound":
-		if not Capability.permits(a,recipe): return false
+		if not Capability.permits(a,recipe,w): return false
 		for i in range(recipe.split.size()):
 			if not knows(w,a,Capability.compound_leaf(recipe,i),require_vitality): return false
 		return true
@@ -475,9 +495,9 @@ static func knows(w,a:Dictionary,recipe:Dictionary,require_vitality:bool=true)->
 		if slot.id==recipe.base: base_known=true
 		if not w.individual.catalog.has_record("moves",slot.id): continue
 		var row:Dictionary=w.individual.catalog.get_record("moves",slot.id)
-		if row.has("type"): known[row.type]=true
+		if row.has("type") and not Energy.blocked(w,a,str(row.type)): known[row.type]=true
 	if Capability.internal(recipe.base):
-		if not Capability.permits(a,recipe): return false
+		if not Capability.permits(a,recipe,w): return false
 	elif not base_known: return false
 	if has_payload(recipe):
 		for child in recipe.get("split",[{}]):
@@ -493,7 +513,9 @@ static func knows(w,a:Dictionary,recipe:Dictionary,require_vitality:bool=true)->
 			if op.op=="shape" and (recipe.base==Capability.ID or op.form!=FORMS[recipe.base]) and not shape_known(a,op.form): return false
 	for t in energy_types(w,a): known[t]=true
 	for t in recipe.mix:
-		if (t!="NORMAL" or recipe.base!="TACKLE") and not known.has(t): return false
+		if (t!="NORMAL" or recipe.base!="TACKLE") and not known.has(t):
+			# A pre-existing canonical native move is not a new energy generator.
+			if not (base_known and native_valid(w,recipe)):return false
 	return true
 const LIBRARY_LIMIT:=32
 ## A finite number of speculative drafts, not a lifetime cap on knowledge.
@@ -510,6 +532,7 @@ static func recipe_key(recipe:Variant)->String:
 		for c in p.split:
 			parts.append("fan:%d:%d"%[c.angle,c.share])
 			if c.has("carrier"): parts.append("actuator:"+str(c.carrier)+":"+str(c.get("part",""))+":"+JSON.stringify(c.get("mix",{}),"",true))
+			if c.has("formation"):parts.append("branch_formation:"+JSON.stringify(c.formation,"",true))
 			if c.has("after"): parts.append("after:"+JSON.stringify(c.after,"",true))
 			if c.get("materialize",false): parts.append("branch_materialize")
 			if c.get("structural",false):parts.append("branch_structural_v1")
@@ -519,6 +542,10 @@ static func recipe_key(recipe:Variant)->String:
 			if c.has("after_fusion"): parts.append("after_fusion:"+JSON.stringify(c.after_fusion,"",true).sha256_text())
 			if c.has("payload"): parts.append("branch_payload:"+JSON.stringify(c.payload,"",true).sha256_text())
 			if c.has("delivery"): parts.append("branch_delivery:"+JSON.stringify(c.delivery,"",true))
+	if p.has("output"):parts.append("output:"+str(p.output))
+	if p.has("formation"):
+		parts.append("formation:%d:%d"%[p.formation.compression,p.formation.spin])
+		if p.formation.has("release"):parts.append("release:"+str(p.formation.release))
 	if p.has("delay"): parts.append("wait:"+str(p.delay))
 	if p.has("fork_after"): parts.append("fork:"+str(p.fork_after))
 	if p.has("merge_after"): parts.append("merge:"+str(p.merge_after))
@@ -543,7 +570,7 @@ static func configure(w,a:Dictionary,recipe:Variant,method:String="")->bool:
 	if method not in ["","grammar"]: return false
 	if not w.realtime_combat_enabled or not w.animals.has(a.uid) or not is_same(w.animals[a.uid],a) or w.duel_of(a.uid)!="": return false
 	var p:=compile(recipe)
-	if p.is_empty() or not valid_program(p) or (p.base=="TACKLE" and p.mix.size()<2) or not knows(w,a,p): return false
+	if p.is_empty() or not valid_program(p) or (p.base=="TACKLE" and p.mix.size()<2) or not knows(w,a,p) or p.mix.keys().any(func(t):return Energy.blocked(w,a,t)): return false
 	var key:=recipe_key(p)
 	if a.has("skill_research") and same_recipe(a.skill_research.recipe,p): return true
 	var all:=records(a)
@@ -562,7 +589,7 @@ static func configure(w,a:Dictionary,recipe:Variant,method:String="")->bool:
 static func equip(w,a:Dictionary,on:bool)->bool:
 	if not w.animals.has(a.uid) or not is_same(w.animals[a.uid],a) or w.duel_of(a.uid)!="" or not a.has("skill_research"): return false
 	var r:Dictionary=a.skill_research
-	if on and (r.hits<MASTERY_HITS or not knows(w,a,r.recipe)): return false
+	if on and (r.hits<MASTERY_HITS or not knows(w,a,r.recipe) or not Energy.can_equip(w,a,r.recipe)): return false
 	if r.equipped!=on:
 		r.equipped=on
 		prune_chain(w,a)
@@ -596,7 +623,7 @@ static func chain_allowed(w,a:Dictionary,p:Dictionary)->bool:
 	if not knows(w,a,p,false): return false
 	if native_valid(w,p): return true
 	var row:Dictionary=records(a).get(recipe_key(p),{})
-	return row.get("equipped",false) and int(row.get("hits",0))>=MASTERY_HITS
+	return row.get("equipped",false) and int(row.get("hits",0))>=MASTERY_HITS and Energy.can_equip(w,a,p)
 static func plan_allowed(w,a:Dictionary,plan:Dictionary)->bool:
 	return chain_shape(plan) and chain_leaves(plan).all(func(p):return chain_allowed(w,a,p))
 ## Lower public, move-name-free action leaves before the established paid
@@ -642,7 +669,7 @@ static func chain_contains(a:Dictionary,key:String)->bool:
 	return chain_leaves(a.get("skill_chain",{})).any(func(p):return recipe_key(p)==key)
 static func research_intent(a:Dictionary,key:String)->bool:
 	if key==recipe_key(a.get("skill_research",{}).get("recipe",{})): return true
-	return chain_contains(a,key) and records(a).get(key,{}).get("equipped",false)
+	return a.get("skill_library",{}).get(key,{}).get("equipped",false)
 static func chain_guard(w,s:Dictionary,a:Dictionary,when:Variant)->bool:
 	return Operations.evaluate(w,s,a,w.Realtime.Program,when)
 static func chain_active(s:Dictionary,a:Dictionary)->bool:
@@ -670,7 +697,7 @@ static func chain_start(a:Dictionary)->Array:
 ## The full upstream GAS behavior-tree runtime owns traversal; the
 ## existing receipt cursor owns progress between paid casts.
 static func chain_pick(w,s:Dictionary,a:Dictionary,node:Dictionary,path:Array)->Dictionary:
-	return Framework.choose_cached(w,a.uid,node,path,func(when):return chain_guard(w,s,a,when),func(p):return chain_allowed(w,a,p) and executable(w,s,a,p) and w.Realtime.Stamina.available(a,p.base))
+	return Framework.choose_cached(w,a.uid,node,path,func(when):return chain_guard(w,s,a,when),func(p):return chain_allowed(w,a,p) and executable(w,s,a,p) and w.Realtime.Stamina.available(a,p.base,Energy.discount(w,a,p),p))
 static func chain_choice(w,s:Dictionary,a:Dictionary)->Dictionary:
 	if not chain_active(s,a) or not chain_shape(a.skill_chain): return {}
 	var path:=chain_start(a)
@@ -747,7 +774,13 @@ static func selected(w,s:Dictionary,a:Dictionary)->Dictionary:
 	var planned:=chain_selected(w,s,a)
 	if chain_active(s,a): return planned
 	var custom:=research_selected(w,s,a)
-	if not custom.is_empty(): return custom
+	var active:Dictionary=a.get("skill_research",{})
+	# Explicit commands, fixed plans and experiments retain their owner.
+	# A mastered autonomous researcher can recall older proven moves,
+	# even when the current recipe's release guard is false.
+	if active.get("origin","")=="grammar" and active.get("equipped",false) and not s.get("research_pair",false) and not s.has("trainer_bout") and not s.has("field_trainer") and a.has("combat_lessons") and not a.has("battle_transform") and not s.rt.motors[a.uid].has("copied"):
+		return autonomous_native(w,s,a,true)
+	if not custom.is_empty():return custom
 	if a.has("battle_transform") or s.get("rt",{}).get("motors",{}).get(a.uid,{}).has("copied"): return {}
 	return autonomous_native(w,s,a)
 # Native skill choice is a utility decision, not learnset order.
@@ -756,7 +789,7 @@ static func selected(w,s:Dictionary,a:Dictionary)->Dictionary:
 static func attack_power(w,p:Dictionary)->float:
 	var move:String=p.get("base","")
 	if Capability.internal(move):
-		if move==Capability.ID or Capability.part_for(move)!="": return Capability.POWER
+		if move==Capability.ID or Capability.part_for(move)!="": return Capability.POWER*float(Stamina.output_percent(p))/100.0*Formation.power_factor(p)
 		return 0.0
 	var row:Dictionary=w.individual.catalog.get_record("moves",move)
 	return float(row.get("base_damage",0)) if int(row.get("category",2)) in [0,1] else 0.0
@@ -780,9 +813,9 @@ static func native_combat_choices(w,s:Dictionary,a:Dictionary)->Array:
 	return out
 static func native_attack_ready(w,s:Dictionary,a:Dictionary)->bool:
 	for p in native_combat_choices(w,s,a):
-		if attack_power(w,p)>0 and w.Realtime.Stamina.available(a,p.base) and executable(w,s,a,p): return true
+		if attack_power(w,p)>0 and w.Realtime.Stamina.available(a,p.base,Energy.discount(w,a,p),p) and executable(w,s,a,p): return true
 	var custom:=research_selected(w,s,a)
-	return not custom.is_empty() and attack_power(w,custom)>0 and w.Realtime.Stamina.available(a,custom.base)
+	return not custom.is_empty() and attack_power(w,custom)>0 and w.Realtime.Stamina.available(a,custom.base,Energy.discount(w,a,custom),custom)
 static func native_offensive(w,s:Dictionary,a:Dictionary)->bool:
 	for p in native_combat_choices(w,s,a):
 		if attack_power(w,p)>0: return true
@@ -793,17 +826,17 @@ static func native_utility(w,s:Dictionary,a:Dictionary,b:Dictionary,p:Dictionary
 	var power:=attack_power(w,p)
 	if power>0:
 		var row:Dictionary=w.individual.catalog.get_record("moves",move)
-		var effectiveness:float=w.Combat.effectiveness(w,a,b,str(row.get("type","NORMAL")))
+		var effectiveness:float=w.Combat.effectiveness(w,a,b,str(row.get("type","NORMAL"))) if not Capability.internal(move) and p.mix.size()==1 and p.mix.has(row.get("type","NORMAL")) else weighted_multiplier(w,a,b,p)
 		if effectiveness<=0: return -INF
 		var reach:float=144.0
 		if p.carrier=="part_contact": reach=BodySkill.reach(a,b,move)*0.7
 		elif p.carrier=="body_contact": reach=maxf(w.SpatialMotion.volume(a).x+w.SpatialMotion.volume(b).x,w.SpatialMotion.volume(a).y+w.SpatialMotion.volume(b).y)+float(w.Realtime.SKILLS.get(move,w.Realtime.SKILLS.TACKLE).launch_gap)
 		elif ranged(move): reach=float(w.Realtime.Carrier.spec(p.carrier).speed)*0.6
 		elif area(move): reach=Area.radius(p)
-		var efficiency:=power*effectiveness*600.0/maxf(60.0,float(w.Realtime.Stamina.cost(move)))
+		var efficiency:=power*effectiveness*600.0/maxf(60.0,float(Energy.battle_cost(w,a,p)))
 		# A far-away melee strike is still a valid plan to approach, not a
 		# reason to cast an unrelated self buff at the starting position.
-		return 30.0+efficiency*clampf(reach/maxf(reach,dist),0.35,1.0)
+		return (30.0+efficiency*clampf(reach/maxf(reach,dist),0.35,1.0))*Wisdom.utility(a,p,b.uid)
 	if spatial_shift(move):
 		# A non-damaging spatial technique is a real escape option. Never
 		# substitute a made-up attack for an actor whose learnset is defensive.
@@ -833,12 +866,24 @@ static func native_utility(w,s:Dictionary,a:Dictionary,b:Dictionary,p:Dictionary
 	# Utility-only moves need an explicit learned program or trainer intent,
 	# rather than endlessly spending energy without any goal.
 	return -INF
-static func autonomous_native(w,s:Dictionary,a:Dictionary)->Dictionary:
+static func autonomous_native(w,s:Dictionary,a:Dictionary,use_archive:bool=false)->Dictionary:
 	var m:Dictionary=s.get("rt",{}).get("motors",{}).get(a.uid,{})
 	if m.is_empty(): return {}
 	var choices:=native_combat_choices(w,s,a)
 	var target:String=Group.opponent(s,a.uid)
 	if target=="" or not w.animals.has(target): return {}
+	if use_archive:
+		var active:Dictionary=a.get("skill_research",{})
+		var keys:Array=Wisdom.archive_keys(a,target)
+		var active_key:=recipe_key(active.get("recipe",{}))
+		if active_key not in keys:keys.push_front(active_key)
+		var locked_key:String=m.get("intent_program","") if m.phase=="windup" else ""
+		if not locked_key.is_empty() and locked_key not in keys:keys.push_front(locked_key)
+		for k in keys:
+			var r:Dictionary=active if k==active_key else a.get("skill_library",{}).get(k,{})
+			if not r.get("equipped",false):continue
+			var p:Dictionary=r.recipe
+			if chain_allowed(w,a,p) and executable(w,s,a,p) and not native_valid(w,p):choices.append(p)
 	var b:Dictionary=w.animals[target]
 	var locked:String=m.get("intent_program","") if m.phase=="windup" else ""
 	var has_attack:=choices.any(func(p):return attack_power(w,p)>0)
@@ -846,8 +891,8 @@ static func autonomous_native(w,s:Dictionary,a:Dictionary)->Dictionary:
 	var stamp:=Time.get_ticks_usec() if w.perf_collect else 0
 	for p in choices:
 		if not w.get_meta("exact_native_skill_cache",true):
-			if not executable(w,s,a,p) or not w.Realtime.Stamina.available(a,p.base):continue
-		elif not w.Realtime.Stamina.available(a,p.base):continue
+			if not executable(w,s,a,p) or not w.Realtime.Stamina.available(a,p.base,Energy.discount(w,a,p),p):continue
+		elif not w.Realtime.Stamina.available(a,p.base,Energy.discount(w,a,p),p):continue
 		if m.phase=="windup":
 			if locked==recipe_key(p) or locked=="" and p.base=="TACKLE":
 				if not w.get_meta("exact_native_skill_cache",true) or executable(w,s,a,p):return {} if p.base=="TACKLE" and locked=="" else p
@@ -859,7 +904,7 @@ static func autonomous_native(w,s:Dictionary,a:Dictionary)->Dictionary:
 	# Keep the legacy unprogrammed Tackle evidence shape, while selecting it
 	# by utility like any other native move.
 	if w.perf_collect:w.perf_add("combat_native_utility",stamp)
-	return {} if best.get("base")=="TACKLE" else best
+	return {} if best.get("base")=="TACKLE" and best==native_recipe(w,"TACKLE") else best
 static var native_recipe_cache:Dictionary={}
 static func native_recipe(w,move:String)->Dictionary:
 	if not FORMS.has(move) or not w.individual.catalog.has_record("moves",move): return {}
@@ -892,7 +937,7 @@ static func research_selected(w,s:Dictionary,a:Dictionary)->Dictionary:
 	var r:Dictionary=a.get("skill_research",{})
 	if r.is_empty() or r.trials>=MAX_TRIALS or not knows(w,a,r.recipe): return {}
 	# Research-only releases are limited to accepted nonlethal sparring.
-	if not r.equipped and (r.hits>=MASTERY_HITS or dangerous(s)): return {}
+	if not r.equipped and ((r.hits>=MASTERY_HITS and Energy.can_equip(w,a,r.recipe)) or dangerous(s) or (not Energy.can_equip(w,a,r.recipe) and (s.has("trainer_bout") or s.has("field_trainer")))): return {}
 	if not executable(w,s,a,r.recipe): return {}
 	return compile(r.recipe)
 static func executable(w,s:Dictionary,a:Dictionary,p:Dictionary)->bool:
@@ -960,20 +1005,29 @@ static func weighted_multiplier(w,a:Dictionary,b:Dictionary,recipe:Dictionary)->
 		var stab:=1.5 if t in w.Realtime.TransformSkill.types(w,a) else 1.0
 		total+=float(recipe.mix[t])/100.0*stab*w.Combat.effectiveness(w,a,b,t)*w.Realtime.Items.type_factor(a,t)
 	return total
+static func valid_terminal(w,s:Dictionary,a:Dictionary,attack:Dictionary,receipt:Dictionary)->bool:
+	if not w.Realtime.Stamina.valid_cost(attack,str(receipt.move)): return false
+	if not w.duels.has(s.id) or not is_same(w.duels[s.id],s) or not is_same(s.rt.motors[a.uid].attack,attack) or int(receipt.serial)!=int(w.totals.get("battle_serial",0)): return false
+	if receipt.effect=="branch_multi" and not Branch.actual_rows(w.events,receipt.rt.branch_rows,a.uid,s.id,int(attack.id)): return false
+	if receipt.effect=="combo" and not Combo.actual_rows(w.events,receipt.rt.combo_hits,a.uid,receipt.target,s.id,int(attack.id),receipt.move): return false
+	if receipt.effect=="area_multi" and not Group.actual_rows(w.events,receipt.rt.area_hits,a.uid,s.id,int(attack.id),receipt.move): return false
+	if receipt.effect=="damage" and not w.recent_events("hit").any(func(e):return e.uid==receipt.target and e.data.attacker==a.uid and e.data.get("session")==s.id and e.data.get("rt",{}).get("attack")==attack.id and e.data.amount==receipt.damage): return false
+	return true
+static func successful_terminal(receipt:Dictionary)->bool:
+	return (receipt.effect=="branch_multi" and Branch.success(receipt.rt.branch_rows)) or (receipt.effect=="damage" and receipt.damage>0 and receipt.rt.reason=="contact") or receipt.effect=="defense" and (receipt.rt.reason in ["intercept","boost"] or receipt.rt.has("payload_fortify") or receipt.rt.has("payload_guard")) or receipt.effect=="speed" and receipt.rt.reason=="contact" or receipt.effect=="heal" and (receipt.rt.reason=="heal" or receipt.rt.has("payload_heal")) or receipt.effect=="combo" and receipt.get("combo_damage",0)>0 or receipt.effect=="debuff" and receipt.rt.reason=="sound" or receipt.effect=="morph" and receipt.rt.reason=="morph" or receipt.effect=="area_multi" and receipt.get("area_damage",0)>0 or receipt.effect=="copy" and receipt.rt.reason=="copy" or receipt.effect=="transform" and receipt.rt.reason=="transform" or receipt.effect=="status" and receipt.rt.reason=="contact" or receipt.effect=="space" and receipt.rt.reason=="space"
 static func settle(w,s:Dictionary,a:Dictionary,attack:Dictionary,receipt:Dictionary)->void:
 	chain_settle(w,s,a,attack,receipt)
+	if not valid_terminal(w,s,a,attack,receipt):return
+	var success:=successful_terminal(receipt)
+	Energy.settle(w,s,a,attack,receipt,success)
+	Wisdom.settle(w,a,receipt,success)
 	if attack.has("copy_origin") or attack.has("transform_origin") or attack.get("native_origin",false): return
 	if not attack.has("program") or not a.has("skill_research"): return
 	var r:Dictionary=records(a).get(recipe_key(attack.program),{})
 	if r.is_empty(): return
 	if not same_recipe(attack.program,r.recipe) or int(receipt.serial)<=int(r.last_serial) or r.trials>=MAX_TRIALS: return
-	if not w.Realtime.Stamina.valid_cost(attack,str(receipt.move)): return
-	if not w.duels.has(s.id) or not is_same(w.duels[s.id],s) or not is_same(s.rt.motors[a.uid].attack,attack) or int(receipt.serial)!=int(w.totals.get("battle_serial",0)): return
-	if receipt.effect=="branch_multi" and not Branch.actual_rows(w.events,receipt.rt.branch_rows,a.uid,s.id,int(attack.id)): return
-	if receipt.effect=="combo" and not Combo.actual_rows(w.events,receipt.rt.combo_hits,a.uid,receipt.target,s.id,int(attack.id),receipt.move): return
-	if receipt.effect=="area_multi" and not Group.actual_rows(w.events,receipt.rt.area_hits,a.uid,s.id,int(attack.id),receipt.move): return
-	if receipt.effect=="damage" and not w.recent_events("hit").any(func(e):return e.uid==receipt.target and e.data.attacker==a.uid and e.data.get("session")==s.id and e.data.get("rt",{}).get("attack")==attack.id and e.data.amount==receipt.damage): return
 	r.last_serial=int(receipt.serial); r.trials=int(r.trials)+1
+	settle_lanes(r,receipt)
 	# Persist the best actual paid damaging result in the existing
 	# research record. The 500-event ring is presentation/history, not
 	# the lifetime of a learned observation.
@@ -981,21 +1035,51 @@ static func settle(w,s:Dictionary,a:Dictionary,attack:Dictionary,receipt:Diction
 		var damage:int=int(receipt.get("branch_damage",receipt.damage))
 		if damage>int(r.get("performance",{}).get("damage",0)):
 			r.performance={"serial":int(receipt.serial),"damage":damage,"cost":int(receipt.stamina_cost)}
-	if (receipt.effect=="branch_multi" and Branch.success(receipt.rt.branch_rows)) or (receipt.effect=="damage" and receipt.damage>0 and receipt.rt.reason=="contact") or receipt.effect=="defense" and (receipt.rt.reason in ["intercept","boost"] or receipt.rt.has("payload_fortify") or receipt.rt.has("payload_guard")) or receipt.effect=="speed" and receipt.rt.reason=="contact" or receipt.effect=="heal" and (receipt.rt.reason=="heal" or receipt.rt.has("payload_heal")) or receipt.effect=="combo" and receipt.get("combo_damage",0)>0 or receipt.effect=="debuff" and receipt.rt.reason=="sound" or receipt.effect=="morph" and receipt.rt.reason=="morph" or receipt.effect=="area_multi" and receipt.get("area_damage",0)>0 or receipt.effect=="copy" and receipt.rt.reason=="copy" or receipt.effect=="transform" and receipt.rt.reason=="transform" or receipt.effect=="status" and receipt.rt.reason=="contact" or receipt.effect=="space" and receipt.rt.reason=="space": r.hits=int(r.hits)+1
+	if success:r.hits=int(r.hits)+1
 	if r.hits==MASTERY_HITS and receipt.effect in ["damage","defense","speed","heal","combo","debuff","morph","area_multi","copy","transform","status","branch_multi","space"]:
 		w.event("skill_mastered",a.uid,{"recipe":r.recipe,"serial":receipt.serial})
+static func lane_contacts(p:Dictionary,d:Dictionary)->Dictionary:
+	var result:Dictionary={}
+	if not p.has("split") or d.get("effect") not in ["branch_multi","miss"] or Delivery.merge_age(p)>0 or p.get("coalesce",false):return result
+	for x in d.get("rt",{}).get("branch_rows",[]):
+		var lane:=str(Delivery.branch(p,int(x.index)))
+		result[lane]=result.get(lane,false) or x.effect not in ["immune","miss"]
+	return result
+static func settle_lanes(r:Dictionary,d:Dictionary)->void:
+	var contacts:=lane_contacts(r.recipe,d)
+	if contacts.is_empty():return
+	var rows:Dictionary=r.get("lane_experience",{})
+	for lane in contacts:
+		var row:Dictionary=rows.get(lane,{"contacts":0,"success":0,"last_serial":0})
+		if int(d.serial)<=int(row.last_serial):continue
+		row.contacts+=1
+		if contacts[lane]:row.success+=1
+		row.last_serial=int(d.serial);rows[lane]=row
+	r.lane_experience=rows
+static func valid_lanes(r:Dictionary,p:Dictionary)->bool:
+	var rows:Variant=r.get("lane_experience",{})
+	if not rows is Dictionary or rows.size()>p.get("split",[]).size():return false
+	if r.has("lane_experience") and (rows.is_empty() or Delivery.merge_age(p)>0 or p.get("coalesce",false)):return false
+	for k in rows:
+		if not Delivery.valid_branch_key(k,p.get("split",[]).size()):return false
+		var x:Variant=rows[k]
+		if not x is Dictionary or x.size()!=3:return false
+		for f in ["contacts","success","last_serial"]:
+			if not integral(x.get(f)) or x[f]<0:return false
+		if x.contacts<1 or x.contacts>r.trials or x.success>x.contacts or x.success>r.hits or x.last_serial<1 or x.last_serial>r.last_serial:return false
+	return true
 static func valid_record(r:Variant,max_serial:int)->bool:
-	if not r is Dictionary or r.size()!=5+(1 if r.has("origin") else 0)+(1 if r.has("performance") else 0) or not r.get("equipped") is bool or (r.has("origin") and r.origin!="grammar"): return false
+	if not r is Dictionary or r.size()!=5+(1 if r.has("origin") else 0)+(1 if r.has("performance") else 0)+(1 if r.has("lane_experience") else 0) or not r.get("equipped") is bool or (r.has("origin") and r.origin!="grammar"): return false
 	var p:=compile_contact(r.get("recipe"))
 	if not valid_program(p) or (p.base=="TACKLE" and p.mix.size()<2): return false
 	for k in ["trials","hits","last_serial"]:
 		if not integral(r.get(k)) or r[k]<0: return false
 	if r.has("performance"):
 		var proof:Variant=r.performance
-		if not proof is Dictionary or proof.size()!=3 or not integral(proof.get("serial")) or proof.serial<1 or proof.serial>r.last_serial or not integral(proof.get("damage")) or proof.damage<=0 or proof.damage>100000 or proof.get("cost")!=Stamina.cost(p.base) or r.hits<1: return false
-	return r.trials<=MAX_TRIALS and r.hits<=r.trials and r.last_serial<=max_serial and r.last_serial>=r.trials and (r.trials==0)==(r.last_serial==0) and (not r.equipped or r.hits>=MASTERY_HITS)
-static func valid_actor(a:Dictionary,max_serial:int)->bool:
-	if not chain_valid_actor(a,max_serial): return false
+		if not proof is Dictionary or proof.size()!=3 or not integral(proof.get("serial")) or proof.serial<1 or proof.serial>r.last_serial or not integral(proof.get("damage")) or proof.damage<=0 or proof.damage>100000 or (not integral(proof.get("cost")) or proof.cost>Stamina.price(p.base,0,p) or proof.cost<Stamina.price(p.base,100,p) or (proof.cost!=Stamina.price(p.base,0,p) and not Stamina.discountable(p))) or r.hits<1: return false
+	return valid_lanes(r,p) and r.trials<=MAX_TRIALS and r.hits<=r.trials and r.last_serial<=max_serial and r.last_serial>=r.trials and (r.trials==0)==(r.last_serial==0) and (not r.equipped or r.hits>=MASTERY_HITS)
+static func valid_actor(a:Dictionary,max_serial:int,max_minute:int=-1)->bool:
+	if not Energy.valid(a,max_serial,max_minute) or not Wisdom.valid(a,max_serial) or not chain_valid_actor(a,max_serial): return false
 	if a.has("skill_composed_serial") and (not a.has("skill_research") or not integral(a.skill_composed_serial) or a.skill_composed_serial<0 or a.skill_composed_serial>max_serial): return false
 	if not a.has("skill_research"): return not a.has("skill_library")
 	if a.is_egg or not valid_record(a.skill_research,max_serial): return false
@@ -1018,7 +1102,7 @@ static func same_recipe(a:Variant,b:Variant)->bool:
 static func candidates(w,a:Dictionary)->Array:
 	var out:Array=[]
 	if not a.alive or a.is_egg or a.hp<=0: return out
-	out.append_array(Capability.candidates(a))
+	out.append_array(Capability.candidates(a,w))
 	var native:Array=w.individual.species(a).types
 	var known:Dictionary={}
 	for slot in a.moves:
@@ -1034,9 +1118,7 @@ static func candidates(w,a:Dictionary)->Array:
 		for share in [40,20,60,80]:
 			var p:=compile_contact({"base":"TACKLE","carrier":"body_contact","mix":{"NORMAL":100-share,t:share}})
 			if knows(w,a,p): out.append(p)
-	var learned:Array=[]
-	for t in TYPES:
-		if t in energy_types(w,a): learned.append(t)
+	var learned:Array=energy_types(w,a)
 	for i in range(learned.size()):
 		for j in range(i+1,learned.size()):
 			if "NORMAL" in [learned[i],learned[j]]: continue
@@ -1072,7 +1154,7 @@ static func candidates(w,a:Dictionary)->Array:
 		if knows(w,a,normalized): motion_variants.append(normalized)
 		if motion_variants.size()>=8: break
 	out.append_array(motion_variants)
-	return out
+	return out.filter(func(p):return not p.mix.keys().any(func(t):return Energy.blocked(w,a,t)))
 const TYPE_NAMES={"NORMAL":"一般","FIRE":"火","WATER":"水","ELECTRIC":"电","GRASS":"草","ICE":"冰","FIGHTING":"格斗","POISON":"毒","GROUND":"地面","FLYING":"飞行","PSYCHIC":"超能力","BUG":"虫","ROCK":"岩石","GHOST":"幽灵","DRAGON":"龙","DARK":"恶","STEEL":"钢","FAIRY":"妖精"}
 const PALETTE={"NORMAL":"ded6bb","FIRE":"fc7540","WATER":"65bfff","ELECTRIC":"f7d24f","GRASS":"81d868","ICE":"b9efff","FIGHTING":"e58e72","POISON":"b77bdb","GROUND":"d9af72","FLYING":"b3d5f7","PSYCHIC":"ee86ca","BUG":"adcf54","ROCK":"c8af75","GHOST":"967fc5","DRAGON":"7f8bea","DARK":"817b93","STEEL":"cbd9e5","FAIRY":"f2a7d7"}
 static func describe(recipe:Dictionary)->String:
@@ -1080,6 +1162,10 @@ static func describe(recipe:Dictionary)->String:
 	for t in TYPES:
 		if recipe.mix.has(t): words.append("%s%d%%"%[TYPE_NAMES[t],int(recipe.mix[t])])
 	var name_text:String=({"body_contact":"身体冲击","net":"能量网","ball":"能量球","line":"能量流","barrier":"能量屏障","part_contact":"部位攻击 "+str(BodySkill.PARTS.get(recipe.base,"")),"self_boost":"身体强化 "+str(recipe.base),"self_heal":"自我恢复","sound":"声音传播","area":"自身范围释放","copy":"临时模仿","transform":"战斗变身","cloud":"粉末扩散"}.get(recipe.carrier,"原创技能")+" · ")+"/".join(words)
+	if recipe.has("output"):name_text+=" / %d%% SP"%recipe.output
+	if recipe.has("formation"):
+		name_text+=" / %d%% / %d rpm"%[recipe.formation.compression,recipe.formation.spin]
+		if recipe.formation.has("release"):name_text+=" / %d"%recipe.formation.release+"f"
 	if recipe.has("split"): name_text+=" · %d分支"%recipe.split.size()
 	if recipe.has("fork_after"): name_text+=" · 飞行%d帧后分裂"%recipe.fork_after
 	if recipe.has("merge_after"): name_text+=" · %d帧合流"%recipe.merge_after
@@ -1121,7 +1207,7 @@ static func demonstrated_damage(d:Dictionary,target:String="")->bool:
 		return rt.get("branch_rows",[]).any(func(x):return x.amount>0 and (target=="" or x.target==target))
 	return d.get("effect")=="damage" and int(d.get("damage",0))>0 and (target=="" or d.get("target")==target)
 static func valid_research_receipts(actors:Dictionary,events:Array)->bool:
-	var counts:Dictionary={}; var started:Dictionary={}; var first_serial:=0; var by_actor:Dictionary={}
+	var counts:Dictionary={}; var started:Dictionary={}; var first_serial:=0; var by_actor:Dictionary={}; var lane_witness:Dictionary={}
 	var demonstrations:Dictionary={};var arrivals:Dictionary={};var index:=0
 	for a in actors.values():
 		if a.has("skill_research"): by_actor[a.uid]=records(a)
@@ -1156,6 +1242,7 @@ static func valid_research_receipts(actors:Dictionary,events:Array)->bool:
 		if demonstrated_damage(d): demonstrations[int(d.serial)]=e
 		var k:=recipe_key(d.program)
 		if not by_actor.get(e.uid,{}).has(k): return false
+		lane_witness[int(d.serial)]={"uid":e.uid,"key":k,"contacts":lane_contacts(d.program,d)}
 		var id:String=e.uid+"|"+k
 		var row:Dictionary=counts.get(id,{"trials":0,"hits":0,"last":0})
 		row.trials+=1
@@ -1169,6 +1256,11 @@ static func valid_research_receipts(actors:Dictionary,events:Array)->bool:
 			if started.has(id) and int(started[id])>int(arrivals.get(uid,0)) and (r.trials!=row.trials or r.hits!=row.hits or r.last_serial!=row.last): return false
 			var floor:int=int(actors[uid].get("regional_arrival",{}).get("serial",-1))
 			if first_serial>0 and r.last_serial>=first_serial and r.last_serial>floor and r.last_serial!=row.last: return false
+			for lane in r.get("lane_experience",{}):
+				var last:int=int(r.lane_experience[lane].last_serial)
+				if first_serial>0 and last>=first_serial and last>floor:
+					var observed:Dictionary=lane_witness.get(last,{})
+					if observed.get("uid")!=uid or observed.get("key")!=key or not observed.get("contacts",{}).has(lane):return false
 			if r.has("performance"):
 				var proof:Dictionary=r.performance
 				if first_serial>0 and proof.serial>=first_serial and proof.serial>floor:
@@ -1235,7 +1327,7 @@ static func support_mutations(w,a:Dictionary,parent:Dictionary)->Array:
 		for kind in ["fortify","heal"]:
 			if not Payload.row_for(rows,kind).is_empty(): continue
 			var technique:String=Capability.BOOST if kind=="fortify" else Capability.HEAL
-			if technique not in Capability.available_bases(a): continue
+			if technique not in Capability.available_bases(a,w): continue
 			var v:=parent.duplicate(true); var next:=rows.duplicate(true)
 			var share:=mini(50,int(damage.share)-5)
 			for row in next:
@@ -1353,7 +1445,7 @@ static func prepare_innate_trial(w,a:Dictionary,venue:Dictionary={})->bool:
 	var p:=next_candidate(w,a)
 	if not p.is_empty() and Capability.internal(p.base) and knows(w,a,p) and venue_permits(venue,p.base) and composite_venue_permits(venue,p) and not recovery(p.base):
 		return configure(w,a,Capability.invention(p),"grammar")
-	for seed in Capability.candidates(a):
+	for seed in Capability.candidates(a,w):
 		if recovery(seed.base) or not venue_permits(venue,seed.base): continue
 		if configure(w,a,Capability.invention(seed),"grammar"): return true
 	return false
@@ -1364,6 +1456,12 @@ static func candidate_selection(w,a:Dictionary)->Dictionary:
 	# the grammar directly; established mastered progression remains.
 	var current:Dictionary=a.get("skill_research",{})
 	if not library_room(all): return {}
+	# A newly understood compatible energy is a useful first experiment,
+	# before the general optimizer returns to older familiar elements.
+	var pending:Array=Energy.elements(w,a).filter(func(t):return not Energy.mastered(w,a,t))
+	if not pending.is_empty():
+		for seed in Capability.candidates(a,w):
+			if seed.mix.size()==1 and seed.mix.keys()[0] in pending and not recovery(seed.base) and not all.has(recipe_key(seed)) and knows(w,a,seed):return {"recipe":seed,"method":"grammar"}
 	var goal:=GoalSearch.propose(w,a,w.Realtime.Program,all)
 	if not goal.is_empty(): return {"recipe":goal.recipe,"method":"grammar"}
 	if current.is_empty() or current.get("origin","")=="grammar" or (current.trials>=12 and current.hits<MASTERY_HITS) or current.get("recipe",{}).get("couple",false):
@@ -1382,8 +1480,23 @@ static func candidate_selection(w,a:Dictionary)->Dictionary:
 				var variant:=elite.duplicate(true); variant.mix[source]-=5; variant.mix[dest]+=5
 				var normalized:=compile(variant)
 				if not normalized.is_empty(): options.push_front(normalized)
+	if a.has("skill_research") and a.skill_research.hits>=MASTERY_HITS and melee(str(a.skill_research.recipe.base)):
+		var parent:Dictionary=a.skill_research.recipe
+		if parent.get("carrier")=="part_contact" and Capability.part_for(parent.base)!="" and not parent.has("vm"):
+			var shaped:=parent.duplicate(true)
+			if not shaped.has("formation"):shaped.formation={"compression":50,"spin":900}
+			elif not shaped.formation.has("release"):shaped.formation.release=8
+			else:shaped.formation.spin=clampi(int(shaped.formation.spin)+100,0,1800)
+			options.push_front(shaped)
 	if a.has("skill_research") and a.skill_research.hits>=MASTERY_HITS and ranged(str(a.skill_research.recipe.base)):
 		var parent:Dictionary=a.skill_research.recipe
+		if Stamina.output_allowed(parent):
+			for amount in [int(parent.get("output",100))-100,int(parent.get("output",100))+100]:
+				if amount<100 or amount>600:continue
+				var scaled:=parent.duplicate(true)
+				if amount==100:scaled.erase("output")
+				else:scaled.output=amount
+				options.push_front(scaled)
 		if not parent.has("split"):
 			var child:=parent.duplicate(true); child.split=[{"angle":-15,"share":50},{"angle":15,"share":50}]
 			options.push_front(child)
@@ -1428,10 +1541,10 @@ static func efficiency_estimate(w,a:Dictionary,b:Dictionary,p:Dictionary)->float
 	var special:bool=int(move.category)==1
 	var attack:float=w.Realtime.effective_stat(w,a,"SPECIAL_ATTACK" if special else "ATTACK")
 	var defense:float=w.Realtime.effective_stat(w,b,"SPECIAL_DEFENSE" if special else "DEFENSE")
-	var mult:=weighted_multiplier(w,a,b,p)
+	var mult:=weighted_multiplier(w,a,b,p)*Energy.factor(w,a,p)*float(Stamina.output_percent(p))/100.0*Formation.power_factor(p)
 	if mult<=0: return 0.0
 	var base:=floorf(floorf((floorf(2.0*float(a.level)/5.0)+2.0)*float(move.base_damage)*attack/maxf(1.0,defense))/50.0)+2.0
-	return maxf(1.0,floorf(base*mult*0.925))*float(damage_share)/100.0*60.0/float(w.Realtime.Stamina.cost(p.base))
+	return maxf(1.0,floorf(base*mult*0.925))*float(damage_share)/100.0*60.0/float(Energy.battle_cost(w,a,p))
 static func efficiency_candidate(w,a:Dictionary,b:Dictionary)->Dictionary:
 	if b.is_empty() or w.Defense.concealed(w,b) or w.Motor.point3(w,a).distance_to(w.Motor.point3(w,b))>192.0 or not w.Habitat.sight_clear(w,w.Motor.point3(w,a)+Vector3(0,0,8),w.Motor.point3(w,b)+Vector3(0,0,8)): return {}
 	var all:=records(a); var archive:=observed_archive(w,a)
@@ -1457,7 +1570,7 @@ static func prepare_autonomous(w,a:Dictionary,partner:Dictionary={})->bool:
 		var r:Dictionary=a.skill_research
 		if r.hits<MASTERY_HITS and r.trials<12: return false
 		if r.hits>=MASTERY_HITS and not r.equipped:
-			return equip(w,a,true)
+			return equip(w,a,true) if Energy.can_equip(w,a,r.recipe) else false
 		# Avoid abandoning a mastered technique before a genuine later
 		# opportunity. The existing spar cooldown is already checked.
 	if a.has("skill_chain"):
@@ -1473,6 +1586,13 @@ static func prepare_autonomous(w,a:Dictionary,partner:Dictionary={})->bool:
 			a.skill_composed_serial=int(w.totals.get("battle_serial",0))
 			return true
 	if not partner.is_empty():
+		var specific:=Wisdom.repair(w,a,partner,w.Realtime.Program,records(a),true)
+		if not specific.is_empty() and configure(w,a,specific,"grammar"):return true
+		# Preserve the existing physically verified goal search for reach failures.
+		var verified:=GoalSearch.propose(w,a,w.Realtime.Program,records(a))
+		if not verified.is_empty() and configure(w,a,verified.recipe,"grammar"):return true
+		var repaired:=Wisdom.repair(w,a,partner,w.Realtime.Program,records(a))
+		if not repaired.is_empty() and configure(w,a,repaired,"grammar"):return true
 		var optimized:=efficiency_candidate(w,a,partner)
 		if not optimized.is_empty() and configure(w,a,optimized,"grammar"): return true
 	if learn_from_mentor(w,a): return true
@@ -1492,7 +1612,7 @@ static func wants_research(w,a:Dictionary)->bool:
 ## are required for a new base move. Mastery is never copied.
 const MENTOR_SESSIONS:=2
 static func can_learn_base(w,a:Dictionary,move:String)->bool:
-	if Capability.internal(move): return move in Capability.available_bases(a)
+	if Capability.internal(move): return move in Capability.available_bases(a,w)
 	if a.moves.any(func(m):return m.id==move): return true
 	if a.moves.size()>=4 or not w.individual.catalog.has_record("moves",move): return false
 	var species:Dictionary=w.individual.species(a)
@@ -1521,10 +1641,9 @@ static func mentor_offer(w,a:Dictionary)->Dictionary:
 			if knows(w,a,item.recipe): return item
 			continue
 		var known:Dictionary={}
-		for slot in a.moves:
-			var row:Dictionary=w.individual.catalog.get_record("moves",slot.id)
-			known[str(row.get("type",""))]=true
+		for t in Energy.elements(w,a):known[t]=true
 		var move:Dictionary=w.individual.catalog.get_record("moves",item.recipe.base)
+		if Energy.blocked(w,a,str(move.get("type",""))):continue
 		known[str(move.get("type",""))]=true
 		if not item.recipe.mix.keys().all(func(t):return known.has(t) or t=="NORMAL" and item.recipe.base=="TACKLE"): continue
 		return item

@@ -56,7 +56,8 @@ func run()->void:
 	game._unhandled_input(mouse(click,MOUSE_BUTTON_LEFT))
 	check(game.ecology_view.selected==foe,"left click selects visible target")
 	check(not game.trainer_battle_key(key(KEY_SPACE)),"outside battle Space retains interaction")
-	check(game.trainer_battle_key(key(KEY_TAB)) and game.trainer_battle_member()==uid,"Tab selects existing partner")
+	var cycle_key:=key(KEY_TAB);cycle_key.shift_pressed=true
+	check(game.trainer_battle_key(cycle_key) and game.trainer_battle_member()==uid,"Shift+Tab selects existing partner")
 	game.trainer_panel_update()
 	check(not is_instance_valid(game.trainer_panel) or not game.trainer_panel.visible,"idle battle panel stays hidden; challenge through context")
 	var context_event:=mouse(click,MOUSE_BUTTON_RIGHT);context_event.shift_pressed=true

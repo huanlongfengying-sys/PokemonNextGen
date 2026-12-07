@@ -5,6 +5,7 @@ func run()->void:
 	var game=load("res://runtime/formal_ecology.tscn").instantiate()
 	game.autosave_enabled=false;game.input_enabled=false;game.ecology_clock_enabled=false
 	root.add_child(game);await process_frame
+	if not preload("res://tools/qa_formal_dense_fixture.gd").prepare(game):quit(1);return
 	if game.ecology==null or game.ecology.animals.size()!=296:quit(1);return
 	game.frame_profile_enabled=true
 	if OS.get_environment("ECOLOGY_QA_SPAN")!="":game.ecology.native_ground_span_enabled=OS.get_environment("ECOLOGY_QA_SPAN")=="1"

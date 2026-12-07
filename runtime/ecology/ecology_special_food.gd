@@ -15,6 +15,8 @@ static func settle(w,a:Dictionary,kind:String,amount:int,source:Vector2i,extra:D
 	var data:Dictionary={"cell":w.xy(source),"amount":amount,"hunger_before":old,"hunger_after":a.hunger,"contact":w.Motor.pack(Vector2(source)*32+Vector2(16,16))}
 	data.merge(extra,true)
 	w.event(a.activity,a.uid,data)
+	var element:String={"charge":"ELECTRIC","gas":"POISON","life_energy":"GHOST","root_light":"GRASS","fruit":"GRASS"}.get(kind,"")
+	if element!="":w.Realtime.Program.Energy.environment(w,a,element,amount)
 	return true
 static func nearby(w,a:Dictionary,source:Vector2i)->bool:
 	return w.distance(w.pos(a.cell),source)<=1 and w.Motor.point(a).distance_to(Vector2(source)*32)<=48.0

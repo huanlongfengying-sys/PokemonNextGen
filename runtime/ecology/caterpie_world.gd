@@ -95,7 +95,6 @@ const HomeRanges=preload("res://runtime/ecology/ecology_home_ranges.gd")
 const Competition=preload("res://runtime/ecology/ecology_competition.gd")
 var kanto_test_profile := false
 var geometry_shape_cache:Dictionary={}
-var motor_hp_max_cache:Dictionary={}
 # Runtime policy of the official scene; legacy saves retain their identities.
 var formal_predation_enabled:=false
 var kanto_catalog:Dictionary={}
@@ -130,6 +129,9 @@ var rng := RandomNumberGenerator.new()
 var cell_index: Dictionary = {}
 var crown_cell_index:Dictionary={}
 var solid_region_cache:Dictionary={}
+var native_ground_static_cache:Dictionary={}
+var native_ground_phase_cache:Dictionary={}
+var native_ground_static_epoch:=0
 var biological_solid_mask_cache:Dictionary={}
 var crown_index_enabled:=true
 var resource_kind_index: Dictionary = {} # transient search index for large trial
@@ -354,6 +356,8 @@ func add_resource(id:String,kind:String,p:Vector2i,capacity:int) -> void:
 	register_topology_cell(resources[id])
 	cell_index[p]=id
 	solid_region_cache.clear()
+	native_ground_static_cache.clear()
+	native_ground_phase_cache.clear();native_ground_static_epoch+=1
 	biological_solid_mask_cache.clear()
 	if kind=="tree": crown_cell_index.clear()
 	if kanto_test_profile:
@@ -366,6 +370,8 @@ func add_resource(id:String,kind:String,p:Vector2i,capacity:int) -> void:
 func _rebuild_geometry() -> void:
 	motion_grid.clear()
 	solid_region_cache.clear()
+	native_ground_static_cache.clear()
+	native_ground_phase_cache.clear();native_ground_static_epoch+=1
 	biological_solid_mask_cache.clear()
 	resource_topology_cells.clear()
 	cell_index.clear(); crown_cell_index.clear(); banks.clear(); resource_kind_index.clear(); resource_sections.clear(); bank_sections.clear(); growth_buckets.clear(); journey_paths.clear(); motion_index_cache={}
@@ -1178,6 +1184,7 @@ func _perf_impl_drink(a:Dictionary,selected:Dictionary={})->void:
 		pond.stock-=water_amount; totals.water_drunk+=water_amount
 		a.thirst=maxf(0.0,float(a.thirst)-Profiles.Size.satiation(a,water_amount,12.0,Profiles.get_profile(a)))
 		a.activity="drink"; event("drink",a.uid,{"resource":pond.id,"amount":water_amount,"contact":Motor.pack(Motor.point(a))})
+		Realtime.Program.Energy.environment(self,a,"WATER",water_amount)
 		Experience.nutrition(self,a,"water",float(water_amount)/Profiles.Size.demand(a,Profiles.get_profile(a)))
 		return
 	var query:Dictionary={}
@@ -1210,6 +1217,7 @@ func _perf_impl_drink(a:Dictionary,selected:Dictionary={})->void:
 	var details:Dictionary={"resource":r.id,"amount":amount}
 	if reached: details.contact=Motor.pack(site.edge); details.stand=Motor.pack(site.stand)
 	event("drink",a.uid,details)
+	Realtime.Program.Energy.environment(self,a,"WATER",amount)
 	Experience.nutrition(self,a,"water",float(amount)/Profiles.Size.demand(a,profile))
 	if spatial_motion_enabled: SpatialMotion.release(a)
 
@@ -2053,6 +2061,8 @@ func idle_fixed_span()->bool:
 
 func advance_realtime(seconds:float,budget_usec:int=0,max_steps:int=240)->int:
 	if not realtime_combat_enabled or not initialized or not is_finite(seconds) or seconds<=0.0: return 0
+	# Resident inputs may span presentation calls. Each candidate is checked
+	# against live job state and the static geometry epoch before reuse.
 	rt_fraction+=seconds; var flags:=0
 	var started:=Time.get_ticks_usec()
 	# Finish the earlier biological transaction before accepting any new
@@ -2221,6 +2231,18 @@ func advance_realtime(seconds:float,budget_usec:int=0,max_steps:int=240)->int:
 			stamp=Time.get_ticks_usec() if perf_collect else 0
 			var motor_cursor:=0
 			while motor_cursor<moving.size():
+				if get_meta("native_ground_run",false) and native_index_enabled and native_collision_enabled and (isolated_queue or scoped_grid) and space_segments.is_empty() and not motion_grid.is_empty():
+					var run_count:int=Motor.advance_ground_run(self,moving,motor_cursor)
+					if run_count!=0:
+						var consumed:=absi(run_count)
+						for k in range(motor_cursor,motor_cursor+consumed):
+							var moved:Dictionary=animals[moving[k]]
+							if moved.has("rt_walk"):next_motors.append(moved.uid)
+						motor_cursor+=consumed
+						# A negative count is an accepted prefix ending at an
+						# event barrier. Execute that exact actor through fallback
+						# instead of repacking the same suffix again.
+						if run_count>0 or motor_cursor>=moving.size():continue
 				if native_batch_enabled and native_index_enabled and native_collision_enabled and retain_queue and duels.is_empty() and world_fields.is_empty() and field_runners.is_empty() and rampage_ids.is_empty() and space_segments.is_empty():
 					var count_batched:int=Motor.advance_walk_batch(self,moving,motor_cursor)
 					if count_batched>0:
@@ -2231,6 +2253,9 @@ func advance_realtime(seconds:float,budget_usec:int=0,max_steps:int=240)->int:
 						continue
 				var uid:String=moving[motor_cursor]
 				motor_cursor+=1
+				# Any script fallback may change an actor, collision resource or
+				# ordered job. Rebuild subsequent native runs from live authority.
+				if not native_ground_phase_cache.is_empty():native_ground_phase_cache.clear()
 				var a:Dictionary=animals[uid]
 				var walk_before:Dictionary=a.get("rt_walk",{})
 				if a.leisure_id!="" or a.play_partner!="" or not a.courtship.is_empty() or a.attached!="" or a.has("underground"): retain_queue=false
@@ -2396,7 +2421,7 @@ func restore(s:Variant,materialize:bool=true) -> bool:
 		if not Birds.valid(self,converted,s.animals,s.resources,int(s.minute)): return false
 		if not Materials.valid(self,converted,s.resources,s.get("caves",{}),int(s.minute)): return false
 		if not Experience.valid(self,converted,int(s.minute)): return false
-		if not Realtime.Program.valid_actor(converted,int(s.totals.get("battle_serial",0))): return false
+		if not Realtime.Program.valid_actor(converted,int(s.totals.get("battle_serial",0)),int(s.minute)): return false
 		if converted.has("skill_chain") and not Realtime.Program.plan_allowed(self,converted,converted.skill_chain): return false
 		for row in converted.get("move_memory",{}).values():
 			if int(row.last_serial)>int(s.totals.get("battle_serial",0)): return false
@@ -2564,6 +2589,7 @@ func restore(s:Variant,materialize:bool=true) -> bool:
 			var id:Variant=e.data.rt.cave
 			if not id is String or not s.get("caves",{}).has(id): return false
 	if not Combat.valid_receipts(self,s.events,history_actors,s.totals,int(s.minute)): return false
+	if not Realtime.Program.Energy.valid_history(self,history_actors,s.events) or not Realtime.Program.Wisdom.valid_history(self,history_actors,s.events): return false
 	if not WorldFields.valid_history(self,s,history_actors) or not Realtime.AirSkill.Water.history(self,s) or not Realtime.EntityRuntime.Dynamic.valid_history(self,s.events,restored_duels,s.get("world_fields",{})): return false
 	if not Realtime.Program.Branch.valid_history(restored_duels,s.events): return false
 	if not Realtime.Fields.valid_history(restored_duels,s.events) or not Realtime.Program.Delivery.Topology.valid_history(restored_duels,s.events): return false

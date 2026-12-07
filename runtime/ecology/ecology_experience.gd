@@ -178,6 +178,11 @@ static func move_familiarity(a:Dictionary,move:String)->float:
 static func observe_move(a:Dictionary,move:String,serial:int,hit:bool,avoided:bool)->bool:
 	if serial<=0 or a.is_egg or move=="" or (hit and avoided): return false
 	var ledger:Dictionary=a.get("move_memory",{})
+	if not ledger.has(move) and ledger.size()>=100:
+		var oldest:="";var first:=9223372036854775807
+		for k in ledger:
+			if int(ledger[k].last_serial)<first:first=int(ledger[k].last_serial);oldest=k
+		ledger.erase(oldest)
 	var row:Dictionary=ledger.get(move,{"seen":0,"hit":0,"avoided":0,"last_serial":0})
 	if serial<=int(row.last_serial): return false
 	row.last_serial=serial

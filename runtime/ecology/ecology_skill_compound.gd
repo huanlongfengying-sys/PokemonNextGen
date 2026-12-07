@@ -17,7 +17,7 @@ static func pack(v:Variant)->Array:
 static func unpack(v:Array)->Variant:
 	return M.unpack3(v) if v.size()==3 else M.unpack(v)
 static func state(a:Dictionary,leaf:Dictionary,o:Variant,h:Variant,age:int,tr:Dictionary)->Dictionary:
-	if leaf.carrier=="part_contact": 
+	if leaf.carrier=="part_contact":
 		var st:=B.program_state(a,leaf,o,h,age,tr); st.shape="part_contact"; return st
 	return V.sample_spatial(D.code(leaf,0),leaf.carrier,o,h,age,tr)
 static func native_proof(c:Dictionary)->Dictionary:
@@ -61,6 +61,7 @@ static func valid_contact(a:Dictionary,b:Dictionary,p:Dictionary,c:Variant,sourc
 	if absf(base.length()-1.0)>0.001: return false
 	var h:Variant=heading(base,p.split[i].angle)
 	var leaf:=Cap.activated_leaf(p,i,activation)
+	if leaf.has("formation"):leaf.formation_share=p.split[i].share
 	var nhead:Variant=n.get("base_heading" if spatial else "heading",[])
 	if not nhead is Array or not (M.valid_triple(nhead,1) if spatial else M.valid_pair(nhead,1)) or unpack(nhead).distance_to(h)>0.002: return false
 	if spatial: return A.valid(a,b,leaf.base,source,target,n,leaf)
@@ -97,7 +98,8 @@ static func sweep(w,s:Dictionary,a:Dictionary,opponent:Dictionary,m:Dictionary,s
 			continue
 		var o:Variant=unpack(activation.origin) if not activation.is_empty() else caster
 		var leaf:=Cap.activated_leaf(p,i,activation); var local:bool=leaf.carrier=="part_contact"
-		var limit:=B.ACTIVE if local else D.branch_limit(p,i)
+		if leaf.has("formation"):leaf.formation_share=p.split[i].share
+		var limit:=B.Formation.life(leaf) if local else D.branch_limit(p,i)
 		if age>limit: gone|=1<<i; continue
 		var h:Variant=heading(base,p.split[i].angle)
 		var code:=D.code(leaf,0); var tr:Dictionary={}
@@ -161,6 +163,7 @@ static func sweep(w,s:Dictionary,a:Dictionary,opponent:Dictionary,m:Dictionary,s
 		var cur:=state(a,leaf,o,h,age,tr) if restart.is_empty() else D.resume_state(restart,leaf.carrier,age)
 		var f:Variant=cur.get("sweep_from",prev.point) if local else prev.point
 		var t:Variant=cur.point; var shape:String=cur.shape
+		var collision_shape:String=B.Formation.shape(leaf) if local else shape
 		if restart.has("trace"):
 			b=w.animals[restart.trace.uid]; target=M.point3(w,b) if spatial else M.point(b)
 			if D.return_step(life,slot): ignored=ignored.filter(func(x):return x!=b.uid)
@@ -179,7 +182,7 @@ static func sweep(w,s:Dictionary,a:Dictionary,opponent:Dictionary,m:Dictionary,s
 			var ext:Variant=A.extent(b,shape) if spatial else Vector2(vol.x,vol.y)+Vector2.ONE*float(C.spec(shape).width)
 			enabled=D.resume_ready(restart,leaf.carrier,age,ext,target)
 		if enabled and b.uid not in ignored and cur.get("contact_enabled",true) and not w.Realtime.SpaceSkill.phased(w,b):
-			n=A.fraction(f,t,target,A.extent(b,shape)) if spatial else C.live_fraction(w,b,f,t,target,"line" if local else shape)
+			n=A.fraction(f,t,target,A.extent(b,collision_shape)) if spatial else C.live_fraction(w,b,f,t,target,collision_shape)
 		if width>1 and age>=int(life.start):
 			for uid in s.ids:
 				if uid!=b.uid and w.Realtime.Group.opposing(s,a.uid,uid) and uid not in ignored: ignored.append(uid)
@@ -187,13 +190,13 @@ static func sweep(w,s:Dictionary,a:Dictionary,opponent:Dictionary,m:Dictionary,s
 		var blocked:bool
 		var blocker:float=-1.0; var material:Dictionary={}; var wall:Dictionary={}
 		if spatial:
-			blocked=local and (A.blocked(w,a,b,o,f,end,shape) or A.blocked(w,a,b,o,o,end,shape))
+			blocked=local and (A.blocked(w,a,b,o,f,end,collision_shape) or A.blocked(w,a,b,o,o,end,collision_shape))
 			if not local:
 				wall=A.obstacle(w,a,b,f,end,shape); blocker=float(wall.get("fraction",-1.0))
 				blocked=not wall.is_empty()
 		else:
-			blocker=C.first_blocker(w,a,b,f,end,"line" if local else shape,ignored)
-			blocked=blocker>=0 or (local and C.first_blocker(w,a,b,o,end,"line")>=0)
+			blocker=C.first_blocker(w,a,b,f,end,collision_shape,ignored)
+			blocked=blocker>=0 or (local and C.first_blocker(w,a,b,o,end,collision_shape)>=0)
 			if not local and not a.has("underground"): material=C.Reactions.choose(w,a,f,end,shape,leaf,restart,age)
 		var proof:Dictionary
 		if spatial:
@@ -306,6 +309,7 @@ static func visuals(a:Dictionary,m:Dictionary,spatial:bool,w=null)->Array:
 			else:
 				var restart:=D.resume_for(w,m,i)
 				if not restart.is_empty(): st=D.resume_state(restart,leaf.carrier,age)
+		if leaf.has("formation"):leaf.formation_share=p.split[i].share
 		st.recipe=leaf
 		result.append(st)
 	return result

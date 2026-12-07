@@ -244,14 +244,18 @@ static func surface_tick(w,a:Dictionary)->bool:
 		if a.hunger>=40: return w.Meat.release(w,a.meat_carry,a)
 		if approach_home(w,a,a.get("burrow_home","")): return true
 		w.Meat.release(w,a.meat_carry)
-	if a.hunger>=(25 if w.kanto_test_profile else 65) and w.Meat.forage(w,a): return true
+	var meat_checked:bool=a.hunger>=(25 if w.kanto_test_profile else 65)
+	var forage_home:String=a.get("burrow_home","")
+	if meat_checked and w.Meat.forage(w,a): return true
 	if a.hunger>=40: w.eat(a,"seed"); return true
 	if not a.leisure_id.is_empty() or a.play_partner!="" or not a.courtship.is_empty(): return false
 	var home:String=a.get("burrow_home","")
 	if not w.caves.has(home) or not compatible_home(w,a,w.caves[home]):
 		home=choose_home(w,a); a.erase("burrow_home")
 		if home!="": a.burrow_home=home
-	if home!="" and w.Meat.forage(w,a): return true
+	# A failed forage has already searched the same live carcasses. A newly
+	# selected home can change the nursery collection rule, so search again.
+	if home!="" and (not meat_checked or home!=forage_home) and w.Meat.forage(w,a): return true
 	if home!="" and (a.has("material_carry") or a.has("material_job")) and w.Materials.surface_tick(w,a,home): return true
 	var daylight:bool=w.minute%1440>=360 and w.minute%1440<1080
 	var child:=child_for(w,a)

@@ -666,18 +666,20 @@ func update(node:Node2D,a:Dictionary,delta:float,speed:float=1.0,near:bool=true)
 	glow.visible=near and a.alive and a.hp>0 and (dash_glow or not boost.is_empty()) and glow.texture!=null
 	if glow.visible:
 		var aura_kind:String="HEAL" if SkillProgram.recovery(str(skill.get("base",""))) else primary if dash_glow else skill_atlas.ordered(boost)[0]
-		var art:Texture2D=skill_atlas.frame(aura_kind,tick)
+		var art:Texture2D=skill_atlas.frame("VFX_RING" if skill.has("formation") and dash_glow else aura_kind,tick)
 		if art!=null: glow.texture=art
 		glow.position=node.get_meta("rt_body_offset")+Vector2(0,center.y) if local_strike and dash_glow else center
 		var pulse:=0.92+0.12*sin(float(node.get_meta("rt_age",0))*0.45)
 		var span:=clampf(dims.length()*(0.28 if BattleVFX.contact(skill) and dash_glow else 0.36 if local_strike and dash_glow else 0.75),8.0,18.0 if BattleVFX.contact(skill) and dash_glow else 48.0)
+		if skill.has("formation") and dash_glow:span=SkillProgram.Formation.radius(skill)*2.0
 		glow.scale=Vector2.ONE*(span*pulse/maxf(1.0,maxf(glow.texture.get_width(),glow.texture.get_height())))
-		glow.rotation=float(node.get_meta("rt_age",0))*0.05
+		glow.rotation=SkillProgram.Formation.phase(skill,tick) if skill.has("formation") and dash_glow else float(node.get_meta("rt_age",0))*0.05
 		glow.modulate=Color(1,1,1,0.35 if BattleVFX.contact(skill) and dash_glow else 0.9 if dash_glow else 0.52)
+		if skill.has("formation") and dash_glow:glow.modulate=SkillProgram.color(skill).lerp(Color.WHITE,0.45);glow.modulate.a=0.95
 		var visual_skill:Dictionary=(skill if dash_glow else boost).duplicate(false)
 		visual_skill.visual_part=node.get_meta("rt_visual_part","")
 		visual_skill.visual_speed=Vector2(node.get_meta("rt_travel",Vector2.ZERO)).length()*60.0
-		BattleVFX.sync(glow,self,visual_skill,str(skill.get("carrier","ball")) if dash_glow else "ball","flight" if dash_glow else "status",Vector2.ZERO,span,node.get_meta("rt_heading",Vector2.RIGHT),tick,1.0)
+		BattleVFX.sync(glow,self,visual_skill,"ball" if skill.has("formation") and dash_glow else str(skill.get("carrier","ball")) if dash_glow else "ball","flight" if dash_glow else "status",Vector2.ZERO,span,node.get_meta("rt_heading",Vector2.RIGHT),tick,1.0)
 	var offsets:Array=node.get_meta("rt_carrier_offsets",[])
 	var flight:bool=near and a.alive and node.get_meta("rt_phase","")=="dash" and SkillProgram.valid_program(skill) and SkillProgram.ranged(str(skill.get("base","TACKLE")))
 	var bound:bool=near and a.alive and bool(node.get_meta("rt_net_bound",false))
@@ -705,6 +707,10 @@ func update(node:Node2D,a:Dictionary,delta:float,speed:float=1.0,near:bool=true)
 		var headings:Array=node.get_meta("rt_carrier_headings",[])
 		var rotation:float=headings[i].angle() if visible_form=="line" and i<headings.size() else offsets[i].angle() if visible_form=="line" and offsets[i].length()>0.1 else 0.0
 		var stretch:=Vector2(1.5,0.65) if visible_form=="line" else Vector2.ONE
+		if lane.has("formation"):
+			span=SkillProgram.Formation.radius(lane)*2.0
+			rotation=SkillProgram.Formation.phase(lane,tick)
+			lane_primary="VFX_RING"
 		if visible_form=="net":
 			net.texture=texture("skill_net"); net.position=at; net.scale=Vector2.ONE*span/maxf(net.texture.get_width(),net.texture.get_height()); net.rotation=0; net.modulate=SkillProgram.color(lane).lerp(Color.WHITE,0.35)
 			skill_atlas.apply_sprite(l1,lane_primary,tick,at,span*0.55,Vector2.ONE,0.0,0.9)
@@ -720,7 +726,7 @@ func update(node:Node2D,a:Dictionary,delta:float,speed:float=1.0,near:bool=true)
 				var ratio:float=float(component.share)
 				skill_atlas.apply_sprite(layer,component.art,tick+j*4,at+Vector2(cos(tick*0.18+j*PI),sin(tick*0.18+j*PI))*span*0.15,span*(0.28+sqrt(ratio)*0.65),stretch,rotation,0.88)
 		var dir:Vector2=headings[i] if i<headings.size() else offsets[i].normalized()
-		BattleVFX.sync(net,self,lane,visible_form,"flight",Vector2.ZERO,span,dir,tick,1.0+0.15*minf(3.0,float(lane_elements.size()-1)))
+		BattleVFX.sync(net,self,lane,visible_form,"flight",Vector2.ZERO,span,dir,tick,(1.0+0.15*minf(3.0,float(lane_elements.size()-1)))*sqrt(float(lane.get("output",100))/100.0))
 	var wave:Sprite2D=node.get_node("SkillWave")
 	wave.hide()
 	if near and a.alive and node.get_meta("rt_phase","")=="dash" and (SkillProgram.area(str(skill.get("base",""))) or SkillProgram.sound(str(skill.get("base","")))):

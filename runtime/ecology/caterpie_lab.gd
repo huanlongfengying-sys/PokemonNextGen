@@ -132,9 +132,11 @@ func prune_far_resources()->void:
 
 func refresh_sections()->bool:
 	if not stream_sections(): return false
+	begin_refuge_render()
 	prune_far_resources()
 	make_resources(); make_cave_entrances(); sync_soil(); sync_water_state(); sync_nests()
 	MeatView.sync(world,actor_layer,meat_views,animator,"",visual_region())
+	end_refuge_render()
 	return true
 
 var plants: Dictionary = {}
@@ -346,7 +348,25 @@ func sync_tracks()->void:
 	for id in track_views.keys():
 		if not seen.has(id): track_views[id].queue_free(); track_views.erase(id)
 
+# A render transaction never advances ecology. Build the refuge owner
+# projection once, retaining the same first concealed actor and rule.
+var refuge_render_depth:=0
+var refuge_render_owners:Dictionary={}
+func begin_refuge_render()->void:
+	if refuge_render_depth==0:
+		refuge_render_owners.clear()
+		for a in world.animals.values():
+			var id:String=a.get("defense",{}).get("refuge","")
+			if id!="" and not refuge_render_owners.has(id) and world.Defense.concealed(world,a):
+				refuge_render_owners[id]=a.uid
+	refuge_render_depth+=1
+func end_refuge_render()->void:
+	refuge_render_depth-=1
+	if refuge_render_depth==0:refuge_render_owners.clear()
+func render_refuge_occupant(id:String)->String:
+	return str(refuge_render_owners.get(id,"")) if refuge_render_depth>0 else world.Defense.occupant(world,id)
 func make_resources() -> void:
+	begin_refuge_render()
 	for r in visible_resources():
 		if r.kind=="water" or plants.has(r.id): continue
 		if (streaming() or r.kind!="leaf") and not visual_region().grow(2).has_point(world.pos(r.cell)): continue
@@ -386,6 +406,7 @@ func make_resources() -> void:
 				var f:=Model.Entities.flower_scale(r)
 				s.scale=Vector2.ONE*f; s.position.y=-16*f
 		node.add_child(s); plants[r.id]=s
+	end_refuge_render()
 
 func configure_entity(r:Dictionary,s:Sprite2D,node:Node2D)->void:
 	var art:String=Model.Entities.art(r)
@@ -397,14 +418,14 @@ func configure_entity(r:Dictionary,s:Sprite2D,node:Node2D)->void:
 	if r.kind in Model.Entities.Next.KINDS:
 		var geom:=Model.Entities.Next.geometry(r)
 		width=geom.x; height=geom.y; s.visible=r.stock>0
-		node.z_index=1 if r.kind in Model.Entities.Next.COVER and world.Defense.occupant(world,r.id)!="" else 0
+		node.z_index=1 if r.kind in Model.Entities.Next.COVER and render_refuge_occupant(r.id)!="" else 0
 	elif r.kind in Model.Entities.More.KINDS:
 		var geom:=Model.Entities.More.geometry(r)
 		width=geom.x; height=geom.y
 		s.visible=r.stock>0
 		# Only a real hiding occupant needs foliage above its body. Otherwise
 		# the normal feet-based Y order keeps ground moss below tree crowns.
-		node.z_index=1 if r.kind in Model.Entities.More.COVER and world.Defense.occupant(world,r.id)!="" else 0
+		node.z_index=1 if r.kind in Model.Entities.More.COVER and render_refuge_occupant(r.id)!="" else 0
 	match r.kind:
 		"tree":
 			height=Model.Entities.height(r) if r.environment.health>0 else 18.0*Model.Entities.tree_size(r)
@@ -494,6 +515,7 @@ func refresh_actor_visibility()->void:
 			sync_actors(false,true); break
 
 func sync_actors(animate:bool=true,fresh_only:bool=false) -> void:
+	begin_refuge_render()
 	if streaming():
 		refresh_sections()
 		if not fresh_only:
@@ -510,12 +532,12 @@ func sync_actors(animate:bool=true,fresh_only:bool=false) -> void:
 		var s:Sprite2D=plants[r.id]
 		if r.has("environment") and Model.Entities.art(r)!="" and not r.environment.get("legacy_geometry",false):
 			configure_entity(r,s,s.get_parent())
-			if r.kind=="tree": s.z_index=1 if world.Defense.occupant(world,r.id)!="" else 0
+			if r.kind=="tree": s.z_index=1 if render_refuge_occupant(r.id)!="" else 0
 		elif r.kind=="tree":
 			# The native subsequent rows depict a tree being cut down, not leaf
 			# consumption. Keep the mature trunk and canopy until actual felling.
 			s.frame_coords=Vector2i(0,0)
-			s.z_index=1 if world.Defense.occupant(world,r.id)!="" else 0
+			s.z_index=1 if render_refuge_occupant(r.id)!="" else 0
 			var fullness:=float(r.stock)/float(r.capacity)
 			s.self_modulate=Color(1.0,0.85+0.15*fullness,0.75+0.25*fullness)
 		elif r.kind=="leaf":
@@ -718,6 +740,7 @@ func sync_actors(animate:bool=true,fresh_only:bool=false) -> void:
 		elif new_event and receipt.kind=="competition_yielded": animator.cue_reaction(node,"flinch")
 		elif new_event and receipt.kind in ["leisure_completed","game_completed","courtship_completed"] and Model.Needs.mood(a)>=60: animator.cue_reaction(node,"happy",0.40)
 		elif new_event and receipt.kind in ["leisure_declined","courtship_declined"] and Model.Needs.mood(a)<55: animator.cue_reaction(node,"sad")
+	end_refuge_render()
 	update_hud()
 
 func set_physical_sample(node:Node2D,point:Vector3)->void:
@@ -1282,16 +1305,17 @@ func _unhandled_key_input(e:InputEvent) -> void:
 			if e.ctrl_pressed: request_research_editor(player_cell)
 			else: request_research(player_cell,e.shift_pressed)
 
-func request_rampage(at:Vector2i)->bool:
+func request_rampage(at:Vector2i,mouse_selected:bool=false)->bool:
 	var a:Dictionary=world.animals.get(selected,{})
-	if a.is_empty() or (not world.rampage_ids.has(a.uid) and (world.distance(at,world.pos(a.cell))>4 or not world.visible_body(a))):
-		interaction_notice="先按 Z 观察附近宝可梦，再按 G 切换无差别攻击"
+	var displayed:bool=actors.has(selected) and is_instance_valid(actors[selected]) and actors[selected].is_visible_in_tree()
+	if a.is_empty() or (not world.rampage_ids.has(a.uid) and (not world.visible_body(a) or (not displayed if mouse_selected else world.distance(at,world.pos(a.cell))>4))):
+		interaction_notice="请左键选中画面内的宝可梦，再按 G 切换狂暴模式"
 		notice_until=world.minute+20; update_hud(); return false
 	var enabled:=not world.rampage_ids.has(a.uid)
 	if not Model.Rampage.toggle(world,a.uid,enabled):
 		interaction_notice="当前个体无法启动攻击模式"
 		notice_until=world.minute+20; update_hud(); return false
-	interaction_notice="%s：%s"%[world.Profiles.name_of(a.species_id),"无差别攻击开启（G 关闭）" if enabled else "无差别攻击关闭"]
+	interaction_notice="%s：%s"%[world.Profiles.name_of(a.species_id),Model.Rampage.status(world,a) if enabled else "狂暴关闭（G 再开启）"]
 	notice_until=world.minute+20; update_hud(); return true
 
 func request_research_editor(at:Vector2i)->void:

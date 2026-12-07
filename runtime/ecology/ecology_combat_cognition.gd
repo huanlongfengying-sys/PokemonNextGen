@@ -77,14 +77,14 @@ static func observe(w,s:Dictionary,a:Dictionary,b:Dictionary)->void:
 		return
 	var intent:int=foe.get("intent_tick",maxi(0,now-int(foe.age)))
 	# Notice a visible pose first; identify its attack cue separately.
-	var recognition:=clampf(Traits.contest(a,"smart")*0.7+Experience.move_familiarity(a,"TACKLE")*0.8,0.0,1.0)
+	var recognition:=clampf(Traits.contest(a,"smart")*0.7+Experience.move_familiarity(a,move)*0.8,0.0,1.0)
 	var direction:=Motor.unpack3(foe.air_heading) if s.get("airborne_combat",false) else Vector3(float(foe.heading[0]),float(foe.heading[1]),0)
 	if direction.length()<0.9: return
 	if t.is_empty() or int(t.intent)!=intent:
 		if m.phase=="evade": m.phase="ready"; m.age=0
 		var identify:=now+(ceili(lerpf(8.0,0.0,recognition)) if foe.phase=="windup" else 0)
 		var react:=now+ceili(reaction_seconds(w,a)*Motor.HZ)
-		t={"intent":intent,"first":now,"last":now,"identify":identify,"react":react,"decide":maxi(react,identify)+ceili(judgment_seconds(a,"TACKLE")*Motor.HZ),"origin":Motor.pack3(Motor.point3(w,b)),"heading":Motor.pack3(direction),"ended":false}
+		t={"intent":intent,"first":now,"last":now,"identify":identify,"react":react,"decide":maxi(react,identify)+ceili(judgment_seconds(a,move)*Motor.HZ),"origin":Motor.pack3(Motor.point3(w,b)),"heading":Motor.pack3(direction),"ended":false}
 		t.cautious=float(Traits.traits(a).courage)<0.50+0.20*Traits.contest(a,"smart") or not w.Realtime.Program.native_attack_ready(w,s,a) or Vitals.percent(a)<65.0
 		m.threat=t
 	t.last=now; t.origin=Motor.pack3(Motor.point3(w,b)); t.heading=Motor.pack3(direction); t.ended=false
@@ -105,13 +105,21 @@ static func speed(w,a:Dictionary,air:bool)->float:
 	return minf(Motor.COMBAT_MAX_PX,Motor.locomotion_speed(w,a,"flight_escape")) if air and Profiles.flies(a) else Motor.actor_speed(w,a,2.0)
 static func ground_jump_possible(w,s:Dictionary,a:Dictionary)->bool:
 	return Motor.Jump.possible(w,s,a)
-static func candidates(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->Vector3:
+static func closing_evade(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->bool:
+	if not w.Realtime.Tactics.enabled(w,s,a,m) or not visible(w,a,b) or s.get("airborne_combat",false) or s.get("water_combat",false) or a.has("underground") or Vitals.percent(a)<30.0:return false
+	var p:Dictionary=w.Realtime.Program.selected(w,s,a)
+	if p.get("carrier","body_contact") not in ["body_contact","part_contact"] or (p.is_empty() and w.Realtime.pp_entry(a,"TACKLE").is_empty()):return false
+	var foe:Dictionary=s.rt.motors[b.uid]
+	var enemy:Dictionary=foe.get("attack",{}).get("program",{}) if foe.phase=="dash" else w.Realtime.Program.selected(w,s,b)
+	return enemy.get("carrier","") in ["line","ball","net"] and not enemy.has("split") and not enemy.has("vm")
+static func candidates(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,closing:bool=false)->Vector3:
 	if s.get("water_combat",false) or w.Realtime.AirSkill.Water.submerged(a): return w.Realtime.AirSkill.Water.evade_direction(w,a,b,false)
 	var t:Dictionary=m.threat; var at:=Motor.point3(w,a)
 	var source:=Motor.unpack3(t.origin); var axis:=Motor.unpack3(t.heading).normalized()
 	var side:=Vector3(-axis.y,axis.x,0).normalized()
 	if side.length()<0.1: side=Vector3.RIGHT
 	var choices:Array[Vector3]=[side,-side,axis,(side+axis*0.6).normalized(),(-side+axis*0.6).normalized()]
+	if closing:choices.append_array([(side-axis*0.85).normalized(),(-side-axis*0.85).normalized()])
 	var air:bool=s.get("airborne_combat",false) and Profiles.flies(a)
 	if air: choices.append_array([Vector3.BACK,Vector3.FORWARD,(side+Vector3.BACK*0.6).normalized(),(-side+Vector3.BACK*0.6).normalized()])
 	var insight:=0.5*Traits.contest(a,"smart")+0.5*Experience.move_familiarity(a,"TACKLE")
@@ -131,6 +139,10 @@ static func candidates(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->V
 				var relative:=goal-source
 				var perpendicular:=relative-axis*maxf(0.0,relative.dot(axis))
 				var score:=perpendicular.length()+maxf(0.0,(goal-at).dot(axis))*0.55+length*0.20
+				if closing:
+					# Maintain a lateral escape component but take ground toward
+					# a retreating ranged opponent rather than surrendering it.
+					score=perpendicular.length()*1.2-maxf(0.0,(goal-at).dot(axis))*0.8+maxf(0.0,-(goal-at).dot(axis))*1.5+length*0.20
 				if score>best_score: best_score=score; best=choice
 				break
 			length*=0.5
@@ -229,13 +241,18 @@ static func choose(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,prefer_
 	# a ready attack is not an unconditional veto on evasion.
 	var cautious:bool=t.get("cautious",false)
 	if not cautious: return "attack"
-	if int(s.rt.ticks)<int(t.decide): return "hold"
+	if int(s.rt.ticks)<int(t.decide):
+		# Continue an ordinary legal closing movement while processing a
+		# ranged cue. A decision delay is not a compulsory full-body freeze.
+		# No paid evade or immunity before the original reaction deadline.
+		if not adaptive and not prefer_up and s.rt.motors[b.uid].phase=="windup" and closing_evade(w,s,a,b,m) and Motor.point3(w,a).distance_to(Motor.point3(w,b))>28.0:return "attack"
+		return "hold"
 	if t.has("evade_tick"): return "attack" if w.Realtime.Tactics.enabled(w,s,a,m) and straight_lane_clear(w,s,a,b,m) else "hold"
 	var source:=Motor.unpack3(t.origin); var axis:=Motor.unpack3(t.heading)
 	# An attack aimed elsewhere is not a reason to pay for an emergency dodge.
 	if Motor.contact3(b,a,source,source+axis*96.0,Motor.point3(w,a))<0.0: return "attack" if w.Realtime.Program.native_attack_ready(w,s,a) else "hold"
 	if not Stamina.available(a,"EVADE"): return "attack" if w.Realtime.Program.native_attack_ready(w,s,a) else "hold"
-	var dir:=candidates(w,s,a,b,m)
+	var dir:=candidates(w,s,a,b,m,not adaptive and not prefer_up and closing_evade(w,s,a,b,m))
 	if adaptive and not prefer_up and (not s.get("airborne_combat",false) or s.get("spatial_bout",false) and not Profiles.flies(a)) and not s.get("water_combat",false) and not w.Realtime.AirSkill.Water.submerged(a): dir=adaptive_ground(w,s,a,b,m,dir)
 	if prefer_up:
 		var at:=Motor.point3(w,a)
@@ -288,6 +305,11 @@ static func settle(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,receipt
 			w.event("rt_evade_completed",b.uid,{"session":s.id,"attack":m.attack.id,"proof":receipt.rt.evade.duplicate(true)})
 	receipt.rt.observed=observed
 	Experience.observe_move(b,"TACKLE",int(receipt.serial),hit,avoided)
+static func settle_observation(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,d:Dictionary)->void:
+	var t:Dictionary=s.rt.motors[b.uid].get("threat",{})
+	var observed:bool=not t.is_empty() and int(t.intent)==int(m.get("intent_tick",-1)) and int(t.last)>=int(t.identify)
+	var hit:bool=int(d.get("damage",0))>0
+	if observed or hit:Experience.observe_move(b,str(d.move),int(d.serial),hit,false)
 static func valid_threat(m:Dictionary,ticks:int)->bool:
 	if m.has("intent_tick") and (not Stamina.integer(m.intent_tick) or m.intent_tick<0 or m.intent_tick>ticks): return false
 	if m.has("auditory"):

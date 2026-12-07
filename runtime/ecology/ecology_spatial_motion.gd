@@ -352,19 +352,23 @@ static func _perf_impl_solid_clear(w,a:Dictionary,from:Vector3,to:Vector3,known_
 	var minx:=floori((minf(from.x,to.x)-ext.x-radius)/32.0); var maxx:=ceili((maxf(from.x,to.x)+ext.x+radius)/32.0)
 	var miny:=floori((minf(from.y,to.y)-ext.y-radius)/32.0); var maxy:=ceili((maxf(from.y,to.y)+ext.y+radius)/32.0)
 	if minf(from.z,to.z)-ext.z<(120.0 if w.environment_enabled else 60.0):
+		var climbing:bool=false
+		var check_climb:bool=from.z>0.0 or to.z>0.0
+		if check_climb:climbing=bool(Profiles.get_profile(a).get("climb",false))
 		for row in w.solid_candidates(Rect2i(minx,miny,maxx-minx+1,maxy-miny+1)):
 			var id:String=row[1]; var cell:Vector2i=row[0]
-			if not Entities.solid(w.resources[id]): continue
-			var support:=Entities.trunk(w.resources[id])
+			var resource:Dictionary=w.resources[id]
+			if not Entities.solid(resource): continue
+			var support:=Entities.trunk(resource)
 			var p:=Vector3(cell.x*32.0,cell.y*32.0,support.z); var span:=ext+support
 			# Intentional trunk/branch contact retains the original exceptions.
-			if a.get("attached","")==id and bool(Profiles.get_profile(a).get("climb",false)) and from.z>0.0 and to.z==0.0:
+			if a.get("attached","")==id and climbing and from.z>0.0 and to.z==0.0:
 				var endpoint:Vector3=(to-p).abs()
 				if endpoint.x>=span.x or endpoint.y>=span.y or endpoint.z>=span.z: continue
-			if bool(Profiles.get_profile(a).get("climb",false)) and from.z==0.0 and to.z>0.0 and absf(from.x-p.x)+absf(from.y-p.y)==32.0:
+			if climbing and from.z==0.0 and to.z>0.0 and absf(from.x-p.x)+absf(from.y-p.y)==32.0:
 				var on_branch:=false
-				for slot in range(Entities.tree_slots(w.resources[id])) if w.resources[id].kind=="tree" else []:
-					if to.is_equal_approx(branch_position(w,w.resources[id],slot)): on_branch=true; break
+				for slot in range(Entities.tree_slots(resource)) if resource.kind=="tree" else []:
+					if to.is_equal_approx(branch_position(w,resource,slot)): on_branch=true; break
 				if on_branch: continue
 			if swept_overlap(from,to,p,span): return false
 	for cell in [w.player_obstacle,w.player_previous]:
@@ -399,9 +403,10 @@ static func collision_count(w,a:Dictionary,p:Vector3,include_projection:bool=fal
 	return n
 static func cached_shape(w,a:Dictionary)->Array:
 	if not w.kanto_test_profile or not a.has("uid"): return [volume(a),projection_body(a),core_volume(a),Profiles.Size.inertia(a,Profiles.get_profile(a))]
-	var sig:Array=[a.species_id,a.get("battle_transform",{}).get("species",""),a.is_egg,a.get("size_value",0.5),a.get("body_shape",{}).get("factor",100)]
 	var c:Dictionary=w.geometry_shape_cache.get(a.uid,{})
-	if c.get("sig",[])!=sig:
+	var sig:Array=c.get("sig",[])
+	if sig.size()!=5 or sig[0]!=a.species_id or sig[1]!=a.get("battle_transform",{}).get("species","") or sig[2]!=a.is_egg or sig[3]!=a.get("size_value",0.5) or sig[4]!=a.get("body_shape",{}).get("factor",100):
+		sig=[a.species_id,a.get("battle_transform",{}).get("species",""),a.is_egg,a.get("size_value",0.5),a.get("body_shape",{}).get("factor",100)]
 		c={"sig":sig,"shape":[volume(a),projection_body(a),core_volume(a),Profiles.Size.inertia(a,Profiles.get_profile(a))]}; w.geometry_shape_cache[a.uid]=c
 	return c.shape
 static func projected_bounds(body:Vector3,f:Vector3,t:Vector3)->Rect2:
@@ -441,7 +446,7 @@ static func ground_box(f:Vector3,t:Vector3,bp:Vector3,ext:Vector3)->Rect2:
 static func grid_remove(index:Dictionary,uid:String,removed:bool=true)->void:
 	if not index.rows.has(uid): return
 	if index.has("dirty_proxies"):index.dirty_proxies.erase(uid)
-	if removed: index.erase("native_rows"); index.erase("native_slots")
+	if removed: index.erase("native_rows"); index.erase("native_slots"); index.erase("native_context")
 	var row:Dictionary=index.rows[uid]
 	for entry in [["physical",row.physical],["projected",row.projected]]:
 		for key in entry[1]:
@@ -452,12 +457,17 @@ static func grid_remove(index:Dictionary,uid:String,removed:bool=true)->void:
 # Ordered same-cell walking already passed the live visibility, support,
 # swept collision and shape checks. Publish the same native slot and lazy
 # broad-phase marker without re-deriving the whole geometry row.
-static func publish_walk_point(w,index:Dictionary,a:Dictionary,bp:Vector3,shape:Array)->bool:
+static func publish_native_context(index:Dictionary,slot:int,p:Vector3,e:Vector3,b:Vector3)->void:
+	if not index.has("native_context"):return
+	var result:Variant=ClassDB.class_call_static("NextGenMotionNative","spatial_update",index.native_context,slot,p,e,b)
+	if not result is int or result!=1:index.erase("native_context")
+static func publish_walk_point(w,index:Dictionary,a:Dictionary,bp:Vector3,shape:Array,already_native:bool=false)->bool:
 	if not w.native_index_enabled or not w.native_collision_enabled or not w.space_segments.is_empty() or not w.get_meta("exact_lazy_proxy",true) or not index.has("native_rows") or not index.native_slots.has(a.uid):return false
 	var previous:Dictionary=index.rows.get(a.uid,{})
 	if previous.is_empty() or previous.body[5] or previous.body[3]!=shape[0] or previous.body[4]!=shape[1] or not w.visible_body(a):return false
 	var slot:int=index.native_slots[a.uid]*3
 	index.native_rows[slot]=bp
+	if not already_native:publish_native_context(index,int(slot/3),bp,shape[0],shape[1])
 	previous.body=[bp,bp,bp,shape[0],shape[1],false]
 	if not index.has("dirty_proxies"):index.dirty_proxies={}
 	index.dirty_proxies[a.uid]=true
@@ -472,14 +482,17 @@ static func grid_update(w,index:Dictionary,a:Dictionary,known_point:Variant=null
 	var shape:=cached_shape(w,a) if known_shape.is_empty() else known_shape
 	var previous:Dictionary=index.rows.get(a.uid,{})
 	var dirty:bool=index.get("dirty_proxies",{}).has(a.uid)
-	if not dirty and not previous.is_empty() and previous.body==[bp,bf,bt,shape[0],shape[1],moving]: return
+	if not dirty and not previous.is_empty():
+		var prior:Array=previous.body
+		if prior[0]==bp and prior[1]==bf and prior[2]==bt and prior[3]==shape[0] and prior[4]==shape[1] and prior[5]==moving:return
 	if index.has("native_rows"):
-		if not index.native_slots.has(a.uid): index.erase("native_rows"); index.erase("native_slots")
+		if not index.native_slots.has(a.uid): index.erase("native_rows"); index.erase("native_slots"); index.erase("native_context")
 		else:
 			var slot:int=index.native_slots[a.uid]*3
 			index.native_rows[slot]=bp
 			if previous.is_empty() or previous.body[3]!=shape[0]: index.native_rows[slot+1]=shape[0]
 			if previous.is_empty() or previous.body[4]!=shape[1]: index.native_rows[slot+2]=shape[1]
+			publish_native_context(index,int(slot/3),bp,shape[0],shape[1])
 	# Native ordered queries consume the exact packed rows, not the script
 	# bucket topology. Defer a proxy refresh until a consumer actually uses
 	# the fallback buckets. The next phase refresh also drains this set.
@@ -549,6 +562,7 @@ static func pack_native_index(w,index:Dictionary)->void:
 	for i in range(ids.size()):
 		var row:Array=index.rows[ids[i]].body
 		slots[ids[i]]=i;packed[i*3]=row[0];packed[i*3+1]=row[3];packed[i*3+2]=row[4]
+	index.erase("native_context")
 	index.native_rows=packed;index.native_slots=slots;index.native_ids=ids
 static func carrier_candidates(w,f:Vector3,t:Vector3,extra:Vector3)->Array:
 	var index:Dictionary=w.motion_grid
@@ -560,12 +574,26 @@ static func carrier_candidates(w,f:Vector3,t:Vector3,extra:Vector3)->Array:
 		var uid:String=index.native_ids[int(slot)]
 		if w.animals.has(uid):out.append(w.animals[uid])
 	return out
+static func native_context_token(index:Dictionary)->int:
+	if not native_context_ready or not index.has("native_rows"):return -1
+	if not index.has("native_context"):
+		var token:Variant=ClassDB.class_call_static("NextGenMotionNative","spatial_begin",index.native_rows)
+		if token is int and token>0:index.native_context=token
+	return int(index.get("native_context",-1))
 static func native_index_permits(w,a:Dictionary,f:Vector3,t:Vector3,known_shape:Array=[])->Variant:
 	var index:Dictionary=w.motion_grid
 	if not w.native_index_enabled or not w.native_collision_enabled or not index.has("native_rows") or not index.native_slots.has(a.uid) or not w.space_segments.is_empty(): return null
 	if not native_index_ready:return null
 	var shape:=cached_shape(w,a) if known_shape.is_empty() else known_shape
-	var method:StringName=&"permits_index_local" if native_local_ready and w.get_meta("native_local_index",false) else &"permits_index"
+	if native_context_ready and w.get_meta("native_persistent_spatial",false):
+		if native_context_token(index)>0:
+			var result:Variant=ClassDB.class_call_static("NextGenMotionNative","spatial_query",index.native_context,index.native_slots[a.uid],shape[1],shape[0],f,t)
+			if result is int and result>=0:
+				w.native_index_queries+=1
+				w.set_meta("native_context_queries",int(w.get_meta("native_context_queries",0))+1)
+				return result==1
+			index.erase("native_context")
+	var method:StringName=&"permits_index_local" if native_local_ready and w.get_meta("native_local_index",true) else &"permits_index"
 	var answer:Variant=ClassDB.class_call_static("NextGenMotionNative",method,shape[1],shape[0],f,t,index.native_rows,index.native_slots[a.uid])
 	if answer is bool:
 		w.native_index_queries+=1
@@ -667,6 +695,7 @@ static var native_ready:=false
 static var native_index_ready:=false
 static var native_batch_ready:=false
 static var native_local_ready:=false
+static var native_context_ready:=false
 static func native_available()->bool:
 	if not native_checked:
 		native_checked=true
@@ -678,6 +707,7 @@ static func native_available()->bool:
 			native_index_ready=native_ready and ClassDB.class_has_method("NextGenMotionNative","permits_index")
 			native_batch_ready=native_ready and ClassDB.class_has_method("NextGenMotionNative","permits_batch")
 			native_local_ready=native_ready and ClassDB.class_has_method("NextGenMotionNative","permits_index_local")
+			native_context_ready=native_ready and ClassDB.class_has_method("NextGenMotionNative","spatial_begin") and ClassDB.class_has_method("NextGenMotionNative","spatial_update") and ClassDB.class_has_method("NextGenMotionNative","spatial_query")
 	return native_ready
 static func pack_body_context(entries:Array)->PackedVector3Array:
 	var packed:=PackedVector3Array()
@@ -724,19 +754,29 @@ static func landing_context(w,a:Dictionary,with_blockers:bool=false)->Dictionary
 	return result
 static func _perf_impl_landing_context(w,a:Dictionary,with_blockers:bool=false)->Dictionary:
 	if not w.expanded_formal_kanto or not w.native_collision_enabled or not native_available() or not native_index_ready:return {}
-	var rows:=PackedVector3Array();var self_slot:=-1;var blockers:Dictionary={}
+	var bodies:Array=w.animals.values()
+	var rows:=PackedVector3Array();rows.resize((bodies.size()+1)*3)
+	var row_count:=0;var self_slot:=-1;var blockers:Dictionary={}
 	# Preserve the original world iteration order (projection sums).
-	for b in w.animals.values():
+	for b in bodies:
 		if b.uid!=a.uid and not w.visible_body(b):continue
-		if b.uid==a.uid:self_slot=int(rows.size()/3)
+		if b.uid==a.uid:self_slot=row_count
 		elif with_blockers and b.attached=="" and not Profiles.airborne(b):blockers[w.key(w.pos(b.cell))]=true
 		var shape:=cached_shape(w,b)
-		rows.append(location(w,b,w.pos(b.cell),int(b.get("flight_level",0)),airborne(b)));rows.append(shape[0]);rows.append(shape[1])
+		var slot:=row_count*3
+		var cell:Vector2i=w.pos(b.cell)
+		if b.attached=="" and not b.has("rt_air") and not b.has("rt_space") and not b.has("corpse_height") and not b.get("space_airborne",false):
+			rows[slot]=Vector3(float(b.rt_position[0]),float(b.rt_position[1]),0.0) if b.has("rt_position") else Vector3(cell.x*32.0,cell.y*32.0,0.0)
+		else:
+			rows[slot]=location(w,b,cell,int(b.get("flight_level",0)),airborne(b))
+		rows[slot+1]=shape[0];rows[slot+2]=shape[1]
+		row_count+=1
 	# Detached arrival probes are not yet members of this map. The
 	# skipped self slot is a placeholder, not an admitted physical body.
 	if self_slot<0:
-		self_slot=int(rows.size()/3)
-		rows.append(Vector3.ZERO);rows.append(Vector3.ZERO);rows.append(Vector3.ZERO)
+		self_slot=row_count
+		row_count+=1
+	rows.resize(row_count*3)
 	var result:Dictionary={"rows":rows,"slot":self_slot}
 	if with_blockers:result.blockers=blockers
 	return result

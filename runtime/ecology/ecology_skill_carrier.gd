@@ -17,6 +17,8 @@ const SPECS={"net":{"speed":144.0,"width":12.0},"ball":{"speed":180.0,"width":7.
 static func shape_of(attack:Dictionary)->String:
 	return str(attack.get("program",{}).get("carrier",attack.get("initial_shape",attack.get("shape","net"))))
 static func spec(shape:String)->Dictionary:
+	if shape.begins_with("attached:"):
+		return {"speed":0.0,"width":clampf(float(shape.trim_prefix("attached:"))/100.0,3.0,24.0)}
 	return SPECS.get(shape,SPECS.net)
 static func code_of(attack:Dictionary)->Array:
 	if attack.has("resume"): return []

@@ -43,10 +43,10 @@ static func knows(w,a:Dictionary,recipe:Dictionary,rows:Array)->bool:
 	for row in rows:
 		if row.kind=="damage": continue
 		if Operations.INNATE_EFFECTS.has(row.technique):
-			if not Capability.effect_permitted_profile(Capability.Profiles.get_profile(a),recipe,row): return false
+			if not Capability.effect_permitted_profile(Capability.Energy.profile(w,a),recipe,row): return false
 			continue
 		if Capability.internal(row.technique):
-			if not Capability.permits(a,support_recipe(recipe,row)): return false
+			if not Capability.permits(a,support_recipe(recipe,row),w): return false
 			continue
 		if not a.moves.any(func(m):return m.id==row.technique): return false
 		if row.kind=="heal" and (not Recovery.permits(a,row.technique) or not recipe.mix.has(Recovery.NATIVE[row.technique])): return false

@@ -34,16 +34,16 @@ static func extent(b:Dictionary,shape:String)->Vector3:
 static func can_reach(w,a:Dictionary,b:Dictionary,move:String,recipe:Dictionary={})->bool:
 	var origin:=Motor.point3(w,a); var target:=Motor.point3(w,b)
 	var h:Vector3=(target-origin).normalized()
-	if h.length_squared()<0.01 or origin.distance_to(target)>Part.reach(a,b,move): return false
+	if h.length_squared()<0.01 or origin.distance_to(target)>Part.reach(a,b,move)+maxf(0.0,Part.Formation.radius(recipe)-4.0)+(60-Part.Formation.release_tick(recipe))*3.0*(1.0 if Part.Formation.release_tick(recipe)>0 else 0.0): return false
 	var p:=recipe if not recipe.is_empty() else {"base":move}
 	var trace:Dictionary={"targets":[],"bounces":[]}
 	if VM.reactive(p.get("vm",[])):
 		for i in range(Part.ACTIVE):
 			trace.targets.append(Motor.pack3(target))
 			VM.record_sensors(w,a,b,p.get("vm",[]),trace)
-	for age in range(1,Part.ACTIVE+1):
+	for age in range(1,Part.Formation.life(p)+1):
 		var state:=Part.program_state(a,p,origin,h,age,trace)
-		if fraction(state.get("sweep_from",Part.program_state(a,p,origin,h,age-1,trace).point),state.point,target,extent(b,"part_contact"))>=0: return true
+		if state.get("contact_enabled",true) and fraction(state.get("sweep_from",Part.program_state(a,p,origin,h,age-1,trace).point),state.point,target,extent(b,Part.Formation.shape(p)))>=0: return true
 	if not VM.live_keys(p.get("vm",[])).is_empty(): return can_reach(w,a,b,move)
 	return false
 static func blocked(w,a:Dictionary,b:Dictionary,origin:Vector3,from:Vector3,to:Vector3,shape:String)->bool:
@@ -68,7 +68,7 @@ static func sweep(w,a:Dictionary,b:Dictionary,m:Dictionary,only_branch:int=-1)->
 	var recipe:Dictionary=m.attack.program; var shape:String=recipe.carrier; var move:String=recipe.base
 	var local:=shape=="part_contact"; var delay:int=int(recipe.get("delay",0))
 	var age:int=int(m.age)-delay
-	var limit:int=Part.ACTIVE if local else Carrier.MAX_AGE
+	var limit:int=Part.Formation.life(recipe) if local else Carrier.MAX_AGE
 	if age<=0: return {"reason":"","proof":{}}
 	var origin:=Motor.unpack3(m.attack.origin); var base_heading:=Motor.unpack3(m.air_heading); var target:=Motor.point3(w,b)
 	var children:Array=[{"angle":0,"share":100}] if local else Carrier.children(recipe)
@@ -82,14 +82,15 @@ static func sweep(w,a:Dictionary,b:Dictionary,m:Dictionary,only_branch:int=-1)->
 		if local: from=current.get("sweep_from",from)
 		if local and current.part!=Part.part_for(a,move): a.activity="bite" if current.part in ["mouth","beak"] else "slash"
 		var to:Vector3=current.point if local else point(a,move,shape,origin,heading,age)
-		var t:=fraction(from,to,target,extent(b,shape)); var end:=from.lerp(to,t) if t>=0 else to
+		var collision_shape:=Part.Formation.shape(recipe) if local else shape
+		var t:=fraction(from,to,target,extent(b,collision_shape)) if current.get("contact_enabled",true) else -1.0; var end:=from.lerp(to,t) if t>=0 else to
 		var proof:Dictionary={"origin":Motor.pack3(origin),"base_heading":Motor.pack3(base_heading),"from":Motor.pack3(from),"to":Motor.pack3(end),"age":age,"shape":shape,"branch":i,"share":int(child.share),"angle":int(child.angle),"delay":delay}
 		if not trace.is_empty(): proof.trace=trace.duplicate(true)
 		if not local:
 			var wall:=obstacle(w,a,b,from,end,shape)
 			if Guard.intercept(w,a,m,proof,float(wall.get("fraction",-1.0)),{},i,0):
 				mask|=1<<i; continue
-		if blocked(w,a,b,origin,from,end,shape) or (local and blocked(w,a,b,origin,origin,end,shape)):
+		if blocked(w,a,b,origin,from,end,collision_shape) or (local and blocked(w,a,b,origin,origin,end,collision_shape)):
 			mask|=1<<i; continue
 		if t>=0 and current.get("contact_enabled",true):
 			if recipe.get("multi",false): m.attack.spent_children=mask|(1<<i)
@@ -115,7 +116,7 @@ static func valid(a:Dictionary,b:Dictionary,move:String,source:Vector3,target:Ve
 	for k in ["age","branch","share","angle","delay"]:
 		var n:Variant=p.get(k)
 		if not (n is int or n is float) or not is_finite(float(n)) or n!=int(n): return false
-	if p.age<1 or p.age>(Part.ACTIVE if local else Delivery.max_age(recipe)) or p.branch<0 or p.branch>=Delivery.MAX_BRANCHES or p.share<(5 if recipe.get("coalesce",false) else 10) or p.share>100 or absi(int(p.angle))>(180 if recipe.get("coalesce",false) else 45) or int(p.angle)%5!=0 or p.delay<0 or p.delay>20: return false
+	if p.age<1 or p.age>(Part.Formation.life(recipe) if local else Delivery.max_age(recipe)) or p.branch<0 or p.branch>=Delivery.MAX_BRANCHES or p.share<(5 if recipe.get("coalesce",false) else 10) or p.share>100 or absi(int(p.angle))>(180 if recipe.get("coalesce",false) else 45) or int(p.angle)%5!=0 or p.delay<0 or p.delay>20: return false
 	if local and (p.branch!=0 or p.share!=100 or p.angle!=0 or p.delay!=0): return false
 	if not recipe.is_empty():
 		if recipe.base!=move or recipe.carrier!=p.get("initial_shape",shape) or p.delay!=recipe.get("delay",0): return false
@@ -159,7 +160,7 @@ static func valid(a:Dictionary,b:Dictionary,move:String,source:Vector3,target:Ve
 	else:
 		if p.has("trace"): return false
 		from=point(a,move,shape,origin,heading,int(p.age)-1); to=point(a,move,shape,origin,heading,int(p.age))
-	var t:=fraction(from,to,target,extent(b,shape))
+	var t:=fraction(from,to,target,extent(b,Part.Formation.shape(recipe) if local else shape))
 	return t>=0 and from.distance_to(Motor.unpack3(p.from))<0.003 and from.lerp(to,t).distance_to(Motor.unpack3(p.to))<0.003
 static func visual_points(a:Dictionary,m:Dictionary,w=null)->Array:
 	var p:Dictionary=m.attack.program; var shape:String=p.carrier; var local:=shape=="part_contact"

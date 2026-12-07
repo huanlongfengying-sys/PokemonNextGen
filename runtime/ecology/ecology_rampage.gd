@@ -22,11 +22,19 @@ static func toggle(w,uid:String,on:bool)->bool:
 		w.rampage_ids[uid]={"last":"","retry":0,"target_retry":0,"recovering":false}
 		w.event("rampage_toggled",uid,{"enabled":true})
 	else:
+		if w.rampage_ids.get(uid,{}).get("searching",false):Motor.cancel_navigation(a)
 		w.rampage_ids.erase(uid)
 		var id:String=w.duel_of(uid)
 		if id!="" and w.duels[id].get("rampage","")==uid: w.Combat.finish(w,id,"interrupted")
 		w.event("rampage_toggled",uid,{"enabled":false})
 	return true
+static func status(w,a:Dictionary)->String:
+	var state:Dictionary=w.rampage_ids.get(a.uid,{})
+	if state.is_empty():return "狂暴关闭"
+	if w.duel_of(a.uid)!="":return "狂暴开启 · 战斗中（G 关闭）"
+	if a.energy<25 or a.hunger>=45 or a.thirst>=60 or a.sleep_pressure>=80 or state.get("recovering",false):return "狂暴开启 · 恢复体力或补给后继续（G 关闭）"
+	if a.has("rt_air") or a.has("rt_space") or a.attached!="":return "狂暴开启 · 等待合法落地（G 关闭）"
+	return "狂暴开启 · 主动寻找敌人（G 关闭）"
 static func may_engage(w,a:Dictionary)->bool:
 	var state:Dictionary=w.rampage_ids.get(a.uid,{})
 	if state.is_empty(): return false
@@ -86,16 +94,24 @@ static func step(w)->void:
 		var a:Dictionary=w.animals.get(uid,{})
 		if a.is_empty() or not a.alive:
 			w.rampage_ids.erase(uid); continue
-		if w.duel_of(uid)!="" or not may_engage(w,a) or (not w.Defense.grounded(a) and not (w.rampage_ids[uid].get("searching",false) and a.has("rt_walk"))): continue
+		if w.duel_of(uid)!="" or not may_engage(w,a):continue
 		var state:Dictionary=w.rampage_ids[uid]
+		# Explicit aggression supersedes optional ground travel, but not
+		# carrying, committed medium transitions or urgent needs.
+		if a.has("rt_walk") and not state.get("searching",false) and search_ready(a) and not a.has("material_carry") and not a.has("meat_carry") and not a.has("bird_carry") and not w.Tribes.on_duty(w,uid):
+			Motor.cancel_walk(a);w.Social.cancel(w,a);w.Leisure.remove(w,a,"danger");w.Courtship.cancel(w,a);w.Defense.clear(w,a,"rampage");w.SpatialMotion.release(a)
+		if not w.Defense.grounded(a) and not (state.get("searching",false) and a.has("rt_walk")):continue
 		var b:=target(w,a,state)
-		if not b.is_empty():
-			# A visible target interrupts an optional search edge, never a food or water journey.
-			if state.get("searching",false) and a.has("rt_walk") and Motor.point(a).distance_to(Motor.point(b))<=ENGAGE: Motor.cancel_walk(a)
+		if not b.is_empty() and Motor.point(a).distance_to(Motor.point(b))<=ENGAGE:
+			if state.get("searching",false) and a.has("rt_walk"):Motor.cancel_walk(a)
 			if begin(w,a,b):
 				state.erase("search_goal"); state.searching=false; continue
-		# Path planning is limited to the ordinary biological tick; the
-		# native realtime motor handles close-range pursuit inside combat.
+		# Throttle failed path searches, not the nearby contact check.
+		if a.has("rt_walk") or a.has("rt_space") or a.has("rt_air"):continue
+		var now:int=int(w.minute/5)*w.realtime_clock_steps()+w.rt_subtick
+		if now<int(state.get("next_plan",0)):continue
+		state.next_plan=now+60
+		tick_actor(w,a)
 # Region patrol uses terrain and a bounded route, not hidden enemy coordinates.
 # Like a job giver, the search yields to real food, sleep and medical jobs.
 static func search_ready(a:Dictionary)->bool:
@@ -148,4 +164,5 @@ static func tick_actor(w,a:Dictionary)->bool:
 	if goal.x<0: return false
 	w.Social.cancel(w,a); w.Leisure.remove(w,a,"danger"); w.Courtship.cancel(w,a)
 	w.approach(a,{"id":b.uid,"goal":goal},"fly" if Profiles.flies(a) else "crawl")
-	return a.has("rt_walk") or a.has("rt_space")
+	state.searching=a.has("rt_walk") or a.has("rt_space")
+	return state.searching

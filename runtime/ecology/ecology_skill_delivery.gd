@@ -71,13 +71,21 @@ static func compile(v:Variant)->Dictionary:
 		var spread:Variant=v.get("targets",1)
 		if v.has("targets") and (not integer(spread) or spread<2 or spread>3): return {}
 		if v.has("targets"): out.targets=int(spread)
-		if v.size()!=(5 if detached else 4)+(1 if v.has("targets") else 0)+(1 if world else 0)+(1 if drift else 0)+(1 if v.has("seek") else 0)+(1 if fuse else 0) or not integer(v.get("start")) or not integer(v.get("interval")) or v.start<1 or v.start>60 or v.interval<2 or v.start+v.interval*(v.count-1)>(FIELD_MAX_AGE if v.has("seek") or fuse else WORLD_MAX_AGE if world else FIELD_MAX_AGE if detached else 60): return {}
+		if v.size()!=(5 if detached else 4)+(1 if v.has("targets") else 0)+(1 if world else 0)+(1 if drift else 0)+(1 if v.has("seek") else 0)+(1 if fuse else 0)+(1 if v.has("weights") else 0) or not integer(v.get("start")) or not integer(v.get("interval")) or v.start<1 or v.start>60 or v.interval<2 or v.start+v.interval*(v.count-1)>(FIELD_MAX_AGE if v.has("seek") or fuse else WORLD_MAX_AGE if world else FIELD_MAX_AGE if detached else 60): return {}
 		if detached: out.detach=true
 		if world: out.world=true
 		if drift: out.drift=true
 		if v.has("seek"): out.seek=int(seek)
 		if fuse: out.fuse=true
 		out.start=int(v.start); out.interval=int(v.interval)
+		if v.has("weights"):
+			if detached or v.has("targets") or not v.weights is Array or v.weights.size()!=int(v.count):return {}
+			var total:=0;var weights:Array=[]
+			for value in v.weights:
+				if not integer(value) or value<1 or value>100:return {}
+				total+=int(value);weights.append(int(value))
+			if total!=100:return {}
+			out.weights=weights
 	elif v.mode=="attach":
 		if v.size()!=3 or not integer(v.get("interval")) or v.interval<2 or v.interval*(v.count-1)>=60: return {}
 		out.interval=int(v.interval)
@@ -285,8 +293,14 @@ static func share(p:Dictionary,c:Dictionary)->int:
 	var bi:=int(c.get("branch",0)); var width:=fanout(p,bi)
 	var n:=count(p,bi)*width; var i:=contact_slot(c)*width+int(c.get("pulse_rank",0))
 	# Floor-difference allocation (existing Combo budget formula).
-	return allocated_prefix(total,n,i+1)-allocated_prefix(total,n,i)
+	return partition_prefix(p,bi,total,i+1)-partition_prefix(p,bi,total,i)
 ## One integer partition rule for contact, fusion and transferred fields.
+static func partition_prefix(p:Dictionary,bi:int,total:int,spent:int)->int:
+	var weights:Array=policy(p,bi).get("weights",[])
+	if weights.is_empty():return allocated_prefix(total,count(p,bi)*fanout(p,bi),spent)
+	var sum:=0
+	for i in range(clampi(spent,0,weights.size())):sum+=int(weights[i])
+	return floori(float(total*sum)/100.0)
 static func allocated_prefix(total:int,n:int,spent:int)->int:
 	return floori(float(total*clampi(spent,0,n))/maxi(1,n))
 static func allocated_remaining(total:int,n:int,spent:int)->int:
@@ -674,8 +688,8 @@ static func spent_slots(p:Dictionary,bi:int,age_now:int,rows:Array)->int:
 		return expired*width+used
 	return seen_targets(p,rows,bi).size()
 static func remaining(p:Dictionary,bi:int,spent:int,age_now:int=0)->int:
-	var share_now:=weight(p,bi,age_now); var n:=count(p,bi)*fanout(p,bi)
-	return allocated_remaining(share_now,n,spent)
+	var share_now:=weight(p,bi,age_now)
+	return share_now-partition_prefix(p,bi,share_now,spent)
 static func seen_targets(p:Dictionary,rows:Array,b:int)->Array:
 	var out:Array=[]
 	for r in rows:

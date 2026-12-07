@@ -138,7 +138,7 @@ static func arm(w,s:Dictionary,a:Dictionary,b:Dictionary)->bool:
 	if program.is_empty() and (Command.move_pending(s,a) or Program.chain_active(s,a) or pp_entry(a,"TACKLE").is_empty()): return false
 	var move:String=program.get("base","TACKLE")
 	if not Cognition.visible(w,a,b) and (not Program.sound(move) or not Sound.can_hear(w,a,b)): return false
-	if not Stamina.available(a,move): return false
+	if not Stamina.available(a,move,Program.Energy.discount(w,a,program),program): return false
 	var delta:=Motor.point(b)-Motor.point(a)
 	var span:Vector3=w.SpatialMotion.volume(a)+w.SpatialMotion.volume(b)
 	var reach:=maxf(span.x,span.y)
@@ -146,7 +146,7 @@ static func arm(w,s:Dictionary,a:Dictionary,b:Dictionary)->bool:
 	if group_continues(s) and program.get("carrier","body_contact")=="body_contact" and not Group.clear_contact(w,a,b): return false
 	if Program.sound(move) and not Sound.can_hear(w,a,b): return false
 	if Program.area(move) and Area.edge_distance(b,Motor.point(a),Motor.point(b))>Area.radius(program): return false
-	if delta.length()>(Area.radius(program)+reach if Program.area(move) else Sound.RANGE if Program.sound(move) else 144.0 if Program.spatial_shift(move) or Program.barrier(move) or Program.boost(move) or Program.recovery(move) or Program.morph(move) or Program.copy_move(move) or Program.transform(move) else float(Carrier.spec(program.carrier).speed) if Program.ranged(move) else BodySkill.reach(a,b,move) if Program.melee(move) else reach+float(SKILLS.get(move,SKILLS.TACKLE).launch_gap)) or delta.length_squared()<0.001: return false
+	if delta.length()>(Area.radius(program)+reach if Program.area(move) else Sound.RANGE if Program.sound(move) else 144.0 if Program.spatial_shift(move) or Program.barrier(move) or Program.boost(move) or Program.recovery(move) or Program.morph(move) or Program.copy_move(move) or Program.transform(move) else float(Carrier.spec(program.carrier).speed) if Program.ranged(move) else BodySkill.reach(a,b,move)+maxf(0.0,Program.Formation.radius(program)-4.0)+(60-Program.Formation.release_tick(program))*3.0*(1.0 if Program.Formation.release_tick(program)>0 else 0.0) if Program.melee(move) else reach+float(SKILLS.get(move,SKILLS.TACKLE).launch_gap)) or delta.length_squared()<0.001: return false
 	m.phase="windup"; m.age=0; m.heading=Motor.pack(delta.normalized()); face(a,delta); a.activity="game_ready"
 	m.intent_tick=int(s.rt.ticks)
 	m.intent_program=Program.recipe_key(program) if not program.is_empty() else ""
@@ -169,7 +169,18 @@ static func launch(w,s:Dictionary,a:Dictionary,m:Dictionary)->bool:
 	var shape_offer:Dictionary=TransformSkill.offer(w,s,a) if Program.transform(move) else {}
 	if Program.transform(move) and shape_offer.is_empty(): m.phase="recovery"; m.age=0; return false
 	var chain_choice:=Program.chain_choice(w,s,a)
-	var payment:=Stamina.spend(a,move)
+	var control:=Program.Energy.discount(w,a,program) if not m.has("copied") and not a.has("battle_transform") else 0
+	# Better control permits a final sighted aim correction before release.
+	# The existing swept collision still decides whether anything hits.
+	if control>=40 and Program.ranged(move):
+		var target:Dictionary=w.animals.get(Group.opponent(s,a.uid),{})
+		if not target.is_empty() and Cognition.visible(w,a,target):
+			var aim:=Motor.point3(w,target)-Motor.point3(w,a)
+			if aim.length_squared()>0.001:
+				var flat:=Vector2(aim.x,aim.y)
+				if flat.length_squared()>0.001:m.heading=Motor.pack(flat.normalized());face(a,flat)
+				if s.get("airborne_combat",false):m.air_heading=Motor.pack3(aim.normalized())
+	var payment:=Stamina.spend(a,move,control,program)
 	if payment.is_empty(): m.phase="ready"; m.age=0; return false
 	s.rt.launched=int(s.rt.launched)+1
 	m.attack={"id":s.rt.launched,"start":int(s.rt.ticks)}; m.attack.merge(payment)
@@ -235,7 +246,7 @@ static func damage(w,a:Dictionary,b:Dictionary,program:Dictionary={},power_overr
 	var move:Dictionary=Program.Capability.damage_record(program) if Program.Capability.internal(str(program.get("base",""))) else w.individual.catalog.get_record("moves",program.get("base","TACKLE"))
 	var aa:Dictionary=w.individual.stats(a); var bb:Dictionary=w.individual.stats(b)
 	var mult:float=w.Combat.effectiveness(w,a,b,str(move.type))*Items.type_factor(a,str(move.type))
-	if not program.is_empty(): mult=Program.weighted_multiplier(w,a,b,program)
+	if not program.is_empty(): mult=Program.weighted_multiplier(w,a,b,program)*Program.Energy.factor(w,a,program)*float(Stamina.output_percent(program))/100.0*Program.Formation.power_factor(program)
 	if mult<=0: return 0
 	var special:bool=int(move.category)==1
 	var base:=floorf(floorf((floorf(2*float(a.level)/5)+2)*(float(move.base_damage) if power_override<0 else power_override)*effective_stat(w,a,"SPECIAL_ATTACK" if special else "ATTACK")/maxf(1,effective_stat(w,b,"SPECIAL_DEFENSE" if special else "DEFENSE")))/50)+2
@@ -271,6 +282,13 @@ static func skill_contact(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,
 	if Program.area(move): return Area.valid_contact(b,move,Motor.point(a),Motor.point(b),proof.get("area"))
 	return contact_now(w,s,a,b)
 static func resolve(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,reason:String,carrier:Dictionary={})->void:
+	if not w.perf_collect:
+		_resolve(w,s,a,b,m,reason,carrier);return
+	var move:String=m.attack.get("program",{}).get("base","TACKLE")
+	var stamp:=Time.get_ticks_usec()
+	_resolve(w,s,a,b,m,reason,carrier)
+	w.perf_add("combat_resolve_"+move+"_"+reason,stamp)
+static func _resolve(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,reason:String,carrier:Dictionary={})->void:
 	if m.attack.is_empty(): return
 	if reason=="contact" and s.get("group",false) and not Group.opposing(s,a.uid,b.uid):
 		return
@@ -349,6 +367,13 @@ static func resolve(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,reason
 				if not BodySkill.register_hit(m.attack.hit_targets,b.uid): return
 			var result:=Program.Payload.apply(w,s,a,b,m,proof,old)
 			amount=result.amount; effect=result.effect
+			var impact_recipe:Dictionary=Program.Capability.compound_leaf(m.attack.program,int(carrier.get("branch",0))) if m.attack.program.get("carrier")=="compound" else m.attack.program
+			if amount>0 and effect=="damage" and Program.Formation.impulse_factor(impact_recipe)>0.0:
+				var victim:Dictionary=s.rt.motors[b.uid]
+				var impulse:float=w.SpatialMotion.hit_impulse(a,b,"TACKLE",amount,w.individual.stats(b).HP)*Program.Formation.impulse_factor(impact_recipe)
+				var v:=Profiles.Size.impulse_response(b,impulse,Profiles.get_profile(b))*96.0
+				victim.recoil=Motor.pack((Motor.point(b)-Motor.point(a)).normalized()*minf(v,Motor.COMBAT_MAX_PX));victim.stun=18
+				proof.impulse=snappedf(impulse,0.000001);proof.recoil=victim.recoil.duplicate();proof.hp_max=w.individual.stats(b).HP
 		elif move=="STRINGSHOT":
 			foe.net_until=int(s.rt.ticks)+Carrier.SLOW_TICKS
 			foe.net_material="silk"
@@ -390,8 +415,9 @@ static func resolve(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,reason
 					victim.net_material="energy"
 					proof.net_until=victim.net_until
 					w.event("net_bound",b.uid,{"session":s.id,"attack":m.attack.id,"until":victim.net_until,"source":a.uid})
-				elif not Program.ranged(move) and not Program.melee(move) and not Program.area(move):
+				elif (not Program.ranged(move) and not Program.melee(move) and not Program.area(move)) or Program.Formation.impulse_factor(m.attack.get("program",{}))>0.0:
 					var impulse:float=w.SpatialMotion.hit_impulse(a,b,"TACKLE",amount,w.individual.stats(b).HP)
+					if m.attack.get("program",{}).has("formation"):impulse*=Program.Formation.impulse_factor(m.attack.program)
 					var v:=Profiles.Size.impulse_response(b,impulse,Profiles.get_profile(b))*96.0
 					victim.recoil=Motor.pack((Motor.point(b)-Motor.point(a)).normalized()*minf(v,Motor.COMBAT_MAX_PX)); victim.stun=18
 					proof.impulse=snappedf(impulse,0.000001); proof.recoil=victim.recoil.duplicate(); proof.hp_max=w.individual.stats(b).HP
@@ -399,7 +425,8 @@ static func resolve(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,reason
 		elif not proof.has("payload_budget") and effect not in ["speed","status"] and not proof.has("status_effect"): effect="miss" if proof.reason=="guard_blocked" else "immune"
 	var serial:int=int(w.totals.get("battle_serial",0))+1; w.totals.battle_serial=serial
 	var receipt:Dictionary={"serial":serial,"session":s.id,"turn":s.turn,"move":move,"target":b.uid,"from":a.cell.duplicate(),"to":b.cell.duplicate(),"effect":effect,"hp_before":old,"hp_after":int(b.hp),"damage":amount,"physical_spacing":true,"rt":proof}
-	for k in ["resource","stamina_before","stamina_after","stamina_cost","cooldown_ticks"]: receipt[k]=m.attack[k]
+	for k in ["resource","stamina_before","stamina_after","stamina_cost","cooldown_ticks","training_control"]:
+		if m.attack.has(k):receipt[k]=m.attack[k]
 	if s.has("cave"): receipt.from=a.underground.cell.duplicate(); receipt.to=b.underground.cell.duplicate()
 	if proof.get("water_combat",false) or proof.get("spatial_bout",false):
 		receipt.from=w.xy(Vector2i(roundi(float(proof.source[0])/32),roundi(float(proof.source[1])/32))); receipt.to=w.xy(Vector2i(roundi(float(proof.target[0])/32),roundi(float(proof.target[1])/32)))
@@ -413,8 +440,7 @@ static func resolve(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,reason
 	if m.attack.has("combo_hits") and not receipt.has("rt"): receipt.combo_count=Combo.count(move)
 	if not partial: Program.settle(w,s,a,m.attack,receipt)
 	if move=="TACKLE": Cognition.settle(w,s,a,b,m,receipt)
-	elif effect in ["damage","defense","speed","debuff"]:
-		w.Experience.observe_move(b,move,serial,effect=="damage",false)
+	elif not partial:Cognition.settle_observation(w,s,a,b,m,receipt)
 	w.event("battle_action",a.uid,receipt)
 	if effect=="status" and Items.cures(b.held_item,b.status):
 		Items.consume(w,b,b,b.held_item,"status",0,s.id)
@@ -483,11 +509,11 @@ static func air_arm(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->bool
 	var program:=Program.selected(w,s,a)
 	if program.is_empty() and (Command.move_pending(s,a) or Program.chain_active(s,a) or pp_entry(a,"TACKLE").is_empty()): return false
 	var move:String=program.get("base","TACKLE")
-	if not Stamina.available(a,move): return false
+	if not Stamina.available(a,move,Program.Energy.discount(w,a,program),program): return false
 	if Program.sound(move) and not Sound.can_hear(w,a,b): return false
 	var span:Vector3=w.SpatialMotion.volume(a)+w.SpatialMotion.volume(b)
 	if Program.melee(move) and not AirSkill.can_reach(w,a,b,move,program): return false
-	if delta.length()>(Sound.RANGE if Program.sound(move) else float(Carrier.spec(program.carrier).speed) if Program.ranged(move) else 144.0 if Program.boost(move) or Program.barrier(move) or Program.copy_move(move) or Program.transform(move) else span.length()+48.0) or delta.length()<0.001: return false
+	if delta.length()>(Sound.RANGE if Program.sound(move) else float(Carrier.spec(program.carrier).speed) if Program.ranged(move) else 144.0 if Program.boost(move) or Program.barrier(move) or Program.copy_move(move) or Program.transform(move) else span.length()+48.0+(60-Program.Formation.release_tick(program))*3.0*(1.0 if Program.Formation.release_tick(program)>0 else 0.0)) or delta.length()<0.001: return false
 	if not Profiles.flies(a):
 		if not s.get("spatial_bout",false):
 			if absf(delta.z)>span.z+0.06: return false
@@ -553,8 +579,9 @@ static func step_air_actor(w,s:Dictionary,a:Dictionary,b:Dictionary)->void:
 	var tracking:=false
 	var cap:=minf(Motor.COMBAT_MAX_PX,Motor.locomotion_speed(w,a,"fly" if bird else "escape"))
 	if m.phase=="windup":
-		var chosen:String=Program.selected(w,s,a).get("base","TACKLE")
-		if m.age>=SKILLS.get(chosen,SKILLS.TACKLE).windup:
+		var chosen_program:=Program.selected(w,s,a)
+		var chosen:String=chosen_program.get("base","TACKLE")
+		if m.age>=Program.Energy.windup(w,a,chosen_program,SKILLS.get(chosen,SKILLS.TACKLE).windup):
 			if s.get("spatial_bout",false) and Cognition.visible(w,a,b): SpatialBout.aim(w,a,b,m)
 			launch(w,s,a,m)
 			if m.phase=="dash" and (Program.sound(chosen) or Program.boost(chosen) or Program.ranged(chosen) or Program.melee(chosen) or Program.barrier(chosen) or Program.copy_move(chosen) or Program.transform(chosen)):
@@ -647,8 +674,11 @@ static func step_air_actor(w,s:Dictionary,a:Dictionary,b:Dictionary)->void:
 static func step_actor(w,s:Dictionary,a:Dictionary,b:Dictionary)->void:
 	var stamp:=Time.get_ticks_usec() if w.perf_collect else 0
 	var phase:String=s.rt.motors[a.uid].phase
+	var move:String=s.rt.motors[a.uid].attack.get("program",{}).get("base","TACKLE") if w.perf_collect and phase=="dash" else ""
 	_step_actor(w,s,a,b)
-	if w.perf_collect:w.perf_add("combat_actor_"+phase,stamp)
+	if w.perf_collect:
+		w.perf_add("combat_actor_"+phase,stamp)
+		if move!="":w.perf_add("combat_dash_"+move,stamp)
 	# Body shape, altitude or visibility may change without locomotion.
 	if not w.motion_grid.is_empty():
 		w.SpatialMotion.grid_update(w,w.motion_grid,a)
@@ -725,7 +755,7 @@ static func _step_actor(w,s:Dictionary,a:Dictionary,b:Dictionary)->void:
 		# Ordinary autonomous limb strikes can step into the swing during
 		# preparation. The paid active sweep is still stationary and exact.
 		# Keep its telegraph visible; no turn or position changes after release.
-		if program.get("carrier","")=="part_contact" and Tactics.enabled(w,s,a,m) and Cognition.visible(w,a,b):
+		if program.get("carrier","")=="part_contact" and Program.Formation.release_tick(program)==0 and Tactics.enabled(w,s,a,m) and Cognition.visible(w,a,b):
 			var from:=Motor.point(a);var delta:=Motor.point(b)-from
 			var span:Vector3=w.SpatialMotion.volume(a)+w.SpatialMotion.volume(b)
 			var gap:=maxf(span.x,span.y)+2.0
@@ -736,7 +766,7 @@ static func _step_actor(w,s:Dictionary,a:Dictionary,b:Dictionary)->void:
 			var aim:=Motor.point(b)-Motor.point(a)
 			if aim.length_squared()>0.001:m.heading=Motor.pack(aim.normalized());face(a,aim)
 		else:brake(w,a,m)
-		if m.age>=SKILLS.get(chosen,SKILLS.TACKLE).windup: launch(w,s,a,m)
+		if m.age>=Program.Energy.windup(w,a,program,SKILLS.get(chosen,SKILLS.TACKLE).windup): launch(w,s,a,m)
 		return
 	if m.phase=="dash":
 		var move:String=m.attack.get("program",{}).get("base","TACKLE")
@@ -987,7 +1017,7 @@ static func valid(w,s:Dictionary,actors:Dictionary)->bool:
 			var p:Dictionary=m.attack
 			for n in [p.get("id"),p.get("start")]:
 				if not w.Combat.integral(n) or n<0: return false
-			if p.has("detached") or p.id<1 or p.id>r.launched or used.has(p.id) or p.start>r.ticks or not Stamina.valid_cost(p,str(p.get("program",{}).get("base","TACKLE"))) or Stamina.units(a)>int(p.stamina_after): return false
+			if p.has("detached") or p.id<1 or p.id>r.launched or used.has(p.id) or p.start>r.ticks or not Stamina.valid_cost(p,str(p.get("program",{}).get("base","TACKLE"))) or not Stamina.proof_control(a,p) or Stamina.units(a)>int(p.stamina_after): return false
 			if p.has("chain") and not Program.chain_pending_valid(a,p): return false
 			var body_vm:bool=Program.melee(str(p.get("program",{}).get("base",""))) and Program.VM.reactive(p.get("program",{}).get("vm",[]))
 			if p.has("body_trace")!=(body_vm and int(m.age)>0): return false
@@ -1011,7 +1041,7 @@ static func valid(w,s:Dictionary,actors:Dictionary)->bool:
 				for row in p.area_hits:
 					if not seen.has(row.target): return false
 			elif p.has("area_hits") or p.has("area_seen"): return false
-			if (Program.melee(move) or Program.boost(move) or Program.recovery(move) or Program.sound(move) or Program.area(move) or Program.morph(move) or Program.copy_move(move) or Program.transform(move)) and (m.age>(Combo.count(move)*Combo.INTERVAL if Combo.count(move)>0 else Sound.MAX_AGE if Program.sound(move) else Area.MAX_AGE if Program.area(move) else BodySkill.ACTIVE) or not p.has("origin") or Motor.point3(w,a).distance_to(Motor.unpack3(p.origin))>0.01): return false
+			if (Program.melee(move) or Program.boost(move) or Program.recovery(move) or Program.sound(move) or Program.area(move) or Program.morph(move) or Program.copy_move(move) or Program.transform(move)) and (m.age>(Combo.count(move)*Combo.INTERVAL if Combo.count(move)>0 else Sound.MAX_AGE if Program.sound(move) else Area.MAX_AGE if Program.area(move) else Program.Formation.life(p.get("program",{}))) or not p.has("origin") or Motor.point3(w,a).distance_to(Motor.unpack3(p.origin))>0.01): return false
 			if Combo.count(move)>0 and not Combo.valid_rows(move,p.get("combo_hits")): return false
 			if move=="COUNTER" and not Counter.valid_claim(p.get("counter"),int(p.start)): return false
 			if p.has("native_origin") and (p.native_origin!=true or not p.has("program") or not Program.native_valid(w,p.program) or not Program.native_intent(w,a,Program.recipe_key(p.program))): return false
@@ -1035,7 +1065,7 @@ static func valid_proof(w,d:Dictionary,a:Dictionary,b:Dictionary,damage_hit:bool
 	if not r is Dictionary or not w.Combat.integral(r.get("tick")) or not w.Combat.integral(r.get("attack")) or r.tick<1 or r.tick>MAX_RECORD_TICKS or r.attack<1 or r.attack>MAX_RECORD_ATTACKS or r.get("reason") not in ["contact","blocked","missed","interrupted","intercept","guard_blocked","boost","heal","combo","sound","morph","area_multi","copy","transform","branch_multi","space"]: return false
 	if not Motor.valid_pair(r.get("source"),maxf(w.map_width,w.map_height)*32.0) or not Motor.valid_pair(r.get("target"),maxf(w.map_width,w.map_height)*32.0): return false
 	var source:=Motor.unpack(r.source); var target:=Motor.unpack(r.target)
-	if Program.Capability.internal(str(d.move)) and (not d.get("program") is Dictionary or not Program.Capability.permits_profile(Profiles.get_profile(a),d.program)): return false
+	if Program.Capability.internal(str(d.move)) and (not d.get("program") is Dictionary or not Program.Capability.permits_profile(Program.Energy.profile(w,a),d.program)): return false
 	if r.has("observed") and not r.observed is bool: return false
 	if d.get("effect")=="status" and not Program.has_payload(d.get("program",{})) and (not r.has("status_effect") or d.move not in StatusSkill.POWDERS): return false
 	if d.move in StatusSkill.POWDERS and r.reason=="contact" and not r.has("status_effect") and not Program.has_payload(d.get("program",{})): return false
@@ -1051,7 +1081,7 @@ static func valid_proof(w,d:Dictionary,a:Dictionary,b:Dictionary,damage_hit:bool
 		elif Program.melee(str(d.move)):
 			if r.has("air_contact") or r.has("carrier") or not BodySkill.valid_contact(a,b,str(d.move),source,target,r.get("body"),d.get("program",{})): return false
 		elif r.has("air_contact") or not Carrier.valid_contact(b,r.get("carrier"),target) or not Carrier.branch_matches(r.carrier,d.program): return false
-	if Program.has_payload(d.get("program",{})) and not Program.Payload.profile_rows_valid(Profiles.get_profile(a),d.program): return false
+	if Program.has_payload(d.get("program",{})) and not Program.Payload.profile_rows_valid(Program.Energy.profile(w,a),d.program): return false
 	if not Program.Payload.valid(w,d,target_types,damage_hit,a): return false
 	if r.has("secondary") and (not damage_hit or not d.has("program") or not Secondary.valid(r.secondary,d.program,int(r.tick)) or d.get("hp_after",0)<=0): return false
 	if r.has("evade"):
@@ -1132,7 +1162,7 @@ static func valid_proof(w,d:Dictionary,a:Dictionary,b:Dictionary,damage_hit:bool
 		if r.has("grip"):
 			if not damage_hit or d.move not in Grip.MOVES or not Grip.valid(r.grip,int(r.tick),[r.grip.get("holder"),d.target]) or r.grip.victim!=d.target or r.grip.move!=d.move or r.grip.tick!=r.tick or r.grip.attack!=r.attack or r.grip.source!=r.source or r.grip.target!=r.target: return false
 			if r.has("source_z")!=r.grip.has("source_z") or r.has("source_z") and (r.source_z!=r.grip.source_z or r.target_z!=r.grip.target_z): return false
-		if r.has("recoil"): return false
+		if r.has("recoil") and Program.Formation.impulse_factor(d.get("program",{}))<=0.0: return false
 		if damage_hit or r.reason=="guard_blocked":
 			if r.reason not in ["contact","guard_blocked"]: return false
 			if r.has("source_z"):
@@ -1142,7 +1172,7 @@ static func valid_proof(w,d:Dictionary,a:Dictionary,b:Dictionary,damage_hit:bool
 		if damage_hit or r.reason not in ["intercept","missed","interrupted"] or r.has("recoil") or r.has("carrier"): return false
 		if r.reason=="intercept" and (d.get("effect")!="defense" or not valid_guard(r.get("guard"),int(r.attack),int(r.tick),str(d.target),true)): return false
 	elif compound:
-		if r.has("recoil") or (r.get("branch_partial",false) and not r.has("payload_budget") and r.reason!="guard_blocked"): return false
+		if (r.has("recoil") and (not r.get("branch_partial",false) or not r.has("payload_budget"))) or (r.get("branch_partial",false) and not r.has("payload_budget") and r.reason!="guard_blocked"): return false
 	elif Program.ranged(str(d.move)):
 		if r.has("source_z"):
 			if (damage_hit or d.get("effect") in ["speed","status"] or r.has("status_effect") or r.reason=="guard_blocked") and (r.reason not in ["contact","guard_blocked"] or r.get("air_contact",{}).get("initial_shape",r.get("air_contact",{}).get("shape"))!=d.get("program",{}).get("carrier",Program.FORMS[d.move]) or not AirSkill.valid(a,b,d.move,Vector3(source.x,source.y,r.source_z),Vector3(target.x,target.y,r.target_z),r.get("air_contact"),d.get("program",{}))): return false
@@ -1156,6 +1186,13 @@ static func valid_proof(w,d:Dictionary,a:Dictionary,b:Dictionary,damage_hit:bool
 		if not damage_hit or not Motor.valid_pair(r.recoil,Motor.COMBAT_MAX_PX) or Motor.unpack(r.recoil).length()>Motor.COMBAT_MAX_PX+0.001 or not (r.get("impulse") is int or r.get("impulse") is float) or not is_finite(float(r.impulse)) or r.impulse<0: return false
 		if not w.Combat.integral(r.get("hp_max")) or r.hp_max<d.hp_before: return false
 		var actual:float=w.SpatialMotion.hit_impulse(a,b,"TACKLE",int(d.damage),int(r.hp_max))
+		var impact_recipe:Dictionary=d.get("program",{})
+		if compound:
+			var lane:int=int(r.get("carrier",r.get("air_contact",{})).get("branch",-1))
+			if lane<0 or lane>=impact_recipe.split.size():return false
+			impact_recipe=Program.Capability.compound_leaf(impact_recipe,lane)
+			if Program.Formation.impulse_factor(impact_recipe)<=0.0:return false
+		if impact_recipe.has("formation"):actual*=Program.Formation.impulse_factor(impact_recipe)
 		if absf(float(r.impulse)-actual)>0.000002: return false
 		var expected:Vector2=(target-source).normalized()*minf(Profiles.Size.impulse_response(b,float(r.impulse),Profiles.get_profile(b))*96.0,Motor.COMBAT_MAX_PX)
 		if expected.distance_to(Motor.unpack(r.recoil))>0.001: return false
@@ -1220,7 +1257,8 @@ static func settle_combo(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,r
 	if m.attack.has("copy_origin"): receipt.copy_origin=m.attack.copy_origin.duplicate(true)
 	if m.attack.has("transform_origin"): receipt.transform_origin=m.attack.transform_origin.duplicate(true)
 	if m.attack.get("native_origin",false): receipt.native_origin=true
-	for k in ["resource","stamina_before","stamina_after","stamina_cost","cooldown_ticks"]: receipt[k]=m.attack[k]
+	for k in ["resource","stamina_before","stamina_after","stamina_cost","cooldown_ticks","training_control"]:
+		if m.attack.has(k):receipt[k]=m.attack[k]
 	if s.has("cave"): receipt.from=a.underground.cell.duplicate(); receipt.to=b.underground.cell.duplicate()
 	receipt.merge(w.Combat.size_receipt(a,b,true))
 	Program.settle(w,s,a,m.attack,receipt)

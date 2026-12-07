@@ -1,5 +1,23 @@
 extends AcceptDialog
 const Program=preload("res://runtime/ecology/ecology_skill_program.gd")
+const UI=preload("res://runtime/ecology/ecology_player_ui.gd")
+const EnergyView=preload("res://runtime/ecology/ecology_energy_mastery_view.gd")
+var energy_view:AcceptDialog
+var energy_button:=Button.new()
+var quick_base:=OptionButton.new()
+var quick_shape:=OptionButton.new()
+var quick_mix:=OptionButton.new()
+var quick_guard:=OptionButton.new()
+var quick_archive:=OptionButton.new()
+var quick_panel:=VBoxContainer.new()
+var advanced_scroll:=ScrollContainer.new()
+var advanced_switch:=CheckButton.new()
+var quick_icon:=TextureRect.new()
+var quick_info:=Label.new()
+var quick_options:Array=[]
+var quick_current:Dictionary={}
+var equip_button:=Button.new()
+signal equip_requested
 signal recipe_submitted(recipe:Dictionary)
 signal chain_submitted(plan:Dictionary)
 var world
@@ -10,6 +28,16 @@ var types:Array[OptionButton]=[]
 var shares:Array[SpinBox]=[]
 var fan:=OptionButton.new()
 var delay:=SpinBox.new()
+var output_scale:=SpinBox.new()
+var output_quote:=Label.new()
+var formation_toggle:=CheckBox.new()
+var compression:=SpinBox.new()
+var spin_rate:=SpinBox.new()
+var release_tick:=SpinBox.new()
+var pulse_count:=SpinBox.new()
+var pulse_gap:=SpinBox.new()
+var pulse_start:=SpinBox.new()
+var pulse_curve:=OptionButton.new()
 var fork_after:=SpinBox.new()
 var merge_after:=SpinBox.new()
 var coalesce_toggle:=CheckButton.new()
@@ -67,9 +95,58 @@ var space_direction:=OptionButton.new()
 var space_distance:=SpinBox.new()
 var space_phase:=SpinBox.new()
 func _ready()->void:
-	title="技能配方编辑"; min_size=Vector2i(490,410); ok_button_text="建议特训"
-	var v:=VBoxContainer.new(); add_child(v)
+	title="招式研发"; min_size=Vector2i(490,350); ok_button_text="开始研发"
+	theme=UI.theme()
+	var backdrop:=PanelContainer.new();backdrop.theme=theme;backdrop.add_theme_stylebox_override("panel",UI.skin());add_child(backdrop)
+	var shell:=VBoxContainer.new();shell.theme=theme;shell.add_theme_constant_override("separation",7);backdrop.add_child(shell)
+	get_ok_button().custom_minimum_size=Vector2(142,34)
+	quick_info.add_theme_font_size_override("font_size",17)
+	var head:=HBoxContainer.new();shell.add_child(head)
+	quick_icon.custom_minimum_size=Vector2(48,48);quick_icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;quick_icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;quick_icon.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST;head.add_child(quick_icon)
+	quick_info.size_flags_horizontal=Control.SIZE_EXPAND_FILL;quick_info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;head.add_child(quick_info)
+	energy_button.text="能量";head.add_child(energy_button);energy_button.pressed.connect(open_energy)
+	advanced_switch.text="高级调配";head.add_child(advanced_switch)
+	shell.add_child(quick_panel)
+	row(quick_panel,"身体 / 技术",quick_base);row(quick_panel,"物理 / 形态",quick_shape);row(quick_panel,"能量组合",quick_mix);row(quick_panel,"触发条件",quick_guard);row(quick_panel,"研发记录",quick_archive)
+	for name in ["自由释放","靠近目标","未被束缚","已被束缚"]:quick_guard.add_item(name)
+	quick_base.item_selected.connect(func(_i):quick_shapes())
+	quick_shape.item_selected.connect(func(_i):quick_mixes())
+	quick_mix.item_selected.connect(func(i):quick_apply(i))
+	quick_guard.item_selected.connect(func(i):
+		if i<4:condition.select(i)
+		refresh())
+	quick_archive.item_selected.connect(func(i):
+		if i>0:load_archive(i);quick_sync())
+	shell.add_child(advanced_scroll);advanced_scroll.custom_minimum_size=Vector2(460,270);advanced_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL;advanced_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	var v:=VBoxContainer.new();advanced_scroll.add_child(v);v.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	advanced_switch.toggled.connect(func(on):
+		advanced_scroll.visible=on;quick_panel.visible=not on;resize_editor()
+		if not on:quick_sync())
+	advanced_scroll.hide()
 	row(v,"基础技术",base); row(v,"载体",carrier); row(v,"已研究配方",archive)
+	output_scale.min_value=100;output_scale.max_value=600;output_scale.step=25;output_scale.value=100;output_scale.suffix="%"
+	row(v,"总输出倍率",output_scale);v.add_child(output_quote)
+	output_scale.value_changed.connect(func(_x):refresh())
+	formation_toggle.text="附着部位能量球";row(v,"能量形态",formation_toggle)
+	compression.min_value=25;compression.max_value=100;compression.step=5;compression.value=50;compression.suffix="%"
+	spin_rate.min_value=0;spin_rate.max_value=1800;spin_rate.step=100;spin_rate.value=900;spin_rate.suffix=" rpm"
+	row(v,"压缩后半径比例",compression);row(v,"内部旋转速度",spin_rate)
+	release_tick.min_value=0;release_tick.max_value=12;release_tick.step=1;release_tick.suffix=" 帧"
+	row(v,"投掷时机（0为接触）",release_tick)
+	release_tick.value_changed.connect(func(_x):refresh())
+	formation_toggle.toggled.connect(func(on):
+		if not on:output_scale.set_value_no_signal(100)
+		refresh())
+	compression.value_changed.connect(func(_x):refresh());spin_rate.value_changed.connect(func(_x):refresh())
+	for control in [pulse_count,pulse_gap,pulse_start]:control.step=1
+	pulse_count.min_value=1;pulse_count.max_value=4;pulse_count.value=1
+	pulse_gap.min_value=2;pulse_gap.max_value=58;pulse_gap.value=10;pulse_gap.suffix=" 帧"
+	pulse_start.min_value=1;pulse_start.max_value=58;pulse_start.value=7;pulse_start.suffix=" 帧"
+	row(v,"周期触发次数",pulse_count);row(v,"触发间隔",pulse_gap);row(v,"首触发时间",pulse_start)
+	for name in ["均匀输出","前强后弱","前弱后强","自定义比例"]:pulse_curve.add_item(name)
+	row(v,"输出曲线",pulse_curve)
+	pulse_curve.item_selected.connect(func(_i):apply_pulse_controls())
+	for control in [pulse_count,pulse_gap,pulse_start]:control.value_changed.connect(func(_x):apply_pulse_controls())
 	var energy_scroll:=ScrollContainer.new(); energy_scroll.custom_minimum_size.y=110; v.add_child(energy_scroll)
 	var energy_rows:=VBoxContainer.new(); energy_rows.size_flags_horizontal=Control.SIZE_EXPAND_FILL; energy_scroll.add_child(energy_rows)
 	for i in range(Program.TYPES.size()):
@@ -120,7 +197,7 @@ func _ready()->void:
 	structural_toggle.text="递归结构组合";row(v,"物理组合",structural_toggle);structural_toggle.toggled.connect(func(_x):refresh())
 	reaction_interval.min_value=0; reaction_interval.max_value=60; reaction_interval.step=1; row(v,"反应间隔 / 帧（0为即时）",reaction_interval); reaction_interval.value_changed.connect(func(_x):refresh())
 	v.add_child(preview); preview.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	base.item_selected.connect(func(_i): populate_carriers(); refresh()); carrier.item_selected.connect(func(_i):refresh()); fan.item_selected.connect(func(_i):preserved_split=[]; refresh()); delay.value_changed.connect(func(_x):refresh()); condition.item_selected.connect(func(_i):refresh())
+	base.item_selected.connect(func(_i): output_scale.set_value_no_signal(100);formation_toggle.set_pressed_no_signal(false); populate_carriers(); refresh()); carrier.item_selected.connect(func(_i):refresh()); fan.item_selected.connect(func(_i):preserved_split=[]; refresh()); delay.value_changed.connect(func(_x):refresh()); condition.item_selected.connect(func(_i):refresh())
 	archive.item_selected.connect(load_archive); confirmed.connect(submit)
 	chain_mode.add_item("顺序"); chain_mode.add_item("条件选择"); row(v,"技能链模式",chain_mode)
 	chain_length.min_value=2; chain_length.max_value=8; chain_length.step=1; chain_length.value=2; row(v,"指令数",chain_length)
@@ -141,7 +218,103 @@ func _ready()->void:
 	multi_toggle.text="各分支独立命中"; v.add_child(multi_toggle); multi_toggle.toggled.connect(func(_v):refresh())
 	delivery_button.text="触发与递送"; v.add_child(delivery_button); delivery_button.pressed.connect(open_delivery)
 	setup_delivery()
-
+	preview.reparent(shell);preview.custom_minimum_size.y=48
+	equip_button.text="装备已掌握招式";shell.add_child(equip_button);equip_button.pressed.connect(func():equip_requested.emit();refresh())
+func sync_pulse_controls()->void:
+	var simple:bool=delivery_policy.is_empty() or delivery_policy.get("mode")=="pulse" and not delivery_policy.has("detach") and not delivery_policy.has("targets")
+	pulse_count.editable=simple;pulse_gap.editable=simple;pulse_start.editable=simple;pulse_curve.disabled=not simple
+	pulse_count.set_value_no_signal(delivery_policy.get("count",1) if simple else 1)
+	pulse_gap.set_value_no_signal(delivery_policy.get("interval",10) if simple else 10)
+	pulse_start.set_value_no_signal(delivery_policy.get("start",7) if simple else 7)
+	var weights:Array=delivery_policy.get("weights",[])
+	pulse_curve.select(0 if weights.is_empty() else 1 if weights==curve_weights(weights.size(),true) else 2 if weights==curve_weights(weights.size(),false) else 3)
+static func curve_weights(count:int,front:bool)->Array:
+	var weights:Array=[];var prefix:=0;var total:=count*(count+1)/2
+	for i in range(count):
+		var old:=prefix
+		prefix+=count-i if front else i+1
+		weights.append(floori(100.0*prefix/total)-floori(100.0*old/total))
+	return weights
+func apply_pulse_controls()->void:
+	if loading:return
+	if pulse_count.value==1:
+		delivery_policy={}
+		if fan.selected<=0:multi_toggle.set_pressed_no_signal(false)
+	else:
+		var count:=int(pulse_count.value)
+		var start:=mini(int(pulse_start.value),60-2*(count-1))
+		pulse_start.set_value_no_signal(start)
+		var interval:=mini(int(pulse_gap.value),floori(float(60-start)/(count-1)))
+		pulse_gap.set_value_no_signal(interval)
+		var prior_weights:Array=delivery_policy.get("weights",[])
+		delivery_policy={"mode":"pulse","start":start,"interval":interval,"count":count}
+		if pulse_curve.selected in [1,2]:delivery_policy.weights=curve_weights(count,pulse_curve.selected==1)
+		elif pulse_curve.selected==3:
+			if prior_weights.size()==count:delivery_policy.weights=prior_weights
+			else:pulse_curve.select(0)
+		multi_toggle.set_pressed_no_signal(true)
+	refresh()
+func open_energy()->void:
+	if world==null or actor.is_empty():return
+	if not is_instance_valid(energy_view):energy_view=EnergyView.new();add_child(energy_view)
+	var p:=draft();var t:String=str(p.mix.keys()[0]) if not p.get("mix",{}).is_empty() else ""
+	energy_view.open_for(world,actor,t)
+func resize_editor()->void:
+	var avail:Vector2i=get_tree().root.size
+	size=Vector2i(mini(560,maxi(490,avail.x-50)),mini(530,maxi(350,avail.y-90)) if advanced_switch.button_pressed else 350)
+func quick_choices()->Array:
+	if quick_current.is_empty() or quick_options.has(quick_current):return quick_options
+	var choices:=quick_options.duplicate();choices.push_front(quick_current);return choices
+func quick_shapes()->void:
+	quick_shape.clear()
+	if quick_base.selected<0:return
+	var id:Variant=quick_base.get_selected_metadata()
+	var seen:Dictionary={}
+	for p in quick_choices():
+		if p.base!=id or seen.has(p.carrier):continue
+		seen[p.carrier]=true
+		quick_shape.add_item({"body_contact":"身体接触","part_contact":"部位攻击","ball":"能量球","line":"能量流","net":"能量网","cloud":"扩散","compound":"复合","self_boost":"强化","self_heal":"恢复","area":"范围","barrier":"屏障","sound":"声音"}.get(p.carrier,p.carrier));quick_shape.set_item_metadata(quick_shape.item_count-1,p.carrier)
+	quick_mixes()
+func quick_mixes()->void:
+	quick_mix.clear()
+	if quick_base.selected<0 or quick_shape.selected<0:return
+	for p in quick_choices():
+		if p.base!=quick_base.get_selected_metadata() or p.carrier!=quick_shape.get_selected_metadata():continue
+		var caption:Array[String]=[]
+		for t in p.mix:caption.append("%s %d%%"%[Program.TYPE_NAMES.get(t,t),int(p.mix[t])])
+		var icon:Texture2D=UI.type_icon(str(p.mix.keys()[0])) if not p.mix.is_empty() else null
+		var desc:=" + ".join(caption)+(" · %d分支"%p.split.size() if p.has("split") else "")
+		if p==quick_current and not quick_options.has(p):desc+=" · 当前自定义"
+		quick_mix.add_icon_item(icon,desc)
+		quick_mix.set_item_metadata(quick_mix.item_count-1,p)
+	if quick_mix.item_count>0 and not loading:quick_apply(0)
+func quick_apply(i:int)->void:
+	if i<0 or i>=quick_mix.item_count:return
+	var selected_guard:Variant=release_guard_value()
+	loading=true;set_recipe(quick_mix.get_item_metadata(i));set_release_guard(selected_guard);loading=false;refresh()
+func quick_sync()->void:
+	var was_loading:=loading;loading=true
+	var current:=draft()
+	quick_current=current
+	quick_base.clear();quick_archive.clear()
+	for i in range(archive.item_count):quick_archive.add_item(archive.get_item_text(i))
+	var seen:Dictionary={}
+	for p in quick_choices():
+		if seen.has(p.base):continue
+		seen[p.base]=true
+		for i in range(base.item_count):
+			if base.get_item_metadata(i)==p.base:
+				quick_base.add_item(base.get_item_text(i));quick_base.set_item_metadata(quick_base.item_count-1,p.base);break
+	if not current.is_empty():select_meta(quick_base,current.base)
+	quick_shapes()
+	if not current.is_empty():
+		select_meta(quick_shape,current.carrier);quick_mixes()
+		for i in range(quick_mix.item_count):
+			if current==quick_mix.get_item_metadata(i):quick_mix.select(i);break
+	while quick_guard.item_count>4:quick_guard.remove_item(quick_guard.item_count-1)
+	if condition.selected>=4:quick_guard.add_item("自定义条件（高级）")
+	quick_guard.select(clampi(condition.selected,0,quick_guard.item_count-1))
+	loading=was_loading
 
 func row(v:VBoxContainer,title_text:String,c:Control)->void:
 	var h:=HBoxContainer.new(); var l:=Label.new(); l.text=title_text; l.custom_minimum_size.x=132; h.add_child(l); c.size_flags_horizontal=Control.SIZE_EXPAND_FILL; h.add_child(c); v.add_child(h)
@@ -152,13 +325,13 @@ func open_for(w,a:Dictionary)->void:
 	for slot in a.moves:
 		var r:Dictionary=w.individual.catalog.get_record("moves",slot.id)
 		if Program.FORMS.has(slot.id): base.add_item(str(r.get("real_name",slot.id))); base.set_item_metadata(base.item_count-1,slot.id)
-		if r.get("type","") in Program.TYPES: known[r.type]=true
-	for move in Program.Capability.available_bases(a):
+		if r.get("type","") in Program.TYPES and not Program.Energy.blocked(w,a,r.type): known[r.type]=true
+	for move in Program.Capability.available_bases(a,w):
 		var part:=Program.Capability.part_for(move)
 		var label:String={"mouth":"嘴部","beak":"鸟喙","wing":"翅膀","claw":"爪","tail":"尾巴","talon":"趾爪","body":"身体"}.get(part,part)
 		base.add_item("生理能量释放" if move==Program.Capability.ID else "生理强化" if move==Program.Capability.BOOST else "生理恢复" if move==Program.Capability.HEAL else "空间与相位操作" if move==Program.Capability.SPACE else "生理部位攻击 · "+label)
 		base.set_item_metadata(base.item_count-1,move)
-	if Program.Capability.ID not in Program.Capability.available_bases(a) and Program.Capability.candidates(a).filter(func(x):return Program.payload_allowed(x.base)).size()>=2:
+	if Program.Capability.ID not in Program.Capability.available_bases(a,w) and Program.Capability.candidates(a,world).filter(func(x):return Program.payload_allowed(x.base)).size()>=2:
 		base.add_item("复合执行器"); base.set_item_metadata(base.item_count-1,Program.Capability.ID)
 	for t in types:
 		t.clear(); t.add_item("无"); t.set_item_metadata(0,"")
@@ -169,12 +342,16 @@ func open_for(w,a:Dictionary)->void:
 	for i in range(types.size()): types[i].select(0); shares[i].value=0
 	reaction_interval.value=0;structural_toggle.set_pressed_no_signal(false)
 	fan.select(0); delay.value=0; fork_after.value=0; merge_after.value=0; condition.select(0); archive.select(0); coalesce_toggle.set_pressed_no_signal(false); couple_toggle.set_pressed_no_signal(false)
-	populate_carriers()
+	output_scale.set_value_no_signal(100);formation_toggle.set_pressed_no_signal(false);sync_pulse_controls();populate_carriers()
 	var options:=Program.candidates(w,a)
+	quick_options=options.filter(func(p):return not p.is_empty() and Program.knows(w,a,p) and not p.has("vm") and (p.base!="TACKLE" or p.mix.size()>1))
 	if a.has("skill_research"): set_recipe(a.skill_research.recipe)
 	elif not options.is_empty(): set_recipe(options[0])
 	populate_chain()
-	loading=false; refresh(); refresh_chain(); popup_centered()
+	quick_icon.texture=UI.party_icon(str(a.species_id))
+	quick_info.text=world.Profiles.name_of(a.species_id)+" · 招式研发"
+	advanced_switch.set_pressed_no_signal(false);advanced_scroll.hide();quick_panel.show();quick_sync()
+	loading=false; refresh(); refresh_chain(); resize_editor();popup_centered()
 func populate_carriers()->void:
 	carrier.clear()
 	if base.selected<0: return
@@ -183,8 +360,8 @@ func populate_carriers()->void:
 		if not Program.shape_allowed(move,form) or (form!=Program.FORMS[move] and not Program.shape_known(actor,form)): continue
 		if move==Program.Capability.ID and form not in Program.w_profile(actor).get("techniques",[]): continue
 		if carrier.item_count>0 and carrier.get_item_metadata(0)==form: continue
-		carrier.add_item(form); carrier.set_item_metadata(carrier.item_count-1,form)
-	if move==Program.Capability.ID and Program.Capability.candidates(actor).filter(func(x):return Program.payload_allowed(x.base)).size()>=2:
+		carrier.add_item(str({"line":"射线","ball":"球体","net":"能量网","cloud":"扩散云团","body_contact":"身体接触","part_contact":"部位接触","self_boost":"强化","self_heal":"恢复","area":"范围","barrier":"屏障","sound":"声音","self_space":"空间移动"}.get(form,form))); carrier.set_item_metadata(carrier.item_count-1,form)
+	if move==Program.Capability.ID and Program.Capability.candidates(actor,world).filter(func(x):return Program.payload_allowed(x.base)).size()>=2:
 		carrier.add_item("复合执行器"); carrier.set_item_metadata(carrier.item_count-1,"compound")
 func select_meta(o:OptionButton,value:Variant)->void:
 	for i in range(o.item_count):
@@ -201,11 +378,16 @@ func set_recipe(p:Dictionary)->void:
 	for t in p.mix:
 		select_meta(types[i],t); shares[i].value=p.mix[t]; i+=1
 	while i<types.size(): types[i].select(0); shares[i].value=0; i+=1
+	output_scale.set_value_no_signal(p.get("output",100))
+	formation_toggle.set_pressed_no_signal(p.has("formation"))
+	compression.set_value_no_signal(p.get("formation",{}).get("compression",50))
+	spin_rate.set_value_no_signal(p.get("formation",{}).get("spin",900))
+	release_tick.set_value_no_signal(p.get("formation",{}).get("release",0))
 	preserved_split=p.get("split",[]).duplicate(true)
 	vm_code=p.get("vm",[]).duplicate(true)
 	fusion_code=p.get("after_fusion",[]).duplicate(true)
 	payload_code=p.get("payload",[]).duplicate(true)
-	delivery_policy=p.get("delivery",{}).duplicate(true)
+	delivery_policy=p.get("delivery",{}).duplicate(true);sync_pulse_controls()
 	var spatial:Dictionary=p.get("space",{})
 	select_meta(space_direction,spatial.get("direction","away")); space_distance.value=spatial.get("distance",64); space_phase.value=spatial.get("phase",0)
 	multi_toggle.set_pressed_no_signal(p.get("multi",false))
@@ -218,7 +400,7 @@ func load_archive(i:int)->void:
 	loading=true; set_recipe(archive.get_item_metadata(i)); loading=false; refresh()
 func default_fan(n:int)->Array:
 	if carrier.selected>=0 and carrier.get_selected_metadata()=="compound":
-		var roots:Array=Program.Capability.candidates(actor).filter(func(x):return Program.payload_allowed(x.base))
+		var roots:Array=Program.Capability.candidates(actor,world).filter(func(x):return Program.payload_allowed(x.base))
 		var lanes:Array=[]
 		if roots.size()<2 or n<2 or n>Program.Delivery.MAX_BRANCHES: return lanes
 		for i in range(n):
@@ -276,6 +458,10 @@ func draft(split_override:Array=[])->Dictionary:
 	if not payload_code.is_empty(): p.payload=payload_code.duplicate(true)
 	if not delivery_policy.is_empty(): p.delivery=delivery_policy.duplicate(true)
 	if multi_toggle.button_pressed: p.multi=true
+	if formation_toggle.button_pressed:
+		p.formation={"compression":int(compression.value),"spin":int(spin_rate.value)}
+		if release_tick.value>0:p.formation.release=int(release_tick.value)
+	if output_scale.value>100:p.output=int(output_scale.value)
 	return Program.compile(p)
 func setup_fan()->void:
 	add_child(fan_dialog); fan_dialog.title="高级分裂树"; fan_dialog.min_size=Vector2i(620,440)
@@ -305,8 +491,40 @@ func refresh()->void:
 	var spatial:bool=base.selected>=0 and Program.spatial_shift(str(base.get_selected_metadata()))
 	for c in [space_direction,space_distance,space_phase]: c.get_parent().visible=spatial
 	var p:=draft(); var valid:=not p.is_empty() and Program.valid_program(p) and Program.knows(world,actor,p)
-	get_ok_button().disabled=not valid
-	preview.text=Program.describe(p)+"\n仅建议研究；必须真实练习才能装备。" if valid else "请选择已学技术，属性总量100%，无重复属性；撞击至少20%一般属性。"
+	var cap_cast:bool=base.selected>=0 and base.get_selected_metadata()==Program.Capability.ID
+	var part:bool=base.selected>=0 and Program.Capability.part_for(str(base.get_selected_metadata()))!=""
+	formation_toggle.get_parent().visible=part;compression.get_parent().visible=part and formation_toggle.button_pressed;spin_rate.get_parent().visible=compression.get_parent().visible;release_tick.get_parent().visible=compression.get_parent().visible
+	output_scale.editable=cap_cast or part and formation_toggle.button_pressed
+	output_quote.text="高输出仅用于直接能量攻击（含分支与周期）。" if p.is_empty() else "实际体力消耗 %.1f SP"% (float(Program.Energy.battle_cost(world,actor,p))/Program.Stamina.UNIT)
+	if p.has("formation"):
+		output_quote.text+=" / 接触半径 %.1f px"%Program.Formation.radius(p)
+	if not p.is_empty() and p.get("delivery",{}).get("mode")=="pulse":
+		var d:Dictionary=p.delivery
+		var seconds:float=float(d.start+d.interval*(d.count-1))/60.0
+		output_quote.text+=" / 末次触发 %.2f秒 / 名义 %.1f SP每秒"%[seconds,float(Program.Energy.battle_cost(world,actor,p))/Program.Stamina.UNIT/maxf(seconds,0.01)]
+		if d.has("weights"):output_quote.text+=" / "+str(d.weights)+"%"
+	get_ok_button().disabled=not valid or (p.get("base")=="TACKLE" and p.get("mix",{}).size()<2)
+	var research:Dictionary=actor.get("skill_research",{})
+	var progress:="尚未开始研发 · 需要真实友好切磋"
+	if not research.is_empty():progress="当前研发：%d/%d 次有效命中"%[int(research.hits),Program.MASTERY_HITS]+(" · 已装备" if research.equipped else "")
+	equip_button.visible=not research.is_empty() and int(research.get("hits",0))>=Program.MASTERY_HITS and not research.get("equipped",false) and Program.Energy.can_equip(world,actor,research.recipe)
+	if not research.is_empty() and int(research.get("hits",0))>=Program.MASTERY_HITS and not research.get("equipped",false) and not Program.Energy.can_equip(world,actor,research.recipe):progress+=" · 尚需练习新能量"
+	if not research.get("lane_experience",{}).is_empty():
+		var labels:Array[String]=[]
+		for k in research.lane_experience:
+			var lane:Dictionary=research.lane_experience[k]
+			labels.append("\u652f\u8def%d %d/%d"%[int(k)+1,int(lane.success),int(lane.contacts)])
+		preview.tooltip_text=" / ".join(labels)
+		progress+=" \u00b7 \u652f\u8def\u8bb0\u5f55 %d"%labels.size()
+	else:preview.tooltip_text=""
+	preview.text=(Program.describe(p) if valid else "请选可用组合；高级调配可调整具体比例。")+"\n"+progress
+	if valid and not Program.Energy.can_equip(world,actor,p):preview.text+=" · 新能量试验"
+	if valid:
+		var sig:=Program.Wisdom.signature(p)
+		var seen:=0;var success:=0
+		for r in actor.get("combat_lessons",{}).values():
+			if r.signature==sig:seen+=int(r.n);success+=int(r.success)
+		if seen>0:preview.text+=" · \u5b9e\u6218 %d/%d"%[success,seen]
 func submit()->void:
 	var p:=draft()
 	if not p.is_empty() and Program.valid_program(p): recipe_submitted.emit(p)
@@ -558,7 +776,7 @@ func setup_delivery()->void:
 		if not raw is Dictionary: return
 		var d:=Program.Delivery.compile(raw)
 		if not raw.is_empty() and d.is_empty(): return
-		if delivery_target.selected==0: delivery_policy=d
+		if delivery_target.selected==0: delivery_policy=d;sync_pulse_controls()
 		else:
 			var i:=delivery_target.selected-1
 			if i<0 or i>=preserved_split.size(): return

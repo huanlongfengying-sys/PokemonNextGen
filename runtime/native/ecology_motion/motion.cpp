@@ -474,6 +474,268 @@ static void mask_call(void*,GDExtensionClassInstancePtr,const GDExtensionConstVa
  }
  alignas(8) unsigned char out[16]{};write_f64(out,data);var_destroy(r);from_f64(r,out);f64_destroy(out);
 }
+
+// Bounded thread-local spatial contexts. The authoritative rows remain in
+// GDScript. A context is a disposable acceleration structure, never a
+// second simulation owner. Handle eviction or invalid input => fallback.
+#include <memory>
+#include <atomic>
+struct ContextPoint {
+ float x,y;
+ float operator[](size_t i)const{return i==0?x:y;}
+};
+struct ContextBody { V p,e,b; };
+struct GroundInput { std::vector<double> jobs; std::vector<V> solids; };
+using ContextGrid=spatial::sparse_spatial_hash<ContextPoint,2>;
+static bool context_row_valid(V p,V e,V b){
+ return std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.z)&&
+ std::abs(p.x)<=1e7f&&std::abs(p.y)<=1e7f&&std::abs(p.z)<=1e7f&&
+ std::isfinite(e.x)&&std::isfinite(e.y)&&std::isfinite(e.z)&&
+ std::isfinite(b.x)&&std::isfinite(b.y)&&std::isfinite(b.z)&&
+ e.x>=0&&e.y>=0&&e.z>=0&&b.x>=0&&b.y>=0&&b.z>=0&&
+ e.x<=4096&&e.y<=4096&&e.z<=4096&&b.x<=4096&&b.y<=4096;
+}
+struct MotionContext {
+ int64_t handle;
+ std::vector<ContextBody> rows;
+ std::unordered_map<int64_t,GroundInput> ground_inputs;
+ ContextGrid physical{64.0f,{32768.0f,32768.0f},spatial::topology::infinite};
+ ContextGrid projected{64.0f,{32768.0f,32768.0f},spatial::topology::infinite};
+ std::vector<size_t> selected;
+ std::vector<Entry> entries;
+ float emax=0,bmax=0;
+ explicit MotionContext(int64_t id):handle(id){}
+ void enlarge(V e,V b){emax=max(emax,max(e.x,e.y));bmax=max(bmax,max(b.x,b.y));}
+};
+static std::atomic<int64_t> context_sequence{1};
+static thread_local std::array<std::unique_ptr<MotionContext>,8> contexts;
+static MotionContext* context_get(int64_t h){
+ if(h<=0)return nullptr;
+ auto& c=contexts[size_t(h)%contexts.size()];
+ return c&&c->handle==h?c.get():nullptr;
+}
+static int64_t context_begin(GDExtensionConstTypePtr packed){
+ int64_t n=0;arr_size(const_cast<void*>(packed),nullptr,&n,0);
+ if(n<3||n%3||n>300000)return -1;
+ int64_t h=context_sequence.fetch_add(1,std::memory_order_relaxed);
+ auto c=std::make_unique<MotionContext>(h);
+ std::vector<ContextPoint> phys,proj;
+ c->rows.reserve(size_t(n/3));phys.reserve(size_t(n/3));proj.reserve(size_t(n/3));
+ for(int64_t i=0;i<n;i+=3){
+  V p,e,b;std::memcpy(&p,arr_at(packed,i),sizeof(V));std::memcpy(&e,arr_at(packed,i+1),sizeof(V));std::memcpy(&b,arr_at(packed,i+2),sizeof(V));
+  if(!context_row_valid(p,e,b))return -1;
+  c->rows.push_back({p,e,b});c->enlarge(e,b);
+  P pc=center(p,b);phys.push_back({p.x,p.y});proj.push_back({pc.x,pc.y});
+ }
+ c->physical.rebuild(phys);c->projected.rebuild(proj);
+ c->selected.reserve(size_t(n/3));c->entries.reserve(size_t(n/3));
+ contexts[size_t(h)%contexts.size()]=std::move(c);
+ return h;
+}
+static int64_t context_update(int64_t h,int64_t slot,V p,V e,V b,bool internal=false){
+ auto* c=context_get(h);
+ if(!c||slot<0||size_t(slot)>=c->rows.size())return -1;
+ if(!context_row_valid(p,e,b)){contexts[size_t(h)%contexts.size()].reset();return -1;}
+ // A script-owned actor update changes collision rows for every run, but
+ // only packed jobs containing that actor have stale kinematic inputs.
+ // Keep unrelated resident job/static arrays across presentation calls.
+ if(!internal){
+  for(auto it=c->ground_inputs.begin();it!=c->ground_inputs.end();){
+   bool member=false;
+   for(size_t j=0;j+JOB<=it->second.jobs.size();j+=JOB)
+    if(it->second.jobs[j]==double(slot)){member=true;break;}
+   if(member)it=c->ground_inputs.erase(it);else ++it;
+  }
+ }
+ c->rows[size_t(slot)]={p,e,b};c->enlarge(e,b);
+ P pc=center(p,b);
+ c->physical.update_one(size_t(slot),ContextPoint{p.x,p.y});
+ c->projected.update_one(size_t(slot),ContextPoint{pc.x,pc.y});
+ return 1;
+}
+static int64_t context_query(int64_t h,int64_t slot,V own,V extent,V f,V t){
+ auto* c=context_get(h);
+ if(!c||slot<0||size_t(slot)>=c->rows.size()||!context_row_valid(f,extent,own)||!context_row_valid(t,extent,own))return -1;
+ // The caller may query a proposed location rather than the actor's row.
+ // Conservative physical and projected squares cover the full sweep and
+ // every neighbour of each directly overlapped silhouette.
+ float travel=max(std::abs(t.x-f.x),std::abs(t.y-f.y));
+ P pf=center(f,own),pt=center(t,own);
+ float proj_travel=max(std::abs(pt.x-pf.x),std::abs(pt.y-pf.y));
+ float pr=max(extent.x,extent.y)+c->emax+travel+0.05f;
+ float vr=max(own.x,own.y)*0.5f+1.5f*c->bmax+proj_travel+0.05f;
+ if(pr>1024.0f||vr>1024.0f)return -1;
+ c->selected.clear();c->entries.clear();
+ auto add=[&](size_t j){if(j!=size_t(slot))c->selected.push_back(j);};
+ c->physical.for_each_in_radius(pr,std::array<float,2>{f.x,f.y},add);
+ c->projected.for_each_in_radius(vr,std::array<float,2>{pf.x,pf.y},add);
+ std::sort(c->selected.begin(),c->selected.end());c->selected.erase(std::unique(c->selected.begin(),c->selected.end()),c->selected.end());
+ for(size_t j:c->selected){const auto& b=c->rows[j];c->entries.push_back({b.p,b.p,b.p,{extent.x+b.e.x,extent.y+b.e.y,extent.z+b.e.z},b.b,false});}
+ return permits(own,f,t,c->entries,true)?1:0;
+}
+// Uniform int-return bridge. Invalid argument types and absent handles
+// are never accepted as collision clearance.
+static void context_ptrcall(void* which,GDExtensionClassInstancePtr,const GDExtensionConstTypePtr* a,GDExtensionTypePtr r){
+ auto mode=reinterpret_cast<uintptr_t>(which);int64_t ret=-1;
+ if(mode==1)ret=context_begin(a[0]);
+ else if(mode==2)ret=context_update(*static_cast<const int64_t*>(a[0]),*static_cast<const int64_t*>(a[1]),*static_cast<const V*>(a[2]),*static_cast<const V*>(a[3]),*static_cast<const V*>(a[4]));
+ else if(mode==3)ret=context_query(*static_cast<const int64_t*>(a[0]),*static_cast<const int64_t*>(a[1]),*static_cast<const V*>(a[2]),*static_cast<const V*>(a[3]),*static_cast<const V*>(a[4]),*static_cast<const V*>(a[5]));
+ *static_cast<int64_t*>(r)=ret;
+}
+static void context_call(void* which,GDExtensionClassInstancePtr,const GDExtensionConstVariantPtr* a,GDExtensionInt n,GDExtensionVariantPtr r,GDExtensionCallError* err){
+ auto mode=reinterpret_cast<uintptr_t>(which);int64_t ret=-1;
+ int expected=mode==1?1:mode==2?5:6;err->error=GDEXTENSION_CALL_OK;
+ if(n!=expected){err->error=n<expected?GDEXTENSION_CALL_ERROR_TOO_FEW_ARGUMENTS:GDEXTENSION_CALL_ERROR_TOO_MANY_ARGUMENTS;err->expected=expected;}
+ else{
+  for(int i=0;i<expected;i++){
+   auto type=mode==1?GDEXTENSION_VARIANT_TYPE_PACKED_VECTOR3_ARRAY:i<2?GDEXTENSION_VARIANT_TYPE_INT:GDEXTENSION_VARIANT_TYPE_VECTOR3;
+   if(var_type(a[i])!=type){err->error=GDEXTENSION_CALL_ERROR_INVALID_ARGUMENT;err->argument=i;err->expected=type;break;}
+  }
+  if(err->error==GDEXTENSION_CALL_OK){
+   if(mode==1){alignas(8) unsigned char rows[16]{};to_arr(rows,const_cast<void*>(a[0]));ret=context_begin(rows);arr_destroy(rows);}
+   else {int64_t h=0,slot=0;V v[4]{};to_int(&h,const_cast<void*>(a[0]));to_int(&slot,const_cast<void*>(a[1]));
+    for(int i=2;i<expected;i++)to_vec(&v[i-2],const_cast<void*>(a[i]));
+    ret=mode==2?context_update(h,slot,v[0],v[1],v[2]):context_query(h,slot,v[0],v[1],v[2],v[3]);
+   }
+  }
+ }
+ var_destroy(r);from_int(r,&ret);
+}
+
+
+ // One ordered run of ordinary walking jobs. A real ordering barrier
+ // returns the completed prefix; the script executes that actor normally.
+ // Shared persistent rows see earlier accepted positions immediately.
+template<class Get,class VGet>
+static std::vector<double> context_ground_run_core(int64_t handle,int64_t m,int64_t z,Get get,VGet vget,std::vector<double>* prepared=nullptr){
+ auto* c=context_get(handle);if(!c)return {0};
+ if(m<JOB||m%JOB||m>JOB*64||z<0||z%2||z>400000)return {0};
+ struct J{size_t slot;P goal,v,cell;double energy,root,hp,mode,thermal,inertia,terrain,energy_factor;bool flier;int64_t first,count;int blocked_ticks;int64_t offset;};
+ std::vector<J> js;js.reserve(size_t(m/JOB));
+ for(int64_t i=0;i<m;i+=JOB){
+  for(int k=0;k<JOB;k++)if(!std::isfinite(get(i+k)))return {0};
+  if(get(i)<0||get(i)>=c->rows.size()||std::floor(get(i))!=get(i)||get(i+16)<0||get(i+17)<0||get(i+16)+get(i+17)>z/2)return {0};
+  J j{size_t(get(i)),{float(get(i+1)),float(get(i+2))},{float(get(i+3)),float(get(i+4))},{float(get(i+13)),float(get(i+14))},get(i+5),get(i+6),get(i+7),get(i+8),get(i+9),get(i+10),get(i+11),get(i+12),get(i+15)>0,int64_t(get(i+16)),int64_t(get(i+17)),int(get(i+18)),i};
+  if(c->rows[j.slot].p.z!=0||j.inertia<=0||j.energy<0||j.energy>100||j.root<0||j.root>1||get(i+18)!=j.blocked_ticks||j.blocked_ticks<0||j.blocked_ticks>=60)return {0};
+  for(const auto& other:js)if(other.slot==j.slot)return {0};
+  js.push_back(j);
+ }
+ std::vector<double> result{0};result.reserve(1+6*js.size());
+ for(auto& j:js){
+  const auto a=c->rows[j.slot];P from{a.p.x,a.p.y};
+  if(!j.flier&&j.energy<8)break;
+  P delta=psub(j.goal,from);double remaining=plen(delta);
+  double condition=j.hp*(0.5+0.5*std::clamp(j.energy/100.0,0.0,1.0));condition*=j.thermal;
+  double vmax=std::clamp(j.root*max(0.0,j.mode*condition),0.0,1.0)*480.0*j.terrain;
+  double inertia=max(0.1,j.inertia);
+  double stopping=std::sqrt(2.0*max(vmax,0.01)/(0.12*inertia)*remaining);
+  P desired=pmul(pnorm(delta),float(min(vmax,stopping)));
+  double oldlen=plen(j.v),desiredlen=plen(desired);
+  double rate=max(oldlen,desiredlen)/max(0.01,(desiredlen<oldlen||j.v.x*desired.x+j.v.y*desired.y<0?0.12:0.18)*inertia);
+  P diff=psub(desired,j.v);float dl=plen(diff),advance=float(rate*DT);
+  P velocity=dl<=advance||dl<0.00001f?desired:padd(j.v,pmul(pdiv(diff,dl),advance));
+  float vl=plen(velocity);if(vl>480.0f&&vl>0)velocity=pmul(pdiv(velocity,vl),480.0f);
+  P step=pmul(velocity,float(DT));if(plen(step)>=remaining)step=delta;
+  P to=quant(padd(from,step));
+  // A nonterminal rejected step is a real outcome, not an ordering
+  // barrier: the original motor retains position/energy/direction and
+  // increments blocked_ticks. Only terminal rejection invokes callbacks.
+  auto settle_blocked=[&](){
+   if(j.blocked_ticks>=59)return false;
+   result.insert(result.end(),{snap6(from.x),snap6(from.y),0.0,0.0,j.energy,0.0});
+   if(prepared){(*prepared)[size_t(j.offset+3)]=0;(*prepared)[size_t(j.offset+4)]=0;(*prepared)[size_t(j.offset+18)]=j.blocked_ticks+1;}
+   result[0]+=1;return true;
+  };
+  if(plen(step)<0.000001){if(!settle_blocked())break;continue;}
+  if(plen(psub(to,from))>8.001||std::round(to.x/32.0f)*32.0f!=j.cell.x||std::round(to.y/32.0f)*32.0f!=j.cell.y||plen(psub(to,j.cell))<0.0005||plen(psub(to,j.goal))<0.001)break;
+  V f{from.x,from.y,0},t{to.x,to.y,0};
+  bool blocked=false;
+  for(int64_t k=j.first;k<j.first+j.count;k++)if(sweep(f,t,vget(k*2),vget(k*2+1))){blocked=true;break;}
+  const int64_t collision=blocked?0:context_query(handle,int64_t(j.slot),a.b,a.e,f,t);
+  if(collision<0)break;
+  if(collision==0){if(!settle_blocked())break;continue;}
+  if(context_update(handle,int64_t(j.slot),t,a.e,a.b,true)!=1)break;
+  double energy=snap6(max(0.0,j.energy-double(plen(psub(to,from)))/32.0*0.16*j.inertia*j.energy_factor));
+  int direction=std::abs(step.x)>std::abs(step.y)?(step.x>0?6:4):(step.y>0?2:8);
+  result.insert(result.end(),{snap6(t.x),snap6(t.y),snap6(velocity.x),snap6(velocity.y),energy,double(direction)});
+  if(prepared){(*prepared)[size_t(j.offset+3)]=result[result.size()-4];(*prepared)[size_t(j.offset+4)]=result[result.size()-3];(*prepared)[size_t(j.offset+5)]=energy;(*prepared)[size_t(j.offset+18)]=0;}
+  result[0]+=1;
+ }
+ return result;
+}
+static std::vector<double> context_ground_run(int64_t handle,GDExtensionConstTypePtr jobs,GDExtensionConstTypePtr solids){
+ int64_t m=0,z=0;f64_size(const_cast<void*>(jobs),nullptr,&m,0);arr_size(const_cast<void*>(solids),nullptr,&z,0);
+ auto get=[&](int64_t i){return *f64_at_const(jobs,i);};
+ auto vget=[&](int64_t i){V v;std::memcpy(&v,arr_at(solids,i),sizeof(V));return v;};
+ return context_ground_run_core(handle,m,z,get,vget);
+}
+static int64_t context_ground_prepare(int64_t handle,int64_t group,GDExtensionConstTypePtr jobs,GDExtensionConstTypePtr solids){
+ auto* c=context_get(handle);if(!c)return -1;
+ int64_t m=0,z=0;f64_size(const_cast<void*>(jobs),nullptr,&m,0);arr_size(const_cast<void*>(solids),nullptr,&z,0);
+ if(group<0||group>300000||m<JOB||m%JOB||m>JOB*64||z<0||z%2||z>100000)return -1;
+ c->ground_inputs.erase(group);
+ size_t resident_rows=size_t(z);
+ for(const auto& pair:c->ground_inputs)resident_rows+=pair.second.solids.size();
+ if(c->ground_inputs.size()>=128||resident_rows>100000)c->ground_inputs.clear();
+ auto& input=c->ground_inputs[group];input.jobs.resize(size_t(m));input.solids.resize(size_t(z));
+ for(int64_t i=0;i<m;i++)input.jobs[size_t(i)]=*f64_at_const(jobs,i);
+ for(int64_t i=0;i<z;i++)std::memcpy(&input.solids[size_t(i)],arr_at(solids,i),sizeof(V));
+ return m/JOB;
+}
+static std::vector<double> context_ground_prepared(int64_t handle,int64_t group){
+ auto* c=context_get(handle);if(!c)return {0};
+ auto it=c->ground_inputs.find(group);if(it==c->ground_inputs.end())return {0};
+ auto& input=it->second;
+ auto get=[&](int64_t i){return input.jobs[size_t(i)];};
+ auto vget=[&](int64_t i){return input.solids[size_t(i)];};
+ auto result=context_ground_run_core(handle,int64_t(input.jobs.size()),int64_t(input.solids.size()),get,vget,&input.jobs);
+ if(result.size()==1&&result[0]==0)c->ground_inputs.erase(group);
+ return result;
+}
+static void ground_run_ptrcall(void*,GDExtensionClassInstancePtr,const GDExtensionConstTypePtr* a,GDExtensionTypePtr r){
+ write_f64(r,context_ground_run(*static_cast<const int64_t*>(a[0]),a[1],a[2]));
+}
+static void ground_run_call(void*,GDExtensionClassInstancePtr,const GDExtensionConstVariantPtr* a,GDExtensionInt n,GDExtensionVariantPtr r,GDExtensionCallError* err){
+ std::vector<double> data{0};err->error=GDEXTENSION_CALL_OK;
+ if(n!=3){err->error=n<3?GDEXTENSION_CALL_ERROR_TOO_FEW_ARGUMENTS:GDEXTENSION_CALL_ERROR_TOO_MANY_ARGUMENTS;err->expected=3;}
+ else{
+  const GDExtensionVariantType types[3]={GDEXTENSION_VARIANT_TYPE_INT,GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY,GDEXTENSION_VARIANT_TYPE_PACKED_VECTOR3_ARRAY};
+  for(int i=0;i<3;i++)if(var_type(a[i])!=types[i]){err->error=GDEXTENSION_CALL_ERROR_INVALID_ARGUMENT;err->argument=i;err->expected=types[i];break;}
+  if(err->error==GDEXTENSION_CALL_OK){
+   int64_t h=0;alignas(8) unsigned char jobs[16]{},solids[16]{};
+   to_int(&h,const_cast<void*>(a[0]));to_f64(jobs,const_cast<void*>(a[1]));to_arr(solids,const_cast<void*>(a[2]));
+   data=context_ground_run(h,jobs,solids);f64_destroy(jobs);arr_destroy(solids);
+  }
+ }
+ alignas(8) unsigned char packed[16]{};write_f64(packed,data);var_destroy(r);from_f64(r,packed);f64_destroy(packed);
+}
+static void ground_prepare_ptrcall(void*,GDExtensionClassInstancePtr,const GDExtensionConstTypePtr* a,GDExtensionTypePtr r){
+ *static_cast<int64_t*>(r)=context_ground_prepare(*static_cast<const int64_t*>(a[0]),*static_cast<const int64_t*>(a[1]),a[2],a[3]);
+}
+static void ground_prepare_call(void*,GDExtensionClassInstancePtr,const GDExtensionConstVariantPtr* a,GDExtensionInt n,GDExtensionVariantPtr r,GDExtensionCallError* err){
+ int64_t out=-1;err->error=GDEXTENSION_CALL_OK;
+ if(n!=4){err->error=n<4?GDEXTENSION_CALL_ERROR_TOO_FEW_ARGUMENTS:GDEXTENSION_CALL_ERROR_TOO_MANY_ARGUMENTS;err->expected=4;}
+ else{
+  const GDExtensionVariantType types[4]={GDEXTENSION_VARIANT_TYPE_INT,GDEXTENSION_VARIANT_TYPE_INT,GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY,GDEXTENSION_VARIANT_TYPE_PACKED_VECTOR3_ARRAY};
+  for(int i=0;i<4;i++)if(var_type(a[i])!=types[i]){err->error=GDEXTENSION_CALL_ERROR_INVALID_ARGUMENT;err->argument=i;err->expected=types[i];break;}
+  if(err->error==GDEXTENSION_CALL_OK){int64_t h=0,group=0;alignas(8) unsigned char jobs[16]{},solids[16]{};
+   to_int(&h,const_cast<void*>(a[0]));to_int(&group,const_cast<void*>(a[1]));to_f64(jobs,const_cast<void*>(a[2]));to_arr(solids,const_cast<void*>(a[3]));
+   out=context_ground_prepare(h,group,jobs,solids);f64_destroy(jobs);arr_destroy(solids);
+  }
+ }
+ var_destroy(r);from_int(r,&out);
+}
+static void ground_prepared_ptrcall(void*,GDExtensionClassInstancePtr,const GDExtensionConstTypePtr* a,GDExtensionTypePtr r){
+ write_f64(r,context_ground_prepared(*static_cast<const int64_t*>(a[0]),*static_cast<const int64_t*>(a[1])));
+}
+static void ground_prepared_call(void*,GDExtensionClassInstancePtr,const GDExtensionConstVariantPtr* a,GDExtensionInt n,GDExtensionVariantPtr r,GDExtensionCallError* err){
+ std::vector<double> data{0};err->error=GDEXTENSION_CALL_OK;
+ if(n!=2){err->error=n<2?GDEXTENSION_CALL_ERROR_TOO_FEW_ARGUMENTS:GDEXTENSION_CALL_ERROR_TOO_MANY_ARGUMENTS;err->expected=2;}
+ else if(var_type(a[0])!=GDEXTENSION_VARIANT_TYPE_INT||var_type(a[1])!=GDEXTENSION_VARIANT_TYPE_INT){err->error=GDEXTENSION_CALL_ERROR_INVALID_ARGUMENT;err->argument=var_type(a[0])==GDEXTENSION_VARIANT_TYPE_INT?1:0;err->expected=GDEXTENSION_VARIANT_TYPE_INT;}
+ else{int64_t h=0,group=0;to_int(&h,const_cast<void*>(a[0]));to_int(&group,const_cast<void*>(a[1]));data=context_ground_prepared(h,group);}
+ alignas(8) unsigned char packed[16]{};write_f64(packed,data);var_destroy(r);from_f64(r,packed);f64_destroy(packed);
+}
+
 static void free_instance(void*,GDExtensionClassInstancePtr){}
 static void init(void*,GDExtensionInitializationLevel level){
  if(level!=GDEXTENSION_INITIALIZATION_SCENE)return;
@@ -525,6 +787,35 @@ static void init(void*,GDExtensionInitializationLevel level){
  GDExtensionVariantType mask_types[4]={GDEXTENSION_VARIANT_TYPE_PACKED_VECTOR3_ARRAY,GDEXTENSION_VARIANT_TYPE_VECTOR3,GDEXTENSION_VARIANT_TYPE_VECTOR3,GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY};
  for(int k=0;k<4;k++){mask_args[k].type=mask_types[k];mask_args[k].name=mask_names[k].bytes;mask_args[k].class_name=empty.bytes;mask_args[k].hint_string=hint.bytes;mask_args[k].usage=6;}
  mi.name=mask_method.bytes;mi.call_func=mask_call;mi.ptrcall_func=mask_ptrcall;mi.argument_count=4;mi.arguments_info=mask_args;mi.arguments_metadata=mask_meta;mi.return_value_info=&span_ret;
+ api<GDExtensionInterfaceClassdbRegisterExtensionClassMethod>("classdb_register_extension_class_method")(lib,name.bytes,&mi);
+ // Persistent derived spatial context methods (v8).
+ const char* context_names[3]={"spatial_begin","spatial_update","spatial_query"};
+ for(uintptr_t mode=1;mode<=3;mode++){
+  SN context_method(context_names[mode-1]);
+  SN context_arg_names[6]={"handle_or_rows","slot","point_or_own","extent","projection_or_from","to"};
+  GDExtensionPropertyInfo context_args[6]{};GDExtensionClassMethodArgumentMetadata context_meta[6]{};
+  int count=mode==1?1:mode==2?5:6;
+  for(int k=0;k<count;k++){context_args[k].type=mode==1?GDEXTENSION_VARIANT_TYPE_PACKED_VECTOR3_ARRAY:k<2?GDEXTENSION_VARIANT_TYPE_INT:GDEXTENSION_VARIANT_TYPE_VECTOR3;context_args[k].name=context_arg_names[k].bytes;context_args[k].class_name=empty.bytes;context_args[k].hint_string=hint.bytes;context_args[k].usage=6;}
+  mi.name=context_method.bytes;mi.method_userdata=reinterpret_cast<void*>(mode);mi.call_func=context_call;mi.ptrcall_func=context_ptrcall;mi.argument_count=count;mi.arguments_info=context_args;mi.arguments_metadata=context_meta;mi.return_value_info=&batch_ret;
+  api<GDExtensionInterfaceClassdbRegisterExtensionClassMethod>("classdb_register_extension_class_method")(lib,name.bytes,&mi);
+ }
+
+ SN run_method("ground_run"),run_names[3]={"handle","jobs","solids"};
+ GDExtensionPropertyInfo run_args[3]{};GDExtensionClassMethodArgumentMetadata run_meta[3]{};
+ const GDExtensionVariantType run_types[3]={GDEXTENSION_VARIANT_TYPE_INT,GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY,GDEXTENSION_VARIANT_TYPE_PACKED_VECTOR3_ARRAY};
+ for(int k=0;k<3;k++){run_args[k].type=run_types[k];run_args[k].name=run_names[k].bytes;run_args[k].class_name=empty.bytes;run_args[k].hint_string=hint.bytes;run_args[k].usage=6;}
+ mi.name=run_method.bytes;mi.method_userdata=nullptr;mi.call_func=ground_run_call;mi.ptrcall_func=ground_run_ptrcall;mi.argument_count=3;mi.arguments_info=run_args;mi.arguments_metadata=run_meta;mi.return_value_info=&span_ret;
+ api<GDExtensionInterfaceClassdbRegisterExtensionClassMethod>("classdb_register_extension_class_method")(lib,name.bytes,&mi);
+ SN prepare_method("ground_prepare"),prepared_method("ground_run_prepared");
+ SN prepare_names[4]={"handle","group","jobs","solids"};
+ GDExtensionPropertyInfo prepare_args[4]{};GDExtensionClassMethodArgumentMetadata prepare_meta[4]{};
+ const GDExtensionVariantType prepare_types[4]={GDEXTENSION_VARIANT_TYPE_INT,GDEXTENSION_VARIANT_TYPE_INT,GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY,GDEXTENSION_VARIANT_TYPE_PACKED_VECTOR3_ARRAY};
+ for(int k=0;k<4;k++){prepare_args[k].type=prepare_types[k];prepare_args[k].name=prepare_names[k].bytes;prepare_args[k].class_name=empty.bytes;prepare_args[k].hint_string=hint.bytes;prepare_args[k].usage=6;}
+ mi.name=prepare_method.bytes;mi.call_func=ground_prepare_call;mi.ptrcall_func=ground_prepare_ptrcall;mi.argument_count=4;mi.arguments_info=prepare_args;mi.arguments_metadata=prepare_meta;mi.return_value_info=&batch_ret;
+ api<GDExtensionInterfaceClassdbRegisterExtensionClassMethod>("classdb_register_extension_class_method")(lib,name.bytes,&mi);
+ GDExtensionPropertyInfo prepared_args[2]{};GDExtensionClassMethodArgumentMetadata prepared_meta[2]{};
+ for(int k=0;k<2;k++){prepared_args[k]=prepare_args[k];}
+ mi.name=prepared_method.bytes;mi.call_func=ground_prepared_call;mi.ptrcall_func=ground_prepared_ptrcall;mi.argument_count=2;mi.arguments_info=prepared_args;mi.arguments_metadata=prepared_meta;mi.return_value_info=&span_ret;
  api<GDExtensionInterfaceClassdbRegisterExtensionClassMethod>("classdb_register_extension_class_method")(lib,name.bytes,&mi);
 }
 static void deinit(void*,GDExtensionInitializationLevel level){

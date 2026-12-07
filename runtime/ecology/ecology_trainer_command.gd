@@ -17,7 +17,7 @@ static func recipe(w,s:Dictionary,a:Dictionary)->Dictionary:
 	if o.get("kind")!="move" or int(s.rt.ticks)<int(o.react) or int(s.rt.ticks)>int(o.expires): return {}
 	var p:=recipe_for(w,a,str(o.move))
 	if o.get("target",w.Realtime.Group.opponent(s,a.uid))!=w.Realtime.Group.opponent(s,a.uid) or not w.Realtime.Program.Operations.evaluate(w,s,a,w.Realtime.Program,o.get("condition","always"),p): return {}
-	return p if w.Realtime.Program.knows(w,a,p) and w.Realtime.Program.executable(w,s,a,p) and w.Realtime.Stamina.available(a,p.base) else {}
+	return p if w.Realtime.Program.knows(w,a,p) and w.Realtime.Program.executable(w,s,a,p) and w.Realtime.Stamina.available(a,p.base,w.Realtime.Program.Energy.discount(w,a,p),p) else {}
 static func cave_can_signal(w,cave:String,at:Vector2i,a:Dictionary)->bool:
 	if a.get("underground",{}).get("cave","")!=cave or not w.caves.has(cave): return false
 	var c:Dictionary=w.caves[cave]; var from:=Vector2(at)*32.0; var dest:Vector2=w.Motor.point(a)
@@ -103,7 +103,7 @@ static func issue(w,id:String,at:Vector2i,uid:String,kind:String,value:String=""
 	if kind=="move":
 		m.trainer_order.target=target; m.trainer_order.condition=w.Realtime.Program.Operations.normalize_guard(condition)
 	w.event("trainer_order",uid,{"session":sid,"trainer":id,"kind":kind,"move":m.trainer_order.move,"tick":now})
-	return {"ok":true,"uid":uid,"reason":"cooldown_wait" if kind=="move" and not w.Realtime.Stamina.available(a,recipe_for(w,a,value).get("base","")) else "accepted"}
+	return {"ok":true,"uid":uid,"reason":"cooldown_wait" if kind=="move" and not w.Realtime.Stamina.available(a,recipe_for(w,a,value).get("base",""),w.Realtime.Program.Energy.discount(w,a,recipe_for(w,a,value)),recipe_for(w,a,value)) else "accepted"}
 static func released(w,s:Dictionary,a:Dictionary,move:String)->void:
 	var o:=pending(s,a)
 	var cast:Dictionary=s.rt.motors[a.uid].get("attack",{}).get("program",{})

@@ -101,10 +101,16 @@ static func spatial_venue(w,a:Dictionary,b:Dictionary)->Array:
 	return best
 static func start_group(w,ids:Array)->bool:
 	return Realtime.Group.start(w,ids)
-static func research_pair(a:Dictionary,b:Dictionary)->bool:
+static func research_pair(a:Dictionary,b:Dictionary,settling_knockout:bool=false)->bool:
 	if a.species_id==b.species_id: return true
 	if Profiles.prey_for(a,b,true) or Profiles.prey_for(b,a,true): return false
-	if not Profiles.mobile(a) or not Profiles.mobile(b): return false
+	if settling_knockout:
+		# A previously legal cross-species spar remains legal while its
+		# authoritative terminal knockout is draining the paid actions.
+		for v in [a,b]:
+			if not v.alive or v.is_egg or v.has("containment") or v.has("underground") or not Profiles.get_profile(v).get("mobile",false):return false
+	else:
+		if not Profiles.mobile(a) or not Profiles.mobile(b):return false
 	var x:=Body.collision_volume(a); var y:=Body.collision_volume(b)
 	return maxf(x.length(),y.length())<=2.5*maxf(1.0,minf(x.length(),y.length()))
 static func trainer_challenge_ready(w,a:Dictionary)->bool:
@@ -584,10 +590,10 @@ static func valid(w,duels:Dictionary,actors:Dictionary,now:int,next_id:int)->boo
 				if not s.get("hostile",false) and actors[uid].species_id!=actors[s.ids[0]].species_id: return false
 		elif s.has("competition"):
 			if not w.Competition.valid_slots(w,s): return false
-		elif not s.has("rampage") and not s.get("airborne_combat",false) and ((actors[s.ids[0]].species_id!=actors[s.ids[1]].species_id and not s.has("trainer_bout") and not s.has("predator") and not s.has("defender") and not (s.get("research_pair",false) and research_pair(actors[s.ids[0]],actors[s.ids[1]]))) or not legal_spacing(actors[s.ids[0]],actors[s.ids[1]],w.pos(s.slots[1])-w.pos(s.slots[0]),bool(s.get("physical_spacing",false)))): return false
+		elif not s.has("rampage") and not s.get("airborne_combat",false) and ((actors[s.ids[0]].species_id!=actors[s.ids[1]].species_id and not s.has("trainer_bout") and not s.has("predator") and not s.has("defender") and not (s.get("research_pair",false) and research_pair(actors[s.ids[0]],actors[s.ids[1]],s.get("rt",{}).get("ending")=="knockout" and (actors[s.ids[0]].hp==0 or actors[s.ids[1]].hp==0)))) or not legal_spacing(actors[s.ids[0]],actors[s.ids[1]],w.pos(s.slots[1])-w.pos(s.slots[0]),bool(s.get("physical_spacing",false)))): return false
 		if s.has("field_trainer") and (not s.field_trainer is String or s.field_trainer=="" or not (s.has("cave") or s.has("water_combat")) or actors[s.ids[0]].get("trainer_id","")!=s.field_trainer or actors[s.ids[1]].get("trainer_id","")==s.field_trainer): return false
 		if s.has("trainer_bout") and (not s.trainer_bout is String or s.trainer_bout=="" or not actors.has(s.ids[0]) or actors[s.ids[0]].get("trainer_id","")!=s.trainer_bout or actors[s.ids[1]].get("trainer_id","")==s.trainer_bout or s.has("group") or s.has("research_pair") or s.has("predator") or s.has("defender") or s.has("rampage") or s.has("cave") or s.has("competition") or (s.get("airborne_combat",false) and not s.get("spatial_bout",false))): return false
-		if s.has("research_pair") and (s.research_pair!=true or not w.realtime_combat_enabled or s.has("group") or s.has("predator") or s.has("defender") or s.has("rampage") or s.has("airborne_combat") or not research_pair(actors[s.ids[0]],actors[s.ids[1]])): return false
+		if s.has("research_pair") and (s.research_pair!=true or not w.realtime_combat_enabled or s.has("group") or s.has("predator") or s.has("defender") or s.has("rampage") or s.has("airborne_combat") or not research_pair(actors[s.ids[0]],actors[s.ids[1]],s.get("rt",{}).get("ending")=="knockout" and (actors[s.ids[0]].hp==0 or actors[s.ids[1]].hp==0))): return false
 	return next_id>=1
 static func integral(v:Variant)->bool:
 	return (v is int or v is float) and is_finite(float(v)) and v==floor(float(v))
@@ -612,6 +618,7 @@ static func valid_receipts(w,receipts:Array,actors:Dictionary,totals:Dictionary,
 			if not actors.has(e.get("uid")) or not d.get("session") is String or not d.session.begins_with("spar:") or not Realtime.Program.FORMS.has(d.get("move")) or not integral(d.get("attack")) or d.attack<1 or d.attack>Realtime.MAX_RECORD_ATTACKS or not integral(d.get("tick")) or d.tick<1 or d.tick>Realtime.MAX_RECORD_TICKS or not Realtime.Stamina.valid_cost(d,str(d.move)): return false
 			var key:String=d.session+":"+str(int(d.attack))
 			if d.has("program") and (not Realtime.Program.valid_program(d.program) or d.program.base!=d.move): return false
+			if not Realtime.Stamina.proof_control(actors[e.uid],d):return false
 			if Realtime.Program.spatial_shift(str(d.move)):
 				if not Realtime.Motor.valid_pair(d.get("space_origin"),maxf(w.map_width,w.map_height)*32.0) or not Realtime.Motor.valid_pair(d.get("space_heading"),1.0) or absf(Realtime.Motor.unpack(d.space_heading).length()-1.0)>0.001: return false
 			elif d.has("space_origin") or d.has("space_heading"): return false
@@ -642,7 +649,7 @@ static func valid_receipts(w,receipts:Array,actors:Dictionary,totals:Dictionary,
 				if not integral(d.get(f)) or d[f]<0: return false
 			if d.hp_before-d.hp_after!=d.damage or (d.effect=="damage")!=(d.damage>0): return false
 			if d.has("resource"):
-				if not d.has("rt") or not Realtime.Stamina.valid_cost(d,d.move): return false
+				if not d.has("rt") or not Realtime.Stamina.valid_cost(d,d.move) or not Realtime.Stamina.proof_control(actors[e.uid],d): return false
 			else:
 				if not integral(d.get("pp_before")) or not integral(d.get("pp_after")) or d.pp_after<0 or d.pp_before-d.pp_after!=1: return false
 			if d.has("knockback"):
@@ -676,6 +683,10 @@ static func valid_receipts(w,receipts:Array,actors:Dictionary,totals:Dictionary,
 				if not d.get("physical_spacing",false) or not Profiles.FAMILY.has(d.get("body_species")) or not d.get("body_size") is Array or d.body_size.size()!=2: return false
 				var first:String=d.attacker if e.kind=="hit" else e.uid; var second:String=e.uid if e.kind=="hit" else d.target
 				var a:Dictionary={"species_id":d.body_species,"is_egg":false,"size_value":d.body_size[0]}; var b:Dictionary={"species_id":d.get("target_body_species",d.body_species),"is_egg":false,"size_value":d.body_size[1]}
+				# Historical body uses the recorded species; learned energy knowledge
+				# belongs to the canonical actor, not a fabricated temporary body.
+				a.moves=actors[first].get("moves",[])
+				a.energy_mastery=actors[first].get("energy_mastery",{})
 				if not Profiles.FAMILY.has(b.species_id): return false
 				if not Profiles.Size.valid(a) or not Profiles.Size.valid(b) or Profiles.Size.percentile(actors[first])!=Profiles.Size.percentile(a) or Profiles.Size.percentile(actors[second])!=Profiles.Size.percentile(b): return false
 				if d.has("body_form"):
@@ -727,8 +738,8 @@ static func valid_receipts(w,receipts:Array,actors:Dictionary,totals:Dictionary,
 							if release.uid!=e.uid or release.data.tick>d.rt.tick or release.data.has("program")!=d.has("program") or (d.has("program") and not Realtime.Program.same_recipe(release.data.program,d.program)): return false
 							if release.data.get("native_origin",false)!=d.get("native_origin",false): return false
 							if d.rt.has("space") and (release.data.get("space_origin")!=d.rt.space.from or release.data.get("space_heading")!=d.rt.space.heading or int(d.rt.tick)-int(release.data.tick)!=int(d.rt.space.age)): return false
-							for f in ["resource","stamina_before","stamina_after","stamina_cost","cooldown_ticks"]:
-								if release.data[f]!=d[f]: return false
+							for f in ["resource","stamina_before","stamina_after","stamina_cost","cooldown_ticks","training_control"]:
+								if release.data.get(f)!=d.get(f): return false
 				elif d.has("world_field"):
 					if e.kind!="hit" or not d.world_field is Dictionary or not d.get("physical_spacing",false): return false
 				elif not legal_spacing(a,b,delta,true): return false

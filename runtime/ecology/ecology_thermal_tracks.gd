@@ -38,10 +38,11 @@ static func tick(w,a:Dictionary)->void:
 		a.energy=maxf(0.0,float(a.energy)-0.1)
 		a.stress=minf(100.0,float(a.stress)+0.1)
 		if deviation>limit+7: Vitals.harm(w,a,0.1)
-static func speed(a:Dictionary)->float:
+static func speed(a:Dictionary,profile:Dictionary={})->float:
 	if not a.has("body_temperature"): return 1.0
-	var d:=absf(float(a.body_temperature)-optimum(a))
-	return clampf(1.0-maxf(0.0,d-float(physiology(a).speed_deadband))*0.025,0.55,1.0)
+	var thermal:Dictionary=profile.get("thermal",{}) if not profile.is_empty() else physiology(a)
+	var d:=absf(float(a.body_temperature)-float(thermal.optimum))
+	return clampf(1.0-maxf(0.0,d-float(thermal.speed_deadband))*0.025,0.55,1.0)
 static func submerged(w,a:Dictionary)->bool:
 	if not w.environment_enabled or a.get("rt_space",{}).get("action")!="water_dive": return false
 	var p:Vector3=w.Motor.point3(w,a)
