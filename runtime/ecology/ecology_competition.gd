@@ -17,7 +17,7 @@ static func remember(w,a:Dictionary,kind:String,d:Dictionary)->void:
 	w.event(kind,a.uid,d)
 	Relations.remember(a,{"kind":kind,"minute":w.minute,"uid":a.uid,"data":d})
 static func ready(w,a:Dictionary)->bool:
-	return Profiles.stage(a,"adult") and Profiles.mobile(a) and a.custody=="wild" and not Profiles.aquatic_resident(a) and a.attached=="" and not a.get("space_airborne",false) and not a.has("rt_air") and not a.has("rt_space") and not w.Defense.active(a) and w.duel_of(a.uid)=="" and not w.Tribes.on_duty(w,a.uid) and not w.Birds.dependent(a) and not a.has("bird_hunt") and not a.has("caught_by") and a.courtship.is_empty() and a.leisure_id=="" and a.play_partner=="" and a.energy>=25 and a.hunger<75 and a.thirst<75 and a.sleep_pressure<90 and a.stress<70 and Vitals.percent(a)>=75 and int(a.get("spar_retry",0))<=w.minute
+	return Profiles.stage(a,"adult") and Profiles.mobile(a) and a.custody=="wild" and not Profiles.aquatic_resident(a) and a.attached=="" and not a.get("space_airborne",false) and not a.has("rt_air") and not a.has("rt_space") and not w.Defense.active(a) and w.duel_of(a.uid)=="" and (not w.Tribes.on_duty(w,a.uid) or w.Tribes.border_arrived(w,a)) and not w.Birds.dependent(a) and not a.has("bird_hunt") and not a.has("caught_by") and a.courtship.is_empty() and a.leisure_id=="" and a.play_partner=="" and a.energy>=25 and a.hunger<75 and a.thirst<75 and a.sleep_pressure<90 and a.stress<70 and Vitals.percent(a)>=75 and int(a.get("spar_retry",0))<=w.minute
 static func near(w,a:Dictionary,b:Dictionary)->bool:
 	return w.region_id(w.pos(a.cell))==w.region_id(w.pos(b.cell)) and Motor.point(a).distance_to(Motor.point(b))<=96.0 and w.Habitat.sight_clear(w,Motor.point3(w,a)+Vector3(0,0,8),Motor.point3(w,b)+Vector3(0,0,8))
 static func encounter_spacing(w,a:Dictionary,b:Dictionary)->bool:
@@ -80,6 +80,8 @@ static func rival_groups(w,a:Dictionary,b:Dictionary)->bool:
 	var g:String=w.Tribes.group_of(w,a.uid);var h:String=w.Tribes.group_of(w,b.uid)
 	return g!="" and h!="" and g!=h
 static func contested(w,a:Dictionary,b:Dictionary)->Dictionary:
+	var border:Dictionary=w.Tribes.border_claim(w,a,b)
+	if not border.is_empty():return border
 	var id:=resource(w,a)
 	if id!="" and id==resource(w,b):
 		var r:Dictionary=w.resources[id]
@@ -218,6 +220,7 @@ static func advance_tick(w,state:Dictionary)->bool:
 			if ratio>1.35 or float(Traits.traits(b).courage)<0.30: yield_to(w,b,a,claim)
 			elif ratio<0.72 or float(Traits.traits(a).courage)<0.30: yield_to(w,a,b,claim)
 			elif start_group_contest(w,a,b,claim,warning):pass
+			elif rival_groups(w,a,b) and (w.Tribes.border_arrived(w,a) or w.Tribes.border_arrived(w,b)) and w.minute-int(warning.minute)<20:continue
 			elif w.Combat.start_competition(w,a,b,claim): pass
 			elif claim.kind=="resource" and (not w.Combat.can_continue(a,false,true) or not w.Combat.can_continue(b,false,true)):
 				# Critical biological priority can resolve a standoff without
@@ -266,6 +269,8 @@ static func start_group_contest(w,a:Dictionary,b:Dictionary,claim:Dictionary,war
 	var evidence:Dictionary={"session":token,"sides":sides,"tribes":[w.Tribes.group_of(w,a.uid),w.Tribes.group_of(w,b.uid)],"claim":claim.duplicate(true),"warning_minute":int(warning.minute),"edges":edges.duplicate(true)}
 	w.event("tribe_conflict_intent",a.uid,evidence)
 	if not w.Realtime.Group.start(w,ids,true,edges):return false
+	for group in evidence.tribes:
+		if w.tribes[group].get("mission",{}).get("kind")=="border_watch":w.Tribes.end_mission(w,w.tribes[group],"contested")
 	return true
 static func group_claim(w,s:Dictionary)->Dictionary:
 	for e in w.recent_events("tribe_conflict_intent"):

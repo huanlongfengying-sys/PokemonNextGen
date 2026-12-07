@@ -148,6 +148,76 @@ static func territory(w,g:Dictionary)->Vector2i:
 	var uid:String=g.leader
 	if uid=="": return Vector2i(-1,-1)
 	return w.pos(w.animals[uid].cell)
+# A coordinated patrol represents the household's actual food and
+# territory interest, not the individual's momentary hunger alone.
+static func border_ready(w,a:Dictionary)->bool:
+	return candidate(a) and not Profiles.aquatic_resident(a) and w.Defense.grounded(a) and w.Competition.ready(w,a) and w.Combat.can_continue(a,false,true) and a.energy>=50 and a.sleep_pressure<65 and not a.has("rt_walk") and not a.has("underground") and a.leisure_id==""
+static func border_arrived(w,a:Dictionary)->bool:
+	var id:=group_of(w,a.uid)
+	if id=="":return false
+	var m:Dictionary=w.tribes[id].get("mission",{})
+	return m.get("kind")=="border_watch" and m.slots.has(a.uid) and not a.has("rt_walk") and not a.has("rt_space") and w.pos(a.cell)==w.pos(m.slots[a.uid]) and w.Defense.grounded(a)
+static func border_home(w,g:Dictionary)->Vector2i:
+	if g.has("territory"):return w.pos(g.territory)
+	var range:Dictionary=w.home_ranges.get(g.family,{})
+	if range.get("claimed",false):return w.pos(range.center)
+	return territory(w,g)
+static func border_radius(w,g:Dictionary)->int:
+	return clampi(int(Profiles.get_profile(w.animals[g.leader]).get("range_radius",w.HomeRanges.RADIUS)),4,w.HomeRanges.RADIUS)
+# Existing witnessed friction is shared information for planning. It
+# decays after a day and never grants a hit or a hostility edge.
+static func dispute_pressure(w,g:Dictionary,h:Dictionary,p:Vector2i)->float:
+	var score:=0.0
+	for uid in g.members:
+		for e in w.animals[uid].memories:
+			if w.minute-int(e.minute)>1440 or e.kind not in ["competition_warning","competition_warned","competition_yielded"] or not w.Competition.local_memory(w,e):continue
+			if e.data.get("other","") not in h.members or w.distance(w.pos(e.data.center),p)>4:continue
+			score+=2.0*(1.0-float(w.minute-int(e.minute))/1440.0)
+	return minf(8.0,score)
+static func border_claim(w,a:Dictionary,b:Dictionary)->Dictionary:
+	if not border_arrived(w,a):return {}
+	var id:=group_of(w,a.uid);var rival:=group_of(w,b.uid)
+	if rival=="" or rival==id:return {}
+	var g:Dictionary=w.tribes[id];var h:Dictionary=w.tribes[rival]
+	if h.leader=="" or POLICY[g.family].food!=POLICY[h.family].food:return {}
+	var m:Dictionary=g.mission;var p:Vector2i=w.pos(m.center)
+	if not w.resources.has(m.resource) or w.resources[m.resource].stock<=0:return {}
+	if w.distance(border_home(w,g),p)>border_radius(w,g) or w.distance(border_home(w,h),p)>border_radius(w,h) or w.distance(w.pos(b.cell),p)>3:return {}
+	return {"kind":"territory","resource":"","center":m.center.duplicate()}
+static func plan_border(w,g:Dictionary)->bool:
+	if g.leader=="" or g.members.size()<2 or not g.get("mission",{}).is_empty() or w.minute-int(g.get("last_mission",-1440))<180:return false
+	var a:Dictionary=w.animals[g.leader]
+	if not border_ready(w,a):return false
+	var ids:Array=[a.uid]
+	for uid in g.members:
+		if uid==a.uid or ids.size()>=3:continue
+		var b:Dictionary=w.animals[uid]
+		if border_ready(w,b) and bond(b,a,w.minute) and Traits.willing(b,a,"social"):ids.append(uid)
+	if ids.size()<2:return false
+	var home:=border_home(w,g);var options:Array=[]
+	for id in w.tribes:
+		if id==g.id:continue
+		var h:Dictionary=w.tribes[id]
+		if h.leader=="" or h.members.size()<2 or POLICY[h.family].food!=POLICY[g.family].food:continue
+		var other:=border_home(w,h)
+		if w.distance(home,other)>border_radius(w,g)+border_radius(w,h):continue
+		for rid in w.resource_kind_index.get(POLICY[g.family].food,[]):
+			var r:Dictionary=w.resources[rid]
+			if r.stock<=0:continue
+			var p:Vector2i=w.pos(r.cell)
+			if w.distance(home,p)>border_radius(w,g) or w.distance(other,p)>border_radius(w,h) or w.distance(w.pos(a.cell),p)>16:continue
+			# Prefer the most useful shared patch; scarcity increases the
+			# reason to inspect, but stock is never altered by planning.
+			var distance:int=w.distance(home,p)+w.distance(other,p)
+			var score:float=float(r.stock)/maxf(1.0,float(r.capacity))*8.0-float(distance)+dispute_pressure(w,g,h,p)
+			options.append({"id":r.id,"score":score,"p":p})
+	if options.is_empty():return false
+	options.sort_custom(func(x,y):return x.score>y.score if x.score!=y.score else x.id<y.id)
+	for opt in options.slice(0,3):
+		if start_mission(w,g,"border_watch",opt.id,ids,opt.p):
+			if not g.has("territory"):g.territory=w.xy(home)
+			return true
+	return false
 static func available(w,a:Dictionary)->bool:
 	return not Profiles.aquatic_resident(a) and Leisure.eligible(a) and a.leisure_id=="" and w.duel_of(a.uid)=="" and a.energy>=65 and a.hunger<30 and a.thirst<40 and a.invitation_retry<=w.minute
 static func food_score(w,center:Vector2i,family_id:String="caterpie")->float:
@@ -159,8 +229,12 @@ static func food_score(w,center:Vector2i,family_id:String="caterpie")->float:
 		elif r.kind=="tree": trees+=float(r.stock)/float(POLICY[family_id].tree_divisor)
 	for b in w.banks: water=mini(water,w.distance(center,b))
 	return food+trees-maxf(0.0,float(water-8))*3.0
-static func choose_slots(w,ids:Array,center:Vector2i,radius:int=4)->Dictionary:
+static func choose_slots(w,ids:Array,center:Vector2i,radius:int=4,reserve:bool=false)->Dictionary:
 	var slots:Dictionary={}; var virtual_group:Dictionary={"center":w.xy(center),"mode":"companion","members":{}}
+	if reserve:
+		for g in w.tribes.values():
+			for uid in g.get("mission",{}).get("slots",{}):
+				if uid not in ids:virtual_group.members[uid]={"slot":g.mission.slots[uid]}
 	for uid in ids:
 		var a:Dictionary=w.animals[uid]
 		var candidates:Array=[]
@@ -183,15 +257,16 @@ static func start_mission(w,g:Dictionary,kind:String,resource:String,ids:Array,c
 	if not w.inside(center) or w.distance(center,w.pos(w.resources[resource].cell))>1: return false
 	var seen:Dictionary={}; var leader:Dictionary=w.animals[g.leader]
 	for uid in ids:
-		if seen.has(uid) or not g.members.has(uid) or not available(w,w.animals[uid]): return false
+		if seen.has(uid) or not g.members.has(uid) or not (border_ready(w,w.animals[uid]) if kind=="border_watch" else available(w,w.animals[uid])): return false
 		if uid!=g.leader and (not bond(w.animals[uid],leader,w.minute) or not Traits.willing(w.animals[uid],leader,"social")): return false
 		seen[uid]=true
 	if kind=="migration" and (ids.size()!=g.members.size() or ids.size()<2): return false
-	if kind not in ["migration","patrol","nursery_watch"]: return false
+	if kind not in ["migration","patrol","nursery_watch","border_watch"]: return false
+	if kind=="border_watch" and ids.size()<2:return false
 	if kind=="nursery_watch":
 		var egg:String=w.resources[resource].get("nest",{}).get("egg","")
 		if not g.members.has(egg) or not w.animals[egg].is_egg or not w.animals[egg].alive: return false
-	var slots:=choose_slots(w,ids,center,4 if kind=="migration" else 2)
+	var slots:=choose_slots(w,ids,center,4 if kind=="migration" else 1 if kind=="border_watch" else 2,kind=="border_watch")
 	if slots.is_empty(): return false
 	g.mission={"kind":kind,"resource":resource,"center":w.xy(center),"slots":slots,"started":w.minute,"watch":0,"leader":g.leader}
 	g.last_mission=w.minute
@@ -223,6 +298,9 @@ static func advance_mission(w,g:Dictionary)->void:
 		if not g.members.has(uid) or not w.animals.has(uid): end_mission(w,g,"missing_member"); return
 		var a:Dictionary=w.animals[uid]
 		var bird_travel:bool=Profiles.bird(a) and Profiles.mobile(a) and a.leisure_id=="" and a.play_partner=="" and a.courtship.is_empty() and w.duel_of(uid)=="" and not w.Defense.active(a) and not a.has("rt_air") and not a.has("bird_hunt") and not a.has("bird_carry") and a.energy>=35 and a.hunger<50 and a.thirst<55
+		if m.kind=="border_watch":
+			if not candidate(a) or not w.Combat.can_continue(a,false,true) or w.duel_of(uid)!="" or w.Defense.active(a) or a.leisure_id!="" or a.play_partner!="" or not a.courtship.is_empty():end_mission(w,g,"needs_or_other_action");return
+			continue
 		if not available(w,a) and not bird_travel and not (w.continuous_space_enabled and Leisure.eligible(a,true) and a.leisure_id=="" and w.duel_of(uid)=="" and a.energy>=35 and a.hunger<50 and a.thirst<55): end_mission(w,g,"needs_or_other_action"); return
 	for uid in ids:
 		var a:Dictionary=w.animals[uid]; var goal:Vector2i=w.pos(m.slots[uid])
@@ -236,7 +314,7 @@ static func advance_mission(w,g:Dictionary)->void:
 			if delta!=Vector2i.ZERO: a.direction=6 if delta.x>0 and absi(delta.x)>absi(delta.y) else 4 if delta.x<0 and absi(delta.x)>absi(delta.y) else 2 if delta.y>0 else 8
 	if not arrived: m.watch=0; return
 	m.watch=int(m.watch)+5
-	if m.watch>=15: end_mission(w,g,"complete")
+	if m.watch>=(60 if m.kind=="border_watch" else 15): end_mission(w,g,"complete")
 static func protected_nursery(w,p:Vector2i)->bool:
 	# A guard's physical presence discourages friendly sparring near the
 	# nursery. No invented predator, damage, or invulnerable egg.
@@ -364,7 +442,7 @@ static func tick(w)->void:
 			if Vitals.percent(leader)<70 and leader.stage_age>Profiles.adult_lifespan_minutes(leader)*0.85: resign(w,g,"old_age")
 		elect(w,g)
 		if g.leader!="" and g.nominee!="" and g.nominee!=g.leader and Traits.traits(w.animals[g.nominee]).courage>0.65: challenge(w,g,g.nominee)
-		organize(w,g); plan_duty(w,g)
+		if not plan_border(w,g):organize(w,g); plan_duty(w,g)
 		split(w,g)
 static func integral(v:Variant)->bool: return (v is int or v is float) and is_finite(float(v)) and v==floor(float(v))
 static func valid(groups:Variant,actors:Dictionary,now:int,next:Variant,bounds:Vector2i=Vector2i(64,48))->bool:
@@ -392,9 +470,10 @@ static func valid(groups:Variant,actors:Dictionary,now:int,next:Variant,bounds:V
 		var m:Variant=g.get("mission",{})
 		if not m is Dictionary: return false
 		if not m.is_empty():
-			if m.get("kind") not in ["migration","patrol","nursery_watch"] or m.get("leader")!=g.leader or g.leader=="" or not m.get("resource") is String or not valid_cell(m.get("center"),bounds) or not m.get("slots") is Dictionary or not m.slots.has(g.leader): return false
-			if not integral(m.get("started")) or m.started<g.created or m.started>now or not integral(m.get("watch")) or int(m.watch) not in [0,5,10]: return false
+			if m.get("kind") not in ["migration","patrol","nursery_watch","border_watch"] or m.get("leader")!=g.leader or g.leader=="" or not m.get("resource") is String or not valid_cell(m.get("center"),bounds) or not m.get("slots") is Dictionary or not m.slots.has(g.leader): return false
+			if not integral(m.get("started")) or m.started<g.created or m.started>now or not integral(m.get("watch")) or (int(m.watch)%5!=0 or m.watch<0 or m.watch>=(60 if m.kind=="border_watch" else 15)): return false
 			if m.kind=="migration" and m.slots.size()!=g.members.size(): return false
+			if m.kind=="border_watch" and (m.slots.size()<2 or m.slots.size()>3):return false
 			var slots:Array=[]
 			for uid in m.slots:
 				if not g.members.has(uid) or not valid_cell(m.slots[uid],bounds) or m.slots[uid] in slots: return false

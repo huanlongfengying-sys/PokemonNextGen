@@ -71,7 +71,7 @@ func show_actor(w,a:Dictionary,name_zh:String,action_zh:String)->void:
 		if g.leader=="": meta.text+=" · 暂无首领"
 		var mission:Dictionary=g.get("mission",{})
 		if not mission.is_empty():
-			var name_zh_duty:String={"patrol":"巡查资源","migration":"族群迁徙","nursery_watch":"看护幼体"}.get(mission.kind,mission.kind)
+			var name_zh_duty:String={"patrol":"巡查资源","migration":"族群迁徙","nursery_watch":"看护幼体","border_watch":"领地边界集体巡逻"}.get(mission.kind,mission.kind)
 			meta.text+="\n族群任务：%s · %s"%[name_zh_duty,"正在参与" if mission.slots.has(a.uid) else "未参与"]
 		if g.has("territory"): meta.text+="\n活动范围中心：%d, %d"%[int(g.territory[0]),int(g.territory[1])]
 	else: meta.text+="\n独立个体 · 无族群"
