@@ -367,7 +367,7 @@ static func tick(w)->void:
 		organize(w,g); plan_duty(w,g)
 		split(w,g)
 static func integral(v:Variant)->bool: return (v is int or v is float) and is_finite(float(v)) and v==floor(float(v))
-static func valid(groups:Variant,actors:Dictionary,now:int,next:Variant)->bool:
+static func valid(groups:Variant,actors:Dictionary,now:int,next:Variant,bounds:Vector2i=Vector2i(64,48))->bool:
 	if not groups is Dictionary or not integral(next) or next<1: return false
 	var seen:Dictionary={}
 	for id in groups:
@@ -385,19 +385,19 @@ static func valid(groups:Variant,actors:Dictionary,now:int,next:Variant)->bool:
 			if not uid is String or (uid!="" and (not g.members.has(uid) or not mature(actors[uid]))): return false
 		if (g.leader=="")!=(g.leader_since==-1) or (g.leader!="" and g.leader_since<g.created): return false
 		if g.nominee!="" and (g.nominated_at<g.created or g.nominee==g.leader): return false
-		if g.has("territory") and not valid_cell(g.territory): return false
+		if g.has("territory") and not valid_cell(g.territory,bounds): return false
 		for field in ["last_mission","last_challenge","retired_until","split_since"]:
 			if g.has(field) and (not integral(g[field]) or g[field]< -1 or g[field]>now+(1440 if field=="retired_until" else 0)): return false
 		if g.has("retired") and (not g.retired is String or not actors.has(g.retired)): return false
 		var m:Variant=g.get("mission",{})
 		if not m is Dictionary: return false
 		if not m.is_empty():
-			if m.get("kind") not in ["migration","patrol","nursery_watch"] or m.get("leader")!=g.leader or g.leader=="" or not m.get("resource") is String or not valid_cell(m.get("center")) or not m.get("slots") is Dictionary or not m.slots.has(g.leader): return false
+			if m.get("kind") not in ["migration","patrol","nursery_watch"] or m.get("leader")!=g.leader or g.leader=="" or not m.get("resource") is String or not valid_cell(m.get("center"),bounds) or not m.get("slots") is Dictionary or not m.slots.has(g.leader): return false
 			if not integral(m.get("started")) or m.started<g.created or m.started>now or not integral(m.get("watch")) or int(m.watch) not in [0,5,10]: return false
 			if m.kind=="migration" and m.slots.size()!=g.members.size(): return false
 			var slots:Array=[]
 			for uid in m.slots:
-				if not g.members.has(uid) or not valid_cell(m.slots[uid]) or m.slots[uid] in slots: return false
+				if not g.members.has(uid) or not valid_cell(m.slots[uid],bounds) or m.slots[uid] in slots: return false
 				slots.append(m.slots[uid])
 		var c:Variant=g.get("challenge",{})
 		if not c is Dictionary: return false
@@ -410,5 +410,5 @@ static func valid(groups:Variant,actors:Dictionary,now:int,next:Variant)->bool:
 				if not uid is String or not actors.has(uid) or split_seen.has(uid): return false
 				split_seen[uid]=true
 	return true
-static func valid_cell(p:Variant)->bool:
-	return p is Array and p.size()==2 and integral(p[0]) and integral(p[1]) and p[0]>=0 and p[0]<64 and p[1]>=0 and p[1]<48
+static func valid_cell(p:Variant,bounds:Vector2i=Vector2i(64,48))->bool:
+	return p is Array and p.size()==2 and integral(p[0]) and integral(p[1]) and p[0]>=0 and p[0]<bounds.x and p[1]>=0 and p[1]<bounds.y

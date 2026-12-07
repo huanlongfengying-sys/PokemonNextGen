@@ -174,8 +174,9 @@ static func research_opportunity(w)->bool:
 			if not Traits.willing(a,b,"social") or not Traits.willing(b,a,"social"): continue
 			var interest:float=Traits.interest(b,"exercise")*(1.0-float(b.activity_saturation.exercise)/100.0)
 			if interest+float(Traits.traits(b).courage)*0.8<0.85: continue
-			peers.append({"b":b,"distance":dist,"teacher":Realtime.Program.mentor_prospect(w,a,b)})
-		peers.sort_custom(func(x,y):return x.teacher if x.teacher!=y.teacher else x.distance<y.distance if x.distance!=y.distance else x.b.uid<y.b.uid)
+			var teacher:=Realtime.Program.mentor_prospect(w,a,b)
+			peers.append({"b":b,"distance":dist,"teacher":teacher,"kin_rank":Realtime.Program.mentor_rank(w,a,b) if teacher else -1})
+		peers.sort_custom(func(x,y):return x.kin_rank>y.kin_rank if x.kin_rank!=y.kin_rank else x.distance<y.distance if x.distance!=y.distance else x.b.uid<y.b.uid)
 		for item in peers:
 			var b:Dictionary=item.b
 			if item.distance<=5:
@@ -425,6 +426,7 @@ static func finish(w,id:String,result:String)->void:
 		return
 	if s.get("hostile",false):
 		for uid in s.ids: w.animals[uid].spar_retry=w.minute+COOLDOWN
+		if Realtime.Group.ecological_contest(s):w.Competition.settle_group(w,s,result)
 		w.event("group_conflict_ended",s.ids[0],{"session":id,"result":result,"participants":s.ids.duplicate()})
 		return
 	if s.has("predator"):

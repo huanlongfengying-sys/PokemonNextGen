@@ -1646,6 +1646,10 @@ static func mentor_compatible(w,a:Dictionary,p:Dictionary)->bool:
 	if Energy.blocked(w,a,str(move.get("type",""))):return false
 	known[str(move.get("type",""))]=true
 	return p.mix.keys().all(func(t):return known.has(t) or t=="NORMAL" and p.base=="TACKLE")
+static func mentor_rank(w,a:Dictionary,b:Dictionary)->int:
+	if b.uid in a.parents:return 2
+	var id:String=w.Tribes.group_of(w,a.uid)
+	return 1 if id!="" and id==w.Tribes.group_of(w,b.uid) else 0
 static func mentor_prospect(w,a:Dictionary,b:Dictionary)->bool:
 	if a.uid==b.uid or int(a.relationships.get(b.uid,{}).get("trust",0))<45:return false
 	var r:Dictionary=b.get("skill_research",{})
@@ -1667,10 +1671,12 @@ static func mentor_offer(w,a:Dictionary)->Dictionary:
 		if not item.sessions.has(d.session):
 			item.sessions[d.session]=true; item.serials.append(int(d.serial))
 		observed[id]=item
+	var best:Dictionary={};var rank:=-1
 	for item in observed.values():
-		if item.sessions.size()<MENTOR_SESSIONS: continue
-		if mentor_compatible(w,a,item.recipe):return item
-	return {}
+		if item.sessions.size()<MENTOR_SESSIONS or not mentor_compatible(w,a,item.recipe):continue
+		var score:=mentor_rank(w,a,w.animals[item.mentor])
+		if score>rank or score==rank and (best.is_empty() or item.sessions.size()>best.sessions.size()):best=item;rank=score
+	return best
 static func learn_from_mentor(w,a:Dictionary)->bool:
 	var offer:=mentor_offer(w,a)
 	if offer.is_empty() or not library_room(records(a)): return false

@@ -1807,6 +1807,7 @@ func lay_kanto_egg(a:Dictionary,b:Dictionary)->bool:
 	var uid:=spawn(child_species,site,gender,true,[a.uid,b.uid])
 	if uid.is_empty(): return false
 	a.last_breed=minute; b.last_breed=minute; a.hunger=minf(100,float(a.hunger)+15); b.hunger=minf(100,float(b.hunger)+15)
+	Tribes.inherit(self,animals[uid])
 	totals.births+=1
 	event("egg_laid",uid,{"parents":[a.uid,b.uid],"venue":venue.id,"cell":xy(site),"species":child_species})
 	return true
@@ -2671,7 +2672,7 @@ func restore(s:Variant,materialize:bool=true) -> bool:
 	if not Realtime.TransformSkill.valid_history(self,restored_duels,history_actors,s.events): return false
 	if not Realtime.Program.valid_research_receipts(history_actors,s.events) or not Realtime.Program.valid_chain_history(history_actors,s.events): return false
 	var restored_tribes:Variant=s.get("tribes",{}); var tribe_counter:Variant=s.get("next_tribe",1)
-	if not Tribes.valid(restored_tribes,migrated,int(s.minute),tribe_counter): return false
+	if not Tribes.valid(restored_tribes,migrated,int(s.minute),tribe_counter,Vector2i(map_width,map_height)): return false
 	for g in restored_tribes.values():
 		var mission:Dictionary=g.get("mission",{})
 		if not mission.is_empty() and not s.resources.has(mission.resource): return false

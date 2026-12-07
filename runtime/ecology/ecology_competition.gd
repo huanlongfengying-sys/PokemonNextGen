@@ -76,6 +76,9 @@ static func local_resource_center(w,a:Dictionary,b:Dictionary,r:Dictionary)->Var
 			if not w.DIRS.any(func(d):return w.Entities.potable_at(w,p+d)): continue
 			best=p; score=distance
 	return best
+static func rival_groups(w,a:Dictionary,b:Dictionary)->bool:
+	var g:String=w.Tribes.group_of(w,a.uid);var h:String=w.Tribes.group_of(w,b.uid)
+	return g!="" and h!="" and g!=h
 static func contested(w,a:Dictionary,b:Dictionary)->Dictionary:
 	var id:=resource(w,a)
 	if id!="" and id==resource(w,b):
@@ -86,7 +89,7 @@ static func contested(w,a:Dictionary,b:Dictionary)->Dictionary:
 			if r.kind=="tree": scarce=scarce or r.occupants.size()>=maxi(1,w.Entities.tree_slots(r)-1)
 			if scarce: return {"kind":"resource","resource":id,"center":w.xy(local)}
 	var home:Variant=center(w,a)
-	if home!=null and Profiles.territoriality(a)>=0.65 and w.Defense.grounded(a) and w.Defense.grounded(b) and a.energy>=50 and a.sleep_pressure<65 and w.distance(w.pos(a.cell),home)<=4 and w.distance(w.pos(b.cell),home)<=3:
+	if home!=null and (Profiles.territoriality(a)>=0.65 or rival_groups(w,a,b) and Profiles.territoriality(a)>=0.30) and w.Defense.grounded(a) and w.Defense.grounded(b) and a.energy>=50 and a.sleep_pressure<65 and w.distance(w.pos(a.cell),home)<=4 and w.distance(w.pos(b.cell),home)<=3:
 		return {"kind":"territory","resource":"","center":w.xy(home)}
 	return {}
 static func power(w,a:Dictionary,b:Dictionary)->float:
@@ -214,6 +217,7 @@ static func advance_tick(w,state:Dictionary)->bool:
 			var ratio:=power(w,a,b)/maxf(1.0,power(w,b,a))
 			if ratio>1.35 or float(Traits.traits(b).courage)<0.30: yield_to(w,b,a,claim)
 			elif ratio<0.72 or float(Traits.traits(a).courage)<0.30: yield_to(w,a,b,claim)
+			elif start_group_contest(w,a,b,claim,warning):pass
 			elif w.Combat.start_competition(w,a,b,claim): pass
 			elif claim.kind=="resource" and (not w.Combat.can_continue(a,false,true) or not w.Combat.can_continue(b,false,true)):
 				# Critical biological priority can resolve a standoff without
@@ -227,6 +231,73 @@ static func advance_tick(w,state:Dictionary)->bool:
 		regional_counts[region]=int(regional_counts.get(region,0))+1
 		break
 	return int(state.cursor)>=eligible.size()
+## Only present, ready and motivated members may escalate a prior local
+## warning. Existing group combat owns all physical damage and stamina.
+static func start_group_contest(w,a:Dictionary,b:Dictionary,claim:Dictionary,warning:Dictionary)->bool:
+	if not rival_groups(w,a,b) or warning!=recent(a,"competition_warning",b.uid,w.minute,30) or warning.is_empty() or warning.minute>=w.minute or w.minute-int(warning.minute)>30 or not same_claim(warning.data,claim) or claim!=contested(w,a,b):return false
+	if not ready(w,a) or not ready(w,b) or allies(w,a,b) or not near(w,a,b):return false
+	var sides:Array=[]
+	for root in [a,b]:
+		var group:String=w.Tribes.group_of(w,root.uid)
+		var members:Array=[root.uid]
+		var ids:Array=w.tribes[group].members.keys();ids.sort()
+		for uid in ids:
+			if uid==root.uid or members.size()>=3:continue
+			var c:Dictionary=w.animals[uid]
+			if not ready(w,c) or not near(w,root,c) or not w.Realtime.native_ready(c) or not w.Defense.grounded(c) or c.energy<50 or c.sleep_pressure>=65 or not w.Combat.can_continue(c,false,true):continue
+			if claim.kind=="resource" and (resource(w,c)!=claim.resource or not demand(c,w.resources[claim.resource])):continue
+			if claim.kind=="territory" and w.distance(w.pos(c.cell),w.pos(claim.center))>4:continue
+			members.append(uid)
+		sides.append(members)
+	if sides[0].size()<2 or sides[1].size()<2:return false
+	var ids:Array=sides[0]+sides[1]
+	if not w.admit_combat(ids,true):return false
+	var token:String="spar:%08d"%w.next_duel;var edges:Array=[]
+	for x in sides[0]:
+		for y in sides[1]:
+			var c:Dictionary=w.animals[x];var d:Dictionary=w.animals[y]
+			if not allies(w,c,d) and near(w,c,d) and encounter_spacing(w,c,d) and not Profiles.prey_for(c,d) and not Profiles.prey_for(d,c):edges.append({"source":x,"target":y,"contest":token})
+	if not w.Realtime.Group.connected(ids,edges):return false
+	for uid in ids:
+		var c:Dictionary=w.animals[uid]
+		if not w.Realtime.Group.live_member(w,c) or not Motor.clear(w,c,Motor.point(c),Motor.point(c)) or c.energy<50 or c.sleep_pressure>=65 or not w.Realtime.native_ready(c) or not w.Combat.can_continue(c,false,true):return false
+	# No manufactured hit: the original warning and the current resource
+	# claim are the authority for this specific contact graph.
+	var evidence:Dictionary={"session":token,"sides":sides,"tribes":[w.Tribes.group_of(w,a.uid),w.Tribes.group_of(w,b.uid)],"claim":claim.duplicate(true),"warning_minute":int(warning.minute),"edges":edges.duplicate(true)}
+	w.event("tribe_conflict_intent",a.uid,evidence)
+	if not w.Realtime.Group.start(w,ids,true,edges):return false
+	return true
+static func group_claim(w,s:Dictionary)->Dictionary:
+	for e in w.recent_events("tribe_conflict_intent"):
+		if e.data.session==s.id:return e.data
+	return {}
+static func settle_group(w,s:Dictionary,result:String)->void:
+	var row:=group_claim(w,s)
+	if row.is_empty():return
+	var damage:Array=[0,0];var actual:=0
+	for e in w.recent_events("hit"):
+		if e.data.get("session","")!=s.id:continue
+		for i in range(2):
+			if e.data.attacker in row.sides[i] and e.uid in row.sides[1-i]:
+				damage[i]+=int(e.data.amount);actual+=1
+	var winner:=-1
+	if result in ["knockout","round_limit"] and actual>0:
+		var standing:Array=[0,0]
+		for i in range(2):
+			for uid in row.sides[i]:
+				if w.animals[uid].hp>0 and w.animals[uid].alive and not s.rt.get("retired",{}).has(uid):standing[i]+=1
+		if standing[0]>0 and standing[1]==0 and damage[0]>0:winner=0
+		elif standing[1]>0 and standing[0]==0 and damage[1]>0:winner=1
+		elif result=="round_limit":
+			if damage[0]>damage[1]*1.25:winner=0
+			elif damage[1]>damage[0]*1.25:winner=1
+		if winner>=0:
+			var standing_ids:Array=row.sides[winner].filter(func(uid):return w.animals[uid].alive and w.animals[uid].hp>0)
+			var leader:Dictionary=w.animals[standing_ids[0]] if not standing_ids.is_empty() else {}
+			for uid in row.sides[1-winner]:
+				var loser:Dictionary=w.animals[uid]
+				if not leader.is_empty() and loser.alive and loser.hp>0 and w.duel_of(uid)=="":yield_to(w,loser,leader,row.claim)
+	w.event("tribe_conflict_ended",s.ids[0],{"session":s.id,"sides":row.sides,"claim":row.claim,"damage":damage,"winner":winner,"result":result})
 static func settle(w,s:Dictionary,result:String)->void:
 	var a:Dictionary=w.animals[s.ids[0]]; var b:Dictionary=w.animals[s.ids[1]]
 	for p in [a,b]:

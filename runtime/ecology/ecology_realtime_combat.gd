@@ -43,7 +43,7 @@ const MAX_RECORD_ATTACKS:=2147483647
 const LOST_CONTACT_TICKS:=180
 const NO_PROGRESS_TICKS:=480
 static func open_fight(s:Dictionary)->bool:
-	return not s.has("defender") and not s.has("competition") and (s.has("trainer_bout") or s.has("field_trainer") or s.get("hostile",false) or s.has("rampage") or s.has("predator") or s.has("bird_conflict"))
+	return not s.has("defender") and not s.has("competition") and not Group.ecological_contest(s) and (s.has("trainer_bout") or s.has("field_trainer") or s.get("hostile",false) or s.has("rampage") or s.has("predator") or s.has("bird_conflict"))
 static func launch_allowed(s:Dictionary)->bool:
 	return open_fight(s) or int(s.rt.launched)<MAX_LAUNCHES
 static func group_continues(s:Dictionary)->bool:

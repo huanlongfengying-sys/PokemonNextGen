@@ -13,7 +13,9 @@ static func live_member(w,a:Dictionary)->bool:
 static func Profiles_mobile(w,a:Dictionary)->bool:
 	return w.Profiles.mobile(a) and not a.has("containment")
 static func mergeable(s:Dictionary)->bool:
-	return s.get("group",false) and s.get("hostile",false) and s.phase=="realtime" and s.rt.ending==""
+	return s.get("group",false) and s.get("hostile",false) and s.phase=="realtime" and s.rt.ending=="" and not ecological_contest(s)
+static func ecological_contest(s:Dictionary)->bool:
+	return s.get("conflict_edges",[]).any(func(e):return e.has("contest"))
 static func bridge_possible(w,a:Dictionary,b:Dictionary)->bool:
 	if not live_member(w,a) or not live_member(w,b) or a.uid==b.uid or (a.get("trainer_id","")!="" and a.get("trainer_id","")==b.get("trainer_id","")): return false
 	var x:String=w.duel_of(a.uid); var y:String=w.duel_of(b.uid)
@@ -36,8 +38,27 @@ static func request_trainer(w,a:Dictionary,b:Dictionary,id:String)->bool:
 	w.event("field_engagement_intent",a.uid,{"edge":edge.duplicate(true)})
 	return request(w,a,b,edge)
 static func edge_shape(e:Variant,ids:Array)->bool:
-	return e is Dictionary and e.size()==3 and e.get("source") in ids and e.get("target") in ids and e.source!=e.target and ((e.has("hit") and Stamina.integer(e.hit) and e.hit>=1) or (e.has("intent") and e.intent is String and not e.intent.is_empty()))
+	return e is Dictionary and e.size()==3 and e.get("source") in ids and e.get("target") in ids and e.source!=e.target and ((e.has("hit") and Stamina.integer(e.hit) and e.hit>=1) or (e.has("intent") and e.intent is String and not e.intent.is_empty()) or (e.has("contest") and e.contest is String and e.contest.begins_with("spar:")))
+static func contest_evidence(events:Array,e:Dictionary)->bool:
+	for i in range(events.size()-1,-1,-1):
+		var row:Dictionary=events[i]
+		if row.kind!="tribe_conflict_intent" or row.data.get("session")!=e.get("contest"):continue
+		var d:Dictionary=row.data
+		if not d.get("sides") is Array or d.sides.size()!=2 or not d.sides.all(func(x):return x is Array and x.size() in [2,3]) or not d.get("edges") is Array or e not in d.edges:return false
+		if not d.get("tribes") is Array or d.tribes.size()!=2 or d.tribes[0]==d.tribes[1] or not d.tribes.all(func(x):return x is String and x.begins_with("tribe:")):return false
+		var ids:Array=d.sides[0]+d.sides[1]
+		if row.uid!=d.sides[0][0] or not d.edges.all(func(x):return edge_shape(x,ids) and x.get("contest")==d.session and x.source in d.sides[0] and x.target in d.sides[1]) or not connected(ids,d.edges):return false
+		if not d.get("claim") is Dictionary or d.claim.get("kind") not in ["resource","territory"] or not d.claim.get("center") is Array or d.claim.center.size()!=2 or not Stamina.integer(d.get("warning_minute")) or d.warning_minute>=row.minute or row.minute-d.warning_minute>30:return false
+		# Old bounded history may have expired the original warning.
+		if not events.is_empty() and int(events[0].minute)>int(d.warning_minute):return true
+		for j in range(i-1,-1,-1):
+			var prior:Dictionary=events[j]
+			if prior.minute<d.warning_minute:break
+			if prior.minute==d.warning_minute and prior.kind=="competition_warning" and prior.uid==row.uid and prior.data.get("other")==d.sides[1][0] and prior.data.get("kind")==d.claim.kind and prior.data.get("resource")==d.claim.resource and prior.data.get("center")==d.claim.center:return true
+		return false
+	return false
 static func evidence_exists(events:Array,e:Dictionary)->bool:
+	if e.has("contest"):return contest_evidence(events,e)
 	return events.any(func(row):return (row.kind=="hit" and e.has("hit") and row.uid==e.target and row.data.get("attacker")==e.source and row.data.get("serial")==e.hit and row.data.get("hostile",false) and row.data.get("session","")=="") or (row.kind=="field_engagement_intent" and e.has("intent") and row.uid==e.source and row.data.get("edge")==e))
 static func valid_requests(rows:Variant,actors:Dictionary,events:Array,now:int,trainers:Dictionary)->bool:
 	if not rows is Array or rows.size()>actors.size()*actors.size(): return false
@@ -45,6 +66,7 @@ static func valid_requests(rows:Variant,actors:Dictionary,events:Array,now:int,t
 	for q in rows:
 		if not q is Dictionary or q.size()!=2 or not Stamina.integer(q.get("minute")) or q.minute<0 or q.minute>now or not edge_shape(q.get("edge"),actors.keys()): return false
 		var e:Dictionary=q.edge; var k:=edge_key(e)
+		if e.has("contest"):return false
 		if seen.has(k) or not evidence_exists(events,e) or (e.has("intent") and (not trainers.has(e.intent) or actors[e.source].get("trainer_id","")!=e.intent)): return false
 		seen[k]=true
 	return true
@@ -299,7 +321,18 @@ static func start(w,ids:Array,hostile:bool=false,provided_edges:Array=[],parents
 	if not w.realtime_combat_enabled or not w.spatial_motion_enabled or not w.size_variation_enabled or not size_valid(ids.size(),hostile) or not w.Combat.load_types(): return false
 	var unique:Dictionary={}; var slots:Array=[]; var stages:Dictionary={}; var species:=""
 	var edges:Array=(provided_edges.duplicate(true) if not provided_edges.is_empty() else conflict_edges(w,ids)) if hostile else []
-	if hostile and (not edges.all(func(e):return edge_shape(e,ids)) or not connected(ids,edges)): return false
+	if hostile and (not edges.all(func(e):return edge_shape(e,ids) and (not e.has("contest") or contest_evidence(w.events,e))) or not connected(ids,edges)): return false
+	if edges.any(func(e):return e.has("contest")):
+		var token:String="spar:%08d"%w.next_duel
+		if not edges.all(func(e):return e.get("contest")==token):return false
+		var declarations:Array=w.recent_events("tribe_conflict_intent").filter(func(e):return e.data.session==token)
+		if declarations.is_empty():return false
+		var d:Dictionary=declarations.back().data
+		if d.sides[0]+d.sides[1]!=ids or d.edges!=edges:return false
+		for i in range(2):
+			if not d.sides[i].all(func(uid):return w.animals.has(uid) and w.Tribes.group_of(w,uid)==d.tribes[i]):return false
+		var a:Dictionary=w.animals[d.sides[0][0]];var b:Dictionary=w.animals[d.sides[1][0]]
+		if w.Competition.contested(w,a,b)!=d.claim:return false
 	for uid in ids:
 		if not uid is String or unique.has(uid) or not w.animals.has(uid): return false
 		var a:Dictionary=w.animals[uid]
@@ -480,6 +513,12 @@ static func valid_history(duels:Dictionary,events:Array)->bool:
 						if not inherited and (floor_serial==0 or edge.hit>=floor_serial) and (prior.is_empty() or prior.uid!=edge.target or prior.data.attacker!=edge.source or e.minute-prior.minute>30): return false
 					elif not inherited and not evidence_exists(events,edge): return false
 				if not connected(d.participants,d.edges): return false
+				if d.edges.any(func(x):return x.has("contest")):
+					if not d.edges.all(func(x):return x.get("contest")==d.session):return false
+					var declarations:Array=events.filter(func(x):return x.kind=="tribe_conflict_intent" and x.data.get("session")==d.session)
+					if declarations.is_empty():return false
+					var declaration:Dictionary=declarations.back().data
+					if declaration.sides[0]+declaration.sides[1]!=d.participants or declaration.edges!=d.edges:return false
 				conflicts[d.session]=d.edges
 		if e.kind=="hit" and floor_serial==0: floor_serial=int(d.serial)
 		if e.kind=="hit" and d.get("hostile",false) and d.get("session","")=="": external[int(d.serial)]=e
