@@ -4,6 +4,10 @@ extends RefCounted
 const BALLS := ["POKEBALL","GREATBALL","ULTRABALL","MASTERBALL","SAFARIBALL","SPORTBALL","NETBALL","DIVEBALL","NESTBALL","REPEATBALL","TIMERBALL","LUXURYBALL","PREMIERBALL","DUSKBALL","HEALBALL","QUICKBALL","CHERISHBALL","FASTBALL","LEVELBALL","LUREBALL","HEAVYBALL","LOVEBALL","FRIENDBALL","MOONBALL","DREAMBALL","BEASTBALL","HISUIANPOKEBALL","HISUIANGREATBALL","HISUIANULTRABALL","HISUIANHEAVYBALL","LEADENBALL","GIGATONBALL","FEATHERBALL","WINGBALL","JETBALL","STRANGEBALL","ORIGINBALL","XZ_XENOBALL","XZ_OLDBALL","XZ_TERRORBALL","XZ_SILVABALL","XZ_GEOBALL","HOPEBALL","SHINYBALL","HYPERBALL","PERFECTAMETHYSTBALL","FORESTBALL","VOLCANOBALL","STORMBALL","FORTRESSBALL","COLLECTORBALL","TITANBALL","CHORUSBALL","SACREDBALL","CHALLENGEBALL","CLOCKBALL","AEGISBALL","CURSEDBALL","IN_MASTERBALL2","IN_NUZLOCKEBALL","IN_DELTABALL","IN_SNOREBALL","IN_ANCIENTBALL"]
 const HOPE_TYPE_BALLS := {"FORESTBALL":[3.5,["GRASS","BUG"]],"VOLCANOBALL":[3.0,["GROUND","FIRE","ROCK"]],"STORMBALL":[3.5,["FLYING","ELECTRIC"]],"FORTRESSBALL":[3.5,["ICE","STEEL"]],"AEGISBALL":[3.5,["STEEL","GHOST"]]}
 
+static func compatible_ball(species:Dictionary,ball:String)->bool:
+	var required:String=species.get("required_capture_ball","")
+	return required=="" or required==ball
+
 static func rate_for(p: NextGenPokemonIndividual,ball: String,ctx: Dictionary) -> float:
 	var species:=p.species_record(); var s:=p.state
 	var rate:=float(species.get("catch_rate",0)); var types:Array=species.get("types",[])
@@ -117,6 +121,7 @@ static func family_uses_moonstone(p: NextGenPokemonIndividual) -> bool:
 
 static func attempt(p: NextGenPokemonIndividual,ball: String,ctx: Dictionary,rng: RandomNumberGenerator) -> Dictionary:
 	if ball not in BALLS: return {"ok":false,"reason":"ball_effect_not_ported"}
+	if not compatible_ball(p.species_record(),ball):return {"ok":false,"reason":"incompatible_ball"}
 	if rng==null or p.state.is_egg or p.state.hp<=0 or not ctx.get("wild",false) or ctx.get("capture_forbidden",true): return {"ok":false,"reason":"invalid_capture_target"}
 	# Hope program locks are supplied by the region owner; never guess story flags.
 	if ctx.get("hope_active",false):

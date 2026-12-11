@@ -20,6 +20,7 @@ var heading:=Vector2.RIGHT
 var short_contact:=false
 var gas_cloud:=false
 var additive:CanvasItemMaterial
+const VisualScope=preload("res://runtime/ecology/ecology_visual_scope.gd")
 const Semantics=preload("res://runtime/ecology/ecology_visual_semantics.gd")
 static func carrier(program:Dictionary,shape:String)->String:
 	return Semantics.form(program,shape)
@@ -35,7 +36,7 @@ static func explosive(program:Dictionary,stage:String)->bool:
 	return Semantics.describe(program,"",stage).burst
 static func sync(parent:Node2D,animator,program:Dictionary,shape:String,stage:String,point:Vector2,size:float,dir:Vector2,tick:int,power:float=1.0,event_key:String="")->void:
 	var fx=parent.get_node_or_null("BattleVFX")
-	if not animator.particles_enabled or not parent.is_visible_in_tree() or stage=="" or suppress(program,shape,stage):
+	if not animator.particles_enabled or not parent.is_visible_in_tree() or stage=="" or not VisualScope.intersects(parent,parent.to_global(point),Vector2.ONE*maxf(8.0,size*power)) or suppress(program,shape,stage):
 		if fx!=null: fx.stop()
 		return
 	if fx==null:
@@ -69,7 +70,7 @@ func parent_visibility()->void:
 func stop()->void:
 	if active: active_count=maxi(0,active_count-1)
 	active=false; hide(); set_process(false)
-	for p in streams: p.emitting=false
+	for p in streams:p.emitting=false;p.process_mode=Node.PROCESS_MODE_DISABLED
 	signature=""
 func _exit_tree()->void:
 	if active: active_count=maxi(0,active_count-1)
@@ -82,6 +83,7 @@ func configure(animator,program:Dictionary,shape:String,stage:String,point:Vecto
 	if not active:
 		if active_count>=MAX_ACTIVE: return
 		active_count+=1; active=true; modulate.a=1.0; show()
+		for p in streams:p.process_mode=Node.PROCESS_MODE_INHERIT
 		set_process(true)
 	# Cancel the atlas sprite's scale and rotation. All sizes remain
 	# world pixels, including on stretched beams and small bodies.
@@ -240,6 +242,10 @@ func configure_contact(program:Dictionary,primary:String,stage:String,tick:int,c
 		p.restart();p.emitting=true
 func _process(delta:float)->void:
 	if not active: return
+	if not VisualScope.intersects(self,global_position,Vector2.ONE*span*strength*1.5):
+		stop()
+		if get_parent().get_meta("receipt_vfx",false):get_parent().queue_free()
+		return
 	age+=delta
 	if mode in ["impact","release","fusion","space"]:
 		modulate.a=clampf(1.0-age/(0.22 if short_contact else 0.80),0.0,1.0)

@@ -1,4 +1,5 @@
 extends RefCounted
+const NutritionSize=preload("res://runtime/ecology/ecology_size.gd")
 const Coordinates=preload("res://runtime/ecology/ecology_coordinate_limits.gd")
 ## Medium adapter only. Uses the existing 3D carrier, native receipt,
 ## metabolism and GAS payload paths; no parallel HP or skill database.
@@ -20,7 +21,7 @@ static func segment(w,f:Vector3,t:Vector3)->bool:
 	for i in range(n+1):
 		var v:=f.lerp(t,float(i)/n); var p:=Vector2i(roundi(v.x/32),roundi(v.y/32))
 		var depth:int=w.Entities.water_depth(w,p)
-		if depth<2 or not w.Entities.liquid_at(w,p) or v.z< -8.0*depth: return false
+		if depth<2 or not w.Entities.liquid_at(w,p) or v.z< -float(w.Entities.water_column(w,p)): return false
 	return true
 # Validate the actual medium on each side of a surface crossing. A
 # projectile cannot enter dry underground rock or frozen water.
@@ -41,12 +42,13 @@ static func start(w,a:Dictionary,b:Dictionary)->bool:
 	if not w.Combat.Traits.willing(a,b,"social") or not w.Combat.Traits.willing(b,a,"social"): return false
 	var f:=Motor.point3(w,a); var t:=Motor.point3(w,b)
 	if f.distance_to(t)>128 or f.distance_to(t)<1 or not segment(w,f,t): return false
+	if w.Combat.CohortConflict.resolve(w,a,b,{},"water"):return true
 	for p in [a,b]:
 		if not w.Realtime.Program.prepare_innate_trial(w,p,{"water_combat":true}): return false
 	if not w.admit_combat([a.uid,b.uid]):return false
 	var id:String="spar:%08d"%w.next_duel; w.next_duel+=1
 	var s:Dictionary={"id":id,"ids":[a.uid,b.uid],"slots":[a.cell.duplicate(),b.cell.duplicate()],"phase":"assemble","started":w.minute,"turn":0,"first":a.uid,"last_action":-1,"physical_spacing":true,"airborne_combat":true,"water_combat":true,"stages":{a.uid:{"def":0,"speed":0},b.uid:{"def":0,"speed":0}}}
-	w.duels[id]=s; w.Realtime.begin(w,s)
+	w.duels[id]=s; w.duel_members_valid=false; w.Realtime.begin(w,s)
 	w.event("water_battle_started",a.uid,{"session":id,"partner":b.uid,"source":Motor.pack3(f),"target":Motor.pack3(t)})
 	return true
 static func route_step(w,a:Dictionary,d:Vector3,distance:float)->Vector3:
@@ -79,7 +81,7 @@ static func swim_step(w,a:Dictionary,b:Dictionary,m:Dictionary,d:Vector3)->bool:
 	var at:=Motor.point3(w,a); var step:=route_step(w,a,d,minf(Motor.COMBAT_MAX_PX,Motor.actor_speed(w,a,2.0))*Motor.DT)
 	if step==Vector3.ZERO: return false
 	a.rt_space.point=Motor.pack3(at+step)
-	a.energy=snappedf(maxf(0.0,float(a.energy)-step.length()/32.0*0.16*w.movement_energy_factor()),0.000001)
+	NutritionSize.pay_energy(a,snappedf(maxf(0.0,float(a.energy)-step.length()/32.0*0.16*w.movement_energy_factor()),0.000001))
 	m.air_velocity=Motor.pack3(step/Motor.DT); a.activity="swim"
 	w.Realtime.Cognition.travelled(m,step.length(),Motor.point3(w,a))
 	return true
@@ -91,7 +93,7 @@ static func rise(w,a:Dictionary)->bool:
 	var dest:=at.move_toward(Vector3(at.x,at.y,0),maxf(0.01,Motor.actor_speed(w,a,2.0)*Motor.DT))
 	if not open_segment(w,at,dest) or not Motor.clear3(w,a,at,dest): return false
 	j.point=Motor.pack3(dest)
-	a.energy=snappedf(maxf(0.0,float(a.energy)-at.distance_to(dest)/32.0*0.25*w.movement_energy_factor()),0.000001)
+	NutritionSize.pay_energy(a,snappedf(maxf(0.0,float(a.energy)-at.distance_to(dest)/32.0*0.25*w.movement_energy_factor()),0.000001))
 	if dest.z<0: return false
 	a.erase("rt_space"); a.activity="swim"
 	w.event("combat_surfaced",a.uid,{"point":Motor.pack3(dest)})

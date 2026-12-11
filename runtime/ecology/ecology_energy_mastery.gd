@@ -10,6 +10,7 @@ const CONTROL:=12
 const ATTEMPTS:=3
 static var aptitude_cache:Dictionary={}
 static func blocked(w,a:Dictionary,t:String)->bool:
+	if a.get("species_id","")=="HUMAN":return t not in ["NORMAL","FIGHTING"]
 	if t!="GROUND":return false
 	var native:Array=w.individual.species(a).get("types",[])
 	return "FLYING" in native and not "GROUND" in native
@@ -18,6 +19,7 @@ static func native_known(w,a:Dictionary,t:String)->bool:
 		if w.individual.catalog.get_record("moves",str(slot.id)).get("type","")==t:return true
 	return false
 static func aptitude(w,a:Dictionary,t:String)->int:
+	if preload("res://runtime/ecology/ecology_human_skill.gd").is_actor(a):return 100 if t in Profiles.get_profile(a).innate_energy else 0
 	if not t in TYPES or blocked(w,a,t):return 0
 	if t in Profiles.get_profile(a).get("innate_energy",[]):return 100
 	if native_known(w,a,t):return 85
@@ -69,9 +71,18 @@ static func profile(w,a:Dictionary)->Dictionary:
 	var p:=Profiles.get_profile(a).duplicate()
 	p.innate_energy=elements(w,a)
 	return p
+## Historical proof only. Ability admission must always use profile().
+static func receipt_profile(w,a:Dictionary)->Dictionary:
+	if a.get("species_id","")!="HUMAN":return profile(w,a)
+	var p:Dictionary=Profiles.declaration("HUMAN").duplicate()
+	var learned:Dictionary=preload("res://runtime/ecology/ecology_human_skill.gd").historical_profile({"talents":a.get("human_mind",{}).get("talents",a.get("talents",{}))})
+	p.innate_energy=learned.innate_energy;p.techniques=learned.techniques.duplicate()
+	p.techniques.append("self_boost")
+	return p
 static func blank()->Dictionary:
 	return {"understanding":0,"control":0,"output":0,"success":0,"last_cast":0,"last_seen":0}
 static func grow(w,a:Dictionary,t:String,serial:int,cast:bool,success:bool,share:int)->void:
+	if a.get("species_id","")=="HUMAN" and blocked(w,a,t):return
 	if not t in TYPES or a.get("is_egg",false) or not a.get("alive",false) or not w.animals.has(a.uid) or not is_same(w.animals[a.uid],a):return
 	var ledger:Dictionary=a.get("energy_mastery",{})
 	var r:Dictionary=ledger.get(t,blank())
@@ -80,12 +91,13 @@ static func grow(w,a:Dictionary,t:String,serial:int,cast:bool,success:bool,share
 	var was:=mastered(w,a,t);var known:=qualified(w,a,t);var cap:=aptitude(w,a,t)
 	r[key]=serial
 	var smart:float=clampf(float(a.get("contest",{}).get("smart",0))/255.0,0,1)
-	var gain:=maxi(1,roundi((4.0+2.0*smart)*float(share)/100.0))
+	var talent:float=0.70+0.006*float(a.get("birth_aptitude",{}).get("energy",50))
+	var gain:=maxi(1,roundi((4.0+2.0*smart)*float(share)/100.0*talent))
 	r.understanding=mini(100,int(r.understanding)+gain)
 	if cast and success and cap>0 and known:
 		r.success=mini(10000,int(r.success)+1)
 		var learning:float={100:1.5,85:1.25,65:1.0,25:0.25}.get(cap,1.0)
-		var step:=maxi(1,roundi((4.0+2.0*smart)*float(share)/100.0*learning))
+		var step:=maxi(1,roundi((4.0+2.0*smart)*float(share)/100.0*learning*talent))
 		r.control=maxi(int(r.control),mini(cap,int(r.control)+step));r.output=maxi(int(r.output),mini(cap,int(r.output)+maxi(1,roundi(float(step)*0.75))))
 	ledger[t]=r;a.energy_mastery=ledger
 	if not known and qualified(w,a,t):w.event("energy_discovered",a.uid,{"type":t,"serial":serial})
@@ -137,6 +149,7 @@ static func success_shares(w,p:Dictionary,d:Dictionary,mix:Dictionary,success:bo
 		else:total[t]=maxi(1,roundi(total[t]))
 	return total
 static func precision(w,a:Dictionary,p:Dictionary)->int:
+	if w.Realtime.Program.Human.is_actor(a):return w.Realtime.Program.Human.control(w.Realtime.Program,a,p)
 	if not a.has("energy_mastery") or p.get("mix",{}).is_empty():return 0
 	var score:=100
 	for t in p.mix:
@@ -174,6 +187,7 @@ static func windup(w,a:Dictionary,p:Dictionary,ticks:int)->int:
 # Only the finite world resource owner calls this after actual consumption.
 # Environmental contact improves understanding, never self-generation.
 static func environment(w,a:Dictionary,t:String,amount:int)->void:
+	if a.get("species_id","")=="HUMAN" and blocked(w,a,t):return
 	if amount<=0 or not t in TYPES or a.get("is_egg",false) or not a.get("alive",false) or not w.animals.has(a.uid) or not is_same(w.animals[a.uid],a):return
 	var ledger:Dictionary=a.get("energy_mastery",{})
 	var r:Dictionary=ledger.get(t,blank())
@@ -213,6 +227,10 @@ static func valid_history(w,actors:Dictionary,events:Array)->bool:
 			if first==0:first=serial
 			if not d.get("rt",{}).get("branch_partial",false) and not d.has("copy_origin") and not d.has("transform_origin") and Stamina.valid_cost(d,str(d.get("move",""))):casts[serial]=e
 		var t:String={"drink":"WATER","absorb_charge":"ELECTRIC","absorb_gas":"POISON","absorb_life_energy":"GHOST","absorb_root_light":"GRASS","absorb_fruit":"GRASS"}.get(e.kind,"")
+		if e.kind=="local_cohort_drink":
+			var amount:int=int(d.get("amount",0));var before:int=int(d.get("stock_before",-1));var after:int=int(d.get("stock_after",-1))
+			if amount<=0 or after<0 or before-after!=amount or str(d.get("resource",""))=="" or float(d.get("thirst_before",0))<=float(d.get("thirst_after",100)) or float(d.get("energy",-1))<0:return false
+			t="WATER"
 		if t!="" and int(d.get("amount",0))>0:exposures[str(e.uid)+"|"+t+"|"+str(int(e.minute))]=true
 	for uid in actors:
 		var a:Dictionary=actors[uid]

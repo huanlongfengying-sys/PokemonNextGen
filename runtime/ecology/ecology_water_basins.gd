@@ -18,6 +18,7 @@ static func rows(w,rs:Dictionary={})->Array:
  var source:Dictionary=w.resources if rs.is_empty() else rs
  return source.values().filter(func(r):return r.kind=="water")
 static func rebuild(w)->void:
+ w.remove_meta("river_flow_cache")
  var index:Dictionary={}
  for row in rows(w):
   for k in row.get("environment",{}).get("basin_cells",[]):index[k]=row.id
@@ -54,6 +55,12 @@ static func install(w,spec:Dictionary)->bool:
   var row:Dictionary=original.duplicate(true)
   row.id=rid;row.cell=w.water_cells[anchor].duplicate();row.environment.area=cells.size();row.environment.basin_cells=cells
   var sea:bool=spec.biome=="coast" and cells.any(func(k):return w.pos(w.water_cells[k]).y==w.map_height-1)
+  if spec.get("geography",false):
+   var field:Array=w.Entities.Heightfield.Atlas.fields()
+   var size:=Vector2i(w.map_width,w.map_height)
+   sea=cells.any(func(k):
+    var p:Vector2i=w.pos(w.water_cells[k])
+    return w.Entities.Heightfield.Atlas.continent(w.Entities.Heightfield.Atlas.world_point(spec.id,p,size),field)<w.Entities.Heightfield.Atlas.SEA_LEVEL)
   row.environment.water_medium="marine" if sea else "fresh"
   row.capacity=cells.size()*10;row.stock=row.capacity
   w.resources[rid]=row
@@ -79,7 +86,13 @@ static func valid(w,rs:Dictionary,water:Dictionary,split:bool)->bool:
   if w.key(w.pos(row.cell)) not in cells:return false
   if row.id!="water:pond" and row.id!="water:basin:"+str(cells[0]):return false
   if e.has("legacy_aquatic_habitat") and (e.legacy_aquatic_habitat!=true or e.water_medium!="fresh" or w.map_width!=384 or w.map_height!=288 or w.has_meta("regional_climate")):return false
-  if e.water_medium=="marine" and not cells.any(func(k):return w.pos(water[k]).y==w.map_height-1):return false
+  if e.water_medium=="marine":
+   if w.get_meta("regional_climate",{}).get("geography",false):
+    var field:Array=w.Entities.Heightfield.Atlas.fields()
+    var region:String=w.get_meta("region_id","")
+    var size:=Vector2i(w.map_width,w.map_height)
+    if not cells.any(func(k):return w.Entities.Heightfield.Atlas.continent(w.Entities.Heightfield.Atlas.world_point(region,w.pos(water[k]),size),field)<w.Entities.Heightfield.Atlas.SEA_LEVEL):return false
+   elif not cells.any(func(k):return w.pos(water[k]).y==w.map_height-1):return false
   for k in cells:
    if not water.has(k) or index.has(k):return false
    index[k]=row.id
@@ -136,7 +149,7 @@ static func upgrade_anchor(w)->bool:
  var combined:Dictionary=w.resources.duplicate()
  combined.erase("water:pond");combined.merge(apportioned,true)
  if not valid(w,combined,w.water_cells,true):return false
- w.resources=combined;w.set_meta("water_basin_index",index)
+ w.resources=combined;w.set_meta("water_basin_index",index);w.remove_meta("river_flow_cache")
  for row in w.resources.values():
   if row.kind!="spring":continue
   for d in w.DIRS:
@@ -183,14 +196,18 @@ static func bank_owners(w,bank:Vector2i)->Array:
  return out
 
 ## Same existing source/sink counters; no additional stock or baseline ledger.
-## Regional capacity is fixed by native terrain (10 units per water cell).
+## Legacy basins have 10 units per cell. A conserved shallow-channel
+## reshape may spread that same volume over a larger footprint. The
+## explicit original budget is checked against every canonical owner.
 ## Springs are separate producers; only transferred flow counts as growth.
 static func conserved(w,rs:Dictionary,actors:Dictionary,caves:Dictionary,totals:Dictionary,water:Dictionary)->bool:
  if not totals.get("regional_water_v2",false):return true
- var stock:=0
+ var stock:=0;var capacity_sum:=0;var shallow:=false
  for r in rows(w,rs):
   if not w.Combat.integral(r.stock) or r.stock<0 or r.stock>r.capacity:return false
+  if not w.Entities.Next.SurfaceFlow.valid_allocation(w,r):return false
   stock+=int(r.stock)
+  capacity_sum+=int(r.capacity);shallow=shallow or r.environment.has("water_volume")
  for a in actors.values():
   for f in ["bird_carry","cave_food"]:
    var pack:Dictionary=a.get(f,{})
@@ -198,13 +215,25 @@ static func conserved(w,rs:Dictionary,actors:Dictionary,caves:Dictionary,totals:
    if not w.Combat.integral(pack.get("amount")) or pack.amount<0:return false
    stock+=int(pack.amount)
  for cave in caves.values():
+  var seep:Variant=cave.get("seep_stock",0)
+  if not w.Combat.integral(seep) or seep<0:return false
+  stock+=int(seep)
+  var river:Variant=cave.get("river",{}).get("stock",0)
+  if not w.Combat.integral(river) or river<0:return false
+  stock+=int(river)
   for pack in cave.get("cache",[]):
    if pack.get("kind")!="water":continue
    if not w.Combat.integral(pack.get("amount")) or pack.amount<0:return false
    stock+=int(pack.amount)
  var expected:=water.size()*10
- for k in ["water_growth","water_drunk","soil_water_draw","bird_water_lost","cave_water_lost"]:
+ if shallow:
+  var budget:Variant=totals.get("water_volume_budget")
+  if not w.Combat.integral(budget) or budget!=capacity_sum or budget<water.size() or budget>=expected:return false
+  expected=int(budget)
+ elif totals.has("water_volume_budget"):return false
+ if capacity_sum!=expected:return false
+ for k in ["water_growth","water_drunk","soil_water_draw","bird_water_lost","cave_water_lost","water_evaporated_by_heat","surface_water_spilled","surface_water_returned"]:
   var n:Variant=totals.get(k,0)
   if not w.Combat.integral(n) or n<0:return false
-  expected+=int(n) if k=="water_growth" else -int(n)
+  expected+=int(n) if k in ["water_growth","surface_water_returned"] else -int(n)
  return stock==expected

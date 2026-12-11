@@ -6,8 +6,19 @@ const RETIRED_SPECIES=["ARTICUNO","ZAPDOS","MOLTRES","MEWTWO","MEW"]
 
 static func install(w)->void:
 	if not w.kanto_test_profile or w.totals.get("kanto_large_map",false): return
+	w.Entities.Heightfield.activate_fresh(w)
+	if w.totals.get("natural_landforms_v2",false):
+		w.Caves.anchor_mountain(w)
+		var spec:Dictionary=w.get_meta("regional_climate",w.Entities.Heightfield.Atlas.tile(w.get_meta("region_id","3,3"))).duplicate()
+		if not w.has_meta("regional_climate"):
+			spec.merge({"trees":28,"grass":28,"flowers":44,"ponds":100,"water_size":1.0},true)
+		preload("res://runtime/ecology/ecology_kanto_region_generation.gd").install(w,spec)
+		w.Entities.More.install_regional(w)
+		w.Entities.Next.install(w)
+		w.Entities.Next.install_shells(w);w.Entities.Next.install_basic(w);return
 	if w.has_meta("regional_climate"):
-		preload("res://runtime/ecology/ecology_kanto_region_generation.gd").install(w,w.get_meta("regional_climate"));return
+		preload("res://runtime/ecology/ecology_kanto_region_generation.gd").install(w,w.get_meta("regional_climate"))
+		w.Entities.Next.install_shells(w);w.Entities.Next.install_basic(w);return
 	# Eight neighbouring habitat patches share traversable ground. Pond shapes
 	# are irregular and leave broad land corridors around every shoreline.
 	for sector_y in range(int(w.map_height/48)):
@@ -21,6 +32,11 @@ static func install(w)->void:
 					var shape:=pow(float(dx)/9.0,2.0)+pow(float(dy)/7.0,2.0)
 					if shape>1.0 or w.resource_at(p)!="" or not w.inside(p): continue
 					w.water_cells[w.key(p)]=w.xy(p)
+	if w.expanded_formal_kanto:
+		# Keep the pre-channel biological budget. The original formal anchor
+		# contained 401 sixteen-unit producer patches, including the NW core.
+		w.set_meta("water_producer_budget",mini(401,w.Entities.More.count(w,"aquatic")+w.Entities.More.water_producer_sites(w,true).size()))
+		preload("res://runtime/ecology/ecology_water_channels.gd").install(w)
 	# The same watershed and water ledger serve all shorelines. Expanding an
 	# untouched fresh stock is an initial condition, not a periodic refill.
 	var water:Dictionary=w.resources["water:pond"]
@@ -70,6 +86,8 @@ static func install(w)->void:
 	w.totals.kanto_large_map=true
 	w.Entities.More.install_water_producers(w,true)
 	if w.expanded_formal_kanto and not w.Entities.Basins.upgrade_anchor(w):w.initialized=false
+	if w.initialized:
+		w.Entities.Next.install_shells(w);w.Entities.Next.install_basic(w)
 
 ## Formal new-world admission only. The isolated resource-only test map
 ## still has no founders. Never use this to replenish an existing save.
@@ -139,12 +157,13 @@ static func install_expanded_founders(w,rows:Array)->bool:
 		if not w.Profiles.FAMILY.has(row.species) or row.species not in w.kanto_catalog.founder_roots: return false
 		expected[row.species]=int(expected.get(row.species,0))+1
 		ordered.append(row)
-	# Water-bound hunters cannot reach isolated ponds by walking. Admit
-	# producers/consumers before hunters; the real food web selects habitat.
+	# Admit prey/producer consumers before strict predators on both land
+	# and water. The initial distribution must be a food web, not a uniform
+	# scattering of unrelated families across 110k cells.
 	ordered.sort_custom(func(a,b):
 		var pa:Dictionary=w.Profiles.FAMILY[a.species]; var pb:Dictionary=w.Profiles.FAMILY[b.species]
-		var ha:int=int(pa.body=="aquatic" and pa.get("meat_diet","")=="carnivore")
-		var hb:int=int(pb.body=="aquatic" and pb.get("meat_diet","")=="carnivore")
+		var ha:int=int(pa.get("meat_diet","")=="carnivore" and w.Entities.More.water_diet(w,{"species_id":a.species}).is_empty())
+		var hb:int=int(pb.get("meat_diet","")=="carnivore" and w.Entities.More.water_diet(w,{"species_id":b.species}).is_empty())
 		if ha!=hb: return ha<hb
 		if ha==1 and pa.get("native_weight_hg",0)!=pb.get("native_weight_hg",0): return pa.get("native_weight_hg",0)<pb.get("native_weight_hg",0)
 		return str(a.species)<str(b.species))
@@ -159,18 +178,61 @@ static func install_expanded_founders(w,rows:Array)->bool:
 			if candidates.is_empty(): candidates=water if wet else land
 			var start:int=posmod(hash(row.species),candidates.size())
 			var anchor:Vector2i=candidates[start] if candidates[start] is Vector2i else w.pos(candidates[start])
-			if wet and profile.get("meat_diet","")=="carnivore":
+			if wet and not w.Entities.More.water_diet(w,{"species_id":row.species}).is_empty():
+				var probe:Dictionary={"species_id":row.species};var best:float=-INF
+				var food_by_basin:Dictionary={};var consumers:Dictionary={}
+				for id in w.resource_kind_index.get("aquatic",[]):
+					var r:Dictionary=w.resources[id]
+					if not w.Entities.More.water_food_compatible(w,probe,r):continue
+					var basin:String=w.Entities.Basins.id_at(w,w.pos(r.cell))
+					food_by_basin[basin]=float(food_by_basin.get(basin,0.0))+float(r.stock)
+				for resident in w.animals.values():
+					if not w.Profiles.aquatic_resident(resident):continue
+					var basin:String=w.Entities.Basins.id_at(w,w.pos(resident.cell))
+					consumers[basin]=int(consumers.get(basin,0))+1
+				for id in w.resource_kind_index.get("aquatic",[]):
+					var r:Dictionary=w.resources[id]
+					if not w.Entities.More.water_food_compatible(w,probe,r):continue
+					var q:Vector2i=w.pos(r.cell);var basin:String=w.Entities.Basins.id_at(w,q)
+					var score:float=float(food_by_basin.get(basin,0.0))/(1.0+float(consumers.get(basin,0)))-float(w.distance(anchor,q))*0.08
+					if score>best:best=score;anchor=q
+			elif wet and profile.get("meat_diet","")=="carnivore":
 				var probe:Dictionary={"species_id":row.species}; var best:float=-INF
 				for prey in w.animals.values():
 					if not w.Profiles.aquatic_resident(prey) or not w.Profiles.prey_for(probe,prey): continue
 					var center:Vector2i=w.pos(prey.cell); var food:int=0; var rivals:int=0
 					for resident in w.animals.values():
-						if not w.Profiles.aquatic_resident(resident) or w.distance(center,w.pos(resident.cell))>15: continue
+						if not w.Profiles.aquatic_resident(resident) or w.Entities.Basins.id_at(w,center)!=w.Entities.Basins.id_at(w,w.pos(resident.cell)) or w.distance(center,w.pos(resident.cell))>15: continue
 						if w.Profiles.prey_for(probe,resident): food+=1
 						if w.Profiles.get_profile(resident).get("meat_diet","")=="carnivore": rivals+=1
 					var score:float=float(food)/(1.0+rivals)
 					if score>best: best=score; anchor=center
 				if best==-INF: w.event("founder_unmatched_food","",{"species":row.species})
+			elif not wet and profile.get("meat_diet","")=="carnivore":
+				var probe:Dictionary={"species_id":row.species};var sites:Array=[]
+				for prey in w.animals.values():
+					if w.Profiles.aquatic_resident(prey) or not w.Profiles.prey_for(probe,prey):continue
+					var center:Vector2i=w.pos(prey.cell);var food:=0.0;var rivals:=0
+					for resident in w.animals.values():
+						if w.Profiles.aquatic_resident(resident) or w.distance(center,w.pos(resident.cell))>24:continue
+						if w.Profiles.prey_for(probe,resident):food+=float(w.Meat.yield_g(w,resident))*float(w.Meat.density(resident))/1000.0
+						if w.Profiles.get_profile(resident).get("meat_diet","")=="carnivore":rivals+=1
+					var score:float=food/(1.0+float(rivals)*2.0)
+					sites.append({"center":center,"score":score})
+				sites.sort_custom(func(a,b):return a.score>b.score if a.score!=b.score else w.distance(anchor,a.center)<w.distance(anchor,b.center))
+				var found:=false
+				for site in sites.slice(0,8):
+					var center:Vector2i=site.center
+					for radius in [8,12,16]:
+						for d:Vector2i in w.DIRS:
+							var q:Vector2i=center+d*int(radius)
+							if not w.inside(q) or not w.walkable(q):continue
+							var route:Array=w.route(q,center,false)
+							if route.is_empty() or route.size()>24:continue
+							anchor=q;found=true;break
+						if found:break
+					if found:break
+				if not found:w.event("founder_unmatched_food","",{"species":row.species})
 			family_sites[row.species]={"center":anchor,"count":0}
 		var site:Dictionary=family_sites[row.species]
 		var anchor:Vector2i=site.center
@@ -189,6 +251,7 @@ static func install_expanded_founders(w,rows:Array)->bool:
 		if placed=="":
 			push_error("Expanded founder admission failed: "+str(row.species)); return false
 		var a:Dictionary=w.animals[placed]
+		w.Reproduction.initialize_founder(a)
 		if w.Profiles.bird(a) or w.Profiles.rodent(a): w.Birds.remember_tackle(w,a)
 		site.count=int(site.count)+1
 		families[row.species]=int(families.get(row.species,0))+1

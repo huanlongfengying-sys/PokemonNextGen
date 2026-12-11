@@ -1,4 +1,6 @@
 extends RefCounted
+const Climate=preload("res://runtime/ecology/ecology_climate.gd")
+const NutritionSize=preload("res://runtime/ecology/ecology_size.gd")
 const Vitals=preload("res://runtime/ecology/ecology_vitals.gd")
 ## Activity registry: one authoritative session per participant, unique ground
 ## slots, travel before participation, independent leisure/social benefit.
@@ -190,10 +192,10 @@ static func join(w,s:Dictionary,a:Dictionary,role:String,slot:Array)->bool:
 	s.members[a.uid]={"role":role,"slot":slot.duplicate(),"minutes":0,"joined":w.minute,"contacts":{}}
 	a.leisure_id=s.id; w.event("leisure_joined",a.uid,{"session":s.id,"mode":s.mode,"role":role}); return true
 static func start(w,a:Dictionary,mode:String,decision:Dictionary={})->bool:
-	if w.Tribes.on_duty(w,a.uid): return false
+	if w.Tribes.on_duty(w,a.uid) or not Climate.active(w,a): return false
 	if not supported(a,mode) or not eligible(a) or a.leisure_id!="" or w.duel_of(a.uid)!="": return false
 	var spec:Dictionary=MODES[mode]
-	if mode=="sunbathe" and (w.minute%1440<360 or w.minute%1440>=1080): return false
+	if mode=="sunbathe" and not Climate.sunbathe(w): return false
 	var center:Vector2i=w.pos(a.cell); var resource:=""
 	if spec.resource!="":
 		var target:Dictionary=decision.target if w.get_meta("exact_leisure_start_reuse",true) and decision.get("mode","")==mode and decision.get("uid","")==a.uid and decision.get("minute",-1)==w.minute else w.nearest(a,spec.resource,spec.resource in ["leaf","water"])
@@ -245,7 +247,7 @@ static func select_mode(w,a:Dictionary,decision:Dictionary={})->String:
 		if mode=="hide_seek" and not hide_seek_available(w,a): continue
 		if mode in Tasks.MODES and a.invitation_retry>w.minute:continue
 		if mode in Tasks.MODES and (not exact_local or mode!="shore_walk") and not Tasks.available(w,a,mode):continue
-		if mode=="sunbathe" and (w.minute%1440<360 or w.minute%1440>=1080): continue
+		if mode=="sunbathe" and not Climate.sunbathe(w): continue
 		var spec:Dictionary=MODES[mode]; var c:String=spec.category
 		var target:Dictionary={}
 		if spec.resource!="":
@@ -315,7 +317,7 @@ static func select_mode_original(w,a:Dictionary)->String:
 		if mode=="hide_seek" and not hide_seek_available(w,a): continue
 		if mode in Tasks.MODES and a.invitation_retry>w.minute:continue
 		if mode in Tasks.MODES and (not exact_local or mode!="shore_walk") and not Tasks.available(w,a,mode):continue
-		if mode=="sunbathe" and (w.minute%1440<360 or w.minute%1440>=1080): continue
+		if mode=="sunbathe" and not Climate.sunbathe(w): continue
 		var spec:Dictionary=MODES[mode]; var c:String=spec.category
 		var target:Dictionary={}
 		if spec.resource!="":
@@ -402,6 +404,7 @@ static func invite_chase(w,a:Dictionary,ids:Array,game_mode:String="chase")->boo
 	if a.invitation_retry>w.minute or a.energy<65 or (game_mode not in Tasks.GROUP and game_mode!="hide_seek" and float(Traits.traits(a).social)<0.40): return false
 	for uid in ids:
 		var b:Dictionary=w.animals[uid]
+		if w.archived_actor(uid):continue
 		if uid==a.uid or b.leisure_id!="" or not eligible(b) or b.entertainment>(82 if game_mode=="hide_seek" else 75) or b.energy<60 or w.distance(w.pos(a.cell),w.pos(b.cell))>(6 if game_mode=="hide_seek" else 5 if game_mode in Tasks.GROUP else 4): continue
 		if game_mode in Tasks.GROUP and (b.hunger>=30 or b.thirst>=42 or b.energy<65): continue
 		if game_mode=="hide_seek" and (b.hunger>25 or b.thirst>35 or b.energy<65): continue
@@ -421,6 +424,7 @@ static func advance_tick(w,state:Dictionary)->bool:
 	# between calls without changing the simulation order or minute.
 	if state.is_empty():
 		var ids:Array=w.animals.keys();ids.sort()
+		if not w.live_archive_state.is_empty() or not w.cohort_clock_members.is_empty():ids=ids.filter(func(uid):return not w.archived_actor(uid))
 		state.phase=0;state.ids=ids;state.cursor=0
 	if int(state.phase)==0:
 		if int(state.cursor)<state.ids.size():
@@ -449,6 +453,7 @@ static func tick_cancel_actor(w,id:String)->void:
 		else: remove(w,a)
 static func tick_admit_actor(w,id:String,ids:Array)->void:
 	var a:Dictionary=w.animals[id]
+	if w.archived_actor(id):return
 	if a.leisure_id!="" or not eligible(a) or w.duel_of(a.uid)!="": return
 	# Existing sessions and safety cancellation still run every tick.
 	# New optional decisions use stable identity buckets; urgent social
@@ -484,6 +489,7 @@ static func tick_admit_actor(w,id:String,ids:Array)->void:
 		# Start conversation only if another real, available actor can join.
 		for other in ids:
 			var b:Dictionary=w.animals[other]
+			if w.archived_actor(other):continue
 			if other==id or b.leisure_id!="" or not eligible(b) or b.social>75 or w.distance(w.pos(a.cell),w.pos(b.cell))>4 or not Traits.willing(a,b,"social") or not Traits.willing(b,a,"social"): continue
 			if start(w,a,"companion" if a.energy<70 or float(Traits.traits(a).social)<0.4 else "chat"):
 				var session:Dictionary=w.activities[a.leisure_id]
@@ -574,7 +580,7 @@ static func tick_session(w,id:String)->void:
 			joy*=0.35+0.5*quality/nearby_performers.size()
 		else: Traits.practice(a,s.mode,5)
 		a.entertainment=minf(100,float(a.entertainment)+joy); a.activity_saturation[category]=minf(100,float(a.activity_saturation[category])+3.2)
-		a.energy=maxf(0,float(a.energy)-float(spec.energy)*(0.3 if m.role=="watcher" else 1.0)); a.hunger=minf(100,float(a.hunger)+0.15)
+		NutritionSize.pay_energy(a,maxf(0,float(a.energy)-float(spec.energy)*(0.3 if m.role=="watcher" else 1.0))); a.hunger=minf(100,float(a.hunger)+0.15)
 		if not nearby.is_empty():
 			if int(m.minutes)==0: w.event("social_contact_started",uid,{"session":s.id,"mode":s.mode,"partner":nearby[0]})
 			a.social=minf(100,float(a.social)+4.0)

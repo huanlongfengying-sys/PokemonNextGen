@@ -59,8 +59,10 @@ static func settled(w,s:Dictionary,result:String)->void:
 		b.spar_retry=maxi(int(b.get("spar_retry",0)),w.minute+SAME_TARGET_MINUTES)
 static func on_ground(a:Dictionary)->bool:
 	return a.attached=="" and not a.get("space_airborne",false) and not a.has("rt_air") and not a.has("rt_space") and not a.has("underground")
+static func targetable(a:Dictionary)->bool:
+	return a.alive and not a.is_egg and a.hp>0 and not a.has("containment")
 static func ground_candidate(w,a:Dictionary,b:Dictionary)->bool:
-	if a.uid==b.uid or not Profiles.mobile(b) or w.duel_of(b.uid)!="" or not on_ground(b) or w.Defense.concealed(w,b) or w.Birds.dependent(b): return false
+	if a.uid==b.uid or not targetable(b) or w.duel_of(b.uid)!="" or not on_ground(b) or w.Defense.concealed(w,b): return false
 	var p:=Motor.point3(w,a); var q:=Motor.point3(w,b)
 	return p.distance_to(q)<=SENSE and w.Habitat.sight_clear(w,p+Vector3(0,0,8),q+Vector3(0,0,8))
 static func target(w,a:Dictionary,state:Dictionary)->Dictionary:
@@ -83,7 +85,7 @@ static func begin(w,a:Dictionary,b:Dictionary)->bool:
 		w.Social.cancel(w,p); w.Leisure.remove(w,p,"danger"); w.Courtship.cancel(w,p); w.Defense.clear(w,p,"rampage")
 	var id:String="spar:%08d"%w.next_duel; w.next_duel+=1
 	var s:Dictionary={"id":id,"ids":[a.uid,b.uid],"slots":[a.cell.duplicate(),b.cell.duplicate()],"phase":"realtime","started":w.minute,"turn":0,"first":a.uid,"last_action":-1,"physical_spacing":true,"rampage":a.uid,"stages":{a.uid:{"def":0,"speed":0},b.uid:{"def":0,"speed":0}}}
-	w.duels[id]=s; w.Realtime.begin(w,s)
+	w.duels[id]=s; w.duel_members_valid=false; w.Realtime.begin(w,s)
 	w.Realtime.face(a,Motor.point(b)-Motor.point(a))
 	w.Realtime.face(b,Motor.point(a)-Motor.point(b))
 	w.rampage_ids[a.uid].last=b.uid

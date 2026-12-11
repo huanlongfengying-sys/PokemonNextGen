@@ -17,7 +17,7 @@ static func pack(v:Variant)->Array:
 static func unpack(v:Array)->Variant:
 	return M.unpack3(v) if v.size()==3 else M.unpack(v)
 static func state(a:Dictionary,leaf:Dictionary,o:Variant,h:Variant,age:int,tr:Dictionary)->Dictionary:
-	if leaf.carrier=="part_contact":
+	if leaf.carrier=="part_contact": 
 		var st:=B.program_state(a,leaf,o,h,age,tr); st.shape="part_contact"; return st
 	return V.sample_spatial(D.code(leaf,0),leaf.carrier,o,h,age,tr)
 static func native_proof(c:Dictionary)->Dictionary:
@@ -33,7 +33,7 @@ static func activation_from(p:Dictionary,i:int,prior:Dictionary)->Dictionary:
 	if spatial: source.append(r.source_z)
 	var original:Variant=unpack(n.get("origin",source).slice(0,3 if spatial else 2))
 	var body:Dictionary={"species_id":prior.body_species,"size_value":prior.body_size[0],"is_egg":false}
-	if prior.has("body_form") and prior.body_form[0]!=100: body.body_shape={"factor":prior.body_form[0]}
+	if prior.has("body_form") and not preload("res://runtime/ecology/ecology_skill_morph.gd").neutral(prior.body_form[0]): body.body_shape=preload("res://runtime/ecology/ecology_skill_morph.gd").descriptor(prior.body_form[0])
 	var leaf:=Cap.activated_leaf(p,int(dep.lane),c.get("activation",{}))
 	var h:Variant=unpack(n.get("base_heading" if spatial else "heading"))
 	var registers:Dictionary=state(body,leaf,original,h,int(n.age),n.get("trace",{})).registers if dep.inherit else {}

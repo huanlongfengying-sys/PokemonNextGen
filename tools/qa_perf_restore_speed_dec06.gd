@@ -22,6 +22,7 @@ func run()->void:
 	var target:=float(OS.get_environment("ECOLOGY_QA_SPEED"))
 	if target not in [1.0,3.0,5.0,10.0]:target=3.0
 	var stress:=OS.get_environment("ECOLOGY_QA_STRESS")=="1"
+	if stress:w.set_meta("work_limits_enabled",false)
 	game.live_adaptive_budget_enabled=OS.get_environment("ECOLOGY_QA_ADAPTIVE")!="0"
 	game.frame_profile_enabled=true;w.perf_collect=true
 	var admitted:=dispatch(w) if stress else 0
@@ -46,7 +47,7 @@ func run()->void:
 	game.ecology_clock_enabled=false
 	frames.sort();var seconds:=float(last-first)/1000000.0;var actual:float=(fixed(w)-base)/60.0/seconds
 	var p95:float=frames[clampi(ceili(frames.size()*0.95)-1,0,frames.size()-1)]
-	print("RESTORE_SPEED ",JSON.stringify({"target":target,"actual":actual,"seconds":seconds,"population":w.animals.size(),"stress":stress,"admitted":admitted,"max_motors":max_busy,"adaptive":game.live_adaptive_budget_enabled,"average_budget_ms":float(budget_sum)/maxi(1,frames.size())/1000.0,"fps":frames.size()/seconds,"p95_ms":p95,"max_ms":frames.back(),"over100":slow,"over500":severe,"debt":w.rt_fraction,"peak_debt":peak_debt,"five_second_rates":rates,"remote_commits":game.region_background_commits,"remote_failures":game.region_background_failures,"frame_profile":stages,"world_profile":total_profile}))
+	print("RESTORE_SPEED ",JSON.stringify({"target":target,"actual":actual,"seconds":seconds,"population":w.animals.size(),"stress":stress,"admitted":admitted,"max_motors":max_busy,"adaptive":game.live_adaptive_budget_enabled,"average_budget_ms":float(budget_sum)/maxi(1,frames.size())/1000.0,"fps":frames.size()/seconds,"p95_ms":p95,"p99_ms":frames[clampi(ceili(frames.size()*0.99)-1,0,frames.size()-1)],"max_ms":frames.back(),"over100":slow,"over500":severe,"debt":w.rt_fraction,"peak_debt":peak_debt,"five_second_rates":rates,"remote_commits":game.region_background_commits,"remote_failures":game.region_background_failures,"frame_profile":stages,"world_profile":total_profile}))
 	root.remove_child(game);game.free()
 	var required:float=9.8 if target==10.0 else 4.95 if target==5.0 else 2.95 if target==3.0 else 0.98
 	print("REQUESTED_SPEED_GATE target=",target," required=",required," met=",actual>=required)

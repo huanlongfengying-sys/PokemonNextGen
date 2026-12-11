@@ -46,6 +46,9 @@ func pair_items(x:String,y:String,move:String,wanted:Array)->void:
 	check(learn(w,a,move),move+" native recipe")
 	var s:=start(w,a,b); check(not s.is_empty(),x+" / "+y+" accepted")
 	if s.is_empty(): return
+	# Exercise the actual berry threshold on a real subsequent hit, without
+	# assuming the current bite balance will remove half of a full HP bar.
+	if y=="SITRUSBERRY":b.hp=floori(float(Vitals.maximum(b))/2.0)+1;b.hp_residual=0.0
 	var copy:Model=null
 	for i in range(1400):
 		w.advance_realtime(Motor.DT)

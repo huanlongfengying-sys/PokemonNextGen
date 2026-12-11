@@ -1,4 +1,7 @@
 extends RefCounted
+const Climate=preload("res://runtime/ecology/ecology_climate.gd")
+const Reproduction=preload("res://runtime/ecology/ecology_reproduction.gd")
+const NutritionSize=preload("res://runtime/ecology/ecology_size.gd")
 const Vitals=preload("res://runtime/ecology/ecology_vitals.gd")
 ## Real rendezvous at a free tree, mutual eligibility, contact time and one egg.
 const Leisure=preload("res://runtime/ecology/ecology_leisure.gd")
@@ -11,11 +14,7 @@ static func defaults(a:Dictionary)->void:
 	if not a.has("courtship"): a.courtship={}
 	if not a.has("courtship_retry"): a.courtship_retry=0
 static func ready(w,a:Dictionary)->bool:
-	if a.has("containment") or a.has("underground"): return false
-	var p:Dictionary=w.Profiles.get_profile(a); var breed:Dictionary=p.get("breed",{})
-	if w.kanto_test_profile and breed.is_empty():
-		return a.alive and not a.is_egg and a.hp>0 and not Injury.needs_rest(a) and a.age>=2880 and bool(p.get("mobile",false)) and a.hunger<40 and a.thirst<48 and Vitals.percent(a)>=80 and a.energy>52 and a.sleep_pressure<65 and w.minute-int(a.last_breed)>=2880
-	return a.alive and not a.is_egg and a.hp>0 and not Injury.needs_rest(a) and not breed.is_empty() and a.get(breed.age_field,0)>=breed.minutes and a.get(breed.food_field,0)>=ceili(float(breed.food)*(w.Profiles.Size.demand(a,p) if breed.scaled else 1.0)) and a.hunger<40 and a.thirst<48 and Vitals.percent(a)>=80 and a.energy>52 and a.sleep_pressure<65 and w.minute-int(a.last_breed)>=2880
+	return not a.has("underground") and Reproduction.ready(w,a)
 static func related(a:Dictionary,b:Dictionary)->bool:
 	if a.uid in b.parents or b.uid in a.parents or a.get("family_guardian","")==b.uid or b.get("family_guardian","")==a.uid: return true
 	for p in a.parents:
@@ -48,6 +47,7 @@ static func tree_reserved(w,tree:String,uid:String,query:Dictionary={})->bool:
 			return true
 	return false
 static func plan(w,a:Dictionary,b:Dictionary)->bool:
+	if w.has_method("wake_cohort_actor"):w.wake_cohort_actor(a.uid);w.wake_cohort_actor(b.uid)
 	if not w.Profiles.same_family(a,b): return false
 	var best:Dictionary={}; var best_cost:=99999
 	for r in w.resources.values():
@@ -138,7 +138,7 @@ static func tick(w)->void:
 		elif not w.attach(a,c.tree) or not w.attach(b,c.tree):
 			cancel(w,a,"branch_blocked"); continue
 		for p in [a,b]:
-			p.activity="courtship"; p.target=c.tree; p.courtship.minutes=mini(20,int(p.courtship.minutes)+5); p.energy=maxf(0,float(p.energy)-0.8)
+			p.activity="courtship"; p.target=c.tree; p.courtship.minutes=mini(20,int(p.courtship.minutes)+5); NutritionSize.pay_energy(p,maxf(0,float(p.energy)-0.8))
 		Relations.contact(a,b.uid,5,w.minute); Relations.contact(b,a.uid,5,w.minute)
 		if int(c.minutes)>=20:
 			var mother:Dictionary=a if a.gender=="FEMALE" else b; var father:Dictionary=b if a.gender=="FEMALE" else a
@@ -153,18 +153,14 @@ static func tick(w)->void:
 				w.event("courtship_completed",a.uid,{"partner":b.uid,"tree":c.tree,"minutes":20})
 			else: w.event("courtship_declined",a.uid,{"partner":b.uid,"tree":c.tree})
 			cancel(w,a,"completed" if mother.last_breed==w.minute else "lay_failed")
-	if w.kanto_test_profile or w.minute%30!=0 or w.minute%1440<360 or w.minute%1440>=1080: return
-	var living:=0
-	for a in w.animals.values():
-		if a.alive: living+=1
-	if living>=(400 if w.kanto_test_profile else 40): return
+	if w.kanto_test_profile or w.minute%30!=0: return
 	for id in ids:
 		var a:Dictionary=w.animals[id]
-		if a.gender!="FEMALE" or not ready(w,a) or a.activity!="rest" or not a.courtship.is_empty() or a.courtship_retry>w.minute or a.play_partner!="": continue
+		if a.gender!="FEMALE" or not Climate.active(w,a) or not ready(w,a) or a.activity!="rest" or not a.courtship.is_empty() or a.courtship_retry>w.minute or a.play_partner!="" or a.has("rt_walk") or a.has("rt_space") or a.has("rt_air") or w.duel_of(a.uid)!="" or w.Defense.active(a) or w.Tribes.on_duty(w,a.uid): continue
 		var options:Array=[]
 		for other in ids:
 			var b:Dictionary=w.animals[other]
-			if b.gender!="MALE" or not ready(w,b) or b.activity!="rest" or not b.courtship.is_empty() or b.courtship_retry>w.minute or b.play_partner!="" or related(a,b) or not w.Profiles.same_family(a,b): continue
+			if b.gender!="MALE" or not Climate.active(w,b) or not ready(w,b) or b.activity!="rest" or not b.courtship.is_empty() or b.courtship_retry>w.minute or b.play_partner!="" or not w.Profiles.same_family(a,b): continue
 			var d:int=w.distance(w.pos(a.cell),w.pos(b.cell))
 			if d<=12 and Traits.willing(a,b,"courtship") and Traits.willing(b,a,"courtship"):
 				options.append({"id":other,"score":d-5.0*(Traits.attraction(a,b,"courtship")+Traits.attraction(b,a,"courtship"))})
@@ -187,11 +183,18 @@ static func water_path(w,start:Vector2i,goal:Vector2i)->Array:
 	return reach.path_from(reach.water_routes(w,start,{},64),start,goal)
 
 static func kanto_plan(w,a:Dictionary,b:Dictionary)->bool:
+	if w.has_method("wake_cohort_actor"):w.wake_cohort_actor(a.uid);w.wake_cohort_actor(b.uid)
 	if not w.KantoRules.pair_supported(w.kanto_catalog,a,b) or w.KantoRules.offspring_options(w.kanto_catalog,a,b).is_empty(): return false
 	var aquatic:bool=w.Profiles.aquatic_resident(a) and w.Profiles.aquatic_resident(b)
 	if w.Profiles.aquatic_resident(a)!=w.Profiles.aquatic_resident(b): return false
 	var best:Dictionary={}; var cost:=99999
-	for r in w.resources.values():
+	var mask_a:Dictionary={} if w.Profiles.flies(a) or aquatic else w.SpatialMotion.ground_mask(w,a,true)
+	var mask_b:Dictionary={} if w.Profiles.flies(b) or aquatic else w.SpatialMotion.ground_mask(w,b,true)
+	var considered:Dictionary={}
+	for kind in ["grass","shrub","tree","seed","rock","reed","moss","aquatic"]:
+		for id in w.indexed_resource_ids(kind,w.pos(a.cell),13):considered[id]=true
+	for id in considered:
+		var r:Dictionary=w.resources[id]
 		if (r.kind=="aquatic")!=aquatic or r.kind=="tree" and not (w.Profiles.flies(a) or w.Profiles.flies(b)): continue
 		var center:Vector2i=w.pos(r.cell)
 		if w.distance(w.pos(a.cell),center)>13 or w.distance(w.pos(b.cell),center)>13: continue
@@ -201,8 +204,9 @@ static func kanto_plan(w,a:Dictionary,b:Dictionary)->bool:
 				if x==y: continue
 				var da:int=w.distance(w.pos(a.cell),x); var db:int=w.distance(w.pos(b.cell),y)
 				if da+db>=cost or da>12 or db>12: continue
-				if da>0 and (water_path(w,w.pos(a.cell),x) if aquatic else w.route(w.pos(a.cell),x,w.Profiles.flies(a))).is_empty(): continue
-				if db>0 and (water_path(w,w.pos(b.cell),y) if aquatic else w.route(w.pos(b.cell),y,w.Profiles.flies(b))).is_empty(): continue
+				if not aquatic and (not w.SpatialMotion.landing_clear(w,a,x) or not w.SpatialMotion.landing_clear(w,b,y)):continue
+				if da>0 and (water_path(w,w.pos(a.cell),x) if aquatic else w.route(w.pos(a.cell),x,w.Profiles.flies(a),mask_a)).is_empty(): continue
+				if db>0 and (water_path(w,w.pos(b.cell),y) if aquatic else w.route(w.pos(b.cell),y,w.Profiles.flies(b),mask_b)).is_empty(): continue
 				best={"resource":r.id,"a":w.xy(x),"b":w.xy(y)}; cost=da+db
 	if best.is_empty(): return false
 	for p in [a,b]: Leisure.remove(w,p)
@@ -210,6 +214,25 @@ static func kanto_plan(w,a:Dictionary,b:Dictionary)->bool:
 	b.courtship={"mode":"kanto","partner":a.uid,"tree":best.resource,"slot":best.b,"minutes":0,"started":w.minute}
 	w.event("courtship_started",a.uid,{"partner":b.uid,"venue":best.resource,"mode":"kanto"})
 	return true
+
+static func approach_slot(w,p:Dictionary)->bool:
+	var c:Dictionary=p.courtship
+	if c.get("mode","")!="kanto" or not ready(w,p) or w.minute-int(c.get("started",w.minute))>120 or w.Defense.active(p) or w.duel_of(p.uid)!="" or p.has("rt_walk") or p.has("rt_space") or p.has("rt_air") or not w.resources.has(c.tree):return false
+	var goal:Vector2i=w.pos(c.slot)
+	if w.pos(p.cell)==goal and (w.Profiles.aquatic_resident(p) or w.Defense.grounded(p)):return false
+	p.target=c.tree
+	if w.Profiles.aquatic_resident(p):
+		var path:=water_path(w,w.pos(p.cell),goal)
+		return not path.is_empty() and w.Motor.queue_ground(w,p,path[0],"swim")
+	if str(w.Profiles.get_profile(p).get("body",""))=="floating":
+		var mask:Dictionary=w.ground_blockers(p.uid)
+		mask.merge(w.SpatialMotion.ground_mask(w,p,true),true)
+		var path:Array=w.route(w.pos(p.cell),goal,false,mask)
+		return not path.is_empty() and w.Motor.queue_ground(w,p,path[0],"hover")
+	# Avoid tree-specific arrival shortcuts. The slot is ground, not a perch.
+	w.approach(p,{"id":"","goal":goal},"fly" if w.Profiles.flies(p) else "crawl")
+	p.target=c.tree
+	return p.has("rt_walk") or p.has("rt_space")
 
 static func kanto_tick(w)->void:
 	var ids:Array=w.animals.keys(); ids.sort(); var handled:Dictionary={}
@@ -223,18 +246,12 @@ static func kanto_tick(w)->void:
 		var arrived:=true
 		for p in [a,b]:
 			var goal:Vector2i=w.pos(p.courtship.slot)
-			if w.pos(p.cell)!=goal or p.has("rt_walk") or p.has("rt_space") or p.has("rt_air"):
-				if w.Profiles.aquatic_resident(p) and not p.has("rt_walk"):
-					var path:=water_path(w,w.pos(p.cell),goal)
-					if not path.is_empty(): w.Motor.queue_ground(w,p,path[0],"swim")
-				elif str(w.Profiles.get_profile(p).get("body",""))=="floating" and not p.has("rt_walk"):
-					var path:Array=w.route(w.pos(p.cell),goal,false)
-					if not path.is_empty(): w.Motor.queue_ground(w,p,path[0],"hover")
-				else: w.approach(p,{"id":c.tree,"goal":goal},"fly" if w.Profiles.flies(p) else "crawl")
+			if w.pos(p.cell)!=goal or p.has("rt_walk") or p.has("rt_space") or p.has("rt_air") or (not w.Profiles.aquatic_resident(p) and not w.Defense.grounded(p)):
+				approach_slot(w,p)
 				arrived=false
 		if not arrived: continue
 		for p in [a,b]:
-			p.activity="courtship"; p.target=c.tree; p.courtship.minutes=mini(20,int(p.courtship.minutes)+5); p.energy=maxf(0,float(p.energy)-0.8)
+			p.activity="courtship"; p.target=c.tree; p.courtship.minutes=mini(20,int(p.courtship.minutes)+5); NutritionSize.pay_energy(p,maxf(0,float(p.energy)-0.8))
 		Relations.contact(a,b.uid,5,w.minute); Relations.contact(b,a.uid,5,w.minute)
 		if int(c.minutes)<20: continue
 		if not Traits.willing(a,b,"courtship") or not Traits.willing(b,a,"courtship"):
@@ -243,27 +260,27 @@ static func kanto_tick(w)->void:
 			Relations.contact(a,b.uid,0,w.minute,true); Relations.contact(b,a.uid,0,w.minute,true)
 			w.event("courtship_completed",a.uid,{"partner":b.uid,"venue":c.tree,"minutes":20,"mode":"kanto"})
 		cancel(w,a,"completed" if a.last_breed==w.minute else "lay_failed")
-	if w.minute%30!=0 or w.minute%1440<360 or w.minute%1440>=1080: return
-	var living:=0
-	for a in w.animals.values():
-		if a.alive: living+=1
-	if living>=400: return
+	if w.minute%30!=0: return
 	for id in ids:
 		var a:Dictionary=w.animals[id]
-		if not ready(w,a) or a.activity!="rest" or not a.courtship.is_empty() or a.courtship_retry>w.minute or a.play_partner!="": continue
+		if not Climate.active(w,a) or not ready(w,a) or a.activity not in ["rest","idle","sleep"] or not a.courtship.is_empty() or a.courtship_retry>w.minute or a.play_partner!="" or a.has("rt_walk") or a.has("rt_space") or a.has("rt_air") or w.duel_of(a.uid)!="" or w.Defense.active(a) or w.Tribes.on_duty(w,a.uid): continue
+		var cohort_key:String=w.remote_cohort_state.get("members",{}).get(id,"") if w.get_meta("remote_cohort_enabled",false) else ""
 		var options:Array=[]
 		for other in ids:
 			var b:Dictionary=w.animals[other]
+			if cohort_key!="":
+				var peer_key:String=w.remote_cohort_state.members.get(other,"")
+				if peer_key!="" and w.remote_cohort_state.groups[cohort_key].habitat==w.remote_cohort_state.groups[peer_key].habitat:continue
 			var d:int=w.distance(w.pos(a.cell),w.pos(b.cell))
 			if d>12: continue
-			if b.uid==a.uid or not ready(w,b) or b.activity!="rest" or not b.courtship.is_empty() or b.courtship_retry>w.minute or b.play_partner!="" or related(a,b): continue
+			if b.uid==a.uid or not Climate.active(w,b) or not ready(w,b) or b.activity not in ["rest","idle","sleep"] or not b.courtship.is_empty() or b.courtship_retry>w.minute or b.play_partner!="" or b.has("rt_walk") or b.has("rt_space") or b.has("rt_air") or w.duel_of(b.uid)!="" or w.Defense.active(b) or w.Tribes.on_duty(w,b.uid): continue
 			if not w.KantoRules.pair_supported(w.kanto_catalog,a,b) or w.KantoRules.offspring_options(w.kanto_catalog,a,b).is_empty(): continue
-			if d<=12 and Traits.willing(a,b,"courtship") and Traits.willing(b,a,"courtship"): options.append({"id":other,"distance":d})
+			if d<=12 and Traits.willing(a,b,"courtship") and Traits.willing(b,a,"courtship"): options.append({"id":other,"distance":float(d)+Reproduction.kinship(a,b)*8.0})
 		options.sort_custom(func(x,y):return x.distance<y.distance if x.distance!=y.distance else x.id<y.id)
 		for option in options:
 			var b:Dictionary=w.animals[option.id]
 			if not b.courtship.is_empty(): continue
-			if w.Profiles.same_family(a,b) and w.Profiles.flies(a) and w.Profiles.flies(b) and w.Profiles.get_profile(a).has("breed") and w.Profiles.get_profile(b).has("breed"):
+			if w.Profiles.same_family(a,b) and w.Profiles.bird(a) and w.Profiles.bird(b) and w.Profiles.get_profile(a).has("breed") and w.Profiles.get_profile(b).has("breed"):
 				if plan(w,a,b): break
 			elif kanto_plan(w,a,b): break
 static func valid(w,a:Dictionary,all:Dictionary,resources:Dictionary,now:int)->bool:

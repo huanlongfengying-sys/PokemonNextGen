@@ -1,4 +1,5 @@
 extends RefCounted
+const Climate=preload("res://runtime/ecology/ecology_climate.gd")
 const Entities=preload("res://runtime/ecology/ecology_entities.gd")
 const Space=preload("res://runtime/ecology/ecology_spatial_motion.gd")
 static func fits_grass(a:Dictionary)->bool:
@@ -43,7 +44,7 @@ static func wind_at(w,p:Vector3)->Vector2:
 	# Candidate local airflow derived from the same world seed and ecological
 	# clock; no extra timebase or RNG draws. Units are world pixels/second.
 	var phase:float=float(w.minute)/360.0+float(posmod(w.rng.seed,97))*0.07+p.x/1024.0
-	return Vector2(cos(phase),sin(phase))*lerpf(10.0,28.0,0.5+0.5*sin(phase*0.63+p.y/768.0))
+	return Vector2(cos(phase),sin(phase))*lerpf(10.0,28.0,0.5+0.5*sin(phase*0.63+p.y/768.0))*float(Climate.daily(w).wind)
 static func sight_clear(w,from:Vector3,to:Vector3)->bool:
 	# Ray samples at <=8px. Foliage/solid trunk occludes only below its
 	# actual cover height. Do not treat the observer's or target's own cell
@@ -51,9 +52,12 @@ static func sight_clear(w,from:Vector3,to:Vector3)->bool:
 	var count:=maxi(1,ceili(from.distance_to(to)/8.0))
 	var start:=Vector2i(roundi(from.x/32.0),roundi(from.y/32.0))
 	var finish:=Vector2i(roundi(to.x/32.0),roundi(to.y/32.0))
+	var absolute_from:=Entities.Heightfield.absolute(w,from);var absolute_to:=Entities.Heightfield.absolute(w,to)
 	for i in range(1,count):
-		var p:=from.lerp(to,float(i)/count)
+		var p:=absolute_from.lerp(absolute_to,float(i)/count)
 		var cell:=Vector2i(roundi(p.x/32.0),roundi(p.y/32.0))
+		p.z-=Entities.Heightfield.sample(w,Vector2(p.x,p.y))
+		if Entities.Heightfield.enabled(w) and p.z< -0.05:return false
 		if cell==start or cell==finish: continue
 		var r:Dictionary=w.resources.get(w.resource_at(cell),{})
 		match r.get("kind",""):
@@ -118,12 +122,14 @@ static func install(w)->void:
 		var tree:Dictionary=w.resources[id]
 		if tree.kind!="tree": continue
 		for kind in ["grass","leaf"]:
+			if kind=="grass" and w.totals.get("world_geography_v3",false):continue
 			var object_id:String=kind+":"+str(id).get_slice(":",1)
 			if w.resources.has(object_id): continue
 			for d in [Vector2i(2,1),Vector2i(-2,1),Vector2i(1,-2),Vector2i(-1,-2),Vector2i(3,0)]:
 				var p:Vector2i=w.pos(tree.cell)+d
 				if not w.walkable(p) or w.resource_at(p)!="": continue
 				if w.environment_enabled and kind=="grass" and w.Caves.near_portal(w,p,2): continue
+				if kind=="grass" and Entities.Heightfield.rocky(w,p):continue
 				w.add_resource(object_id,kind,p,1)
 				var r:Dictionary=w.resources[object_id]; r.source=id; r.interactions=0; r.last_interaction=-1
 				if kind=="leaf": r.stock=0

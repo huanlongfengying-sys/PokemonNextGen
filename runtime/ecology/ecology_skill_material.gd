@@ -25,6 +25,8 @@ static func choose(w,a:Dictionary,from:Vector2,to:Vector2,shape:String,recipe:Di
 			var center:=Vector2(cell*32)
 			var t:float=-1.0; var kind:=""
 			if w.water_cells.has(w.key(cell)):
+				r=w.Entities.Basins.at(w,cell)
+				if r.is_empty():continue
 				t=w.Realtime.Carrier.swept_box(from,to,center,Vector2.ONE*16.0)
 				kind="melt_ice" if fire>=20 and w.Entities.frozen_at(w,cell) else "quench" if fire>=20 else "ground_charge" if electric>=20 else "freeze_water" if ice>=20 else "contaminate_water"
 			elif r.get("kind") in ["tree","shrub","grass"] and r.has("environment") and r.environment.health>1 and fire>=20:
@@ -153,7 +155,7 @@ static func valid_event(w,e:Dictionary,actors:Dictionary,releases:Dictionary,use
 	if not actors.has(e.get("uid")) or not d.get("session") is String or not d.session.begins_with("spar:") or not d.get("resource") is String: return false
 	for k in ["attack","tick","branch","share","energy"]:
 		if not Stamina.integer(d.get(k)) or d[k]<0: return false
-	if d.attack<1 or d.attack>6 or d.tick<1 or d.tick>1500 or d.branch>=Delivery.MAX_BRANCHES or d.share<(1 if d.has("spent_slots") else 5) or d.share>100 or d.energy<1 or d.energy>1800: return false
+	if d.attack<1 or d.attack>w.Realtime.MAX_RECORD_ATTACKS or d.tick<1 or d.tick>w.Realtime.MAX_RECORD_TICKS or d.branch>=Delivery.MAX_BRANCHES or d.share<(1 if d.has("spent_slots") else 5) or d.share>100 or d.energy<1 or d.energy>1800: return false
 	if d.has("spent_slots") and (not Delivery.integer(d.spent_slots) or d.spent_slots<0 or d.spent_slots>11): return false
 	if d.get("element") not in ["FIRE","ICE","ELECTRIC","POISON"] or d.get("kind") not in ["quench","melt_ice","freeze_water","ground_charge","scorch","scorch_meat","contaminate_water"]: return false
 	if not d.get("cell") is Array or d.cell.size()!=2 or not d.cell.all(func(x):return Stamina.integer(x)) or not w.inside(w.pos(d.cell)) or not Motor.valid_pair(d.get("at"),Coordinates.MAX_COORD): return false

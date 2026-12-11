@@ -1,3 +1,8 @@
+# Highest-priority owner directive / 2026-12-09: exactly one local game version
+- The sole editable and playable NextGen project root is D:\PKSA-final\PokemonNextGen; its production entry is res://runtime/formal_ecology.tscn. All agents, Maker, maintenance, source edits, asset edits, and acceptance must use this exact root. Never clone/copy it into another playable project, staging game, candidate build, preview game, or Git synchronization worktree. Git metadata lives in the formal root; synchronize from there without restoring older code over the working tree.
+- QA may instantiate the same production scene in memory with autosave disabled; logs, screenshots and test scripts are evidence only, not alternate games. Donor code/assets are reference-only. No alternate runnable NextGen project or persistent QA save.
+- Independent user save slots are permitted and must share the same production code and asset set. Preserve all existing saves and recovery copies. The present canonical A/B journal remains one save; do not reinterpret A/B as separate user slots. Any future multi-slot system must isolate journals by slot and preserve old saves; no separate game binaries or projects per slot.
+
 # Concurrent construction and acceptance / 2026-12-06
 Supersedes all earlier global engine-busy, serial-test, and foreign-worker-wait instructions, including previous task briefs.
 - Other running workers, games or Godot instances do NOT block implementation or acceptance. Never wait merely because another group or engine is active.

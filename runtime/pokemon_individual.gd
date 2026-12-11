@@ -155,7 +155,7 @@ func validate(s: Dictionary) -> bool:
 	if computed.is_empty() or s.hp>computed.HP: return false
 	if s.hp==0 and s.status!="NONE": return false
 	if s.status=="NONE" and s.status_turns!=0: return false
-	if not s.moves is Array or s.moves.size()>4: return false
+	if not s.moves is Array or s.moves.size()>(catalog.tables.get("moves",{}).size() if s.get("custody") in ["wild","trainer"] else 4): return false
 	var seen: Dictionary = {}
 	for m in s.moves:
 		if not m is Dictionary or not m.get("id") is String or not integral(m.get("pp")) or not integral(m.get("pp_ups")): return false
@@ -287,7 +287,7 @@ func learn_move(move_id: String, replace_index: int=-1) -> bool:
 	for move in state.moves:
 		if move.id==move_id: return false
 	var move:Dictionary={"id":move_id,"pp":max_pp(move_id),"pp_ups":0}
-	if state.moves.size()<4 and replace_index==-1: state.moves.append(move)
+	if replace_index==-1 and (state.get("custody") in ["wild","trainer"] or state.moves.size()<4): state.moves.append(move)
 	elif replace_index>=0 and replace_index<state.moves.size(): state.moves[replace_index]=move
 	else: return false
 	return true

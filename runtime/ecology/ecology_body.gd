@@ -21,9 +21,27 @@ const CAPABILITIES={"worm":["ground","climb","compress"],"fixed":["attached","co
 # are measured conservative family values; unsupported templates need
 # their own explicit measured profile before instantiation.
 static func collision_volume(a:Dictionary)->Vector3:
-	var dims:Array=Profiles.FAMILY.get(a.get("battle_transform",{}).get("species",a.species_id),{}).get("volume",[0,0,0])
+	if preload("res://runtime/ecology/ecology_human_skill.gd").is_actor(a):return Vector3(12,10,22)
+	var dims:Array=Profiles.declaration(a.get("battle_transform",{}).get("species",a.species_id)).get("volume",[0,0,0])
 	var nominal:Vector3=Vector3(10,10,11) if a.is_egg else Vector3(dims[0],dims[1],dims[2])
-	return nominal*Profiles.Size.geometry_scale(a)
+	return nominal*Profiles.Size.geometry_axes(a)
+## A single slab intersection for locomotion, limbs and material carriers.
+## Solid motion uses an open interior; contact effects include the boundary.
+static func sweep_fraction(from:Variant,to:Variant,center:Variant,extent:Variant,strict:bool=false,margin:float=0.0)->float:
+	var delta:Variant=to-from
+	var low:=0.0; var high:=1.0
+	var epsilon:=0.00001 if strict else 0.000001
+	for axis in range(2 if from is Vector2 else 3):
+		var half:float=extent[axis]+margin
+		if absf(delta[axis])<epsilon:
+			var distance:=absf(from[axis]-center[axis])
+			if distance>half or (strict and distance==half):return -1.0
+			continue
+		var x:float=(center[axis]-half-from[axis])/delta[axis]
+		var y:float=(center[axis]+half-from[axis])/delta[axis]
+		low=maxf(low,minf(x,y));high=minf(high,maxf(x,y))
+		if low>high or (strict and low==high):return -1.0
+	return low
 static func supports(body_type:String,capability:String)->bool:
 	return CAPABILITIES.get(body_type,[]).has(capability)
 func atlas_metrics(texture:Texture2D,scale_factor:float)->Dictionary:

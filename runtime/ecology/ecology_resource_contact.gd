@@ -66,22 +66,32 @@ static func _water_site(w,a:Dictionary,cell:Vector2i,water:Dictionary,resources:
 			var dims:Vector2=dimensions(a,row)*float(Profiles.get_profile(a).scale)*Profiles.Size.scale(a)
 			if dims.x<=0 or dims.y<=0: continue
 			mouth=Vector2((uv.x-0.5)*dims.x,(uv.y-1.0)*dims.y*(1.0+pitch*head_weight))
-		var shore:=cell
+		var shores:Array[Vector2i]=[cell]
 		if offset:
-			var ideal:=origin+Vector2(0,16)+mouth-Vector2(d)*16.0
-			shore=Vector2i(roundi(ideal.x/32.0),roundi(ideal.y/32.0))
-		var wet_key:String=w.key(shore+d)
-		if w.get_meta("exact_bounded_supply",true) and (not water.has(wet_key) or water.has(w.key(shore))):continue
-		var body:Dictionary=w.Entities.Basins.at(w,shore+d,resources)
-		var quality:Dictionary=body.get("environment",{})
-		var now:int=w.minute if at_minute<0 else at_minute
-		if quality.get("water_medium","fresh")!="fresh" or body.is_empty() or water.has(w.key(shore)) or not water.has(wet_key) or int(quality.get("frozen",{}).get(wet_key,0))>now or int(quality.get("contaminated",{}).get(wet_key,0))>now: continue
-		var edge:=Vector2(shore)*32.0+Vector2(16,16)+Vector2(d)*16.0
-		var stand:=edge-Vector2(16,32)-mouth
-		# Large bodies may stand in a different dry cell from the shoreline.
-		if absf(stand.x-origin.x)>15.5 or absf(stand.y-origin.y)>15.5 or water.has(w.key(cell)): continue
-		var dist:=stand.distance_squared_to(origin)
-		if dist<score: score=dist; best={"stand":stand,"edge":edge,"direction":direction,"water_id":body.id}
+			var ideal:=(origin+Vector2(0,16)+mouth-Vector2(d)*16.0)/32.0
+			shores.clear()
+			var nearest:=Vector2i(roundi(ideal.x),roundi(ideal.y))
+			shores.append(nearest)
+			# Inverting a half-cell rounding cannot use the same rounding
+			# operation: the opposite tie may point to a different bank.
+			# Enumerate only adjacent inverse candidates, then require the
+			# exact forward cell and the actual fresh-water boundary.
+			for x in [floori(ideal.x),ceili(ideal.x)]:
+				for y in [floori(ideal.y),ceili(ideal.y)]:
+					var q:=Vector2i(x,y)
+					if q not in shores:shores.append(q)
+		for shore in shores:
+			var wet_key:String=w.key(shore+d)
+			if w.get_meta("exact_bounded_supply",true) and (not water.has(wet_key) or water.has(w.key(shore))):continue
+			var body:Dictionary=w.Entities.Basins.at(w,shore+d,resources)
+			var quality:Dictionary=body.get("environment",{})
+			var now:int=w.minute if at_minute<0 else at_minute
+			if quality.get("water_medium","fresh")!="fresh" or body.is_empty() or water.has(w.key(shore)) or not water.has(wet_key) or int(quality.get("frozen",{}).get(wet_key,0))>now or int(quality.get("contaminated",{}).get(wet_key,0))>now:continue
+			var edge:=Vector2(shore)*32.0+Vector2(16,16)+Vector2(d)*16.0
+			var stand:=edge-Vector2(16,32)-mouth
+			if Vector2i(roundi(stand.x/32.0),roundi(stand.y/32.0))!=cell or water.has(w.key(cell)):continue
+			var dist:=stand.distance_squared_to(origin)
+			if dist<score:score=dist;best={"stand":stand,"edge":edge,"direction":direction,"water_id":body.id}
 	return best
 
 # The food anchor uses measured pixels in the shipped 32px flower frame.
@@ -109,7 +119,7 @@ static func food_site(w,a:Dictionary,r:Dictionary,cell:Vector2i,query:Dictionary
 				if dims.x<=0 or dims.y<=0: continue
 				mouth=Vector2((uv.x-0.5)*dims.x,(uv.y-1.0)*dims.y)
 			var stand:=edge-Vector2(16,32)-mouth
-			if absf(stand.x-origin.x)>15.5 or absf(stand.y-origin.y)>15.5: continue
+			if Vector2i(roundi(stand.x/32.0),roundi(stand.y/32.0))!=cell: continue
 			var dist:=stand.distance_squared_to(origin)
 			if dist<score:
 				score=dist; best={"stand":stand,"edge":edge,"direction":direction,"resource":r.id}

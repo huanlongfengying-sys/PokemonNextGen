@@ -1,4 +1,5 @@
 extends RefCounted
+const NutritionSize=preload("res://runtime/ecology/ecology_size.gd")
 const Vitals=preload("res://runtime/ecology/ecology_vitals.gd")
 const Needs=preload("res://runtime/ecology/ecology_needs.gd")
 const Relations=preload("res://runtime/ecology/ecology_relationships.gd")
@@ -62,7 +63,7 @@ static func play(w,a:Dictionary,b:Dictionary) -> void:
 		participant.play_minutes=int(participant.play_minutes)+5
 		participant.entertainment=minf(100,float(participant.entertainment)+7)
 		participant.social=minf(100,float(participant.social)+6)
-		participant.energy=maxf(0,float(participant.energy)-1.5)
+		NutritionSize.pay_energy(participant,maxf(0,float(participant.energy)-1.5))
 		participant.hunger=minf(100,float(participant.hunger)+0.45)
 	w.totals.play_minutes=int(w.totals.play_minutes)+5
 	Relations.contact(a,b.uid,5,w.minute)

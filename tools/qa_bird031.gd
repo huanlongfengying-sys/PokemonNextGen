@@ -74,7 +74,7 @@ func soak(w:Model,days:int)->void:
 			elif a.species_id=="CATERPIE": prey+=1
 		print("BIRD031_DAY ",JSON.stringify({"day":day,"alive":alive,"bird_levels":levels,"birds":birds,"prey":prey,"severe_minutes":severe,"invalid":invalid,"observed":observed}))
 		check(w.Birds.valid_food_ledger(w,w.animals,w.totals),"prey mass conservation day %d"%day)
-		check(stock(w,"seed")+carried(w,"seed")==initial_seed+int(w.totals.get("seed_growth",0))-int(w.totals.get("seed_eaten",0))-int(w.totals.get("bird_seed_lost",0)),"seed conservation day %d"%day)
+		check(stock(w,"seed")+carried(w,"seed")==initial_seed+int(w.totals.get("seed_growth",0))-int(w.totals.get("seed_eaten",0))-int(w.totals.get("bird_seed_lost",0))-int(w.totals.get("seed_germinated",0)),"seed conservation day %d"%day)
 		check(stock(w,"water")+carried(w,"water")==initial_water+int(w.totals.get("water_growth",0))-int(w.totals.get("water_drunk",0))-int(w.totals.get("bird_water_lost",0)),"water conservation day %d"%day)
 		if day==1 or day in [30,60,90,180,365] or day==days:
 			var c:=clone(w); check(c!=null and norm(c.snapshot())==norm(w.snapshot()),"physical life save roundtrip day %d"%day)

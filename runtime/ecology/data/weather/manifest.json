@@ -1,0 +1,75 @@
+﻿{
+    "operation":  "byte-for-byte local donor copy; no drawing; redistribution rights not established",
+    "assets":  [
+                   {
+                       "source":  "D:\\PKSA-final\\mkxp-z\\dm_traits\\staging\\deranged_full_source\\Pokemon Deranged Edition\\Graphics\\Weather\\rain_1.png",
+                       "sha256":  "5D6C01CF7BCF8ABA58166099C0ADB97B9927DE0B783E76DB182A56812E176329",
+                       "file":  "rain_1.png"
+                   },
+                   {
+                       "source":  "D:\\PKSA-final\\mkxp-z\\dm_traits\\staging\\deranged_full_source\\Pokemon Deranged Edition\\Graphics\\Weather\\rain_2.png",
+                       "sha256":  "82711BB34B45355EF7D8C68593F98F05C16F747624335FB576EC8B76AB0E2020",
+                       "file":  "rain_2.png"
+                   },
+                   {
+                       "source":  "D:\\PKSA-final\\mkxp-z\\dm_traits\\staging\\deranged_full_source\\Pokemon Deranged Edition\\Graphics\\Weather\\rain_3.png",
+                       "sha256":  "C3296079A7E7147E4C2BD0E1CFDB54181A4E3BB2A055229A23597A9B03426C41",
+                       "file":  "rain_3.png"
+                   },
+                   {
+                       "source":  "D:\\PKSA-final\\mkxp-z\\dm_traits\\staging\\deranged_full_source\\Pokemon Deranged Edition\\Graphics\\Weather\\storm_1.png",
+                       "sha256":  "A6F772992DD89CBB5D6B113A2B3E7808D6D8A570FA741152C137B2961E35372D",
+                       "file":  "storm_1.png"
+                   },
+                   {
+                       "source":  "D:\\PKSA-final\\mkxp-z\\dm_traits\\staging\\deranged_full_source\\Pokemon Deranged Edition\\Graphics\\Weather\\storm_2.png",
+                       "sha256":  "A37597D3077EE4C3755CFE86DC1F4D6CDA6FED8C3E0D1A261D23E02D0CC776C7",
+                       "file":  "storm_2.png"
+                   },
+                   {
+                       "source":  "D:\\PKSA-final\\mkxp-z\\dm_traits\\staging\\deranged_full_source\\Pokemon Deranged Edition\\Graphics\\Weather\\storm_3.png",
+                       "sha256":  "BD69F6486445AE888E0CAF5FC2198A30E82F420BAA76725808101ABED489DEC8",
+                       "file":  "storm_3.png"
+                   },
+                   {
+                       "source":  "D:\\PKSA-final\\mkxp-z\\dm_traits\\staging\\deranged_full_source\\Pokemon Deranged Edition\\Graphics\\Weather\\blizzard_1.png",
+                       "sha256":  "791E32930E345DAAB9D49460C155E2DF529546D8808B0A1F196F23C11EABC4B9",
+                       "file":  "blizzard_1.png"
+                   },
+                   {
+                       "source":  "D:\\PKSA-final\\mkxp-z\\dm_traits\\staging\\deranged_full_source\\Pokemon Deranged Edition\\Graphics\\Weather\\blizzard_2.png",
+                       "sha256":  "A94D47483EF08B5B94B4B4614105B3E6FBD9B156C7503C758CB8F281F1A36640",
+                       "file":  "blizzard_2.png"
+                   },
+                   {
+                       "source":  "D:\\PKSA-final\\mkxp-z\\dm_traits\\staging\\deranged_full_source\\Pokemon Deranged Edition\\Graphics\\Weather\\blizzard_3.png",
+                       "sha256":  "B0E13845302BEDF8869B67B2942DB08C6C0DB55C78098BA1B56CF3B11BE058AC",
+                       "file":  "blizzard_3.png"
+                   },
+                   {
+                       "source":  "D:\\PKSA-final\\mkxp-z\\dm_traits\\staging\\deranged_full_source\\Pokemon Deranged Edition\\Graphics\\Weather\\blizzard_4.png",
+                       "sha256":  "999153C27569F6214C6DD506C87EA6DDE4F105DA1A8472EEAC1772873058496B",
+                       "file":  "blizzard_4.png"
+                   },
+                   {
+                       "source":  "D:\\PKSA-final\\mkxp-z\\dm_traits\\staging\\deranged_full_source\\Pokemon Deranged Edition\\Graphics\\Weather\\hail_1.png",
+                       "sha256":  "8341F173F9DBB58BA4F497AB308D06D11816364D6A6D889BC01F24012CBA64AE",
+                       "file":  "hail_1.png"
+                   },
+                   {
+                       "source":  "D:\\PKSA-final\\mkxp-z\\dm_traits\\staging\\deranged_full_source\\Pokemon Deranged Edition\\Graphics\\Weather\\hail_2.png",
+                       "sha256":  "811578F8FD2E72B90C44BFD852AF920E2C6877E93055099D4B38E0E365F1A686",
+                       "file":  "hail_2.png"
+                   },
+                   {
+                       "source":  "D:\\PKSA-final\\mkxp-z\\dm_traits\\staging\\deranged_full_source\\Pokemon Deranged Edition\\Graphics\\Weather\\hail_3.png",
+                       "sha256":  "A94D47483EF08B5B94B4B4614105B3E6FBD9B156C7503C758CB8F281F1A36640",
+                       "file":  "hail_3.png"
+                   },
+                   {
+                       "source":  "D:\\PKSA-final\\mkxp-z\\dm_traits\\staging\\deranged_full_source\\Pokemon Deranged Edition\\Graphics\\Weather\\blizzard_tile.png",
+                       "sha256":  "56F7772E6B1162C3947D46DBA3AD51E02DB668F9EA4A9C8A89A46EE5226890FF",
+                       "file":  "blizzard_tile.png"
+                   }
+               ]
+}

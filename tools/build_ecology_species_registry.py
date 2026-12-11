@@ -5,7 +5,7 @@ root=Path(__file__).resolve().parents[1]/'runtime/ecology'
 p=json.loads((root/'data/species_profiles.json').read_text(encoding='utf8'))
 native=json.loads((root/'data/kanto_catalog.json').read_text(encoding='utf8'))['tables']['species']
 assert set(p)==set(native) and len(p)==151
-parts={'mouth','beak','wing','talon','claw','tail','wrap','body'}
+parts={'mouth','beak','wing','talon','claw','tail','wrap','body','hand','foot'}
 bodies={'worm','fixed','winged','bird','biped','quadruped','serpent','aquatic','floating'}
 types={'NORMAL','FIRE','WATER','ELECTRIC','GRASS','ICE','FIGHTING','POISON','GROUND','FLYING','PSYCHIC','BUG','ROCK','GHOST','DRAGON','DARK','STEEL','FAIRY'}
 for k,v in p.items():
@@ -13,7 +13,7 @@ for k,v in p.items():
     assert set(v['innate_energy'])<=types and v['energy_policy']=='learned',k
     assert set(v['techniques'])<={'line','ball','net','cloud','part_contact','self_boost','self_heal'} and len(set(v['techniques']))==len(v['techniques']),k
     assert v['techniques'] and v['innate_energy'] and len(set(v['innate_energy']))==len(v['innate_energy']),k
-    if 'part_contact' in v['techniques']: assert v['mobile'] and set(v['parts'])&{'mouth','beak','wing','claw','tail','talon','body'},k
+    if 'part_contact' in v['techniques']: assert v['mobile'] and set(v['parts'])&{'mouth','beak','wing','claw','tail','talon','body','hand','foot'},k
     if not v['mobile']: assert all(t in {'self_heal','self_boost'} for t in v['techniques']),k
     assert all(len(v[f])==3 and all(isinstance(x,(int,float)) and math.isfinite(x) and x>0 for x in v[f]) for f in ['volume','projection']),k
     assert (v['offspring'] in p or v['offspring']=='' and 'breed' not in v) and v.get('evolution',k) in p,k
@@ -36,5 +36,7 @@ for k,v in p.items():
     if family not in policies: policies[family]={**policy,'mature':[]}
     assert all(policies[family][f]==x for f,x in policy.items()), family
     if v['life_stage']=='adult': policies[family]['mature'].append(k)
+# Extension species is installed separately from the exact 151 Kanto records.
+policies['human']={'maturity':0,'weights':[0.1,0.5,0.2,0.2],'food':'berry','tree_divisor':40,'formation':False,'patrol_record':False,'mature':['HUMAN']}
 (root/'ecology_species_registry.gd').write_text('extends RefCounted\n## Generated from data/species_profiles.json by tools/build_ecology_species_registry.py.\nconst PROFILES='+json.dumps(p,ensure_ascii=False,separators=(',',':'))+'\nconst TRIBE_POLICIES='+json.dumps(policies,ensure_ascii=False,separators=(',',':'))+'\n',encoding='utf8')
 print('Validated declarations:',len(p))

@@ -1,4 +1,5 @@
 extends RefCounted
+const NutritionSize=preload("res://runtime/ecology/ecology_size.gd")
 ## A finite physical packet on the existing individual, never an extra bag
 ## or a second source stock. Source/destination transfers are atomic.
 const MASS={"branch":0.08,"wood":0.25,"stone":0.15}
@@ -11,6 +12,7 @@ static func free_hands(w,a:Dictionary)->bool:
 	if not w.animals.has(a.uid) or not is_same(w.animals[a.uid],a) or not a.alive or a.is_egg or a.hp<=0 or a.has("bird_carry") or a.has("cave_food") or a.has("meat_carry") or a.leisure_id!="" or a.play_partner!="" or not a.courtship.is_empty() or w.duel_of(a.uid)!="": return false
 	return not w.resources.values().any(func(r):return r.get("carrier","")==a.uid)
 static func source_stock(w,r:Dictionary,kind:String)->int:
+	if r.get("kind")=="lava" and r.stock==0 and kind=="stone":return int(r.environment.products.stone)
 	if r.get("kind") in w.Entities.Next.KINDS:
 		return int(r.stock) if w.Entities.Next.material_kind(r)==kind else 0
 	if r.get("kind") in w.Entities.More.KINDS:
@@ -30,7 +32,7 @@ static func pick(w,a:Dictionary,r:Dictionary,kind:String,amount:int=1)->bool:
 	a.material_carry={"kind":kind,"amount":amount,"source":r.id,"picked":w.minute}
 	var ledger:="material_"+kind+"_picked"
 	w.totals[ledger]=int(w.totals.get(ledger,0))+amount
-	a.energy=maxf(0.0,float(a.energy)-0.5)
+	NutritionSize.pay_energy(a,maxf(0.0,float(a.energy)-0.5))
 	a.activity="leaf_carry"
 	w.event("material_picked",a.uid,a.material_carry.duplicate(true))
 	return true
@@ -56,7 +58,7 @@ static func use_support(w,a:Dictionary,c:Dictionary)->bool:
 	t.stability=mini(100,int(t.stability)+15)
 	pack.amount-=1
 	if pack.amount==0: a.erase("material_carry")
-	a.energy=maxf(0.0,float(a.energy)-1.0); a.activity="burrow_dig"
+	NutritionSize.pay_energy(a,maxf(0.0,float(a.energy)-1.0)); a.activity="burrow_dig"
 	var ledger:="material_"+str(pack.kind)+"_used"
 	w.totals[ledger]=int(w.totals.get(ledger,0))+1
 	w.event("material_support_used",a.uid,{"cave":c.id,"kind":pack.kind,"cell":a.underground.cell.duplicate(),"stability":t.stability})

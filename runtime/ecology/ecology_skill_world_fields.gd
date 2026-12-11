@@ -7,6 +7,7 @@ const M=preload("res://runtime/ecology/ecology_motor.gd")
 const S=preload("res://runtime/ecology/ecology_combat_stamina.gd")
 const MaterialRules=preload("res://runtime/ecology/ecology_skill_material.gd")
 const Collision=preload("res://runtime/ecology/ecology_skill_collision_fusion.gd")
+const Construct=preload("res://runtime/ecology/ecology_skill_construct.gd")
 const MAX_FIELDS:=32
 const Part=preload("res://runtime/ecology/ecology_skill_body.gd")
 static func frame(w)->int:
@@ -14,6 +15,12 @@ static func frame(w)->int:
 static func id_for(r:Dictionary)->String:
 	return str(r.session)+":"+str(int(r.attack))
 static func state(r:Dictionary,at_age:int=-1,motion:Array=[],formation_trace:Dictionary={})->Dictionary:
+	var st:=raw_state(r,at_age,motion,formation_trace)
+	if Construct.tether(r.program):
+		var physical:=Construct.mechanical_state(M.unpack3(r.field_origin),st.point,Construct.policy(r.program))
+		st.point=physical.tip;st.tension=physical.tension;st.extension=physical.extension;st.broken=physical.broken
+	return st
+static func raw_state(r:Dictionary,at_age:int=-1,motion:Array=[],formation_trace:Dictionary={})->Dictionary:
 	var p:Dictionary=r.program; var age:int=int(p.delivery.start) if at_age<0 else at_age
 	var o:=M.unpack3(r.field_origin)
 	var v:Dictionary
@@ -46,8 +53,8 @@ static func state(r:Dictionary,at_age:int=-1,motion:Array=[],formation_trace:Dic
 	if p.delivery.has("seek") and age>int(p.delivery.start):
 		var trace:Dictionary={"targets":[],"seek_start":int(p.delivery.start)}
 		for i in range(int(p.delivery.start)): trace.targets.append([])
-		for sample in motion:
-			var at:Array=sample.get("at",[])
+		for i in range(motion.size()):
+			var at:Array=Construct.steering_goal(o,motion[i].get("at",[]),Construct.policy(p),i)
 			trace.targets.append(at if r.has("field_air_heading") else at.slice(0,2))
 		var spatial:=r.has("field_air_heading")
 		v=D.VM.sample_spatial(D.code(p,0),p.carrier,o if spatial else Vector2(o.x,o.y),M.unpack3(r.field_air_heading) if spatial else M.unpack(r.field_heading),age,trace,1.0,false,Callable(),"",{},int(p.delivery.seek))
@@ -81,10 +88,21 @@ static func center_at(f:Dictionary,when:int,motion:Array=[])->Vector3:
 	return state_at(f,when,motion).point if drifting(f) else M.unpack3(f.center)
 static func visible_state(row:Dictionary)->Dictionary:
 	var f:Dictionary=row.field
-	return state_at(f,int(row.get("last_frame",f.start)),row.get("motion",[]))
+	if f.has("training_target"):
+		var carrier=load("res://runtime/ecology/ecology_skill_carrier.gd")
+		var heading:=M.unpack(f.heading)
+		var attack:Dictionary={"origin":f.center,"program":f.paid.program,"heading":f.heading}
+		var age:int=row.next-1
+		var at:Vector2=carrier.point(attack,heading,age)
+		var prior:Vector2=carrier.point(attack,heading,maxi(0,age-1))
+		if at.distance_squared_to(prior)>0.000001:heading=prior.direction_to(at)
+		return {"point":Vector3(at.x,at.y,0),"shape":carrier.current_shape(attack,age),"heading":Vector3(heading.x,heading.y,0),"contact_enabled":carrier.contact_enabled(attack,M.unpack(f.heading),age)}
+	var st:=state_at(f,int(row.get("last_frame",f.start)),row.get("motion",[]))
+	if Construct.tether(f.paid.program):st.construct_points=Construct.points(M.unpack3(f.paid.field_origin),st.point,Construct.policy(f.paid.program))
+	return st
 static func promote(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->bool:
 	var p:Dictionary=m.attack.program
-	if not D.world_field(p) or w.world_fields.size()>=MAX_FIELDS or s.has("cave"): return false
+	if not D.world_field(p) or w.world_fields.size()>=MAX_FIELDS or s.has("cave") or (not Construct.policy(p).is_empty() and not Construct.permits(p)) or (Construct.tether(p) and s.get("airborne_combat",false)): return false
 	var id:String=s.id+":"+str(int(m.attack.id))
 	var paid:Dictionary={}
 	for e in w.events:
@@ -130,6 +148,7 @@ static func promote_lane(w,s:Dictionary,a:Dictionary,m:Dictionary,i:int,activati
 	var id:=id_for(parent)+"/"+str(i)
 	if w.world_fields.has(id): return false
 	var r:=lane_paid(parent,i,activation)
+	if not Construct.permits(r.program) or (Construct.tether(r.program) and r.has("field_air_heading")):return false
 	var st:=state(r)
 	if not st.anchored and not r.program.delivery.get("drift",false): return false
 	var f:Dictionary={"id":id,"owner":a.uid,"targets":parent.world_targets.duplicate(),"hostile":parent.world_hostile,"paid":r,"start":frame(w),"center":M.pack3(st.point),"shape":st.shape,"parent":parent.duplicate(true),"lane":i}
@@ -158,7 +177,8 @@ static func overlaps(w,f:Dictionary,b:Dictionary,target:Vector3,when:int=-1,moti
 	if not st.contact_enabled: return false
 	var c:=center_at(f,at,motion)
 	var previous:=center_at(f,at-1,motion) if drifting(f) else c
-	var shape:String=Part.Formation.shape(f.paid.program) if Part.Formation.world(f.paid.program) else st.shape
+	var shape:String=Part.Formation.shape(f.paid.program) if Part.Formation.world(f.paid.program) else Construct.width_shape(f.paid.program,st.shape)
+	if Construct.tether(f.paid.program):return Construct.contact(w,b,target,Construct.points(M.unpack3(f.paid.field_origin),c,Construct.policy(f.paid.program)),shape)
 	if f.paid.has("field_air_heading"):
 		return w.Realtime.AirSkill.fraction(previous,c,target,w.Realtime.AirSkill.extent(b,shape))>=0
 	if absf(target.z-c.z)>(w.Realtime.AirSkill.extent(b,shape).z if M.Jump.active(b) else 16.0): return false
@@ -168,7 +188,8 @@ static func allowed_at(w,f:Dictionary,a:Dictionary,b:Dictionary)->bool:
 	var now:=frame(w)
 	var motion:Array=w.world_fields.get(f.id,{}).get("motion",[])
 	if not authorized_target(w,f,a,b) or not overlaps(w,f,b,M.point3(w,b),now,motion): return false
-	var c:=center_at(f,now,motion); var shape:String=Part.Formation.shape(f.paid.program) if Part.Formation.world(f.paid.program) else state_at(f,now,motion).shape
+	var c:=center_at(f,now,motion); var shape:String=Part.Formation.shape(f.paid.program) if Part.Formation.world(f.paid.program) else Construct.width_shape(f.paid.program,state_at(f,now,motion).shape)
+	if Construct.tether(f.paid.program):return Construct.clear(w,Construct.points(M.unpack3(f.paid.field_origin),c,Construct.policy(f.paid.program)),shape)
 	if f.paid.has("field_air_heading"): return w.Realtime.AirSkill.obstacle(w,a,b,c,c,shape).is_empty()
 	return w.Realtime.Carrier.terrain_fraction(w,Vector2(c.x,c.y),Vector2(c.x,c.y),shape)<0
 static func share(f:Dictionary,slot:int)->int:
@@ -192,6 +213,7 @@ static func entity_groups(w)->Array:
 	var groups:Array=[]
 	for id in ids:
 		var f:Dictionary=w.world_fields[id].field
+		if f.has("training_target"):continue
 		var found:=false
 		for group in groups:
 			if group.all(func(k):return compatible_rows(w.world_fields[k],w.world_fields[id])):
@@ -240,6 +262,55 @@ static func same_sweep(rows:Array)->bool:
 	if rows.size()<=1:return true
 	var a:Dictionary=rows[0]
 	return rows.all(func(b):return a.region==b.region and a.segment.shape==b.segment.shape and a.segment.from.distance_to(b.segment.from)<0.002 and a.segment.to.distance_to(b.segment.to)<0.002)
+## Construct interference uses existing paid field geometry and remaining
+## shares. A destructive collision dissipates both sources; no new HP pool
+## or reusable energy is created. Ordinary non-construct fields keep their
+## original coupling semantics.
+static func clash_path(f:Dictionary,motion:Array,now:int)->Array:
+	var p:Dictionary=f.paid.program
+	var at:=center_at(f,now,motion)
+	if Construct.tether(p):
+		return Construct.points(M.unpack3(f.paid.field_origin),at,Construct.policy(p))
+	return [center_at(f,now-1,motion),at]
+static func clash_contact(w,a:Dictionary,b:Dictionary,now:int)->bool:
+	var x:Dictionary=a.field;var y:Dictionary=b.field
+	if x.owner==y.owner or x.owner not in y.targets or y.owner not in x.targets or x.start>=now or y.start>=now:return false
+	if not drifting(x) or not drifting(y) or fusing(x) or fusing(y) or x.paid.has("field_air_heading") or y.paid.has("field_air_heading"):return false
+	if Construct.policy(x.paid.program).is_empty() and Construct.policy(y.paid.program).is_empty():return false
+	if source_budget(a)<=0 or source_budget(b)<=0:return false
+	var sx:=state_at(x,now,a.get("motion",[]));var sy:=state_at(y,now,b.get("motion",[]))
+	if not sx.contact_enabled or not sy.contact_enabled:return false
+	var width:float=float(w.Realtime.Carrier.spec(Construct.width_shape(x.paid.program,sx.shape)).width)+float(w.Realtime.Carrier.spec(Construct.width_shape(y.paid.program,sy.shape)).width)
+	if absf(sx.point.z-sy.point.z)>width:return false
+	var tether_x:=Construct.tether(x.paid.program);var tether_y:=Construct.tether(y.paid.program)
+	if not tether_x and not tether_y:
+		var prior:=center_at(x,now-1,a.get("motion",[]))-center_at(y,now-1,b.get("motion",[]))
+		var current:Vector3=sx.point-sy.point
+		return w.Realtime.AirSkill.fraction(prior,current,Vector3.ZERO,Vector3.ONE*width)>=0
+	var px:=clash_path(x,a.get("motion",[]),now);var py:=clash_path(y,b.get("motion",[]),now)
+	for i in range(1,px.size()):
+		for j in range(1,py.size()):
+			var closest:=Geometry2D.get_closest_points_between_segments(Construct.xy(px[i-1]),Construct.xy(px[i]),Construct.xy(py[j-1]),Construct.xy(py[j]))
+			if closest[0].distance_to(closest[1])<=width:return true
+	return false
+static func clash_fields(w,now:int)->void:
+	var ids:Array=w.world_fields.keys();ids.sort()
+	for i in range(ids.size()):
+		if not w.world_fields.has(ids[i]):continue
+		var a:Dictionary=w.world_fields[ids[i]]
+		if int(a.get("last_frame",-1))!=now:continue
+		for j in range(i+1,ids.size()):
+			if not w.world_fields.has(ids[j]):continue
+			var b:Dictionary=w.world_fields[ids[j]]
+			if int(b.get("last_frame",-1))!=now or not clash_contact(w,a,b,now):continue
+			var sources:Array=[]
+			for row in [a,b]:
+				sources.append({"field":row.field.duplicate(true),"slot":int(row.next),"motion":row.get("motion",[]).duplicate(true)})
+			w.event("world_field_clash",a.field.owner,{"frame":now,"sources":sources,"dissipated":[source_budget(a),source_budget(b)]})
+			for id in [ids[i],ids[j]]:
+				w.world_fields.erase(id)
+				if w.field_runners.has(id):w.field_runners[id].close();w.field_runners.erase(id)
+			break
 static func world_seed(row:Dictionary,answer:Dictionary,now:int)->Dictionary:
 	return {"frame":now,"age":row.age,"center":answer.center.duplicate(),"velocity":answer.velocity.duplicate(),"shape":answer.shape,"materials":answer.get("chemistry",{}).get("sources",{}).get(row.key,row.materials).duplicate(true)}
 static func clear_fusion(w,f:Dictionary,row:Dictionary,answer:Dictionary)->bool:
@@ -295,11 +366,16 @@ static func step_group(w,group:Array)->bool:
 		push_error("GAS source component execution failed")
 	return group.any(func(id):return w.world_fields.has(id))
 static func step(w)->void:
+	if w.has_meta("construct_support"):w.remove_meta("construct_support")
 	if w.world_fields.is_empty(): return
 	var now:=frame(w)
 	for id in w.world_fields.keys():
 		var row:Dictionary=w.world_fields[id]
+		if row.field.has("training_target"):
+			w.Realtime.Program.Framework.step_field(w,id,func():return w.Realtime.Program.step_target_field(w,id))
+			continue
 		if drifting(row.field): advance_drift(w,id,row,now)
+	clash_fields(w,now)
 	fuse_fields(w,now)
 	for group in entity_groups(w):
 		var leader:String=group[0]
@@ -323,18 +399,26 @@ static func advance_drift(w,id:String,row:Dictionary,now:int)->void:
 	if tracked(f) and now==last+1: row.motion.append(observe(w,f,previous.point) if seeking(f) else {})
 	var current:=state_at(f,now if now==last+1 else last,row.get("motion",[]))
 	var from:Vector3=previous.point; var to:Vector3=current.point
-	var shape:String=Part.Formation.shape(f.paid.program) if Part.Formation.world(f.paid.program) else current.shape
+	var shape:String=Part.Formation.shape(f.paid.program) if Part.Formation.world(f.paid.program) else Construct.width_shape(f.paid.program,current.shape)
 	var reason:=""
 	var reaction:Dictionary={}
 	if now!=last+1: reason="clock_gap"
+	elif current.get("broken",false):reason="tension"
 	elif f.paid.has("field_air_heading"):
 		var a:Dictionary=w.animals.get(f.owner,{}); var b:Dictionary=w.animals.get(f.targets[0],{})
-		if not w.Realtime.AirSkill.obstacle(w,a,b,from,to,shape,f.targets if Part.Formation.world(f.paid.program) else w.animals.keys()).is_empty(): reason="obstacle"
+		var physical:=Part.Formation.world(f.paid.program) or not Construct.policy(f.paid.program).is_empty()
+		if not w.Realtime.AirSkill.obstacle(w,a,b,from,to,shape,f.targets if physical else w.animals.keys()).is_empty(): reason="obstacle"
 	else:
 		var start:=Vector2(from.x,from.y); var end:=Vector2(to.x,to.y)
 		var obstacle:float=w.Realtime.Carrier.terrain_fraction(w,start,end,shape)
-		if Part.Formation.world(f.paid.program):
+		if Construct.tether(f.paid.program) and not Construct.clear(w,Construct.points(M.unpack3(f.paid.field_origin),to,Construct.policy(f.paid.program)),shape):obstacle=0.0
+		if Part.Formation.world(f.paid.program) or not Construct.policy(f.paid.program).is_empty():
 			obstacle=w.Realtime.Carrier.first_blocker(w,w.animals[f.owner],w.animals[f.targets[0]],start,end,shape,f.targets)
+			if Construct.tether(f.paid.program):
+				var points:=Construct.points(M.unpack3(f.paid.field_origin),to,Construct.policy(f.paid.program))
+				for i in range(1,points.size()):
+					if w.Realtime.Carrier.first_blocker(w,w.animals[f.owner],w.animals[f.targets[0]],Construct.xy(points[i-1]),Construct.xy(points[i]),shape,f.targets)>=0:
+						obstacle=0.0;break
 		if obstacle>=0: reason="obstacle"
 		var p:Dictionary=f.paid.program
 		if p.get("materialize",false) or not current_seed(f,last,row.get("motion",[])).is_empty():
@@ -355,15 +439,21 @@ static func advance_drift(w,id:String,row:Dictionary,now:int)->void:
 		if tracked(f): receipt.motion=row.motion.duplicate(true)
 		w.event("world_field_ended",f.owner,receipt)
 		w.world_fields.erase(id)
-	else: row.last_frame=now
+	else:
+		row.last_frame=now
+		if Construct.load_capacity(f.paid.program)>0 and Construct.carry_contact(w,f.paid.program,w.animals.get(f.owner,{}),from,to):
+			var visible_support:Dictionary=w.get_meta("construct_support",{})
+			visible_support[f.owner]=id;w.set_meta("construct_support",visible_support)
 static func observe(w,f:Dictionary,center:Vector3)->Dictionary:
 	var a:Dictionary=w.animals.get(f.owner,{})
 	if a.is_empty(): return {}
-	var best:=192.0; var result:Dictionary={}
+	var best:=Construct.sense(f.paid.program); var result:Dictionary={}
 	for uid in f.targets:
 		var b:Dictionary=w.animals.get(uid,{})
 		if b.is_empty() or not authorized_target(w,f,a,b) or w.Defense.concealed(w,b): continue
-		var at:=M.point3(w,b)
+		var physical:Dictionary=w.Entities.physical(w,uid)
+		if physical.is_empty():continue
+		var at:Vector3=physical.point
 		var distance:=center.distance_to(at)
 		if distance>=best or (not f.paid.has("field_air_heading") and absf(center.z-at.z)>16.0) or not w.Habitat.sight_clear(w,center+Vector3(0,0,8),at+Vector3(0,0,8)): continue
 		best=distance; result={"uid":uid,"at":M.pack3(at)}
@@ -396,7 +486,7 @@ static func valid_motion(f:Dictionary,v:Variant,when:int,prior:Array=[])->bool:
 		if not sample.has("uid") and not sample.has("at"): continue
 		if not seeking(f) or sample.get("uid") not in f.targets or not M.valid_triple(sample.get("at"),Coordinates.MAX_COORD): return false
 		var center:=center_at(f,int(f.start)+i,v)
-		if center.distance_to(M.unpack3(sample.at))>192.002: return false
+		if center.distance_to(M.unpack3(sample.at))>Construct.sense(f.paid.program)+0.002: return false
 	return true
 static func material_element(kind:String)->String:
 	return "POISON" if kind=="contaminate_water" else "ICE" if kind=="freeze_water" else "ELECTRIC" if kind=="ground_charge" else "FIRE"
@@ -470,8 +560,24 @@ static func apply_contact(w,row:Dictionary,a:Dictionary,b:Dictionary,slot:int)->
 		w.world_field_permit={}
 		if applied: result.serial=int(w.totals.hit_serial)
 		return applied
-	var x:Dictionary={"w":w,"s":{},"a":a,"b":b,"m":{"attack":f.paid},"p":p,"proof":proof,"share":contact_share,"old":int(b.hp),"amount":0,"effect":"immune","damage_transaction":fn,"carrier":{"age":int(p.delivery.start)+slot*int(p.delivery.interval),"resume":current_seed(f,due_frame(f,slot),row.get("motion",[]))}}
+	var live_bout:Dictionary=w.duels.get(session,{}) if session==f.paid.session else {}
+	if rows.any(func(r):return r.kind=="bind") and live_bout.get("phase")=="realtime":proof.tick=int(live_bout.rt.ticks)
+	var x:Dictionary={"w":w,"s":live_bout if proof.has("tick") else {},"a":a,"b":b,"m":{"attack":f.paid.merged({"id":f.paid.attack})},"p":p,"proof":proof,"share":contact_share,"old":int(b.hp),"amount":0,"effect":"immune","damage_transaction":fn,"carrier":{"age":int(p.delivery.start)+slot*int(p.delivery.interval),"resume":current_seed(f,due_frame(f,slot),row.get("motion",[]))}}
 	w.Realtime.Program.Payload.execute_rows(x,rows,{"field":f.id,"slot":slot,"source_uid":a.uid,"target_uid":b.uid})
+	if Construct.force(p)!=0 and not rows.is_empty() and b.hp>0 and absf(at.z)<0.001:
+		var wanted:=Construct.force_destination(w,p,b,M.unpack3(f.paid.field_origin),at,contact_share)
+		var moved:=false
+		if not b.has("rt_walk") and not b.has("rt_space") and not M.Jump.active(b) and wanted.distance_to(M.point(b))>0.001 and M.clear(w,b,M.point(b),wanted):
+			# An externally moved caster cannot retain a stationary cast origin.
+			# Settle the existing paid attack before the native motor moves it.
+			var bout:Dictionary=w.duels.get(session,{})
+			if bout.get("phase")=="realtime":
+				var motor:Dictionary=bout.rt.motors.get(b.uid,{})
+				if not motor.get("attack",{}).is_empty():
+					var opponent:String=w.Realtime.Group.opponent(bout,b.uid)
+					if w.animals.has(opponent):w.Realtime.resolve(w,bout,b,w.animals[opponent],motor,"interrupted")
+			moved=M.move(w,b,wanted,true,false)
+		proof.force={"to":M.pack(M.point(b)),"applied":moved}
 	proof.hp_after=int(b.hp)
 	result.potential=proof.payload_budget.get("potential",0); result.damage=x.amount; result.effects=proof
 	return result
@@ -481,14 +587,14 @@ static func valid_effects(w,f:Dictionary,d:Dictionary,actors:Dictionary)->bool:
 		# Historical damage-only receipts predate the component bridge.
 		return d.target=="" or p.payload==[{"kind":"damage","share":100}]
 	var x:Variant=d.effects
-	if d.target=="" or d.frame!=due_frame(f,int(d.slot)) or not f.hostile and d.session=="" or not actors.has(d.target) or not x is Dictionary or not x.keys().all(func(k):return k in ["payload_budget","target","body","target_types","hp_before","hp_after","payload_status","payload_status_attempts","payload_heal","payload_heal_parts","payload_sensors"]) or not M.valid_triple(x.get("target"),Coordinates.MAX_COORD) or not x.get("body") is Dictionary or not x.get("target_types") is Array or not D.integer(x.get("hp_before")) or not D.integer(x.get("hp_after")) or x.hp_before<=0 or x.hp_after<0 or x.hp_before-x.hp_after!=d.damage: return false
+	if d.target=="" or d.frame!=due_frame(f,int(d.slot)) or not f.hostile and d.session=="" or not actors.has(d.target) or not x is Dictionary or not x.keys().all(func(k):return k in ["payload_budget","target","body","target_types","hp_before","hp_after","payload_status","payload_status_attempts","payload_heal","payload_heal_parts","payload_sensors","force","tick","payload_bind","payload_bind_parts"]) or not M.valid_triple(x.get("target"),Coordinates.MAX_COORD) or not x.get("body") is Dictionary or not x.get("target_types") is Array or not D.integer(x.get("hp_before")) or not D.integer(x.get("hp_after")) or x.hp_before<=0 or x.hp_after<0 or x.hp_before-x.hp_after!=d.damage: return false
 	var body:Dictionary=x.body
 	if not body.get("body_size") is Array or body.body_size.size()!=2 or not body.get("body_species") is String: return false
 	var b:Dictionary={"species_id":body.get("target_body_species",body.body_species),"size_value":body.body_size[1],"is_egg":false}
 	if not w.individual.catalog.has_record("species",b.species_id): return false
 	var types:Array=w.individual.catalog.get_record("species",b.species_id).types
 	if types!=x.target_types: return false
-	if body.get("body_form",[100,100])[1]!=100: b.body_shape={"factor":body.body_form[1]}
+	if not w.Realtime.Morph.neutral(body.get("body_form",[100,100])[1]): b.body_shape=w.Realtime.Morph.descriptor(body.body_form[1])
 	if not overlaps(w,f,b,M.unpack3(x.target),int(d.frame),d.get("motion",[])): return false
 	if not w.Realtime.Program.Payload.observations_valid(p.payload,x): return false
 	var rows:=active_rows(f,int(d.slot),M.unpack3(x.target),x.get("payload_sensors",{}),d.get("motion",[])); var budget:Variant=x.get("payload_budget")
@@ -499,6 +605,20 @@ static func valid_effects(w,f:Dictionary,d:Dictionary,actors:Dictionary)->bool:
 	elif budget.size()!=4 or not D.integer(budget.get("potential")) or budget.potential!=d.potential or d.damage>floori(float(d.potential)*d.share*int(damage.share)/10000.0): return false
 	if not w.Realtime.Program.Payload.valid_status_group(w,x,w.Realtime.Program.Payload.Chemistry.damage_recipe(p,{"age":int(p.delivery.start)+int(d.slot)*int(p.delivery.interval),"resume":current_seed(f,int(d.frame),d.get("motion",[]))}),rows,int(d.share),types,x.hp_after>0): return false
 	if not w.Realtime.Program.Payload.valid_heal_group(x,p,rows,int(d.share)): return false
+	var binding:bool=rows.any(func(r):return r.kind=="bind") and d.session==f.paid.session
+	if x.has("tick")!=binding:return false
+	if binding:
+		if not D.integer(x.tick) or absi(int(x.tick)-int(f.paid.tick)-int(d.frame)+int(f.paid.world_frame))>1:return false
+		if not w.Realtime.Program.Payload.valid_bind_group(x,p,{"age":int(p.delivery.start)+int(d.slot)*int(p.delivery.interval)},rows,int(d.share),x.hp_after>0):return false
+	elif x.has("payload_bind") or x.has("payload_bind_parts"):return false
+	var at:=M.unpack3(x.target)
+	var has_force:bool=Construct.force(p)!=0 and not rows.is_empty() and x.hp_after>0 and absf(at.z)<0.001
+	if x.has("force")!=has_force:return false
+	if has_force:
+		var force_proof:Variant=x.force
+		if not force_proof is Dictionary or force_proof.size()!=2 or not force_proof.get("applied") is bool or not M.valid_pair(force_proof.get("to"),Coordinates.MAX_COORD):return false
+		var expected:=Construct.force_destination(w,p,b,M.unpack3(f.paid.field_origin),at,int(d.share)) if force_proof.applied else Vector2(at.x,at.y)
+		if expected.distance_to(M.unpack(force_proof.to))>0.002:return false
 	return true
 static func authorized(w,a:Dictionary,b:Dictionary,amount:int,context:Dictionary)->bool:
 	var permit:Dictionary=w.world_field_permit
@@ -535,12 +655,15 @@ static func valid_field(w,f:Variant,actors:Dictionary)->bool:
 	var reactive:=Part.Formation.world(r.program) and Part.VM.reactive(r.program.get("vm",[]))
 	if f.has("formation_trace")!=reactive or (reactive and not Part.valid_trace(f.formation_trace,int(r.program.delivery.start),r.has("field_air_heading"),r.program.get("vm",[]))):return false
 	if reactive and f.formation_trace.has("locks") and not f.formation_trace.locks.all(func(uid):return uid in f.targets):return false
+	if not Construct.policy(r.program).is_empty() and (not Construct.permits(r.program) or Construct.tether(r.program) and r.has("field_air_heading")):return false
 	var st:=state(r,-1,[],f.get("formation_trace",{}))
 	return (st.anchored or drifting(f)) and st.shape==f.shape and st.point.distance_to(M.unpack3(f.center))<0.002
 static func valid_history(w,snapshot:Dictionary,actors:Dictionary)->bool:
 	var pending:Variant=snapshot.get("world_fields",{})
 	if not pending is Dictionary or pending.size()>MAX_FIELDS or (not pending.is_empty() and not snapshot.get("realtime_combat_enabled",false)): return false
 	var now:int=floori(float(snapshot.minute)/5.0)*(w.CONTINUOUS_CLOCK_STEPS if snapshot.get("continuous_space_enabled",false) else 48)+int(snapshot.get("rt_subtick",0))
+	pending=pending.duplicate(false)
+	if not w.Realtime.Program.valid_target_fields(snapshot,actors,now,pending):return false
 	var paid:Dictionary={}; var promoted:Dictionary={}; var next:Dictionary={}; var hits:Dictionary={}; var sessions:Dictionary={}; var closed:Dictionary={}
 	var prefixes:Dictionary={};var formation_contacts:Dictionary={}
 	var fusion_frames:Dictionary={}; var transferred:Dictionary={}; var prior_contacts:Dictionary={}; var native_slots:Dictionary={}
@@ -585,6 +708,23 @@ static func valid_history(w,snapshot:Dictionary,actors:Dictionary)->bool:
 				if d.hostile and v.get("edges",[])!=d.paid.branch_edges: return false
 			elif events.size()<500: return false
 			promoted[d.id]=d; next[d.id]=1
+		if e.kind=="world_field_clash":
+			if d.size()!=3 or not D.integer(d.get("frame")) or d.frame>now or not d.get("sources") is Array or d.sources.size()!=2 or not d.get("dissipated") is Array or d.dissipated.size()!=2:return false
+			var clash_rows:Array=[];var clash_ids:Array=[]
+			for i in range(2):
+				var source:Variant=d.sources[i]
+				if not source is Dictionary or source.size()!=3 or not valid_field(w,source.get("field"),actors):return false
+				var f:Dictionary=source.field
+				if closed.has(f.id) or f.id in clash_ids or not D.integer(source.get("slot")) or source.slot<1 or source.slot>=f.paid.program.delivery.count or d.frame>due_frame(f,int(source.slot)):return false
+				if promoted.has(f.id):
+					if JSON.stringify(promoted[f.id],"",true)!=JSON.stringify(f,"",true) or next.get(f.id)!=source.slot:return false
+				elif events.size()<500:return false
+				if not valid_motion(f,source.get("motion"),int(d.frame),prefixes.get(f.id,[])):return false
+				var row:Dictionary={"field":f,"next":int(source.slot),"motion":source.motion}
+				if not D.integer(d.dissipated[i]) or d.dissipated[i]!=source_budget(row):return false
+				clash_rows.append(row);clash_ids.append(f.id)
+			if clash_ids[0]>=clash_ids[1] or e.uid!=clash_rows[0].field.owner or not clash_contact(w,clash_rows[0],clash_rows[1],int(d.frame)):return false
+			for id in clash_ids:closed[id]=true
 		if e.kind=="world_field_fused":
 			if d.size()!=(4 if d.has("left_count") else 3) or not D.integer(d.get("frame")) or d.frame>now or not d.get("sources") is Array or d.sources.size()<2 or d.sources.size()>MAX_FIELDS or not d.get("solution") is Dictionary: return false
 			var left:int=int(d.get("left_count",1))
@@ -669,7 +809,7 @@ static func valid_history(w,snapshot:Dictionary,actors:Dictionary)->bool:
 						if damage.is_empty() or pr.get("damage_share",100)!=damage.share or d.effects.target!=pr.target or d.effects.hp_before!=hd.hp_before or d.effects.hp_after!=hd.hp_after: return false
 					if not f.is_empty():
 						var b:Dictionary={"species_id":hd.get("target_body_species",hd.body_species),"size_value":hd.body_size[1],"is_egg":false}
-						if hd.get("body_form",[100,100])[1]!=100: b.body_shape={"factor":hd.body_form[1]}
+						if not w.Realtime.Morph.neutral(hd.get("body_form",[100,100])[1]): b.body_shape=w.Realtime.Morph.descriptor(hd.body_form[1])
 						if not overlaps(w,f,b,M.unpack3(pr.target),int(d.frame),d.get("motion",[])) or hd.move!=f.paid.move or (d.session=="" and not f.hostile): return false
 						var c:=center_at(f,int(d.frame),d.get("motion",[])); var at:=M.unpack3(pr.target)
 						if w.pos(hd.from)!=Vector2i(roundi(c.x/32.0),roundi(c.y/32.0)) or w.pos(hd.to)!=Vector2i(roundi(at.x/32.0),roundi(at.y/32.0)): return false
@@ -685,10 +825,11 @@ static func valid_history(w,snapshot:Dictionary,actors:Dictionary)->bool:
 			if not f.is_empty():
 				if f.owner!=e.uid: return false
 				if d.has("reason"):
-					if not drifting(f) or d.reason not in ["obstacle","clock_gap","material"] or not D.integer(d.get("last_frame")) or d.last_frame<f.start or d.frame<=d.last_frame or d.frame>now or (d.reason!="clock_gap")!=(int(d.frame)==int(d.last_frame)+1): return false
+					if not drifting(f) or d.reason not in ["obstacle","clock_gap","material","tension"] or not D.integer(d.get("last_frame")) or d.last_frame<f.start or d.frame<=d.last_frame or d.frame>now or (d.reason!="clock_gap")!=(int(d.frame)==int(d.last_frame)+1): return false
 					var end_frame:=int(d.frame) if d.reason!="clock_gap" else int(d.last_frame)
 					if d.has("motion")!=tracked(f) or not valid_motion(f,d.get("motion",[]),end_frame,prefixes.get(d.id,[])): return false
 					if not M.valid_triple(d.get("from"),Coordinates.MAX_COORD) or not M.valid_triple(d.get("to"),Coordinates.MAX_COORD) or M.unpack3(d.from).distance_to(center_at(f,int(d.last_frame),d.get("motion",[])))>0.002 or M.unpack3(d.to).distance_to(center_at(f,end_frame,d.get("motion",[])))>0.002: return false
+					if d.reason=="tension" and (not Construct.tether(f.paid.program) or not state_at(f,end_frame,d.get("motion",[])).get("broken",false)):return false
 					if d.reason=="material":
 						if not valid_material_end(w,f,d,int(next.get(d.id,1)),int(e.minute),actors,snapshot.water_cells): return false
 					elif d.has("material"): return false
@@ -703,6 +844,7 @@ static func valid_history(w,snapshot:Dictionary,actors:Dictionary)->bool:
 		if row.size()!=2+(1 if drifting(f) else 0)+(1 if tracked(f) else 0): return false
 		if drifting(f) and (not D.integer(row.get("last_frame")) or row.last_frame!=now-1 or row.last_frame<f.start): return false
 		if row.has("motion")!=tracked(f) or not valid_motion(f,row.get("motion",[]),int(row.get("last_frame",f.start)),prefixes.get(id,[])): return false
+		if Construct.tether(f.paid.program) and state_at(f,int(row.get("last_frame",f.start)),row.get("motion",[])).get("broken",false):return false
 		if f.start>=now or row.next<1 or row.next>=int(f.paid.program.delivery.count) or now>due_frame(f,int(row.next)): return false
 		if promoted.has(id):
 			if JSON.stringify(promoted[id],"",true)!=JSON.stringify(f,"",true) or next[id]!=row.next: return false

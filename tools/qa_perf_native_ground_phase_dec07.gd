@@ -49,3 +49,9 @@ func run()->void:
 			quit(1);return
 	print("NATIVE_GROUND_RUN_EXACT admitted=",admitted.size()," steps=480 snapshots=16 duels=",peak_duels," uncached_ms=",old_us/1000.0," cached_ms=",new_us/1000.0," native_ground_run_actors=",b.get_meta("native_ground_run_actors",0)," packed_reuses=",b.get_meta("native_ground_packed_reuses",0))
 	quit(0 if admitted.size()>=100 and int(b.get_meta("native_ground_run_actors",0))>=100 else 1)
+
+
+
+
+
+

@@ -3,8 +3,9 @@ extends RefCounted
 ## and stage caps. MIT notice in third_party/SHOWDOWN_LICENSE.txt.
 ## Temporary derived stats only; never modifies base IV/EV or HP.
 const TABLE=[1.0,1.5,2.0,2.5,3.0,3.5,4.0]
-const MOVES={"CAPABILITY_BOOST":{"ATTACK":1},"HARDEN":{"DEFENSE":1},"IRONDEFENSE":{"DEFENSE":2},"AGILITY":{"SPEED":2},"SWORDSDANCE":{"ATTACK":2},"CALMMIND":{"SPECIAL_ATTACK":1,"SPECIAL_DEFENSE":1},"NASTYPLOT":{"SPECIAL_ATTACK":2},"BULKUP":{"ATTACK":1,"DEFENSE":1}}
-const NATIVE={"CAPABILITY_BOOST":"NORMAL","HARDEN":"NORMAL","IRONDEFENSE":"STEEL","AGILITY":"PSYCHIC","SWORDSDANCE":"NORMAL","CALMMIND":"PSYCHIC","NASTYPLOT":"DARK","BULKUP":"FIGHTING"}
+const Registry=preload("res://runtime/ecology/ecology_skill_registry.gd")
+const MOVES=Registry.BOOSTS
+const NATIVE=Registry.BOOST_TYPES
 ## Each non-native contribution redirects part of the original stage budget.
 ## This is a game design extension, not an upstream Pokemon effect.
 const CHANNEL={"NORMAL":"ATTACK","FIRE":"ATTACK","WATER":"SPECIAL_DEFENSE","ELECTRIC":"SPEED","GRASS":"SPECIAL_DEFENSE","ICE":"DEFENSE","FIGHTING":"ATTACK","POISON":"SPECIAL_ATTACK","GROUND":"DEFENSE","FLYING":"SPEED","PSYCHIC":"SPECIAL_ATTACK","BUG":"DEFENSE","ROCK":"DEFENSE","GHOST":"SPECIAL_DEFENSE","DRAGON":"SPECIAL_ATTACK","DARK":"ATTACK","STEEL":"DEFENSE","FAIRY":"SPECIAL_DEFENSE"}
@@ -31,6 +32,7 @@ static func distribution(move:String,mix:Dictionary)->Dictionary:
 static func effect(s:Dictionary,m:Dictionary,recipe:Dictionary,scale:int=10000)->Dictionary:
 	if scale<1 or scale>10000: return {}
 	var move:String=recipe.base
+	if move=="GROWTH" and preload("res://runtime/ecology/ecology_skill_environment.gd").weather(s)!="sun":scale=int(scale/2)
 	var stages:=scaled_distribution(move,recipe.mix,scale)
 	if stages.is_empty(): return {}
 	var old:Dictionary=m.get("body_boost",{})
@@ -63,8 +65,8 @@ static func composite(s:Dictionary,m:Dictionary,components:Array)->Dictionary:
 static func scaled_distribution(move:String,mix:Dictionary,scale:int)->Dictionary:
 	var out:=distribution(move,mix)
 	for key in out.keys():
-		out[key]=floori(float(out[key])*scale/10000.0)
-		if out[key]<=0: out.erase(key)
+		out[key]=int(float(out[key])*scale/10000.0)
+		if out[key]==0: out.erase(key)
 	return out
 static func active(s:Dictionary,m:Dictionary)->bool:
 	return int(m.get("body_boost",{}).get("until",0))>int(s.rt.ticks)
@@ -94,11 +96,13 @@ static func valid_active(duels:Dictionary,events:Array)->bool:
 			var p:Dictionary=m.get("body_boost",{})
 			var expected:Dictionary={}
 			for e in events:
-				if e.kind!="battle_action" or e.uid!=uid: continue
+				if e.kind not in ["battle_action","skill_area_contact"]:continue
 				var d:Dictionary=e.data
 				if d.get("session")!=id: continue
-				if d.get("rt",{}).get("reason")=="boost": expected=d.rt.boost
+				if preload("res://runtime/ecology/ecology_skill_secondary.gd").resets(d,uid):expected={}
+				if e.uid!=uid:continue
+				if d.get("rt",{}).get("reason")=="boost" and d.rt.has("boost"): expected=d.rt.boost
 				elif d.get("rt",{}).has("payload_fortify"): expected=d.rt.payload_fortify
 			if int(expected.get("until",0))>int(s.rt.ticks) and expected!=p: return false
 			if active(s,m) and p!=expected: return false
-	return true
+	return preload("res://runtime/ecology/ecology_skill_environment.gd").valid_active(duels,events)

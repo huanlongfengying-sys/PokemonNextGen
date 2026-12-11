@@ -1,14 +1,21 @@
 extends RefCounted
+const VisualScope=preload("res://runtime/ecology/ecology_visual_scope.gd")
 ## Presentation only: original RPG atlas, exactly one sprite per live
 ## physical carrier partition. Energy attribution stays in the runtime.
 static func sync_group(w,layer:Node2D,views:Dictionary,wanted:Dictionary,animator,group:Array,offset:Vector2=Vector2(16,22))->void:
+	var at0:Vector3=group[0].segment.to
+	var H=w.Entities.Heightfield
+	var cave:bool=str(group[0].region).begins_with("cave:")
+	var projected:Vector2=H.cave_project(w,Vector2(at0.x,at0.y)+offset,offset)-Vector2(0,at0.z) if cave else H.project(w,at0,offset)
+	if not VisualScope.intersects(layer,layer.to_global(projected),Vector2.ONE*64.0):return
 	var key:String=w.Realtime.EntityRuntime.Dynamic.runner_key(group)
 	wanted[key]=true
 	if not views.has(key):
 		var sprite:=Sprite2D.new(); sprite.z_index=2; layer.add_child(sprite); views[key]=sprite
 	var sprite:Sprite2D=views[key]
 	var row:Dictionary=group[0]; var at:Vector3=row.segment.to
-	var point:=Vector2(at.x,at.y-at.z)+offset
+	sprite.set_meta("depth_point",at)
+	var point:=projected
 	var mix:Dictionary={}; var materials:Dictionary={}; var budget:=0
 	for member in group:
 		var units:int=member.units; budget+=units
@@ -22,7 +29,8 @@ static func sync_group(w,layer:Node2D,views:Dictionary,wanted:Dictionary,animato
 	var shape:String=row.segment.shape
 	var span:float=42.0 if shape=="net" else 36.0 if shape=="ball" else 46.0 if shape=="cloud" else 40.0
 	var h:Vector3=row.segment.heading
-	var angle:=Vector2(h.x,h.y-h.z).angle()
+	var heading:Vector2=H.plane_project(w,Vector2(h.x,h.y))-Vector2(0,h.z)
+	var angle:=heading.angle()
 	if shape=="net":
 		sprite.texture=animator.texture("skill_net"); sprite.position=point; sprite.rotation=0
 		if sprite.texture!=null:
@@ -33,4 +41,4 @@ static func sync_group(w,layer:Node2D,views:Dictionary,wanted:Dictionary,animato
 		if not mix.is_empty(): animator.skill_atlas.apply_sprite(sprite,visual.art,int(row.age),point,span,Vector2(1.5,0.65) if shape=="line" else Vector2.ONE,angle if shape=="line" else 0.0)
 	sprite.set_meta("coherent_sources",w.Realtime.EntityRuntime.Dynamic.keys(group))
 	sprite.set_meta("coherent_units",budget)
-	animator.BattleVFX.sync(sprite,animator,program,shape,"field" if group.size()>1 else "flight",Vector2.ZERO,span,Vector2(h.x,h.y-h.z),int(row.age),minf(1.8,1.0+0.2*float(group.size()-1)))
+	animator.BattleVFX.sync(sprite,animator,program,shape,"field" if group.size()>1 else "flight",Vector2.ZERO,span,heading,int(row.age),minf(1.8,1.0+0.2*float(group.size()-1)))

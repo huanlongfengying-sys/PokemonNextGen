@@ -1,4 +1,6 @@
 extends RefCounted
+const Climate=preload("res://runtime/ecology/ecology_climate.gd")
+const NutritionSize=preload("res://runtime/ecology/ecology_size.gd")
 const Coordinates=preload("res://runtime/ecology/ecology_coordinate_limits.gd")
 const Vitals=preload("res://runtime/ecology/ecology_vitals.gd")
 ## Authoritative, bounded wild sparring. No player party, held-item or full
@@ -11,6 +13,7 @@ const Social=preload("res://runtime/ecology/caterpie_social.gd")
 const Injury=preload("res://runtime/ecology/ecology_injury.gd")
 const Body=preload("res://runtime/ecology/ecology_body.gd")
 const Realtime=preload("res://runtime/ecology/ecology_realtime_combat.gd")
+const CohortConflict=preload("res://runtime/ecology/ecology_cohort_conflict.gd")
 const SUPPORTED={"TACKLE":"lunge","BUGBITE":"bite","GUST":"gust","HARDEN":"guard","STRINGSHOT":"silk_cast"}
 const MAX_ACTIONS:=6
 const COOLDOWN:=720
@@ -29,6 +32,8 @@ static func moves(w,a:Dictionary)->Array:
 static func can_continue(a:Dictionary,allow_paralysis:bool=false,allow_items:bool=false)->bool:
 	return Profiles.mobile(a) and not Injury.needs_rest(a) and a.hunger<45 and a.thirst<55 and a.energy>=15 and a.sleep_pressure<75 and a.stress<80 and (a.status=="NONE" or allow_paralysis and Realtime.StatusSkill.DURATIONS.has(a.status)) and (a.held_item=="" or allow_items and Realtime.Items.supported(a.held_item))
 static func eligible(w,a:Dictionary,research:bool=false)->bool:
+	if w.get_meta("human_hostile_uid","")==a.uid:return false
+	if not Climate.active(w,a):return false
 	if w.Defense.active(a) or w.rampage_ids.has(a.uid): return false
 	if a.has("underground") or a.has("rt_air"): return false
 	if a.has("rt_walk") or a.has("rt_space"): return false
@@ -52,7 +57,7 @@ static func size_receipt(a:Dictionary,b:Dictionary,physical:bool)->Dictionary:
 	if not physical: return {}
 	var out:Dictionary={"body_species":Realtime.TransformSkill.shape(a),"body_size":[Profiles.Size.percentile(a),Profiles.Size.percentile(b)]}
 	if Realtime.TransformSkill.shape(a)!=Realtime.TransformSkill.shape(b): out.target_body_species=Realtime.TransformSkill.shape(b)
-	if a.has("body_shape") or b.has("body_shape"): out.body_form=[a.get("body_shape",{}).get("factor",100),b.get("body_shape",{}).get("factor",100)]
+	if a.has("body_shape") or b.has("body_shape"): out.body_form=[Realtime.Morph.witness(a.get("body_shape",{})),Realtime.Morph.witness(b.get("body_shape",{}))]
 	return out
 static func venue(w,a:Dictionary,b:Dictionary)->Array:
 	var at:Vector2i=w.pos(a.cell); var other:Vector2i=w.pos(b.cell)
@@ -124,10 +129,12 @@ static func trainer_challenge_ready(w,a:Dictionary)->bool:
 static func start(w,first:String,second:String,research:bool=false,trainer:String="")->bool:
 	if first==second or not w.animals.has(first) or not w.animals.has(second) or not load_types(): return false
 	var a:Dictionary=w.animals[first]; var b:Dictionary=w.animals[second]
+	if w.has_method("wake_cohort_actor"):w.wake_cohort_actor(first);w.wake_cohort_actor(second)
 	if trainer!="" and (not w.realtime_combat_enabled or a.get("trainer_id","")!=trainer or b.get("trainer_id","")==trainer): return false
 	if (not trainer_challenge_ready(w,a) or not trainer_challenge_ready(w,b) if trainer!="" else not eligible(w,a,research) or not eligible(w,b,research)) or (trainer=="" and a.species_id!=b.species_id and not (research and w.realtime_combat_enabled and research_pair(a,b))) or w.distance(w.pos(a.cell),w.pos(b.cell))>5: return false
 	if not Traits.willing(a,b,"social") or not Traits.willing(b,a,"social"):
 		w.event("spar_declined",a.uid,{"partner":b.uid}); a.spar_retry=w.minute+60; return false
+	if trainer=="" and CohortConflict.resolve(w,a,b):return true
 	if not w.admit_combat([first,second],trainer!=""):return false
 	var slots:=venue(w,a,b)
 	if slots.is_empty(): return false
@@ -136,6 +143,7 @@ static func start(w,first:String,second:String,research:bool=false,trainer:Strin
 			if not Realtime.Program.prepare_innate_trial(w,p): return false
 	var id:String="spar:%08d"%w.next_duel; w.next_duel+=1
 	w.duels[id]={"id":id,"ids":[first,second],"slots":slots,"phase":"assemble","started":w.minute,"turn":0,"first":"","last_action":-1,"physical_spacing":w.spatial_motion_enabled and (w.size_variation_enabled or Profiles.flies(a) or a.has("size_value") or b.has("size_value")),"stages":{first:{"def":0,"speed":0},second:{"def":0,"speed":0}}}
+	w.duel_members_valid=false
 	if research and w.realtime_combat_enabled: w.duels[id].research_pair=true
 	if trainer!="":
 		w.duels[id].trainer_bout=trainer
@@ -149,7 +157,7 @@ static func start(w,first:String,second:String,research:bool=false,trainer:Strin
 ## Both participants must still be healthy, free, willing and within a
 ## reachable local neighborhood. Search does not create practice receipts.
 static func research_opportunity(w)->bool:
-	if not w.realtime_combat_enabled or w.minute%15!=0 or w.minute%1440<360 or w.minute%1440>=1080: return false
+	if not w.realtime_combat_enabled or w.minute%15!=0: return false
 	if w.work_limits_enabled() and w.work_combat_count()+2>w.WORK_COMBAT_LIMIT-4:return false
 	var ids:Array=w.animals.keys(); ids.sort()
 	var ready:Array=[]
@@ -228,12 +236,16 @@ static func start_defense(w,defender:String,attacker:String)->bool:
 			if e.kind=="hit" and e.uid==defender and e.data.get("attacker")==attacker and e.data.get("hostile",false)==true and e.data.get("session","")=="" and e.minute==a.get("last_hit_minute",-1): verified=true
 	if not verified: return false
 	if not legal_spacing(a,b,w.pos(b.cell)-w.pos(a.cell),true): return false
+	if ecological:
+		w.wake_cohort_actor(defender);w.wake_cohort_actor(attacker)
+		if CohortConflict.resolve_hostile(w,a,b,"defense"):return true
 	if not w.admit_combat([defender,attacker],true):return false
 	for p in [a,b]:
 		w.Social.cancel(w,p); w.Leisure.remove(w,p,"danger"); w.Courtship.cancel(w,p)
 	var id:String="spar:%08d"%w.next_duel; w.next_duel+=1
 	var session:Dictionary={"id":id,"ids":[defender,attacker],"slots":[a.cell.duplicate(),b.cell.duplicate()],"phase":"assemble","started":w.minute,"turn":0,"first":defender,"last_action":-1,"physical_spacing":true,"defender":defender,"stages":{defender:{"def":0,"speed":0},attacker:{"def":0,"speed":0}}}
 	w.duels[id]=session
+	w.duel_members_valid=false
 	d.countered=true; d.phase="counter"; d.refuge=""
 	Realtime.begin(w,session)
 	w.event("defense_counter_started",defender,{"source":attacker,"session":id,"kind":d.kind})
@@ -241,45 +253,50 @@ static func start_defense(w,defender:String,attacker:String)->bool:
 static func start_hunt(w,a:Dictionary,b:Dictionary)->bool:
 	if not w.realtime_combat_enabled or not w.continuous_space_enabled or not load_types(): return false
 	if not Profiles.prey_for(a,b) or a.get("bird_hunt",{}).get("prey","")!=b.uid or a.bird_hunt.caught: return false
-	if not Profiles.mobile(a) or not Profiles.mobile(b) or not Realtime.supported(a) or not Realtime.native_ready(a) or w.Birds.prey_count(w,a)<=w.Birds.prey_floor(w): return false
+	if not Profiles.mobile(a) or not Profiles.mobile(b) or not Realtime.supported(a) or not Realtime.native_ready(a) or not w.Birds.population_allows_hunt(w,a): return false
 	if w.duel_of(a.uid)!="" or w.duel_of(b.uid)!="" or not w.Defense.grounded(a) or not w.Defense.grounded(b) or w.Defense.concealed(w,b): return false
-	var urgent:bool=w.Birds.urgent_hunt(w,a)
-	if a.energy<35 or Vitals.percent(a)<(50 if urgent else 70) or (not urgent and (a.hunger>=(95 if w.Birds.formal_hunts(w) else 75) or a.thirst>=70)) or not legal_spacing(a,b,w.pos(b.cell)-w.pos(a.cell),true): return false
+	if not w.Birds.contact_ready(w,a) or not legal_spacing(a,b,w.pos(b.cell)-w.pos(a.cell),true): return false
+	w.wake_cohort_actor(a.uid);w.wake_cohort_actor(b.uid)
+	if CohortConflict.resolve_hostile(w,a,b,"predation"):return true
 	if not w.admit_combat([a.uid,b.uid],true):return false
 	for p in [a,b]:
 		w.Social.cancel(w,p); w.Leisure.remove(w,p,"danger"); w.Courtship.cancel(w,p)
 	var id:String="spar:%08d"%w.next_duel; w.next_duel+=1
 	var session:Dictionary={"id":id,"ids":[a.uid,b.uid],"slots":[a.cell.duplicate(),b.cell.duplicate()],"phase":"assemble","started":w.minute,"turn":0,"first":a.uid,"last_action":-1,"physical_spacing":true,"predator":a.uid,"stages":{a.uid:{"def":0,"speed":0},b.uid:{"def":0,"speed":0}}}
 	w.duels[id]=session
+	w.duel_members_valid=false
 	Realtime.begin(w,session)
 	w.event("hunt_contact_started",a.uid,{"prey":b.uid,"session":id})
 	return true
 static func start_competition(w,a:Dictionary,b:Dictionary,claim:Dictionary)->bool:
+	if w.has_method("wake_cohort_actor"):w.wake_cohort_actor(a.uid);w.wake_cohort_actor(b.uid)
 	if not w.realtime_combat_enabled or not load_types() or a.uid==b.uid or not w.Competition.ready(w,a) or not w.Competition.ready(w,b) or not w.Competition.near(w,a,b) or w.Competition.allies(w,a,b): return false
 	var warning:Dictionary=w.Competition.recent(a,"competition_warning",b.uid,w.minute,30)
 	if warning.is_empty() or warning.minute>=w.minute or claim!=w.Competition.contested(w,a,b): return false
 	if not w.Competition.same_claim(warning.data,claim): return false
 	if not w.Defense.grounded(a) or not w.Defense.grounded(b) or a.energy<50 or b.energy<50 or a.sleep_pressure>=65 or b.sleep_pressure>=65 or not Realtime.native_ready(a) or not Realtime.native_ready(b) or not can_continue(a,false,true) or not can_continue(b,false,true): return false
 	if not w.Competition.encounter_spacing(w,a,b): return false
+	if CohortConflict.resolve(w,a,b,claim):return true
 	if not w.admit_combat([a.uid,b.uid],true):return false
 	for p in [a,b]:
 		w.Social.cancel(w,p); w.Leisure.remove(w,p,"danger"); w.Courtship.cancel(w,p)
 	var id:String="spar:%08d"%w.next_duel; w.next_duel+=1
 	var session:Dictionary={"id":id,"ids":[a.uid,b.uid],"slots":[a.cell.duplicate(),b.cell.duplicate()],"phase":"assemble","started":w.minute,"turn":0,"first":a.uid,"last_action":-1,"physical_spacing":true,"competition":claim.duplicate(true),"stages":{a.uid:{"def":0,"speed":0},b.uid:{"def":0,"speed":0}}}
 	w.duels[id]=session
+	w.duel_members_valid=false
 	Realtime.begin(w,session)
 	w.event("competition_started",a.uid,{"other":b.uid,"claim":claim,"session":id})
 	return true
 # A trainer bout can use the native 3D solver without requiring both
 # bodies to fly. The flag records geometry, not a second combat owner.
-static func start_spatial(w,a:Dictionary,b:Dictionary,trainer:String)->bool:
+static func start_spatial(w,a:Dictionary,b:Dictionary,trainer:String,continuation:bool=false)->bool:
 	if not w.Realtime.get_script_constant_map().get("SPATIAL_BOUT_READY",false): return false
 	if not w.get_script().get_script_constant_map().get("SPATIAL_WATER_READY",false) and (Realtime.AirSkill.Water.submerged(a) or Realtime.AirSkill.Water.submerged(b)): return false
 	if trainer=="" or a.get("trainer_id","")!=trainer or b.get("trainer_id","")==trainer or a.uid==b.uid or not w.realtime_combat_enabled or not w.continuous_space_enabled or not load_types(): return false
 	if not w.trainers.has(trainer) or w.duel_of(a.uid)!="" or w.duel_of(b.uid)!="": return false
 	if not w.admit_combat([a.uid,b.uid],true):return false
 	for p in [a,b]:
-		if not w.visible_body(p) or not p.alive or p.hp<=0 or p.is_egg or p.attached!="" or p.has("rt_walk") or (p.has("rt_space") and not Realtime.AirSkill.Water.ready(p)) or not Realtime.supported(p) or not can_continue(p,false,true) or p.leisure_id!="" or p.play_partner!="" or not p.courtship.is_empty() or w.Defense.active(p) or w.rampage_ids.has(p.uid) or int(p.get("spar_retry",0))>w.minute: return false
+		if not w.visible_body(p) or not p.alive or p.hp<=0 or p.is_egg or p.attached!="" or p.has("rt_walk") or (p.has("rt_space") and not Realtime.AirSkill.Water.ready(p)) or not Realtime.supported(p) or not can_continue(p,continuation and p.uid==b.uid,true) or p.leisure_id!="" or p.play_partner!="" or not p.courtship.is_empty() or w.Defense.active(p) or w.rampage_ids.has(p.uid) or not continuation and int(p.get("spar_retry",0))>w.minute: return false
 		if w.Birds.dependent(p) or not Realtime.native_ready(p): return false
 	var f:=Realtime.Motor.point3(w,a); var t:=Realtime.Motor.point3(w,b)
 	if f.distance_to(t)>192.0 or f.distance_to(t)<0.001 or not Realtime.AirSkill.Water.open_segment(w,f,t): return false
@@ -290,28 +307,31 @@ static func start_spatial(w,a:Dictionary,b:Dictionary,trainer:String)->bool:
 	var id:String="spar:%08d"%w.next_duel; w.next_duel+=1
 	var s:Dictionary={"id":id,"ids":[a.uid,b.uid],"slots":[a.cell.duplicate(),b.cell.duplicate()],"phase":"assemble","started":w.minute,"turn":0,"first":a.uid,"last_action":-1,"physical_spacing":true,"airborne_combat":true,"spatial_bout":true,"trainer_bout":trainer,"stages":{a.uid:{"def":0,"speed":0},b.uid:{"def":0,"speed":0}}}
 	Realtime.face(a,Vector2(t.x-f.x,t.y-f.y)); Realtime.face(b,Vector2(f.x-t.x,f.y-t.y))
-	w.duels[id]=s; Realtime.begin(w,s)
+	w.duels[id]=s; w.duel_members_valid=false; Realtime.begin(w,s)
 	w.event("spatial_battle_started",a.uid,{"session":id,"partner":b.uid,"source":Realtime.Motor.pack3(f),"target":Realtime.Motor.pack3(t)})
 	return true
 static func start_water(w,a:Dictionary,b:Dictionary)->bool:
 	return Realtime.AirSkill.Water.start(w,a,b)
 static func start_air(w,a:Dictionary,b:Dictionary,kind:String)->bool:
 	if kind not in ["hunt","spar","nursery","territory"] or a.uid==b.uid or not w.realtime_combat_enabled or not w.continuous_space_enabled or not load_types(): return false
+	if w.has_method("wake_cohort_actor"):w.wake_cohort_actor(a.uid);w.wake_cohort_actor(b.uid)
 	if (not Profiles.flies(a) if kind in ["spar","hunt"] else not Profiles.bird(a)) or not Realtime.supported(a) or not Realtime.supported(b) or w.Birds.dependent(a) or w.Birds.dependent(b): return false
 	if w.duel_of(a.uid)!="" or w.duel_of(b.uid)!="" or not Realtime.native_ready(a): return false
-	if a.energy<40 or b.hp<=0 or not a.alive or not b.alive: return false
-	if not w.admit_combat([a.uid,b.uid],kind!="spar"):return false
+	if (not w.Birds.contact_ready(w,a) if kind=="hunt" and w.expanded_formal_kanto else a.energy<40) or b.hp<=0 or not a.alive or not b.alive: return false
 	for p in [a,b]:
 		if p.attached!="" or p.has("rt_space") or p.has("rt_walk") or p.has("rt_air"): return false
 	var source:=Realtime.Motor.point3(w,a); var target:=Realtime.Motor.point3(w,b)
 	if source.z<=0.0 and target.z<=0.0: return false
 	if source.distance_to(target)>192.0 or not w.Habitat.sight_clear(w,source,target): return false
 	if kind=="hunt":
-		if not Profiles.prey_for(a,b) or a.get("bird_hunt",{}).get("prey","")!=b.uid or a.bird_hunt.caught or w.Birds.prey_count(w,a)<=w.Birds.prey_floor(w) or w.Defense.concealed(w,b): return false
+		if not Profiles.prey_for(a,b) or a.get("bird_hunt",{}).get("prey","")!=b.uid or a.bird_hunt.caught or not w.Birds.population_allows_hunt(w,a) or w.Defense.concealed(w,b): return false
 	elif kind=="spar":
 		if not Profiles.flies(b) or source.z<=0.0 or target.z<=0.0 or not can_continue(a,false,true) or not can_continue(b,false,true) or not Traits.willing(a,b,"social") or not Traits.willing(b,a,"social") or int(a.get("spar_retry",0))>w.minute or int(b.get("spar_retry",0))>w.minute: return false
 		if w.Birds.dependent(a) or w.Birds.dependent(b) or not a.courtship.is_empty() or not b.courtship.is_empty() or a.leisure_id!="" or b.leisure_id!="": return false
 	elif not Profiles.bird(b) or not w.Birds.conflict_authorized(w,a,b,kind): return false
+	if kind=="hunt" and CohortConflict.resolve_hostile(w,a,b,"predation","air"):return true
+	if kind=="spar" and CohortConflict.resolve(w,a,b,{},"air"):return true
+	if not w.admit_combat([a.uid,b.uid],kind!="spar"):return false
 	if kind=="spar":
 		for p in [a,b]:
 			if not Realtime.Program.prepare_innate_trial(w,p,{"airborne_combat":true}): return false
@@ -321,20 +341,27 @@ static func start_air(w,a:Dictionary,b:Dictionary,kind:String)->bool:
 	var s:Dictionary={"id":id,"ids":[a.uid,b.uid],"slots":[a.cell.duplicate(),b.cell.duplicate()],"phase":"assemble","started":w.minute,"turn":0,"first":a.uid,"last_action":-1,"physical_spacing":true,"airborne_combat":true,"stages":{a.uid:{"def":0,"speed":0},b.uid:{"def":0,"speed":0}}}
 	if kind=="hunt": s.predator=a.uid
 	elif kind!="spar": s.bird_conflict=kind
-	w.duels[id]=s; Realtime.begin(w,s)
+	w.duels[id]=s; w.duel_members_valid=false; Realtime.begin(w,s)
 	w.event("hunt_contact_started" if kind=="hunt" else "bird_air_battle_started",a.uid,{"prey":b.uid,"partner":b.uid,"kind":kind,"session":id})
 	return true
 static func stage(value:int)->float:
 	return (2.0+value)/2.0 if value>=0 else 2.0/(2.0-value)
 static func effectiveness(w,a:Dictionary,b:Dictionary,type:String)->float:
+	var force:bool=type=="GROUND" and Realtime.Program.EnvironmentSkill.forced_ground(w.duels.get(w.duel_of(b.uid),{}),b.uid)
+	if type=="GROUND" and not force and (Realtime.TransformSkill.ability(b)=="LEVITATE" or not Realtime.Program.EnvironmentSkill.magnetic(w.duels.get(w.duel_of(b.uid),{}),b.uid).is_empty()):return 0.0
+	var s:Dictionary=w.duels.get(w.duel_of(b.uid),{})
+	var rule:="grounded" if force else "identified_ghost" if not Realtime.Program.EnvironmentSkill.active(s,"target:identified_ghost:"+b.uid).is_empty() else "identified_dark" if not Realtime.Program.EnvironmentSkill.active(s,"target:identified_dark:"+b.uid).is_empty() else ""
+	return effectiveness_types(Realtime.TransformSkill.types(w,b),type,Realtime.TransformSkill.ability(a),rule)
+static func effectiveness_types(defenders:Array,type:String,ability:String="",rule:String="")->float:
 	if not load_types(): return 0.0
 	var mult:=1.0
-	for defender in Realtime.TransformSkill.types(w,b):
+	for defender in defenders:
+		if rule=="water_weakness" and type=="ICE" and defender=="WATER":mult*=2.0;continue
 		var row:Dictionary=type_chart.get(defender,{})
-		if type in row.get("immunities",[]): return 0.0
+		if type in row.get("immunities",[]) and not (rule=="grounded" and type=="GROUND" and defender=="FLYING" or rule=="identified_ghost" and type in ["NORMAL","FIGHTING"] and defender=="GHOST" or rule=="identified_dark" and type=="PSYCHIC" and defender=="DARK"): return 0.0
 		if type in row.get("weaknesses",[]): mult*=2.0
 		if type in row.get("resistances",[]): mult*=0.5
-	if mult<1.0 and Realtime.TransformSkill.ability(a)=="TINTEDLENS": mult*=2.0
+	if mult<1.0 and ability=="TINTEDLENS": mult*=2.0
 	return mult
 static func choose(w,a:Dictionary,s:Dictionary)->String:
 	var options:=moves(w,a); var best:=""; var score:=-1.0
@@ -391,7 +418,7 @@ static func turn(w,s:Dictionary,a:Dictionary,b:Dictionary,id:String)->bool:
 	var displaced:Dictionary=w.SpatialMotion.knockback(w,a,b,id,amount)
 	if not displaced.is_empty(): receipt.knockback=displaced
 	w.event("battle_action",a.uid,receipt)
-	a.energy=maxf(0,float(a.energy)-1.5); b.energy=maxf(0,float(b.energy)-0.5)
+	NutritionSize.pay_energy(a,maxf(0,float(a.energy)-1.5)); NutritionSize.pay_energy(b,maxf(0,float(b.energy)-0.5))
 	for p in [a,b]:
 		p.entertainment=minf(100,float(p.entertainment)+3.0); p.social=minf(100,float(p.social)+2.0); Traits.practice(p,"sparring",5)
 		Relations.contact(p,b.uid if p.uid==a.uid else a.uid,5,w.minute)
@@ -409,8 +436,12 @@ static func finish(w,id:String,result:String)->void:
 	elif w.continuous_space_enabled:
 		for uid in s.ids: w.Motor.cancel_navigation(w.animals[uid])
 	w.duels.erase(id)
+	w.duel_members_valid=false
 	if rt: Realtime.EntityRuntime.prune(w)
+	if rt:w.Trainer.settle_payday(w,s,result)
 	w.Experience.settle_combat(w,s,result)
+	var replacement:Dictionary=s.get("rt",{}).get("switch_request",{})
+	if not replacement.is_empty() and w.Trainer.settle_switch(w,s,replacement):return
 	for uid in s.ids: Realtime.Program.prune_chain(w,w.animals[uid])
 	if s.has("competition"):
 		w.Competition.settle(w,s,result)
@@ -431,6 +462,7 @@ static func finish(w,id:String,result:String)->void:
 		return
 	if s.has("predator"):
 		var predator:Dictionary=w.animals[s.predator]; var prey:Dictionary=w.animals[s.ids[1]]
+		w.Birds.learn_contact(w,predator,prey,id)
 		if result=="knockout" and prey.hp==0 and predator.hp>0 and predator.has("bird_hunt") and predator.bird_hunt.prey==prey.uid:
 			predator.bird_hunt.caught=true; prey.caught_by=predator.uid
 			w.event("hunt_caught",predator.uid,{"prey":prey.uid,"session":id})
@@ -441,7 +473,12 @@ static func finish(w,id:String,result:String)->void:
 				# The carcass owner enforces physical contact and debits actual mass.
 				var fed:bool=w.Meat.eat_ground(w,predator,prey)
 				w.Birds.end_hunt(w,predator,"fed" if fed else "meat_left")
-		elif not (w.Birds.formal_hunts(w) and result in ["interrupted","round_limit"] and predator.alive and predator.hp>0 and prey.alive and prey.hp>0 and predator.get("bird_hunt",{}).get("prey","")==prey.uid and w.minute-int(predator.bird_hunt.started)<=90 and predator.energy>=35 and (predator.hunger<95 and predator.thirst<70 or w.Birds.urgent_hunt(w,predator))):
+				if not fed and prey.has("meat") and not prey.meat.lots.is_empty():
+					# Keep the actual kill as the next feeding destination.
+					predator.target=prey.uid
+		elif w.Birds.unsafe_contact(w,predator,prey):
+			w.Birds.end_hunt(w,predator,"unsafe_contact")
+		elif not (w.Birds.formal_hunts(w) and result in ["interrupted","round_limit"] and predator.alive and predator.hp>0 and prey.alive and prey.hp>0 and predator.get("bird_hunt",{}).get("prey","")==prey.uid and w.minute-int(predator.bird_hunt.started)<=(150 if w.Birds.formal_hunts(w) else 90) and predator.energy>=35 and (predator.hunger<95 and predator.thirst<70 or w.Birds.urgent_hunt(w,predator))):
 			w.Birds.end_hunt(w,predator,result)
 		w.event("hunt_contact_ended",predator.uid,{"session":id,"result":result,"actions":s.turn})
 		return
@@ -464,7 +501,11 @@ static func finish(w,id:String,result:String)->void:
 		var driven:bool=intruder.hp==0 and defender.hp>0
 		if driven:
 			intruder.bird_avoid={"source":defender.uid,"until":w.minute+180,"cell":defender.cell.duplicate(),"kind":s.bird_conflict}
-			if s.bird_conflict=="territory": defender.bird_territory_wins=int(defender.get("bird_territory_wins",0))+1
+			if s.bird_conflict=="territory":
+				defender.bird_territory_wins=int(defender.get("bird_territory_wins",0))+1
+				w.Tribes.Strategy.record(w,defender,intruder,{"kind":"territory","center":defender.cell})
+		elif defender.hp==0 and intruder.hp>0 and s.bird_conflict=="territory":
+			w.Tribes.Strategy.record(w,intruder,defender,{"kind":"territory","center":defender.cell})
 		w.event("bird_conflict_ended",defender.uid,{"session":id,"kind":s.bird_conflict,"opponent":intruder.uid,"result":result,"driven":driven})
 		return
 	for uid in s.ids:
@@ -530,7 +571,7 @@ static func tick(w)->void:
 	# Autonomous opportunity, not a scripted combat event. At most one new
 	# bout per quarter hour; biological/relationship/venue gates remain strict.
 	if w.work_limits_enabled() and w.work_combat_count()+2>w.WORK_COMBAT_LIMIT-4:return
-	if w.minute%15!=0 or w.minute%1440<360 or w.minute%1440>=1080: return
+	if w.minute%15!=0: return
 	var ids:Array=w.animals.keys(); ids.sort()
 	for uid in ids:
 		var a:Dictionary=w.animals[uid]
@@ -645,6 +686,7 @@ static func valid_receipts(w,receipts:Array,actors:Dictionary,totals:Dictionary,
 		if e.kind=="skill_material_contact":
 			var d:Dictionary=e.data
 			if not Realtime.Carrier.Reactions.valid_event(w,e,actors,releases,material_used,delivery_partial): return false
+		if e.kind=="skill_area_contact" and not Realtime.Group.valid_effect_receipt(w,e,actors,releases):return false
 		if e.kind not in counters: continue
 		var d:Dictionary=e.data
 		if d.has("rt") and (not d.has("body_size") or not d.has("body_species") or not d.has("from") or not d.has("to") or not d.get("session") is String or not d.session.begins_with("spar:")): return false
@@ -653,13 +695,25 @@ static func valid_receipts(w,receipts:Array,actors:Dictionary,totals:Dictionary,
 		if int(d.serial)>int(totals.get(field,0)): return false
 		counters[e.kind]=int(d.serial)
 		if e.kind=="hit":
+			# A player projection is deliberately not a duplicate world animal.
+			# Its native hit receipt has its own paid-contact proof envelope.
+			if d.has("player_contact"):
+				if d.get("attacker")!="human:player" or d.get("fatal")!=false or d.get("session")!="" or d.has("rt") or d.has("world_field") or d.has("hostile") or not integral(d.get("amount")) or d.amount<=0 or not integral(d.get("hp_before")) or not integral(d.get("hp_after")) or d.hp_after<0 or d.hp_before-d.hp_after!=d.amount:return false
+				var c:Variant=d.player_contact
+				if not c is Dictionary or not Realtime.Program.valid_program(d.get("program",{})) or d.program.base!=d.get("move") or not c.get("payment") is Dictionary or c.payment.get("program")!=d.program or not Realtime.Stamina.valid_cost(c.payment,d.move):return false
+				if not integral(c.get("age")) or c.age<1 or c.age>180 or not Realtime.Motor.valid_pair(c.get("point"),maxf(w.map_width,w.map_height)*32.0):return false
+				for k in ["from","to"]:
+					if not d.get(k) is Array or d[k].size()!=2 or not integral(d[k][0]) or not integral(d[k][1]) or not w.inside(w.pos(d[k])):return false
+				continue
 			if not actors.has(d.get("attacker")) or d.attacker==e.uid or not integral(d.get("amount")) or d.amount<=0 or not d.get("fatal") is bool: return false
 			if d.has("hp_before") and (not integral(d.hp_before) or not integral(d.get("hp_after")) or d.hp_after<0 or d.hp_before-d.hp_after!=d.amount): return false
 		else:
 			if not actors.has(d.get("target")) or d.target==e.uid or (not SUPPORTED.has(d.get("move")) and not (Realtime.Program.FORMS.has(d.get("move","")) and d.has("rt"))) or d.get("effect") not in ["damage","miss","immune","defense","speed","heal","combo","debuff","morph","area_multi","copy","transform","status","branch_multi","space"]: return false
 			for f in ["damage","hp_before","hp_after"]:
 				if not integral(d.get(f)) or d[f]<0: return false
-			if d.hp_before-d.hp_after!=d.damage or (d.effect=="damage")!=(d.damage>0): return false
+			if d.get("rt",{}).get("secondary",{}).get("kind") in ["heal_target","vital_share"]:
+				if not Realtime.Secondary.valid_action(d):return false
+			elif d.hp_before-d.hp_after!=d.damage or (d.effect=="damage")!=(d.damage>0): return false
 			if d.has("resource"):
 				if not d.has("rt") or not Realtime.Stamina.valid_cost(d,d.move) or not Realtime.Stamina.proof_control(actors[e.uid],d): return false
 			else:
@@ -673,10 +727,10 @@ static func valid_receipts(w,receipts:Array,actors:Dictionary,totals:Dictionary,
 					if not k.get(f) is Array or k[f].size()!=2 or not integral(k[f][0]) or not integral(k[f][1]) or not w.inside(w.pos(k[f])): return false
 				if k.from!=d.to: return false
 				if not integral(k.get("hp_max")) or k.hp_max<d.hp_before: return false
-				if not d.get("body_size") is Array or d.body_size.size()!=2 or not Profiles.FAMILY.has(d.get("body_species")): return false
+				if not d.get("body_size") is Array or d.body_size.size()!=2 or not Profiles.supports_species(d.get("body_species","")): return false
 				var source:Dictionary={"species_id":d.body_species,"size_value":d.body_size[0],"is_egg":false}
 				var victim:Dictionary={"species_id":d.get("target_body_species",d.body_species),"size_value":d.body_size[1],"is_egg":false}
-				if not Profiles.FAMILY.has(victim.species_id): return false
+				if not Profiles.supports_species(victim.species_id): return false
 				if not Profiles.Size.valid(source) or not Profiles.Size.valid(victim): return false
 				var impulse:float=w.SpatialMotion.hit_impulse(source,victim,d.move,int(d.damage),int(k.hp_max))
 				var distance:float=w.SpatialMotion.Dynamics.displacement(victim,impulse,Profiles.get_profile(victim))
@@ -692,21 +746,25 @@ static func valid_receipts(w,receipts:Array,actors:Dictionary,totals:Dictionary,
 			# Historical receipts can predate evolution; preserve the old
 			# one-cell contract. Extended receipts require a recorded venue.
 			if d.has("body_size") or d.has("body_species"):
-				if not d.get("physical_spacing",false) or not Profiles.FAMILY.has(d.get("body_species")) or not d.get("body_size") is Array or d.body_size.size()!=2: return false
+				if not d.get("physical_spacing",false) or not Profiles.supports_species(d.get("body_species","")) or not d.get("body_size") is Array or d.body_size.size()!=2: return false
 				var first:String=d.attacker if e.kind=="hit" else e.uid; var second:String=e.uid if e.kind=="hit" else d.target
 				var a:Dictionary={"species_id":d.body_species,"is_egg":false,"size_value":d.body_size[0]}; var b:Dictionary={"species_id":d.get("target_body_species",d.body_species),"is_egg":false,"size_value":d.body_size[1]}
+				if d.get("rt",{}).has("payload_perception"):a.uid=first
 				# Historical body uses the recorded species; learned energy knowledge
 				# belongs to the canonical actor, not a fabricated temporary body.
 				a.moves=actors[first].get("moves",[])
 				a.energy_mastery=actors[first].get("energy_mastery",{})
-				if not Profiles.FAMILY.has(b.species_id): return false
+				# Learned human techniques must survive historical-body reconstruction.
+				if a.species_id==actors[first].get("species_id") and actors[first].has("human_mind"):
+					a.human_mind=actors[first].human_mind
+				if not Profiles.supports_species(b.species_id): return false
 				if not Profiles.Size.valid(a) or not Profiles.Size.valid(b) or Profiles.Size.percentile(actors[first])!=Profiles.Size.percentile(a) or Profiles.Size.percentile(actors[second])!=Profiles.Size.percentile(b): return false
 				if d.has("body_form"):
 					if not d.body_form is Array or d.body_form.size()!=2: return false
 					for factor in d.body_form:
-						if not integral(factor) or factor!=100 and (factor<70 or factor>85): return false
-					if d.body_form[0]!=100: a.body_shape={"factor":d.body_form[0]}
-					if d.body_form[1]!=100: b.body_shape={"factor":d.body_form[1]}
+						if not Realtime.Morph.valid_witness(factor): return false
+					if not Realtime.Morph.neutral(d.body_form[0]): a.body_shape=Realtime.Morph.descriptor(d.body_form[0])
+					if not Realtime.Morph.neutral(d.body_form[1]): b.body_shape=Realtime.Morph.descriptor(d.body_form[1])
 				if d.has("rt"):
 					if not Realtime.Program.FORMS.has(d.move) or not Profiles.get_profile(a).get("mobile",false) or not Realtime.valid_proof(w,d,a,b,e.kind=="hit" or d.get("effect")=="damage"): return false
 					var key:String=str(d.get("session",""))+":"+str(int(d.rt.attack))+":"+str(e.kind)
@@ -722,7 +780,7 @@ static func valid_receipts(w,receipts:Array,actors:Dictionary,totals:Dictionary,
 					if e.kind=="hit" and d.rt.get("area_strike",false): key+=":"+e.uid
 					if rt_results.has(key): return false
 					rt_results[key]=true
-					if d.rt.get("reason") in ["intercept","guard_blocked"]:
+					if d.rt.get("reason") in ["intercept","guard_blocked"] and not d.rt.has("field_block") and not d.rt.has("substitute"):
 						var g:Dictionary=d.rt.guard
 						var guard_key:String=d.session+":"+str(int(g.shield))
 						if d.rt.reason=="intercept":

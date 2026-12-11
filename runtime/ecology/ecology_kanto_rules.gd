@@ -31,7 +31,17 @@ static func offspring_options(catalog:Dictionary,a:Dictionary,b:Dictionary)->Arr
 	var parent:Dictionary=b if ditto(record(catalog,a)) else a if ditto(record(catalog,b)) else a if a.gender=="FEMALE" else b
 	var row:=record(catalog,parent)
 	var options:Array=row.get("offspring",[])
-	if options.is_empty(): options=[Profiles.offspring(parent)]
+	if options.is_empty():
+		var child:=Profiles.offspring(parent)
+		# A baby outside the installed Kanto scope must not silently make
+		# a legal family sterile. Use its first supported native founder
+		# stage, not an invented species or an out-of-scope asset.
+		if child=="":
+			var family:String=Profiles.get_profile(parent).get("tribe_family","")
+			for root in catalog.get("founder_roots",[]):
+				if Profiles.get_profile({"species_id":root}).get("tribe_family","") == family:
+					child=str(root);break
+		if child!="":options=[child]
 	var species:Dictionary=catalog.get("tables",{}).get("species",{})
 	for id in options:
 		if not species.has(str(id)): return []
@@ -47,4 +57,7 @@ static func egg_gender(catalog:Dictionary,species_id:String,draw:int)->String:
 		"Genderless": return "GENDERLESS"
 		"AlwaysMale": return "MALE"
 		"AlwaysFemale": return "FEMALE"
-		_: return "FEMALE" if posmod(draw,2)==0 else "MALE"
+		_:
+			var ratio:String=str(row.get("gender_ratio","Female50Percent"))
+			var chances:Dictionary={"FemaleOneEighth":12.5,"Female25Percent":25.0,"Female50Percent":50.0,"Female75Percent":75.0,"FemaleSevenEighths":87.5,"Female12.5Percent":12.5,"Female87.5Percent":87.5}
+			return "FEMALE" if float(posmod(draw,10000))/100.0<float(chances.get(ratio,50.0)) else "MALE"

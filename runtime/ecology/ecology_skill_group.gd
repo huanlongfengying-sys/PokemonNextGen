@@ -1,4 +1,5 @@
 extends RefCounted
+const NutritionSize=preload("res://runtime/ecology/ecology_size.gd")
 ## A bounded group spar uses the same world.duels owner and RT motors.
 ## All participants must independently be eligible and mutually willing.
 const Motor=preload("res://runtime/ecology/ecology_motor.gd")
@@ -9,6 +10,7 @@ const Registry=preload("res://runtime/ecology/ecology_skill_registry.gd")
 static func size_valid(n:int,hostile:bool)->bool:
 	return n>=2 if hostile else n in [3,4]
 static func live_member(w,a:Dictionary)->bool:
+	if w.get_meta("human_hostile_uid","")==a.uid:return false
 	return Profiles_mobile(w,a) and not w.Birds.dependent(a) and not w.Realtime.AirSkill.Water.submerged(a) and w.Defense.grounded(a) and not a.has("underground") and a.energy>=5 and w.Realtime.supported(a)
 static func Profiles_mobile(w,a:Dictionary)->bool:
 	return w.Profiles.mobile(a) and not a.has("containment")
@@ -38,7 +40,7 @@ static func request_trainer(w,a:Dictionary,b:Dictionary,id:String)->bool:
 	w.event("field_engagement_intent",a.uid,{"edge":edge.duplicate(true)})
 	return request(w,a,b,edge)
 static func edge_shape(e:Variant,ids:Array)->bool:
-	return e is Dictionary and e.size()==3 and e.get("source") in ids and e.get("target") in ids and e.source!=e.target and ((e.has("hit") and Stamina.integer(e.hit) and e.hit>=1) or (e.has("intent") and e.intent is String and not e.intent.is_empty()) or (e.has("contest") and e.contest is String and e.contest.begins_with("spar:")))
+	return e is Dictionary and e.size()==3 and e.get("source") in ids and e.get("target") in ids and e.source!=e.target and ((e.has("hit") and Stamina.integer(e.hit) and e.hit>=1) or (e.has("intent") and e.intent is String and not e.intent.is_empty()) or e.get("self_intent",false)==true or (e.has("contest") and e.contest is String and e.contest.begins_with("spar:")))
 static func contest_evidence(events:Array,e:Dictionary)->bool:
 	for i in range(events.size()-1,-1,-1):
 		var row:Dictionary=events[i]
@@ -59,6 +61,7 @@ static func contest_evidence(events:Array,e:Dictionary)->bool:
 	return false
 static func evidence_exists(events:Array,e:Dictionary)->bool:
 	if e.has("contest"):return contest_evidence(events,e)
+	if e.get("self_intent",false):return events.any(func(row):return row.kind=="actor_engagement_intent" and row.uid==e.source and row.data.get("edge")==e)
 	return events.any(func(row):return (row.kind=="hit" and e.has("hit") and row.uid==e.target and row.data.get("attacker")==e.source and row.data.get("serial")==e.hit and row.data.get("hostile",false) and row.data.get("session","")=="") or (row.kind=="field_engagement_intent" and e.has("intent") and row.uid==e.source and row.data.get("edge")==e))
 static func valid_requests(rows:Variant,actors:Dictionary,events:Array,now:int,trainers:Dictionary)->bool:
 	if not rows is Array or rows.size()>actors.size()*actors.size(): return false
@@ -71,7 +74,7 @@ static func valid_requests(rows:Variant,actors:Dictionary,events:Array,now:int,t
 		seen[k]=true
 	return true
 static func quiet(s:Dictionary)->bool:
-	return s.rt.get("fields",{}).is_empty() and not s.rt.has("grip") and s.rt.motors.values().all(func(m):return m.attack.is_empty() and m.stun==0 and m.phase!="windup" and int(m.get("net_until",0))<=int(s.rt.ticks))
+	return s.rt.get("fields",{}).is_empty() and s.rt.get("conditions",{}).is_empty() and not s.rt.has("grip") and s.rt.motors.values().all(func(m):return m.attack.is_empty() and m.stun==0 and m.phase!="windup" and int(m.get("net_until",0))<=int(s.rt.ticks) and not preload("res://runtime/ecology/ecology_skill_secondary.gd").live(s,m) and not preload("res://runtime/ecology/ecology_skill_boost.gd").active(s,m))
 static func paused(w,s:Dictionary)->bool:
 	if not mergeable(s): return false
 	return needs_detach(s) or w.field_requests.any(func(q):return q.edge.source in s.ids or q.edge.target in s.ids)
@@ -87,11 +90,11 @@ static func components(ids:Array,edges:Array)->Array:
 			if part.size()==prior: break
 		out.append(part)
 	return out
-static func withdraw_member(w,s:Dictionary,uid:String)->bool:
+static func withdraw_member(w,s:Dictionary,uid:String,forced:bool=false)->bool:
 	if not mergeable(s) or uid not in s.ids or w.animals[uid].hp<=0: return false
 	if s.rt.get("retired",{}).has(uid): return true
 	var a:Dictionary=w.animals[uid];var m:Dictionary=s.rt.motors[uid]
-	if m.stun>0 or not w.Defense.grounded(a):return false
+	if not w.Defense.grounded(a) or not forced and (m.stun>0 or w.Realtime.Secondary.escape_locked(w,s,uid)):return false
 	if not m.attack.is_empty():w.Realtime.resolve(w,s,a,w.animals[opponent(s,uid)],m,"interrupted")
 	if not s.rt.has("retired"):s.rt.retired={}
 	s.rt.retired[uid]="withdrawn";m.phase="ready";m.age=0;m.velocity=[0.0,0.0]
@@ -142,7 +145,7 @@ static func check_isolation(w,s:Dictionary,links:Dictionary={})->void:
 		for other in links[uid]:
 			if not available_target(w,s,other): continue
 			if w.Realtime.connected_pair(w,a,w.animals[other]): contact=true; break
-		if contact: times.erase(uid); continue
+		if contact or w.Realtime.Secondary.escape_locked(w,s,uid): times.erase(uid); continue
 		if not times.has(uid): times[uid]=int(s.rt.ticks)
 		if int(s.rt.ticks)-int(times[uid])<w.Realtime.LOST_CONTACT_TICKS or not m.attack.is_empty() or m.stun>0 or m.phase=="windup": continue
 		if not s.rt.has("retired"): s.rt.retired={}
@@ -227,16 +230,33 @@ static func flank_velocity(w,a:Dictionary,b:Dictionary,desired:Vector2)->Vector2
 	return best*desired.length()
 static func permits(move:String)->bool:
 	var carrier:String=Registry.FORMS.get(move,"")
+	if Registry.COMBOS.has(move) or move in ["COUNTER","MIRRORCOAT"] or Registry.DEBUFFS.get(move,{}).get("effect")=="trait":return false
+	if Registry.FIELD_RULES.has(move):return true
 	# An ordinary finite limb sweep already has a single physical target.
 	# Only multi-state grabs/counters/combo chains still need group-specific
 	# ownership validation; do not ban every anatomical attack with them.
-	return carrier in ["body_contact","area","net","ball","line","cloud","self_space"] or (carrier=="part_contact" and move not in ["BIND","WRAP","COUNTER","DOUBLEHIT","FURYSWIPES","FURYATTACK"])
+	return carrier in ["body_contact","area","net","ball","line","cloud","self_space","self_morph"] or (carrier=="part_contact" and move not in ["BIND","WRAP","COUNTER"] and not Registry.COMBOS.has(move))
 static func opponent(s:Dictionary,uid:String)->String:
 	return str(s.rt.motors.get(uid,{}).get("opponent","")) if s.get("group",false) else str(s.ids[1] if uid==s.ids[0] else s.ids[0])
 static func opposing(s:Dictionary,a:String,b:String)->bool:
 	if a==b: return false
 	if not s.get("hostile",false): return true
 	return s.get("conflict_edges",[]).any(func(e):return a in [e.source,e.target] and b in [e.source,e.target])
+## An observer-specific mistaken target is a decision witness, not a
+## modification of the real conflict graph. It authorizes only a paid
+## single-target strike, never area, detached or multi-target effects.
+static func redirect_shape(s:Dictionary,uid:String,p:Variant)->bool:
+	return p is Dictionary and p.size()==4 and p.get("source") in s.ids and p.get("target") in s.ids and p.target!=uid and not opposing(s,uid,p.target) and opposing(s,uid,p.source) and Stamina.integer(p.get("tick")) and Stamina.integer(p.get("until")) and p.tick>=0 and p.until>p.tick and p.until<=p.tick+240
+static func redirect_live(s:Dictionary,uid:String,m:Dictionary)->bool:
+	var p:Dictionary=m.get("redirect",{});var grant:Dictionary=m.get("perception",{})
+	return redirect_shape(s,uid,p) and p.target==m.opponent and p.source==grant.get("source") and p.until==grant.get("until") and int(grant.get("identity",0))>=50 and int(s.rt.ticks)<int(p.until)
+static func redirect_recipe(w,p:Dictionary)->bool:
+	var rt=w.Realtime;var move:String=p.get("base","TACKLE")
+	return (rt.Program.ranged(move) or p.get("carrier","body_contact")=="body_contact" or rt.Program.melee(move)) and not p.get("multi",false) and not p.has("vm") and not p.has("delivery") and not p.has("formation") and not p.has("split") and rt.Combo.count(move)==0 and move not in rt.Grip.MOVES and not rt.Counter.RULES.has(move)
+static func can_strike(s:Dictionary,uid:String,target:String,m:Dictionary)->bool:
+	if opposing(s,uid,target):return true
+	var p:Dictionary=m.get("attack",{}).get("redirect",{})
+	return redirect_shape(s,uid,p) and p.target==target and p==m.get("redirect",{}) and int(m.attack.start)>=int(p.tick) and int(m.attack.start)<int(p.until)
 # The conflict graph is authoritative; build adjacency once per group tick,
 # not once for every candidate in every actor scan.
 static func adjacency(s:Dictionary)->Dictionary:
@@ -322,6 +342,7 @@ static func start(w,ids:Array,hostile:bool=false,provided_edges:Array=[],parents
 	var unique:Dictionary={}; var slots:Array=[]; var stages:Dictionary={}; var species:=""
 	var edges:Array=(provided_edges.duplicate(true) if not provided_edges.is_empty() else conflict_edges(w,ids)) if hostile else []
 	if hostile and (not edges.all(func(e):return edge_shape(e,ids) and (not e.has("contest") or contest_evidence(w.events,e))) or not connected(ids,edges)): return false
+	if edges.any(func(e):return e.get("self_intent",false) and not evidence_exists(w.events,e)):return false
 	if edges.any(func(e):return e.has("contest")):
 		var token:String="spar:%08d"%w.next_duel
 		if not edges.all(func(e):return e.get("contest")==token):return false
@@ -352,7 +373,7 @@ static func start(w,ids:Array,hostile:bool=false,provided_edges:Array=[],parents
 			var a:Dictionary=w.animals[uid]
 			w.Social.cancel(w,a); w.Leisure.remove(w,a,"danger"); w.Courtship.cancel(w,a)
 			w.Defense.clear(w,a,"group_conflict")
-	w.duels[id]=s; w.Realtime.begin(w,s)
+	w.duels[id]=s; w.duel_members_valid=false; w.Realtime.begin(w,s)
 	for uid in ids:
 		s.rt.motors[uid].opponent=nearest(w,s,uid)
 		if hostile:
@@ -396,6 +417,19 @@ static func step(w,s:Dictionary)->bool:
 			var target:=tactical_target(w,s,a,m,links[uid],pressure) if s.get("hostile",false) else nearest(w,s,uid,links)
 			var ordered:String=m.get("trainer_order",{}).get("target","")
 			if ordered in links[uid] and available_target(w,s,ordered): target=ordered
+			var lured:String=w.Realtime.Program.EnvironmentSkill.lure_target(w,s,a,links[uid],target)
+			var false_identity:Dictionary=w.Realtime.Cognition.identity_pair(w,s,a,links[uid]) if lured==target else {}
+			target=lured
+			var redirect:Dictionary={}
+			if not false_identity.is_empty():
+				if false_identity.substitute in links[uid]:target=false_identity.substitute
+				elif redirect_recipe(w,w.Realtime.Program.selected(w,s,a)):
+					target=false_identity.substitute
+					redirect={"source":false_identity.source,"target":target,"tick":int(s.rt.ticks),"until":int(m.perception.until)}
+			if redirect.is_empty():m.erase("redirect")
+			elif not redirect_live(s,uid,m) or m.get("redirect",{}).get("target")!=target:
+				m.redirect=redirect
+				w.event("combat_identity_redirect",uid,{"session":s.id,"redirect":redirect.duplicate(true)})
 			if target!="" and target!=m.opponent:
 				w.event("combat_target_changed",uid,{"session":s.id,"tick":s.rt.ticks,"previous":m.opponent,"target":target})
 				pressure[m.opponent]=maxi(0,int(pressure.get(m.opponent,0))-1); pressure[target]=int(pressure.get(target,0))+1
@@ -426,7 +460,7 @@ static func step(w,s:Dictionary)->bool:
 			m.phase="ready"; m.age=0
 			var target:=nearest(w,s,uid,links)
 			if target=="": continue
-			m.opponent=target; m.erase("threat"); m.erase("auditory"); m.erase("tactical_plan"); m.erase("tactical_retry"); m.erase("tactical_memory"); other=target
+			m.opponent=target; m.erase("redirect");m.erase("threat"); m.erase("auditory"); m.erase("tactical_plan"); m.erase("tactical_retry"); m.erase("tactical_memory"); other=target
 			if w.Realtime.connected_pair(w,w.animals[uid],w.animals[target]): w.Realtime.face(w.animals[uid],Motor.point(w.animals[target])-Motor.point(w.animals[uid]))
 		var hit_before:int=w.totals.get("hit_serial",0)
 		w.Realtime.step_actor(w,s,w.animals[uid],w.animals[other])
@@ -451,6 +485,61 @@ static func actual_rows(events:Array,rows:Array,uid:String,id:String,attack:int,
 	for row in rows:
 		if not events.any(func(e):return e.kind=="hit" and e.uid==row.target and e.data.get("attacker")==uid and e.data.get("session")==id and e.data.get("serial")==row.serial and e.data.get("amount")==row.amount and e.data.get("move")==move and e.data.get("rt",{}).get("attack")==attack and e.data.rt.get("area_strike",false)): return false
 	return true
+static func effects_enabled(move:String)->bool:
+	return Area.BASE.get(move,{}).get("effects",false)
+static func effect_success(rows:Dictionary)->bool:
+	return rows.values().any(func(x):return x==true)
+static func valid_effect_rows(rows:Variant,ids:Array=[])->bool:
+	if not rows is Dictionary:return false
+	for uid in rows:
+		if not uid is String or not rows[uid] is bool or (not ids.is_empty() and uid not in ids):return false
+	return true
+static func record_effect(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,swept:Dictionary,old:int,amount:int,secondary:Dictionary,status:Dictionary)->void:
+	if secondary.is_empty() and status.is_empty():return
+	var move:String=m.attack.program.base
+	var proof:Dictionary=w.Realtime.evidence(w,s,a,b,m,"contact")
+	proof.area=swept.proof
+	if not secondary.is_empty():proof.secondary=secondary
+	if not status.is_empty():proof.status_effect=status
+	var success:bool=secondary.get("applied",false) or status.get("applied",false)
+	var receipt:Dictionary={"session":s.id,"move":move,"target":b.uid,"from":a.cell.duplicate(),"to":b.cell.duplicate(),"effect":"damage" if amount>0 else "status" if status.get("applied",false) else "debuff" if secondary.get("applied",false) else "miss","hp_before":old,"hp_after":int(b.hp),"damage":amount,"rt":proof,"program":m.attack.program.duplicate(true),"hit":int(w.totals.hit_serial) if amount>0 else 0}
+	receipt.merge(w.Combat.size_receipt(a,b,true))
+	m.attack.area_effects[b.uid]=success
+	w.event("skill_area_contact",a.uid,receipt)
+static func valid_effect_receipt(w,e:Dictionary,actors:Dictionary,releases:Dictionary)->bool:
+	var d:Dictionary=e.data
+	if not actors.has(e.uid) or not actors.has(d.get("target")) or e.uid==d.target or not effects_enabled(str(d.get("move",""))) or not d.get("rt") is Dictionary or not d.get("program") is Dictionary or not w.Realtime.Program.valid_program(d.program) or d.program.base!=d.move or d.program.carrier!="area":return false
+	for k in ["hp_before","hp_after","damage","hit"]:
+		if not Stamina.integer(d.get(k)) or d[k]<0:return false
+	if d.hp_before-d.hp_after!=d.damage or d.hp_after<=0 or (d.hit>0)!=(d.damage>0) or (d.effect=="damage")!=(d.damage>0):return false
+	var r:Dictionary=d.rt
+	if r.get("reason")!="contact" or r.has("area_strike") or (not r.has("secondary") and not r.has("status_effect")):return false
+	if not Stamina.integer(r.get("attack")) or not Stamina.integer(r.get("tick")) or not d.get("session") is String:return false
+	var spec:Dictionary=w.Realtime.Secondary.rule(d.move)
+	var status_spec:Dictionary=w.Realtime.StatusSkill.spec(w,d.move)
+	if r.has("secondary")!=not spec.is_empty() or r.has("status_effect")!=not status_spec.is_empty():return false
+	if d.damage==0 and d.move not in Registry.STATUS_CONTACT and not Registry.DEBUFFS.has(d.move):return false
+	var key:String=d.session+":"+str(int(r.attack))
+	if releases.has(key):
+		var paid:Dictionary=releases[key]
+		if paid.uid!=e.uid or not paid.data.has("group_ids") or d.target not in paid.data.group_ids or paid.data.tick>r.tick or not w.Realtime.Program.same_recipe(paid.data.get("program",{}),d.program):return false
+	if not d.get("body_size") is Array or d.body_size.size()!=2:return false
+	var a:Dictionary={"species_id":d.get("body_species",""),"is_egg":false,"size_value":d.body_size[0]}
+	var b:Dictionary={"species_id":d.get("target_body_species",d.get("body_species","")),"is_egg":false,"size_value":d.body_size[1]}
+	for actor in [a,b]:
+		if not w.Profiles.supports_species(actor.species_id) or not w.Profiles.Size.valid(actor):return false
+	if w.Profiles.Size.percentile(actors[e.uid])!=w.Profiles.Size.percentile(a) or w.Profiles.Size.percentile(actors[d.target])!=w.Profiles.Size.percentile(b):return false
+	for k in ["from","to"]:
+		if not d.get(k) is Array or d[k].size()!=2 or not Stamina.integer(d[k][0]) or not Stamina.integer(d[k][1]) or not w.inside(w.pos(d[k])):return false
+	if d.has("body_form"):
+		if not d.body_form is Array or d.body_form.size()!=2:return false
+		for i in range(2):
+			var form:Dictionary=d.body_form[i]
+			if not w.Realtime.Morph.valid_witness(form):return false
+			if not w.Realtime.Morph.neutral(form):
+				var actor:Dictionary=a if i==0 else b
+				actor.body_shape=w.Realtime.Morph.descriptor(form)
+	return w.Realtime.valid_proof(w,d,a,b,d.damage>0)
 static func step_area(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->void:
 	var move:String=m.attack.program.base
 	m.velocity=[0.0,0.0]; a.activity="guard"
@@ -462,18 +551,32 @@ static func step_area(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->vo
 		var swept:=Area.sweep(w,s,a,target,m)
 		if swept.reason!="contact": continue
 		m.attack.area_seen.append(uid)
+		var guard:Dictionary=w.Realtime.Program.EnvironmentSkill.contact_guard(w,s,a,target,move)
+		if not guard.is_empty():
+			w.event("skill_area_guard",uid,{"session":s.id,"source":a.uid,"attack":m.attack.id,"tick":s.rt.ticks,"move":move,"field":guard})
+			continue
+		var old:int=target.hp
+		var secondary:Dictionary={};var status:Dictionary={}
+		if move in w.Realtime.StatusSkill.CONTACT:
+			status=w.Realtime.StatusSkill.actual_effect(w,a,target,m,0)
+		elif w.Realtime.Secondary.DEBUFFS.has(move):
+			secondary=w.Realtime.Secondary.apply(w,s,a,target,m)
+		if move in w.Realtime.StatusSkill.CONTACT or w.Realtime.Secondary.DEBUFFS.has(move):
+			record_effect(w,s,a,target,m,swept,old,0,secondary,status)
+			continue
 		var amount:int=w.Realtime.damage(w,a,target,m.attack.program)
 		if amount<=0: continue
 		var proof:Dictionary=w.Realtime.evidence(w,s,a,target,m,"contact"); proof.area=swept.proof; proof.area_strike=true
-		var old:int=target.hp
 		s.rt.contact={"attacker":a.uid,"target":uid,"attack":m.attack.id,"turn":s.turn,"proof":proof}
 		var applied:bool=w.hit(a,target,amount,false,{"session":s.id,"turn":s.turn,"move":move,"hp_before":old,"rt":proof})
 		s.rt.erase("contact")
 		if applied:
 			m.attack.area_hits.append({"target":uid,"serial":int(w.totals.hit_serial),"amount":old-int(target.hp)})
-			w.Realtime.StatusSkill.apply(w,s,a,target,m)
+			status=w.Realtime.StatusSkill.apply(w,s,a,target,m)
+			if effects_enabled(move):secondary=w.Realtime.Secondary.apply(w,s,a,target,m)
+			if effects_enabled(move) and (not secondary.is_empty() or not status.is_empty()):record_effect(w,s,a,target,m,swept,old,int(m.attack.area_hits.back().amount),secondary,status)
 			w.Realtime.Items.after_hit(w,s,a,target,move,int(w.totals.hit_serial),int(m.attack.area_hits.back().amount))
-			target.energy=maxf(0,float(target.energy)-0.5)
+			NutritionSize.pay_energy(target,maxf(0,float(target.energy)-0.5))
 			if target.hp==0 or a.hp==0:
 				w.Realtime.note_knockout(s)
 				if not w.Realtime.group_continues(s) or a.hp==0: break
@@ -481,10 +584,13 @@ static func step_area(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->vo
 static func settle_area(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,reason:String)->void:
 	var rows:Array=m.attack.area_hits.duplicate(true)
 	var move:String=m.attack.program.base
-	var proof:Dictionary=w.Realtime.evidence(w,s,a,b,m,reason if reason in ["blocked","interrupted"] else "area_multi" if not rows.is_empty() else "missed")
+	var effects:Dictionary=m.attack.get("area_effects",{})
+	var success:bool=not rows.is_empty() or effect_success(effects)
+	var proof:Dictionary=w.Realtime.evidence(w,s,a,b,m,reason if reason in ["blocked","interrupted"] else "area_multi" if success else "missed")
 	proof.area_hits=rows
+	if m.attack.has("area_effects"):proof.area_effects=effects.duplicate(true)
 	var serial:int=int(w.totals.get("battle_serial",0))+1; w.totals.battle_serial=serial
-	var receipt:Dictionary={"serial":serial,"session":s.id,"turn":s.turn,"move":move,"target":b.uid,"from":a.cell.duplicate(),"to":b.cell.duplicate(),"effect":"area_multi" if not rows.is_empty() else "miss","hp_before":int(b.hp),"hp_after":int(b.hp),"damage":0,"area_damage":total(rows),"physical_spacing":true,"rt":proof,"program":m.attack.program.duplicate(true)}
+	var receipt:Dictionary={"serial":serial,"session":s.id,"turn":s.turn,"move":move,"target":b.uid,"from":a.cell.duplicate(),"to":b.cell.duplicate(),"effect":"area_multi" if success else "miss","hp_before":int(b.hp),"hp_after":int(b.hp),"damage":0,"area_damage":total(rows),"physical_spacing":true,"rt":proof,"program":m.attack.program.duplicate(true)}
 	if m.attack.get("native_origin",false): receipt.native_origin=true
 	for k in ["resource","stamina_before","stamina_after","stamina_cost","cooldown_ticks"]: receipt[k]=m.attack[k]
 	receipt.merge(w.Combat.size_receipt(a,b,true))
@@ -492,12 +598,14 @@ static func settle_area(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,re
 	for row in rows: w.Experience.observe_move(w.animals[row.target],move,serial,true,false)
 	w.event("battle_action",a.uid,receipt)
 	if not rows.is_empty(): w.Realtime.Items.after_move(w,s,a,int(rows.back().serial),total(rows))
+	w.Realtime.Items.after_terminal(w,s,a,receipt)
 	if a.hp==0: w.Realtime.note_knockout(s)
 	s.turn=int(s.turn)+1; s.last_action=w.minute
 	m.attack={}; m.phase="recovery"; m.age=0; m.velocity=[0.0,0.0]; a.activity="rest"
 static func valid_history(duels:Dictionary,events:Array)->bool:
-	var starts:Dictionary={}; var releases:Dictionary={}; var hits:Dictionary={}; var settled:Dictionary={}
+	var starts:Dictionary={}; var releases:Dictionary={}; var hits:Dictionary={}; var settled:Dictionary={}; var effects:Dictionary={};var required_effects:Dictionary={}
 	var floor_serial:=0; var external:Dictionary={}; var conflicts:Dictionary={}
+	var sensory:Dictionary={};var decisions:Dictionary={};var redirected:Dictionary={}
 	for e in events:
 		var d:Dictionary=e.data
 		if e.kind in ["group_spar_started","group_conflict_started"]:
@@ -520,6 +628,20 @@ static func valid_history(duels:Dictionary,events:Array)->bool:
 					var declaration:Dictionary=declarations.back().data
 					if declaration.sides[0]+declaration.sides[1]!=d.participants or declaration.edges!=d.edges:return false
 				conflicts[d.session]=d.edges
+		if e.kind=="battle_action" and d.get("rt",{}).has("payload_perception"):
+			sensory[d.session+"|"+d.target]=d.rt.payload_perception
+		if e.kind=="combat_identity_redirect":
+			var sid:String=d.get("session","");var p:Variant=d.get("redirect")
+			if not conflicts.has(sid) or not starts.has(sid) or e.uid not in starts[sid] or not redirect_shape({"ids":starts[sid],"hostile":true,"conflict_edges":conflicts[sid]},e.uid,p):return false
+			var key:String=sid+"|"+e.uid;var grant:Dictionary=sensory.get(key,{})
+			if grant.get("source")!=p.source or grant.get("until")!=p.until or int(grant.get("identity",0))<50:return false
+			decisions[key]=p
+		if e.kind=="rt_move_released" and d.has("redirect"):
+			var key:String=d.session+"|"+e.uid;var p:Variant=d.redirect
+			if p!=decisions.get(key,{}) or not p is Dictionary or d.tick<p.tick or d.tick>=p.until:return false
+			var grant:Dictionary=sensory.get(key,{})
+			if grant.get("source")!=p.source or grant.get("until")!=p.until or int(grant.get("identity",0))<50:return false
+			redirected[d.session+":"+str(int(d.attack))]={"uid":e.uid,"redirect":p}
 		if e.kind=="hit" and floor_serial==0: floor_serial=int(d.serial)
 		if e.kind=="hit" and d.get("hostile",false) and d.get("session","")=="": external[int(d.serial)]=e
 		if e.kind=="rt_move_released" and d.has("group_ids"):
@@ -527,7 +649,12 @@ static func valid_history(duels:Dictionary,events:Array)->bool:
 			releases[d.session+":"+str(int(d.attack))]=e
 		if e.kind=="hit" and starts.has(d.get("session","")):
 			if e.uid not in starts[d.session] or d.attacker not in starts[d.session] or not permits(d.move): return false
-			if conflicts.has(d.session) and not opposing({"hostile":true,"conflict_edges":conflicts[d.session]},d.attacker,e.uid): return false
+			if conflicts.has(d.session) and not opposing({"hostile":true,"conflict_edges":conflicts[d.session]},d.attacker,e.uid):
+				var permit:Dictionary=redirected.get(d.session+":"+str(int(d.get("rt",{}).get("attack",0))),{})
+				if permit.get("uid")!=d.attacker or permit.get("redirect",{}).get("target")!=e.uid or permit.get("redirect")!=d.get("rt",{}).get("redirect"):return false
+		if e.kind=="battle_action" and d.get("rt",{}).has("redirect"):
+			var permit:Dictionary=redirected.get(d.session+":"+str(int(d.rt.attack)),{})
+			if permit.get("uid")!=e.uid or permit.get("redirect",{}).get("target")!=d.target or permit.get("redirect")!=d.rt.redirect:return false
 		if e.kind=="hit" and d.get("rt",{}).get("area_strike",false):
 			var key:String=d.session+":"+str(int(d.rt.attack))
 			if settled.has(key) or not Area.BASE.has(d.move): return false
@@ -536,9 +663,25 @@ static func valid_history(duels:Dictionary,events:Array)->bool:
 			var rows:Array=hits.get(key,[])
 			if rows.any(func(r):return r.target==e.uid): return false
 			rows.append({"target":e.uid,"serial":int(d.serial),"amount":int(d.amount)}); hits[key]=rows
+			if effects_enabled(d.move) and d.get("hp_after",0)>0:
+				var required:Array=required_effects.get(key,[])
+				required.append(e.uid);required_effects[key]=required
+		if e.kind=="skill_area_contact":
+			var key:String=d.session+":"+str(int(d.rt.attack))
+			if settled.has(key) or (starts.has(d.session) and not releases.has(key)) or (conflicts.has(d.session) and not opposing({"hostile":true,"conflict_edges":conflicts[d.session]},e.uid,d.target)):return false
+			if releases.has(key) and (releases[key].uid!=e.uid or d.target not in releases[key].data.group_ids or releases[key].data.move!=d.move):return false
+			var rows:Dictionary=effects.get(key,{})
+			if rows.has(d.target):return false
+			if d.damage>0 and (releases.has(key) or (floor_serial>0 and d.hit>=floor_serial)) and not hits.get(key,[]).any(func(x):return x.target==d.target and x.serial==d.hit and x.amount==d.damage):return false
+			rows[d.target]=d.rt.get("secondary",{}).get("applied",false) or d.rt.get("status_effect",{}).get("applied",false)
+			effects[key]=rows
 		if e.kind=="battle_action" and d.get("rt",{}).has("area_hits"):
 			var key:String=d.session+":"+str(int(d.rt.attack)); var rows:Array=d.rt.area_hits
-			if settled.has(key) or not rows_valid(rows) or total(rows)!=d.get("area_damage") or (d.effect=="area_multi")!=not rows.is_empty(): return false
+			var contact_rows:Dictionary=d.rt.get("area_effects",{})
+			if not valid_effect_rows(contact_rows) or not required_effects.get(key,[]).all(func(x):return contact_rows.has(x)):return false
+			var retained_effects:Dictionary=effects.get(key,{})
+			if not retained_effects.keys().all(func(x):return contact_rows.get(x)==retained_effects[x]) or releases.has(key) and contact_rows!=retained_effects:return false
+			if settled.has(key) or not rows_valid(rows) or total(rows)!=d.get("area_damage") or (d.effect=="area_multi")!=(not rows.is_empty() or effect_success(contact_rows)): return false
 			if releases.has(key) and (releases[key].uid!=e.uid or not rows_valid(rows,releases[key].data.group_ids)): return false
 			var retained:Array=rows.filter(func(r):return int(r.serial)>=floor_serial)
 			var actual:Array=hits.get(key,[])
@@ -552,9 +695,16 @@ static func valid_history(duels:Dictionary,events:Array)->bool:
 		if starts.get(s.id,[])!=s.ids: return false
 		if s.get("hostile",false) and (conflicts.get(s.id,[])!=s.get("conflict_edges",[]) or not connected(s.ids,s.conflict_edges)): return false
 		for uid in s.ids:
-			var attack:Dictionary=s.rt.motors[uid].attack
+			var m:Dictionary=s.rt.motors[uid];var attack:Dictionary=m.attack
+			if m.has("redirect"):
+				if m.redirect!=decisions.get(s.id+"|"+uid,{}) or m.redirect.target!=m.opponent:return false
+			if attack.has("redirect"):
+				var permit:Dictionary=redirected.get(s.id+":"+str(int(attack.id)),{})
+				if permit.get("uid")!=uid or permit.get("redirect")!=attack.redirect or attack.redirect!=m.get("redirect"):return false
 			if not attack.has("area_hits"): continue
 			var key:String=s.id+":"+str(int(attack.id))
 			if not releases.has(key) or releases[key].uid!=uid or settled.has(key) or not actual_rows(events,attack.area_hits,uid,s.id,int(attack.id),attack.program.base): return false
 			if attack.area_hits.size()!=hits.get(key,[]).size(): return false
+			var contact_rows:Dictionary=attack.get("area_effects",{})
+			if not valid_effect_rows(contact_rows,s.ids) or contact_rows!=effects.get(key,{}) or not contact_rows.keys().all(func(x):return x in attack.area_seen) or not required_effects.get(key,[]).all(func(x):return contact_rows.has(x)):return false
 	return true

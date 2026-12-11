@@ -7,7 +7,10 @@ const Vitals=preload("res://runtime/ecology/ecology_vitals.gd")
 const GRAVITY=320.0
 const MAX_HEIGHT=48.0
 const MAX_V=176.0
+const MAGNET_HEIGHT=24.0
 static func capable(a:Dictionary)->bool:
+	return a.get("rt_jump",{}).has("magnet") or natural_capable(a)
+static func natural_capable(a:Dictionary)->bool:
 	var p:=Profiles.get_profile(a)
 	# Shared anatomical classes; profiles may explicitly override this capability.
 	return bool(p.get("jump",p.get("body","") in ["bird","biped","quadruped"] or Profiles.aquatic_resident(a))) and bool(p.get("mobile",false)) and not Profiles.hovers(a)
@@ -19,7 +22,8 @@ static func height(w,a:Dictionary)->float:
 	var drive:=clampf(sqrt(maxf(0.0,strength+velocity)/100.0),0.25,1.6)
 	return clampf((volume.z*1.2+12.0)*drive*condition/maxf(0.6,sqrt(Profiles.Size.inertia(a,Profiles.get_profile(a)))),4.0,MAX_HEIGHT)
 static func possible(w,s:Dictionary,a:Dictionary)->bool:
-	if not w.continuous_space_enabled or not w.spatial_motion_enabled or s.has("cave") or (s.get("airborne_combat",false) and not s.get("spatial_bout",false)) or not Profiles.mobile(a) or not capable(a) or a.has("rt_air") or a.has("rt_space") or a.has("rt_walk") or a.attached!="" or a.energy<8 or a.get("status") in ["SLEEP","FROZEN"]: return false
+	if w.Realtime.Program.EnvironmentSkill.forced_ground(s,a.uid):return false
+	if not w.continuous_space_enabled or not w.spatial_motion_enabled or s.has("cave") or (s.get("airborne_combat",false) and not s.get("spatial_bout",false)) or not Profiles.mobile(a) or not natural_capable(a) or a.has("rt_air") or a.has("rt_space") or a.has("rt_walk") or a.attached!="" or a.energy<8 or a.get("status") in ["SLEEP","FROZEN"]: return false
 	var at:Vector3=w.Motor.point3(w,a)
 	return absf(at.z)<0.001 and support(w,a,w.pos(a.cell)) and w.Motor.clear3(w,a,at,at+Vector3(0,0,height(w,a))) and w.Motor.clear3(w,a,at,at)
 static func support(w,a:Dictionary,p:Vector2i)->bool:
@@ -36,17 +40,39 @@ static func begin(w,s:Dictionary,a:Dictionary)->bool:
 		a.erase("rt_jump"); return false
 	w.event("ground_jump_started",a.uid,{"session":s.id,"height_limit":h,"point":a.rt_air.duplicate(),"medium":"water" if Profiles.aquatic_resident(a) else "ground"})
 	return true
+static func magnetic_possible(w,s:Dictionary,a:Dictionary)->bool:
+	if not s.get("spatial_bout",false) or not w.continuous_space_enabled or not w.spatial_motion_enabled or not Profiles.mobile(a) or a.has("rt_air") or a.has("rt_space") or a.has("rt_walk") or a.attached!="" or a.energy<8 or w.Realtime.Program.EnvironmentSkill.forced_ground(s,a.uid):return false
+	var at:Vector3=w.Motor.point3(w,a)
+	return absf(at.z)<0.001 and support(w,a,w.pos(a.cell)) and w.Motor.clear3(w,a,at,at+Vector3(0,0,MAGNET_HEIGHT))
+static func begin_magnetic(w,s:Dictionary,a:Dictionary,p:Dictionary)->bool:
+	if not magnetic_possible(w,s,a):return false
+	a.rt_jump={"vz":48.0,"age":0,"magnet":p.duplicate(true),"session":s.id}
+	if not step(w,a) or not active(a):
+		a.erase("rt_jump");return false
+	return true
+static func magnetic_live(w,a:Dictionary)->bool:
+	var j:Dictionary=a.get("rt_jump",{})
+	if not j.has("magnet") or a.hp<=0:return false
+	var s:Dictionary=w.duels.get(w.duel_of(a.uid),{})
+	var p:Dictionary=w.Realtime.Program.EnvironmentSkill.magnetic(s,a.uid)
+	return s.get("id","")==j.session and not p.is_empty() and p.attack==j.magnet.attack
 static func step(w,a:Dictionary,horizontal:Vector2=Vector2.ZERO,contact_body:Dictionary={})->bool:
 	if not a.has("rt_jump"): return false
 	if not a.alive: a.erase("rt_jump"); return false
 	var j:Dictionary=a.rt_jump
 	var at:Vector3=w.Motor.point3(w,a)
 	var dt:float=w.Motor.DT
-	var vz:=clampf(float(j.vz)-GRAVITY*dt,-MAX_V,MAX_V)
+	var forced:bool=w.Realtime.Program.EnvironmentSkill.forced_ground(w.duels.get(w.duel_of(a.uid),{}),a.uid)
+	if forced:j.vz=minf(float(j.vz),0.0)
+	var vz:=clampf(float(j.vz)-GRAVITY*dt*(2.0 if forced else 1.0),-MAX_V,MAX_V)
+	var lift:=magnetic_live(w,a)
+	if lift:
+		vz=clampf((MAGNET_HEIGHT-at.z)/dt,-48.0,48.0)
+		j.vz=vz
 	var shift:=horizontal.limit_length(w.Motor.actor_speed(w,a,2.0)*dt)
 	# Aquatic residents must land in liquid, not strand on dry ground.
 	if Profiles.aquatic_resident(a) and not support(w,a,Vector2i(roundi((at.x+shift.x)/32.0),roundi((at.y+shift.y)/32.0))): shift=Vector2.ZERO
-	var next:=Vector3(at.x+shift.x,at.y+shift.y,clampf(at.z+(float(j.vz)+vz)*0.5*dt,0.0,MAX_HEIGHT))
+	var next:=Vector3(at.x+shift.x,at.y+shift.y,clampf(at.z+(float(j.vz)+vz)*0.5*dt,0.0,MAGNET_HEIGHT if lift else MAX_HEIGHT))
 	if not contact_body.is_empty():
 		var fraction:float=w.Motor.contact3(a,contact_body,at,next,w.Motor.point3(w,contact_body))
 		if fraction>=0.0: next=at.lerp(next,fraction)
@@ -91,7 +117,10 @@ static func step(w,a:Dictionary,horizontal:Vector2=Vector2.ZERO,contact_body:Dic
 	return true
 static func valid(a:Dictionary)->bool:
 	var j:Variant=a.get("rt_jump")
-	if not j is Dictionary or j.size()!=2 or not capable(a) or not a.has("rt_air") or a.get("space_airborne",false) or a.get("flight_level",0)!=0: return false
+	if not j is Dictionary or j.size()!=(4 if j.has("magnet") else 2) or not capable(a) or not a.has("rt_air") or a.get("space_airborne",false) or a.get("flight_level",0)!=0: return false
+	if j.has("magnet"):
+		var p:Variant=j.magnet
+		if not p is Dictionary or p.get("move")!="MAGNETRISE" or p.get("source")!=a.get("uid") or not j.get("session") is String or not a.get("moves",[]).any(func(m):return m.id=="MAGNETRISE"):return false
 	if not a.rt_air is Array or a.rt_air.size()!=3 or not a.rt_air.all(func(n):return (n is int or n is float) and is_finite(float(n))): return false
 	if not (j.get("vz") is int or j.get("vz") is float) or not is_finite(float(j.vz)) or absf(float(j.vz))>MAX_V: return false
 	return (j.get("age") is int or j.get("age") is float) and is_finite(float(j.age)) and j.age==floor(float(j.age)) and j.age>=1 and j.age<=3600 and z(a)>0 and z(a)<=MAX_HEIGHT

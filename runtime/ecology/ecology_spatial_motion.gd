@@ -1,4 +1,5 @@
 extends RefCounted
+const NutritionSize=preload("res://runtime/ecology/ecology_size.gd")
 ## Candidate physical flight reservation. The previous projection-only
 ## settle pass changed heights after gameplay, including after landing.
 ## This version reserves a move BEFORE committing its coordinate. Flight
@@ -7,6 +8,10 @@ const Profiles=preload("res://runtime/ecology/ecology_profiles.gd")
 const Entities=preload("res://runtime/ecology/ecology_entities.gd")
 const Body=preload("res://runtime/ecology/ecology_body.gd")
 const Dynamics=preload("res://runtime/ecology/ecology_body_dynamics.gd")
+## A native player body is already present in the shared collision index.
+static func player_collision_cells(w)->Array:
+	var uid:String=w.get_meta("native_player_uid","")
+	return [] if uid!="" and w.animals.has(uid) and w.visible_body(w.animals[uid]) else [w.player_obstacle,w.player_previous]
 const BANDS:=5
 const HEIGHT_PX:=52.0
 const MAX_BODY_OCCLUSION:=0.5
@@ -15,6 +20,11 @@ const MAX_BODY_OCCLUSION:=0.5
 # area budgets account for smaller frames and shrinking poses. Animated
 # rotations/deformations still require separate actual silhouette QA.
 const AIR_ACTIONS=["fly","seek_play","chase","race_fly","formation_fly","glide","dive","pull_up","aerial_show","dance","play_flight"]
+static func resident(w,uid:String)->Dictionary:
+	if w.animals.has(uid):return w.animals[uid]
+	if "habitat_records" in w and w.habitat_records.has(uid):return w.habitat_records[uid]
+	if "detailed_records" in w and w.detailed_records.has(uid):return w.detailed_records[uid]
+	return {}
 static func volume(a:Dictionary)->Vector3:
 	# Conservative footprints from measured opaque atlas extrema and margin.
 	# Half extents: x span, y depth, vertical body clearance in pixels.
@@ -31,6 +41,7 @@ static func location(w,a:Dictionary,cell:Vector2i,band:int,air:bool)->Vector3:
 		return w.Motor.unpack3(a.rt_space.point)
 	if air: z=36.0+band*HEIGHT_PX
 	elif a.attached!="" and w.resources.has(a.attached):
+		if Entities.Buildings.elevated(w.resources[a.attached]):return Entities.Buildings.deck_point(w,a,w.resources[a.attached])
 		return branch_position(w,w.resources[a.attached],w.branch_slot(a))
 	elif a.has("rt_position") and cell==w.pos(a.cell):
 		return Vector3(float(a.rt_position[0]),float(a.rt_position[1]),0)
@@ -44,11 +55,13 @@ static func branch_position(w,r:Dictionary,slot:int)->Vector3:
 	var side:float=[-21.0,21.0,0.0][clampi(slot,0,2)]
 	return Vector3(root.x*32.0+side*scale,root.y*32.0,(56.0 if slot==2 else 39.0)*scale)
 static func branch_capacity(r:Dictionary,slot:int)->float:
+	if Entities.Buildings.elevated(r):return 250.0 if slot==0 else 0.0
 	if r.has("environment") and not r.environment.get("legacy_geometry",false): return Entities.branch_load(r,slot)
 	# Actual existing tree visual variants; kg are provisional ecology tuning.
 	var variant:int=int(str(r.id).get_slice(":",1))%3
 	return [80.0,150.0,230.0][variant]*(0.8 if slot==2 else 1.0)
 static func tree_capacity(r:Dictionary)->float:
+	if Entities.Buildings.elevated(r):return 250.0
 	if r.has("environment") and not r.environment.get("legacy_geometry",false): return Entities.total_load(r)
 	return [150.0,280.0,460.0][int(str(r.id).get_slice(":",1))%3]
 static func branch_weight(w,a:Dictionary)->float:
@@ -57,7 +70,7 @@ static func branch_weight(w,a:Dictionary)->float:
 	# future adult load before committing the spin or initial pupa placement.
 	if a.get("alive",true) and not a.is_egg and (Profiles.stage(a,"pupa") or Profiles.larva_ready(a)):
 		var target:String=Profiles.get_profile(a).evolution
-		if Profiles.FAMILY[target].life_stage=="pupa": target=Profiles.FAMILY[target].evolution
+		if Profiles.declaration(target).life_stage=="pupa": target=Profiles.declaration(target).evolution
 		var future:=a.duplicate(false); future.species_id=target
 		own=maxf(own,Profiles.Size.mass_kg(w,future))
 	return own
@@ -93,7 +106,7 @@ static func _perf_impl_branch_load_clear(w,a:Dictionary,r:Dictionary,slot:int,ad
 	var own:=branch_query_weight(w,a,query); var total:=own+additional
 	if own>branch_capacity(r,slot): return false
 	for uid in r.occupants:
-		if uid!=a.uid and w.animals.has(uid): total+=branch_query_weight(w,w.animals[uid],query)
+		if uid!=a.uid and not resident(w,uid).is_empty(): total+=branch_query_weight(w,resident(w,uid),query)
 	for b in branch_pending(w,r,query):
 		if b.uid==a.uid or b.uid in r.occupants or not b.alive: continue
 		var j:Dictionary=b.get("rt_space",{})
@@ -105,7 +118,7 @@ static func branch_available(w,a:Dictionary,r:Dictionary,query:Dictionary={})->b
 	if a.attached==r.id: return branch_load_clear(w,a,r,w.branch_slot(a),0.0,query)
 	var used:Array=[]
 	for uid in r.occupants:
-		if uid!=a.uid and w.animals.has(uid): used.append(w.branch_slot(w.animals[uid]))
+		if uid!=a.uid and not resident(w,uid).is_empty(): used.append(w.branch_slot(resident(w,uid)))
 	for slot in range(Entities.tree_slots(r)):
 		if slot not in used and branch_load_clear(w,a,r,slot,0.0,query) and branch_body_clear(w,a,branch_position(w,r,slot),query): return true
 	return false
@@ -135,7 +148,7 @@ static func _perf_impl_branch_approach_available(w,a:Dictionary,r:Dictionary,cel
 	if a.attached==r.id: return branch_available(w,a,r,query)
 	var from:=Vector3(cell.x*32.0,cell.y*32.0,0.0)
 	for slot in range(Entities.tree_slots(r)):
-		if r.occupants.any(func(uid):return uid!=a.uid and w.animals.has(uid) and w.branch_slot(w.animals[uid])==slot): continue
+		if r.occupants.any(func(uid):return uid!=a.uid and not resident(w,uid).is_empty() and w.branch_slot(resident(w,uid))==slot): continue
 		if not branch_load_clear(w,a,r,slot,0.0,query): continue
 		var dest:=branch_position(w,r,slot)
 		if branch_corridor(w,a,r,from,dest,query): return true
@@ -144,7 +157,7 @@ static func branch_choice(w,a:Dictionary,r:Dictionary,required:int=-1)->int:
 	var query:Dictionary={"uid":a.uid} if w.get_meta("exact_job_prune",true) else {}
 	var used:Array=[]
 	for uid in r.occupants:
-		if uid!=a.uid and w.animals.has(uid): used.append(w.branch_slot(w.animals[uid]))
+		if uid!=a.uid and not resident(w,uid).is_empty(): used.append(w.branch_slot(resident(w,uid)))
 	var from:=location(w,a,w.pos(a.cell),int(a.get("flight_level",0)),airborne(a))
 	var choices:Array=[]
 	for slot in range(Entities.tree_slots(r)):
@@ -178,7 +191,7 @@ static func branch_reposition(w,a:Dictionary,r:Dictionary,required:int=-1)->bool
 		var score:=INF
 		for slot in range(Entities.tree_slots(r)):
 			if required>=0 and slot!=required: continue
-			if r.occupants.any(func(uid):return uid!=a.uid and w.animals.has(uid) and w.branch_slot(w.animals[uid])==slot): continue
+			if r.occupants.any(func(uid):return uid!=a.uid and not resident(w,uid).is_empty() and w.branch_slot(resident(w,uid))==slot): continue
 			var dest:=branch_position(w,r,slot)
 			if not permits(w,a,to,dest): continue
 			score=minf(score,to.distance_squared_to(dest))
@@ -199,8 +212,8 @@ static func projection(p:Vector3)->Vector3:
 static func projection_body(a:Dictionary)->Vector3:
 	var dims:Array=Profiles.get_profile(a).get("projection",[0,0,0])
 	var base:Vector3=Vector3(16,17,147) if a.is_egg else Vector3(dims[0],dims[1],dims[2])
-	var s:=Profiles.Size.geometry_scale(a)
-	return Vector3(base.x*s,base.y*s,base.z*s*s)
+	var s:=Profiles.Size.geometry_axes(a)
+	return Vector3(base.x*s.x,base.y*s.z,base.z*s.x*s.z)
 static func projection_center(p:Vector3,body:Vector3)->Vector2:
 	return Vector2(p.x,p.y-p.z-body.y*0.5)
 static func projection_area(a:Vector3,pa:Vector3,b:Vector3,pb:Vector3)->float:
@@ -254,17 +267,11 @@ static func projection_permits(a:Dictionary,from:Vector3,to:Vector3,entries:Arra
 	var limit:=own.z*MAX_BODY_OCCLUSION
 	return used<=limit or (old_used>limit and end_used<old_used and used<=old_used+0.001)
 static func swept_overlap(from:Vector3,to:Vector3,center:Vector3,extent:Vector3)->bool:
-	var low:=0.0; var high:=1.0; var delta:=to-from
-	for axis in range(3):
-		if absf(delta[axis])<0.00001:
-			if absf(from[axis]-center[axis])>=extent[axis]: return false
-			continue
-		var x:float=(center[axis]-extent[axis]-from[axis])/delta[axis]
-		var y:float=(center[axis]+extent[axis]-from[axis])/delta[axis]
-		low=maxf(low,minf(x,y)); high=minf(high,maxf(x,y))
-		if low>=high: return false
-	return low<high
+	return Body.sweep_fraction(from,to,center,extent,true)>=0.0
 static func reserve(w,a:Dictionary,from:Vector3,to:Vector3,voluntary:bool=true)->void:
+	# An arrival can change the body coordinate later in this same decision.
+	# Rebuild the derived biological view at the next admission query.
+	if w.get_meta("biology_packed_admission",false) and not w.biological_admission_rows.is_empty():w.biological_admission_rows.clear()
 	var prior:Dictionary=w.space_segments.get(a.uid,{})
 	w.space_segments[a.uid]={"minute":w.minute,"from":prior.from if prior.get("minute",-1)==w.minute else from,"to":to}
 	if voluntary and w.size_variation_enabled and Profiles.mobile(a):
@@ -274,7 +281,7 @@ static func reserve(w,a:Dictionary,from:Vector3,to:Vector3,voluntary:bool=true)-
 		var token:String=w.activities.get(a.get("leisure_id",""),{}).get("task",{}).get("token","")
 		if w.resources.has(token) and w.resources[token].get("carrier","")==a.uid:
 			cost*=1.0+w.Habitat.leaf_mass(w.resources[token])/maxf(0.01,Profiles.Size.carry_capacity(w,a))
-		a.energy=maxf(0.0,float(a.energy)-cost*w.movement_energy_factor())
+		NutritionSize.pay_energy(a,maxf(0.0,float(a.energy)-cost*w.movement_energy_factor()))
 static func attack_corridor(w,a:Dictionary,b:Dictionary,move:String)->bool:
 	if not w.size_variation_enabled: return true
 	var from:=location(w,a,w.pos(a.cell),int(a.get("flight_level",0)),airborne(a))
@@ -295,7 +302,7 @@ static func attack_corridor(w,a:Dictionary,b:Dictionary,move:String)->bool:
 		if other.uid in [a.uid,b.uid] or not w.visible_body(other): continue
 		var p:=location(w,other,w.pos(other.cell),int(other.get("flight_level",0)),airborne(other))
 		if swept_overlap(from,target,p,volume(other)+Vector3(2,2,2)): return false
-	for c in [w.player_obstacle,w.player_previous]:
+	for c in player_collision_cells(w):
 		if w.inside(c) and swept_overlap(from,target,Vector3(c.x*32,c.y*32,0),Vector3(12,12,26)): return false
 	return true
 static func hit_impulse(a:Dictionary,b:Dictionary,move:String,damage:int,hp_max:int)->float:
@@ -333,6 +340,7 @@ static func solid_clear(w,a:Dictionary,from:Vector3,to:Vector3,known_shape:Array
 	w.perf_add("detail_solid_clear",t)
 	return result
 static func _perf_impl_solid_clear(w,a:Dictionary,from:Vector3,to:Vector3,known_shape:Array=[])->bool:
+	if not Entities.Heightfield.clear_segment(w,from,to):return false
 	if not w.size_variation_enabled: return true
 	var shape:=cached_shape(w,a) if known_shape.is_empty() else known_shape; var ext:Vector3=shape[2]; var full:Vector3=shape[0]
 	# World boundaries include the full physical body. Ground support is
@@ -342,15 +350,23 @@ static func _perf_impl_solid_clear(w,a:Dictionary,from:Vector3,to:Vector3,known_
 		# A falling dead body may settle in water; living non-swimmers may not.
 		var cell:=Vector2i(roundi(to.x/32.0),roundi(to.y/32.0))
 		var depth:int=w.Entities.water_depth(w,cell)
-		var crossing:bool=w.environment_enabled and ((a.get("rt_space",{}).get("action") in ["swim","water_dive"] and depth>0 and depth<=Profiles.swim_depth(a)) or Profiles.aquatic_resident(a)) and w.Entities.liquid_at(w,cell)
+		var crossing:bool=w.environment_enabled and ((a.get("rt_space",{}).get("action") in ["swim","water_dive"] and depth>0 and depth<=Profiles.swim_depth(a)) or Profiles.aquatic_resident(a) or Entities.surface_swimming(w,a,cell)) and w.Entities.liquid_at(w,cell)
 		if not crossing and (a.get("alive",true) or not w.water_cells.has(w.key(cell))): return false
 	elif to.z==0.0 and Profiles.aquatic_resident(a): return false
 	if to.z<0.0:
 		var wet_cell:=Vector2i(roundi(to.x/32.0),roundi(to.y/32.0))
-		if not w.environment_enabled or a.get("rt_space",{}).get("action")!="water_dive" or to.z< -Profiles.dive_depth(a) or w.Entities.water_depth(w,wet_cell)<2 or not w.Entities.liquid_at(w,wet_cell): return false
+		var job:Dictionary=a.get("rt_space",{})
+		if job.get("action")=="skill_medium" and job.host=="DIG":
+			if not w.Entities.can_dig(w,wet_cell) or to.z< -w.Motor.medium_depth(a,"DIG") or Vector2(to.x,to.y).distance_to(Vector2(from.x,from.y))>0.001:return false
+		elif not w.environment_enabled or (job.get("action")!="water_dive" and not (job.get("action")=="skill_medium" and job.host=="DIVE")) or to.z< -Profiles.dive_depth(a) or w.Entities.water_depth(w,wet_cell)<2 or to.z< -float(w.Entities.water_column(w,wet_cell)) or not w.Entities.liquid_at(w,wet_cell): return false
 	var radius:=16.0 if w.environment_enabled else 8.0
+	var absolute_from:=Entities.Heightfield.absolute(w,from)
+	var absolute_to:=Entities.Heightfield.absolute(w,to)
 	var minx:=floori((minf(from.x,to.x)-ext.x-radius)/32.0); var maxx:=ceili((maxf(from.x,to.x)+ext.x+radius)/32.0)
 	var miny:=floori((minf(from.y,to.y)-ext.y-radius)/32.0); var maxy:=ceili((maxf(from.y,to.y)+ext.y+radius)/32.0)
+	if minf(from.z,to.z)-ext.z<32.0 and maxf(from.z,to.z)+ext.z>30.0:
+		for p:Vector2i in Entities.Buildings.platform_cells(w,Rect2i(minx,miny,maxx-minx+1,maxy-miny+1)):
+			if swept_overlap(absolute_from,absolute_to,Vector3(p.x*32,p.y*32,31+Entities.Heightfield.height(w,p)),ext+Vector3(16,16,1)):return false
 	if minf(from.z,to.z)-ext.z<(120.0 if w.environment_enabled else 60.0):
 		var climbing:bool=false
 		var check_climb:bool=from.z>0.0 or to.z>0.0
@@ -370,16 +386,17 @@ static func _perf_impl_solid_clear(w,a:Dictionary,from:Vector3,to:Vector3,known_
 				for slot in range(Entities.tree_slots(resource)) if resource.kind=="tree" else []:
 					if to.is_equal_approx(branch_position(w,resource,slot)): on_branch=true; break
 				if on_branch: continue
-			if swept_overlap(from,to,p,span): return false
-	for cell in [w.player_obstacle,w.player_previous]:
+			if swept_overlap(absolute_from,absolute_to,p+Vector3(0,0,Entities.Heightfield.height(w,cell)),span): return false
+	for cell in player_collision_cells(w):
 		if not w.inside(cell): continue
-		if swept_overlap(from,to,Vector3(cell.x*32.0,cell.y*32.0,0),full+Vector3(10,10,24)): return false
+		if swept_overlap(absolute_from,absolute_to,Vector3(cell.x*32.0,cell.y*32.0,Entities.Heightfield.height(w,cell)),full+Vector3(10,10,24)): return false
 	return true
 static func player_clear(w,from:Vector2i,to:Vector2i)->bool:
 	if not w.size_variation_enabled: return true
 	var f:=Vector3(from.x*32.0,from.y*32.0,0); var t:=Vector3(to.x*32.0,to.y*32.0,0)
 	for a in w.animals.values():
 		if not w.visible_body(a): continue
+		if w.get_meta("native_player_uid","")==a.uid:continue
 		var p:=location(w,a,w.pos(a.cell),int(a.get("flight_level",0)),airborne(a)); var span:=volume(a)+Vector3(10,10,24)
 		var initial:Vector3=(f-p).abs(); var final:Vector3=(t-p).abs()
 		if initial.x<span.x and initial.y<span.y and initial.z<span.z and (final.x>=span.x or final.y>=span.y or final.z>=span.z): continue
@@ -754,6 +771,38 @@ static func landing_context(w,a:Dictionary,with_blockers:bool=false)->Dictionary
 	return result
 static func _perf_impl_landing_context(w,a:Dictionary,with_blockers:bool=false)->Dictionary:
 	if not w.expanded_formal_kanto or not w.native_collision_enabled or not native_available() or not native_index_ready:return {}
+	# The biological actor pass owns one packed, ordered view. The owner
+	# publishes dirty actors after each decision and discards it at the
+	# phase boundary. No separate world state is stored here.
+	var enabled:bool=w.get_meta("biology_packed_admission",false)
+	var bio:Dictionary=w.biological_admission_rows if enabled else {}
+	if enabled and w.biological_admission_allowed and w.bio_stage==14 and bio.is_empty() and w.world_fields.is_empty() and w.field_runners.is_empty() and w.rampage_ids.is_empty():
+		bio=biology_pack(w);w.biological_admission_rows=bio
+	if enabled and w.biological_admission_allowed and w.bio_stage==14 and not bio.is_empty() and bio.get("count",-1)==w.animals.size() and bio.slots.has(a.uid) and w.visible_body(a) and w.world_fields.is_empty() and w.field_runners.is_empty() and w.rampage_ids.is_empty():
+		var packed:Dictionary={"rows":bio.rows,"slot":int(bio.slots[a.uid])}
+		if with_blockers:
+			var blockers:Dictionary=bio.blockers.duplicate()
+			var own_key:String=bio.ground.get(a.uid,"")
+			if own_key!="" and int(bio.counts.get(own_key,0))==1:blockers.erase(own_key)
+			packed.blockers=blockers
+		w.set_meta("biology_packed_admission_uses",int(w.get_meta("biology_packed_admission_uses",0))+1)
+		return packed
+	# During an ordinary ordered motor step the published grid is already
+	# the current physical snapshot. Reuse its packed rows for read-only
+	# admission instead of rebuilding every visible body on each arrival.
+	# Keep this candidate opt-in until paired full-scene evidence is better.
+	var index:Dictionary=w.motion_grid
+	if w.get_meta("motion_admission_rows",false) and not index.is_empty() and index.has("native_rows") and index.has("native_slots") and index.has("native_ids") and index.native_slots.has(a.uid) and index.native_slots.size()==index.rows.size() and w.space_segments.is_empty() and w.world_fields.is_empty() and w.field_runners.is_empty() and w.rampage_ids.is_empty():
+		var result:Dictionary={"rows":index.native_rows,"slot":int(index.native_slots[a.uid])}
+		if with_blockers:
+			var blockers:Dictionary={}
+			for uid in index.native_ids:
+				if uid==a.uid:continue
+				var b:Dictionary=w.animals.get(uid,{})
+				if not b.is_empty() and b.attached=="" and not Profiles.airborne(b):blockers[w.key(w.pos(b.cell))]=true
+			result.blockers=blockers
+		w.set_meta("motion_admission_rows_uses",int(w.get_meta("motion_admission_rows_uses",0))+1)
+		return result
 	var bodies:Array=w.animals.values()
 	var rows:=PackedVector3Array();rows.resize((bodies.size()+1)*3)
 	var row_count:=0;var self_slot:=-1;var blockers:Dictionary={}
@@ -780,10 +829,47 @@ static func _perf_impl_landing_context(w,a:Dictionary,with_blockers:bool=false)-
 	var result:Dictionary={"rows":rows,"slot":self_slot}
 	if with_blockers:result.blockers=blockers
 	return result
+static func biology_pack(w)->Dictionary:
+	var ids:Array=[];var slots:Dictionary={};var ground:Dictionary={};var counts:Dictionary={}
+	var rows:=PackedVector3Array()
+	for b in w.animals.values():
+		if not w.visible_body(b):continue
+		var slot:int=ids.size();ids.append(b.uid);slots[b.uid]=slot
+		var shape:Array=cached_shape(w,b)
+		var cell:Vector2i=w.pos(b.cell)
+		var point:Vector3=Vector3(float(b.rt_position[0]),float(b.rt_position[1]),0.0) if b.attached=="" and not b.has("rt_air") and not b.has("rt_space") and not b.has("corpse_height") and not b.get("space_airborne",false) and b.has("rt_position") else Vector3(cell.x*32.0,cell.y*32.0,0.0) if b.attached=="" and not b.has("rt_air") and not b.has("rt_space") and not b.has("corpse_height") and not b.get("space_airborne",false) else location(w,b,cell,int(b.get("flight_level",0)),airborne(b))
+		rows.append_array(PackedVector3Array([point,shape[0],shape[1]]))
+		if b.attached=="" and not Profiles.airborne(b):
+			var key:String=w.key(cell);ground[b.uid]=key;counts[key]=int(counts.get(key,0))+1
+	var blockers:Dictionary={}
+	for key in counts:blockers[key]=true
+	return {"ids":ids,"slots":slots,"rows":rows,"ground":ground,"counts":counts,"blockers":blockers,"count":w.animals.size()}
+static func biology_publish(w,cache:Dictionary,uid:String)->void:
+	if cache.is_empty():return
+	if not cache.slots.has(uid):
+		if w.animals.has(uid) and w.visible_body(w.animals[uid]):cache.clear()
+		return
+	var b:Dictionary=w.animals.get(uid,{})
+	if b.is_empty() or not w.visible_body(b):
+		cache.clear();return
+	var slot:int=int(cache.slots[uid])*3
+	var shape:Array=cached_shape(w,b);var cell:Vector2i=w.pos(b.cell)
+	var point:Vector3=Vector3(float(b.rt_position[0]),float(b.rt_position[1]),0.0) if b.attached=="" and not b.has("rt_air") and not b.has("rt_space") and not b.has("corpse_height") and not b.get("space_airborne",false) and b.has("rt_position") else Vector3(cell.x*32.0,cell.y*32.0,0.0) if b.attached=="" and not b.has("rt_air") and not b.has("rt_space") and not b.has("corpse_height") and not b.get("space_airborne",false) else location(w,b,cell,int(b.get("flight_level",0)),airborne(b))
+	cache.rows[slot]=point;cache.rows[slot+1]=shape[0];cache.rows[slot+2]=shape[1]
+	var old_key:String=cache.ground.get(uid,"")
+	var new_key:String=w.key(cell) if b.attached=="" and not Profiles.airborne(b) else ""
+	if old_key==new_key:return
+	if old_key!="":
+		var n:int=int(cache.counts[old_key])-1
+		if n==0:cache.counts.erase(old_key);cache.blockers.erase(old_key)
+		else:cache.counts[old_key]=n
+	if new_key!="":cache.counts[new_key]=int(cache.counts.get(new_key,0))+1;cache.blockers[new_key]=true
+	if new_key=="":cache.ground.erase(uid)
+	else:cache.ground[uid]=new_key
 static func landing_search_context(w,a:Dictionary)->Dictionary:
 	return landing_context(w,a) if w.get_meta("exact_landing_search_context",true) else {}
 static func landing_clear(w,a:Dictionary,p:Vector2i,context:Dictionary={})->bool:
-	if not (w.Entities.liquid_at(w,p) if Profiles.aquatic_resident(a) else w.walkable(p)) or p==w.player_obstacle: return false
+	if not Entities.surface_passable(w,a,p) or p==w.player_obstacle: return false
 	# The player is a transient ground body. No second creature registry.
 	if w.inside(w.player_obstacle) and Vector2(p-w.player_obstacle).length()<1.5: return false
 	var at:=Vector3(p.x*32.0,p.y*32.0,0.0)
@@ -871,7 +957,7 @@ static func solid_mask_for_core(w,core:Vector3)->Dictionary:
 	var cache:Dictionary=w.biological_solid_mask_cache
 	if not cache.has("groups"):
 		var groups:Dictionary={};var xs:Dictionary={};var ys:Dictionary={}
-		for kind in ["tree","rock","bamboo"]+Entities.More.SOLID:
+		for kind in ["tree","rock","bamboo","structure"]+Entities.More.SOLID:
 			for id in w.resource_kind_index.get(kind,[]):
 				if not w.resources.has(id):continue
 				var r:Dictionary=w.resources[id]
@@ -1001,7 +1087,7 @@ static func _perf_impl_ground_mask(w,a:Dictionary,regional:bool=true,bounds:Rect
 		else:
 			var solid_rows:Array=[]
 			if regional and w.expanded_formal_kanto:
-				for kind in ["tree","rock","bamboo"]+Entities.More.SOLID:
+				for kind in ["tree","rock","bamboo","structure"]+Entities.More.SOLID:
 					for id in w.resource_kind_index.get(kind,[]):
 						if w.resources.has(id): solid_rows.append(w.resources[id])
 			else: solid_rows=w.resources.values()
@@ -1013,7 +1099,7 @@ static func _perf_impl_ground_mask(w,a:Dictionary,regional:bool=true,bounds:Rect
 				if bounded: solid_rect=solid_rect.intersection(bounds)
 				for x in range(solid_rect.position.x,solid_rect.end.x):
 					for y in range(solid_rect.position.y,solid_rect.end.y): mask[w.key(Vector2i(x,y))]=true
-		for cell in [w.player_obstacle,w.player_previous]:
+		for cell in player_collision_cells(w):
 			if not w.inside(cell): continue
 			var c:=extent+Vector3(10,10,24)
 			for x in range(cell.x-ceili(c.x/32.0)+1,cell.x+ceili(c.x/32.0)):

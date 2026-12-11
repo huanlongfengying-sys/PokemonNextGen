@@ -1,17 +1,40 @@
 extends RefCounted
+const Climate=preload("res://runtime/ecology/ecology_climate.gd")
+const NutritionSize=preload("res://runtime/ecology/ecology_size.gd")
 ## Bird-specific decisions over the original actor, nest, resource, tribe and
 ## combat registries. Only physically completed actions generate receipts.
 const Profiles=preload("res://runtime/ecology/ecology_profiles.gd")
 const Motor=preload("res://runtime/ecology/ecology_motor.gd")
 const Traits=preload("res://runtime/ecology/ecology_social_traits.gd")
 const Vitals=preload("res://runtime/ecology/ecology_vitals.gd")
+const Perception=preload("res://runtime/ecology/ecology_perception.gd")
 static func available_actor(w,a:Dictionary)->bool:
 	return Profiles.bird(a) and Profiles.mobile(a) and a.leisure_id=="" and a.play_partner=="" and a.courtship.is_empty() and w.duel_of(a.uid)=="" and not w.Defense.active(a) and not a.has("rt_air") and not a.has("rt_space") and not a.has("rt_walk") and not w.Tribes.on_duty(w,a.uid)
 static func ready(w,a:Dictionary)->bool:
 	return available_actor(w,a) and a.hunger<42 and a.thirst<55 and a.energy>=45 and a.sleep_pressure<75 and Vitals.percent(a)>=65
+static func eye(w,a:Dictionary)->Vector3:
+	var p:=Motor.point3(w,a)
+	if not Profiles.aquatic_resident(a):p.z+=w.SpatialMotion.volume(a).z*1.4
+	return p
+static func hunt_radius(w,a:Dictionary)->float:
+	if not w.expanded_formal_kanto:return 320.0 if w.Birds.formal_hunts(w) else 224.0
+	return Perception.detection_range(w,a)
 static func seen(w,a:Dictionary,b:Dictionary,radius:float=192.0)->bool:
-	var p:=Motor.point3(w,a); var q:=Motor.point3(w,b)
-	return b.alive and p.distance_to(q)<=radius and w.Defense.detectable(w,w.pos(a.cell),b) and w.Habitat.sight_clear(w,p,q)
+	if w.expanded_formal_kanto:return Perception.direct(w,a,b,radius)
+	var p:=Motor.point3(w,a);var q:=Motor.point3(w,b)
+	if not b.alive or p.distance_to(q)>radius:return false
+	if not w.expanded_formal_kanto:return w.Defense.detectable(w,w.pos(a.cell),b) and w.Habitat.sight_clear(w,p,q)
+	if b.has("containment") or b.has("underground") or w.Defense.concealed(w,b):return false
+	if Profiles.aquatic_resident(a):
+		if not Profiles.aquatic_resident(b) or w.Entities.Basins.id_at(w,w.pos(a.cell))!=w.Entities.Basins.id_at(w,w.pos(b.cell)):return false
+		# Underwater observers can see underwater bodies through water, but
+		# not through an island or an ice barrier. The dry observer cannot.
+		var samples:=maxi(1,ceili(p.distance_to(q)/16.0))
+		for i in range(samples+1):
+			var at:=p.lerp(q,float(i)/samples)
+			if not w.Entities.liquid_at(w,Vector2i(roundi(at.x/32.0),roundi(at.y/32.0))):return false
+		return true
+	return w.Defense.detectable(w,w.pos(a.cell),b) and w.Habitat.sight_clear(w,eye(w,a),eye(w,b))
 static func kin(a:Dictionary,b:Dictionary)->bool:
 	if a.uid in b.parents or b.uid in a.parents: return true
 	for id in a.parents:
@@ -57,7 +80,8 @@ static func conflict_authorized(w,a:Dictionary,b:Dictionary,kind:String)->bool:
 	if kind=="nursery":
 		var n:=nursery(w,a)
 		return not n.is_empty() and w.distance(w.pos(b.cell),w.pos(w.resources[n.tree].cell))<=2 and w.distance(w.pos(a.cell),w.pos(w.resources[n.tree].cell))<=3
-	if kind=="territory" and group!="" and w.tribes[group].leader==a.uid and a.level>=30:
+	if kind=="territory" and group!="" and w.tribes[group].leader==a.uid:
+		if w.Tribes.Strategy.region_goal(w,a) in ["avoid","recover"]:return false
 		var center:Vector2i=w.Tribes.territory(w,w.tribes[group])
 		return w.distance(w.pos(b.cell),center)<=3 and w.distance(w.pos(a.cell),center)<=5
 	return false
@@ -109,7 +133,7 @@ static func nursery_tick(w,a:Dictionary,n:Dictionary)->bool:
 		r.stock-=1; nest.materials+=1; nest.last_work=w.minute
 		if int(nest.materials)>=required: nest.legacy=false
 		w.totals.nest_leaf_used=int(w.totals.get("nest_leaf_used",0))+1
-		a.energy=maxf(0.0,float(a.energy)-0.7); a.activity="nest_build"; a.target=r.id
+		NutritionSize.pay_energy(a,maxf(0.0,float(a.energy)-0.7)); a.activity="nest_build"; a.target=r.id
 		w.event("nest_material",a.uid,{"tree":r.id,"nest":nest.id,"amount":1,"maintenance":true})
 	else:
 		a.activity="nest_guard"; a.target=r.id
@@ -207,6 +231,8 @@ static func avoid(w,a:Dictionary)->bool:
 	d.cell=w.xy(threat)
 	var here:Vector2i=w.pos(a.cell)
 	if w.distance(here,threat)>=5:
+		if d.kind=="territory" and w.animals.has(d.source):
+			w.Tribes.Strategy.record(w,w.animals[d.source],a,{"kind":"territory","center":w.xy(threat)})
 		a.erase("bird_avoid"); w.event("bird_withdrew",a.uid,{"source":d.source,"kind":d.kind}); return false
 	var goal:=here; var distance:int=w.distance(here,threat)
 	for step in w.DIRS:
@@ -216,18 +242,12 @@ static func avoid(w,a:Dictionary)->bool:
 	else: a.activity="alarm_call"
 	return true
 static func rank(w,a:Dictionary)->String:
+	if w.Tribes.Strategy.influence(w,a).active:return "霸主"
 	var group:String=w.Tribes.group_of(w,a.uid)
 	if group=="" or w.tribes[group].leader!=a.uid: return ""
-	var g:Dictionary=w.tribes[group]
-	if a.level>=50 and int(a.get("bird_territory_wins",0))>0 and w.minute-int(a.get("bird_last_patrol",-99999))<=2880 and w.minute-int(g.leader_since)>=1440:
-		var center:Vector2i=w.Tribes.territory(w,g)
-		for rival in w.tribes.values():
-			if rival.id==group or not w.Tribes.POLICY.get(rival.family,{}).get("formation",false) or rival.leader=="" or not w.animals.has(rival.leader): continue
-			if w.distance(center,w.Tribes.territory(w,rival))<=6 and w.animals[rival.leader].level>a.level: return "首领"
-		return "霸主"
-	return "首领" if a.level>=30 else "领队"
+	return "首领"
 static func territory_tick(w,a:Dictionary)->bool:
-	if not ready(w,a) or a.level<30 or int(a.get("spar_retry",0))>w.minute: return false
+	if not ready(w,a) or int(a.get("spar_retry",0))>w.minute or w.Tribes.Strategy.region_goal(w,a) in ["avoid","recover"]: return false
 	var group:String=w.Tribes.group_of(w,a.uid)
 	if group=="" or w.tribes[group].leader!=a.uid: return false
 	var center:Vector2i=w.Tribes.territory(w,w.tribes[group])
@@ -241,7 +261,7 @@ static func aerial_play(w,a:Dictionary)->bool:
 		if w.Combat.start_air(w,a,b,"spar"): return true
 	return false
 static func detail_tick(w,a:Dictionary)->bool:
-	if not ready(w,a) or w.minute%1440<360 or w.minute%1440>=1200: return false
+	if not ready(w,a) or not Climate.active(w,a): return false
 	if (a.cleanliness<55 or int(a.get("groom_minutes",0))>0) and not w.SpatialMotion.airborne(a):
 		if w.Needs.groom(w,a):
 			a.activity="preen"; return true
@@ -262,7 +282,7 @@ static func detail_tick(w,a:Dictionary)->bool:
 		a.cleanliness=minf(100.0,float(a.cleanliness)+5.0)
 	else:
 		if not approach_tree(w,a,r): return true
-	a.activity=task.mode; a.target=r.id; a.energy=maxf(0.0,float(a.energy)-0.4)
+	a.activity=task.mode; a.target=r.id; NutritionSize.pay_energy(a,maxf(0.0,float(a.energy)-0.4))
 	task.minutes+=5
 	if task.minutes>=15:
 		r.interactions=int(r.get("interactions",0))+1; r.last_interaction=w.minute

@@ -485,7 +485,7 @@ struct ContextPoint {
  float operator[](size_t i)const{return i==0?x:y;}
 };
 struct ContextBody { V p,e,b; };
-struct GroundInput { std::vector<double> jobs; std::vector<V> solids; };
+struct GroundInput { std::vector<double> jobs; std::vector<V> solids; std::vector<size_t> slots; };
 using ContextGrid=spatial::sparse_spatial_hash<ContextPoint,2>;
 static bool context_row_valid(V p,V e,V b){
  return std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.z)&&
@@ -499,6 +499,7 @@ struct MotionContext {
  int64_t handle;
  std::vector<ContextBody> rows;
  std::unordered_map<int64_t,GroundInput> ground_inputs;
+ std::vector<std::unordered_set<int64_t>> slot_groups;
  ContextGrid physical{64.0f,{32768.0f,32768.0f},spatial::topology::infinite};
  ContextGrid projected{64.0f,{32768.0f,32768.0f},spatial::topology::infinite};
  std::vector<size_t> selected;
@@ -506,6 +507,12 @@ struct MotionContext {
  float emax=0,bmax=0;
  explicit MotionContext(int64_t id):handle(id){}
  void enlarge(V e,V b){emax=max(emax,max(e.x,e.y));bmax=max(bmax,max(b.x,b.y));}
+ void erase_group(int64_t group){
+  auto it=ground_inputs.find(group);if(it==ground_inputs.end())return;
+  for(size_t slot:it->second.slots)slot_groups[slot].erase(group);
+  ground_inputs.erase(it);
+ }
+ void clear_groups(){ground_inputs.clear();for(auto& groups:slot_groups)groups.clear();}
 };
 static std::atomic<int64_t> context_sequence{1};
 static thread_local std::array<std::unique_ptr<MotionContext>,8> contexts;
@@ -528,6 +535,7 @@ static int64_t context_begin(GDExtensionConstTypePtr packed){
   P pc=center(p,b);phys.push_back({p.x,p.y});proj.push_back({pc.x,pc.y});
  }
  c->physical.rebuild(phys);c->projected.rebuild(proj);
+ c->slot_groups.resize(c->rows.size());
  c->selected.reserve(size_t(n/3));c->entries.reserve(size_t(n/3));
  contexts[size_t(h)%contexts.size()]=std::move(c);
  return h;
@@ -536,16 +544,19 @@ static int64_t context_update(int64_t h,int64_t slot,V p,V e,V b,bool internal=f
  auto* c=context_get(h);
  if(!c||slot<0||size_t(slot)>=c->rows.size())return -1;
  if(!context_row_valid(p,e,b)){contexts[size_t(h)%contexts.size()].reset();return -1;}
+ // Native ordered movement has already committed this exact derived row.
+ // The script must still publish its authoritative actor state, but that
+ // matching publication neither changes collision data nor dirties jobs.
+ const auto& old=c->rows[size_t(slot)];
+ if(old.p.x==p.x&&old.p.y==p.y&&old.p.z==p.z&&
+    old.e.x==e.x&&old.e.y==e.y&&old.e.z==e.z&&
+    old.b.x==b.x&&old.b.y==b.y&&old.b.z==b.z)return 1;
  // A script-owned actor update changes collision rows for every run, but
  // only packed jobs containing that actor have stale kinematic inputs.
  // Keep unrelated resident job/static arrays across presentation calls.
  if(!internal){
-  for(auto it=c->ground_inputs.begin();it!=c->ground_inputs.end();){
-   bool member=false;
-   for(size_t j=0;j+JOB<=it->second.jobs.size();j+=JOB)
-    if(it->second.jobs[j]==double(slot)){member=true;break;}
-   if(member)it=c->ground_inputs.erase(it);else ++it;
-  }
+  const auto affected=c->slot_groups[size_t(slot)];
+  for(int64_t group:affected)c->erase_group(group);
  }
  c->rows[size_t(slot)]={p,e,b};c->enlarge(e,b);
  P pc=center(p,b);
@@ -673,13 +684,21 @@ static int64_t context_ground_prepare(int64_t handle,int64_t group,GDExtensionCo
  auto* c=context_get(handle);if(!c)return -1;
  int64_t m=0,z=0;f64_size(const_cast<void*>(jobs),nullptr,&m,0);arr_size(const_cast<void*>(solids),nullptr,&z,0);
  if(group<0||group>300000||m<JOB||m%JOB||m>JOB*64||z<0||z%2||z>100000)return -1;
- c->ground_inputs.erase(group);
+ c->erase_group(group);
  size_t resident_rows=size_t(z);
  for(const auto& pair:c->ground_inputs)resident_rows+=pair.second.solids.size();
- if(c->ground_inputs.size()>=128||resident_rows>100000)c->ground_inputs.clear();
+ if(c->ground_inputs.size()>=128||resident_rows>100000)c->clear_groups();
  auto& input=c->ground_inputs[group];input.jobs.resize(size_t(m));input.solids.resize(size_t(z));
  for(int64_t i=0;i<m;i++)input.jobs[size_t(i)]=*f64_at_const(jobs,i);
  for(int64_t i=0;i<z;i++)std::memcpy(&input.solids[size_t(i)],arr_at(solids,i),sizeof(V));
+ for(int64_t i=0;i<m;i+=JOB){
+  const double raw=input.jobs[size_t(i)];
+  if(!std::isfinite(raw)||raw<0||raw>=double(c->rows.size())||std::floor(raw)!=raw){c->erase_group(group);return -1;}
+  size_t slot=size_t(raw);
+  if(std::find(input.slots.begin(),input.slots.end(),slot)==input.slots.end()){
+   input.slots.push_back(slot);c->slot_groups[slot].insert(group);
+  }
+ }
  return m/JOB;
 }
 static std::vector<double> context_ground_prepared(int64_t handle,int64_t group){
@@ -689,7 +708,7 @@ static std::vector<double> context_ground_prepared(int64_t handle,int64_t group)
  auto get=[&](int64_t i){return input.jobs[size_t(i)];};
  auto vget=[&](int64_t i){return input.solids[size_t(i)];};
  auto result=context_ground_run_core(handle,int64_t(input.jobs.size()),int64_t(input.solids.size()),get,vget,&input.jobs);
- if(result.size()==1&&result[0]==0)c->ground_inputs.erase(group);
+ if(result.size()==1&&result[0]==0)c->erase_group(group);
  return result;
 }
 static void ground_run_ptrcall(void*,GDExtensionClassInstancePtr,const GDExtensionConstTypePtr* a,GDExtensionTypePtr r){

@@ -1,5 +1,5 @@
 extends RefCounted
-## Temporary two-resident household density mode.
+## Two initial founders per family, not a lifetime population cap.
 const FAMILY_LIMIT:=2
 const PAIR_VERSION:=1
 static func family(w,a:Dictionary)->String:
@@ -7,14 +7,16 @@ static func family(w,a:Dictionary)->String:
  var k:String=p.get("tribe_family","")
  return k if k!="" else str(a.get("species_id",""))
 static func wild(a:Dictionary)->bool:
- return a.alive and a.get("custody","wild")=="wild" and not a.has("trainer_id")
+ return a.alive and a.get("custody","wild")=="wild" and not a.has("trainer_id") and not a.get("player_avatar",false) and not a.has("projection")
 static func room(w,species:String)->bool:
- if not w.has_meta("region_id") or w.totals.get("population_density_full",false):return true
- var key:=family(w,{"species_id":species})
- var count:=0
+ # Compatibility API for callers. Birth admission is owned by regional
+ # ecological carrying capacity; migration is owned by actual placement.
+ return true
+static func founder_slots(w,species:String)->int:
+ var key:=family(w,{"species_id":species});var count:=0
  for a in w.animals.values():
   if wild(a) and family(w,a)==key:count+=1
- return count<FAMILY_LIMIT
+ return maxi(0,FAMILY_LIMIT-count)
 static func merit(a:Dictionary)->float:
  return (100000000.0 if a.get("shiny",false) else 0.0)+(10000000.0 if str(a.get("nickname",""))!="" else 0.0)+(1000000.0 if not a.is_egg else 0.0)+float(a.get("level",0))*10000.0+float(a.get("exp",0))*0.01+float(a.get("age",0))*0.001+float(a.get("relationships",{}).size())
 # Founder plan order already lists a legal female then male (or legal
@@ -193,10 +195,10 @@ static func reactivation_cave(w,a:Dictionary)->bool:
  cells.sort_custom(func(x,y):return origin.distance_squared_to(w.Caves.point(x))<origin.distance_squared_to(w.Caves.point(y)))
  for k in cells:
   var p:Vector2i=w.Caves.point(k)
-  if not w.Caves.fits(c,p,width) or w.Caves.occupied(w,id,p,a.uid):continue
+  if not w.Caves.floor_clear(c,a,Vector2(p)*32.0) or w.Caves.occupied(w,id,p,a.uid):continue
   for i in range(c.portals.size()):
    var e:Dictionary=c.portals[i]
-   if not e.open or float(e.width)<width or w.Caves.path(c,p,w.Caves.pos(e.inside),width).is_empty():continue
+   if bool(e.get("aquatic",false))!=w.Profiles.aquatic_resident(a) or not e.open or float(e.width)<width or w.Caves.actor_path(w,c,a,p,w.Caves.pos(e.inside)).is_empty():continue
    u.cell=[p.x,p.y];u.entry=i;u.erase("motion");u.erase("local_point")
    a.cell=e.surface.duplicate();a.underground=u
    return true

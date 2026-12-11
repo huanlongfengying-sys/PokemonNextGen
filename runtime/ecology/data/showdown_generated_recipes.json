@@ -1,4 +1,49 @@
 {
+  "ABSORB": {
+    "carrier": "line",
+    "native_function": "HealUserByHalfOfDamageDone",
+    "native_power": 20,
+    "native_priority": 0,
+    "part": ""
+  },
+  "ACID": {
+    "carrier": "area",
+    "native_function": "LowerTargetSpDef1",
+    "native_power": 40,
+    "native_type": "POISON",
+    "target": "AllNearFoes"
+  },
+  "ACIDARMOR": {
+    "carrier": "self_boost",
+    "native_function": "RaiseUserDefense2",
+    "native_type": "POISON",
+    "stages": {
+      "DEFENSE": 2
+    }
+  },
+  "ACIDSPRAY": {
+    "carrier": "ball",
+    "native_function": "LowerTargetSpDef2",
+    "native_power": 40,
+    "native_priority": 0,
+    "part": ""
+  },
+  "ACROBATICS": {
+    "carrier": "body_contact",
+    "native_function": "DoublePowerIfUserHasNoItem",
+    "native_power": 55,
+    "native_priority": 0,
+    "part": ""
+  },
+  "ACUPRESSURE": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "acupressure",
+      "scope": "instant",
+      "type": "NORMAL"
+    },
+    "native_function": "RaiseTargetRandomStat2"
+  },
   "AERIALACE": {
     "carrier": "part_contact",
     "cooldown": 66,
@@ -15,6 +60,81 @@
       "slicing"
     ]
   },
+  "AFTERYOU": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "accelerate_ally",
+      "scope": "self",
+      "type": "NORMAL"
+    },
+    "native_function": "TargetActsNext"
+  },
+  "AIRCUTTER": {
+    "carrier": "area",
+    "native_function": "None",
+    "native_power": 60,
+    "native_type": "FLYING",
+    "target": "AllNearFoes"
+  },
+  "ALLURINGVOICE": {
+    "carrier": "line",
+    "native_function": "ConfuseTargetIfTargetStatsRaisedThisTurn",
+    "native_power": 80,
+    "native_priority": 0,
+    "part": ""
+  },
+  "ALLYSWITCH": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "swap_positions",
+      "scope": "instant",
+      "type": "PSYCHIC"
+    },
+    "native_function": "UserSwapsPositionsWithAlly"
+  },
+  "AMNESIA": {
+    "carrier": "self_boost",
+    "native_function": "RaiseUserSpDef2",
+    "native_type": "PSYCHIC",
+    "stages": {
+      "SPECIAL_DEFENSE": 2
+    }
+  },
+  "ANCIENTPOWER": {
+    "carrier": "line",
+    "native_function": "RaiseUserMainStats1",
+    "native_power": 60,
+    "native_priority": 0,
+    "part": ""
+  },
+  "APPLEACID": {
+    "carrier": "line",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "LowerTargetSpDef1",
+    "native_power": 80,
+    "part": "",
+    "source_flags": [
+      "mirror",
+      "protect"
+    ]
+  },
+  "AQUAJET": {
+    "carrier": "body_contact",
+    "native_function": "None",
+    "native_power": 40,
+    "native_priority": 1,
+    "part": ""
+  },
+  "AQUARING": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "aqua_ring",
+      "scope": "self",
+      "type": "WATER"
+    },
+    "native_function": "StartHealUserEachTurn"
+  },
   "AQUATAIL": {
     "carrier": "body_contact",
     "cooldown": 84,
@@ -28,6 +148,65 @@
       "mirror",
       "protect"
     ]
+  },
+  "AROMATHERAPY": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "cure_side",
+      "scope": "instant",
+      "type": "GRASS"
+    },
+    "native_function": "CureUserPartyStatus"
+  },
+  "AROMATICMIST": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "aromatic_mist",
+      "scope": "instant",
+      "type": "FAIRY"
+    },
+    "native_function": "RaiseTargetSpDef1"
+  },
+  "ASSIST": {
+    "carrier": "copy",
+    "native_function": "UseRandomMoveFromUserParty"
+  },
+  "ASSURANCE": {
+    "carrier": "body_contact",
+    "native_function": "DoublePowerIfTargetLostHPThisTurn",
+    "native_power": 60,
+    "native_priority": 0,
+    "part": ""
+  },
+  "ASTONISH": {
+    "carrier": "body_contact",
+    "cooldown": 48,
+    "cost": 720,
+    "native_function": "FlinchTarget",
+    "native_power": 30,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "ASTRALBARRAGE": {
+    "carrier": "area",
+    "native_function": "None",
+    "native_power": 120,
+    "native_type": "GHOST"
+  },
+  "ATTRACT": {
+    "carrier": "line",
+    "native_function": "AttractTarget",
+    "secondary": {
+      "chance": 100,
+      "condition": "attract",
+      "effect": "target_condition",
+      "type": "NORMAL"
+    }
   },
   "AURASPHERE": {
     "carrier": "ball",
@@ -45,6 +224,266 @@
       "pulse"
     ]
   },
+  "AURORABEAM": {
+    "carrier": "line",
+    "cooldown": 72,
+    "cost": 1020,
+    "native_function": "LowerTargetAttack1",
+    "native_power": 65,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "AURORAVEIL": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "veil",
+      "scope": "screen",
+      "type": "ICE"
+    },
+    "native_function": "StartWeakenDamageAgainstUserSideIfHail"
+  },
+  "AUTOTOMIZE": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "autotomize",
+      "scope": "self",
+      "type": "STEEL"
+    },
+    "native_function": "RaiseUserSpeed2LowerUserWeight"
+  },
+  "AVALANCHE": {
+    "carrier": "body_contact",
+    "native_function": "DoublePowerIfUserLostHPThisTurn",
+    "native_power": 60,
+    "native_priority": -4,
+    "part": ""
+  },
+  "AXEKICK": {
+    "carrier": "part_contact",
+    "native_function": "CrashDamageIfFailsConfuseTarget",
+    "native_power": 120,
+    "native_priority": 0,
+    "part": "foot"
+  },
+  "BABYDOLLEYES": {
+    "carrier": "line",
+    "native_function": "LowerTargetAttack1",
+    "native_type": "FAIRY",
+    "secondary": {
+      "chance": 100,
+      "effect": "attack",
+      "stages": 1,
+      "type": "FAIRY"
+    }
+  },
+  "BARRAGE": {
+    "carrier": "ball",
+    "native_function": "HitTwoToFiveTimes",
+    "native_power": 15,
+    "native_priority": 0,
+    "part": ""
+  },
+  "BARRIER": {
+    "carrier": "self_boost",
+    "native_function": "RaiseUserDefense2",
+    "native_type": "PSYCHIC",
+    "stages": {
+      "DEFENSE": 2
+    }
+  },
+  "BATONPASS": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "switch_pass",
+      "scope": "instant",
+      "type": "NORMAL"
+    },
+    "native_function": "SwitchOutUserPassOnEffects"
+  },
+  "BELCH": {
+    "carrier": "line",
+    "native_function": "FailsIfUserNotConsumedBerry",
+    "native_power": 120,
+    "native_priority": 0,
+    "part": ""
+  },
+  "BELLYDRUM": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "belly_drum",
+      "scope": "instant",
+      "type": "NORMAL"
+    },
+    "native_function": "MaxUserAttackLoseHalfOfTotalHP"
+  },
+  "BESTOW": {
+    "carrier": "line",
+    "native_function": "TargetTakesUserItem",
+    "secondary": {
+      "chance": 100,
+      "effect": "item_swap",
+      "gift": true,
+      "type": "NORMAL"
+    }
+  },
+  "BITTERMALICE": {
+    "carrier": "line",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "LowerTargetAttack1",
+    "native_power": 75,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "BLASTBURN": {
+    "carrier": "line",
+    "native_function": "AttackAndSkipNextTurn",
+    "native_power": 150,
+    "native_priority": 0,
+    "part": ""
+  },
+  "BLAZEKICK": {
+    "carrier": "body_contact",
+    "native_function": "BurnTarget",
+    "native_power": 85,
+    "native_priority": 0,
+    "part": ""
+  },
+  "BLAZINGTORQUE": {
+    "carrier": "ball",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "BurnTarget",
+    "native_power": 80,
+    "part": "",
+    "source_flags": [
+      "failcopycat",
+      "failencore",
+      "failinstruct",
+      "failmefirst",
+      "failmimic",
+      "noassist",
+      "nosketch",
+      "nosleeptalk",
+      "protect"
+    ]
+  },
+  "BLIZZARD": {
+    "carrier": "area",
+    "native_function": "FreezeTargetAlwaysHitsInHail",
+    "native_power": 110,
+    "native_type": "ICE",
+    "target": "AllNearFoes"
+  },
+  "BLOCK": {
+    "carrier": "line",
+    "native_function": "TrapTargetInBattle",
+    "secondary": {
+      "chance": 100,
+      "effect": "trap",
+      "escape_only": true,
+      "type": "NORMAL"
+    }
+  },
+  "BLUEFLARE": {
+    "carrier": "line",
+    "cooldown": 108,
+    "cost": 1500,
+    "native_function": "BurnTarget",
+    "native_power": 130,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "BODYPRESS": {
+    "carrier": "body_contact",
+    "native_function": "UseUserBaseDefenseInsteadOfUserBaseAttack",
+    "native_power": 80,
+    "native_priority": 0,
+    "part": ""
+  },
+  "BODYSLAM": {
+    "carrier": "body_contact",
+    "cooldown": 84,
+    "cost": 1140,
+    "native_function": "ParalyzeTarget",
+    "native_power": 85,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "minimize",
+      "mirror",
+      "nonsky",
+      "protect"
+    ]
+  },
+  "BOLTSTRIKE": {
+    "carrier": "body_contact",
+    "cooldown": 108,
+    "cost": 1500,
+    "native_function": "ParalyzeTarget",
+    "native_power": 130,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "BONECLUB": {
+    "carrier": "ball",
+    "cooldown": 72,
+    "cost": 1020,
+    "native_function": "FlinchTarget",
+    "native_power": 65,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "BONEMERANG": {
+    "carrier": "ball",
+    "native_function": "HitTwoTimes",
+    "native_power": 50,
+    "native_priority": 0,
+    "part": ""
+  },
+  "BONERUSH": {
+    "carrier": "ball",
+    "native_function": "HitTwoToFiveTimes",
+    "native_power": 25,
+    "native_priority": 0,
+    "part": ""
+  },
+  "BOOMBURST": {
+    "carrier": "area",
+    "native_function": "None",
+    "native_power": 140,
+    "native_type": "NORMAL",
+    "target": "AllNearOthers"
+  },
+  "BOUNCE": {
+    "carrier": "body_contact",
+    "native_function": "TwoTurnAttackInvulnerableInSkyParalyzeTarget",
+    "native_power": 85,
+    "native_priority": 0,
+    "part": ""
+  },
   "BRANCHPOKE": {
     "carrier": "body_contact",
     "cooldown": 54,
@@ -57,6 +496,427 @@
       "mirror",
       "protect"
     ]
+  },
+  "BRAVEBIRD": {
+    "carrier": "body_contact",
+    "native_function": "RecoilThirdOfDamageDealt",
+    "native_power": 120,
+    "native_priority": 0,
+    "part": ""
+  },
+  "BREAKINGSWIPE": {
+    "carrier": "area",
+    "native_function": "LowerTargetAttack1",
+    "native_power": 60,
+    "native_type": "DRAGON",
+    "target": "AllNearFoes"
+  },
+  "BRICKBREAK": {
+    "carrier": "body_contact",
+    "native_function": "RemoveScreens",
+    "native_power": 75,
+    "native_priority": 0,
+    "part": ""
+  },
+  "BRINE": {
+    "carrier": "line",
+    "native_function": "DoublePowerIfTargetHPLessThanHalf",
+    "native_power": 65,
+    "native_priority": 0,
+    "part": ""
+  },
+  "BRUTALSWING": {
+    "carrier": "area",
+    "native_function": "None",
+    "native_power": 60,
+    "native_type": "DARK",
+    "target": "AllNearOthers"
+  },
+  "BUBBLE": {
+    "carrier": "area",
+    "native_function": "LowerTargetSpeed1",
+    "native_power": 40,
+    "native_type": "WATER",
+    "target": "AllNearFoes"
+  },
+  "BUBBLEBEAM": {
+    "carrier": "line",
+    "cooldown": 72,
+    "cost": 1020,
+    "native_function": "LowerTargetSpeed1",
+    "native_power": 65,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "BUGBUZZ": {
+    "carrier": "line",
+    "cooldown": 84,
+    "cost": 1200,
+    "native_function": "LowerTargetSpDef1",
+    "native_power": 90,
+    "part": "",
+    "source_flags": [
+      "bypasssub",
+      "metronome",
+      "mirror",
+      "protect",
+      "sound"
+    ]
+  },
+  "BULLDOZE": {
+    "carrier": "area",
+    "native_function": "LowerTargetSpeed1WeakerInGrassyTerrain",
+    "native_power": 60,
+    "native_type": "GROUND",
+    "target": "AllNearOthers"
+  },
+  "BULLETPUNCH": {
+    "carrier": "part_contact",
+    "native_function": "None",
+    "native_power": 40,
+    "native_priority": 1,
+    "part": "hand"
+  },
+  "BULLETSEED": {
+    "carrier": "ball",
+    "native_function": "HitTwoToFiveTimes",
+    "native_power": 25,
+    "native_priority": 0,
+    "part": ""
+  },
+  "BURNINGJEALOUSY": {
+    "carrier": "area",
+    "native_function": "BurnTargetIfTargetStatsRaisedThisTurn",
+    "native_power": 70,
+    "native_type": "FIRE",
+    "target": "AllNearFoes"
+  },
+  "BURNUP": {
+    "carrier": "line",
+    "native_function": "UserLosesFireType",
+    "native_power": 130,
+    "native_priority": 0,
+    "part": ""
+  },
+  "BUZZYBUZZ": {
+    "carrier": "line",
+    "cooldown": 84,
+    "cost": 1140,
+    "native_function": "ParalyzeTarget",
+    "native_power": 85,
+    "part": "",
+    "source_flags": [
+      "mirror",
+      "protect"
+    ]
+  },
+  "CAMOUFLAGE": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "conversion",
+      "scope": "instant",
+      "type": "NORMAL"
+    },
+    "native_function": "SetUserTypesBasedOnEnvironment"
+  },
+  "CAPTIVATE": {
+    "carrier": "area",
+    "native_function": "LowerTargetSpAtk2IfCanAttract",
+    "native_power": 0,
+    "native_type": "NORMAL",
+    "target": "AllNearFoes"
+  },
+  "CELEBRATE": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "celebrate",
+      "scope": "instant",
+      "type": "NORMAL"
+    },
+    "native_function": "DoesNothingCongratulations"
+  },
+  "CHARGE": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "charge",
+      "scope": "self",
+      "type": "ELECTRIC"
+    },
+    "native_function": "RaiseUserSpDef1PowerUpElectricMove"
+  },
+  "CHARGEBEAM": {
+    "carrier": "line",
+    "native_function": "RaiseUserSpAtk1",
+    "native_power": 50,
+    "native_priority": 0,
+    "part": ""
+  },
+  "CHARM": {
+    "carrier": "line",
+    "native_function": "LowerTargetAttack2",
+    "native_type": "FAIRY",
+    "secondary": {
+      "chance": 100,
+      "effect": "attack",
+      "stages": 2,
+      "type": "FAIRY"
+    }
+  },
+  "CHATTER": {
+    "carrier": "line",
+    "cooldown": 72,
+    "cost": 1020,
+    "native_function": "ConfuseTarget",
+    "native_power": 65,
+    "part": "",
+    "source_flags": [
+      "bypasssub",
+      "distance",
+      "failcopycat",
+      "failinstruct",
+      "failmimic",
+      "mirror",
+      "noassist",
+      "nosleeptalk",
+      "protect",
+      "sound"
+    ]
+  },
+  "CHILLINGWATER": {
+    "carrier": "line",
+    "cooldown": 60,
+    "cost": 900,
+    "native_function": "LowerTargetAttack1",
+    "native_power": 50,
+    "part": "",
+    "source_flags": [
+      "mirror",
+      "protect"
+    ]
+  },
+  "CHIPAWAY": {
+    "carrier": "body_contact",
+    "native_function": "IgnoreTargetDefSpDefEvaStatStages",
+    "native_power": 70,
+    "native_priority": 0,
+    "part": ""
+  },
+  "CHLOROBLAST": {
+    "carrier": "line",
+    "native_function": "RecoilHalfOfTotalHP",
+    "native_power": 150,
+    "native_priority": 0,
+    "part": ""
+  },
+  "CIRCLETHROW": {
+    "carrier": "body_contact",
+    "native_function": "SwitchOutTargetDamagingMove",
+    "native_power": 60,
+    "native_priority": -6,
+    "part": ""
+  },
+  "CLAMP": {
+    "carrier": "body_contact",
+    "native_function": "BindTarget",
+    "native_power": 35,
+    "native_priority": 0,
+    "part": ""
+  },
+  "CLEARSMOG": {
+    "carrier": "line",
+    "native_function": "ResetTargetStatStages",
+    "native_power": 50,
+    "native_priority": 0,
+    "part": ""
+  },
+  "CLOSECOMBAT": {
+    "carrier": "body_contact",
+    "native_function": "LowerUserDefSpDef1",
+    "native_power": 120,
+    "native_priority": 0,
+    "part": ""
+  },
+  "COACHING": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "coaching",
+      "scope": "instant",
+      "type": "FIGHTING"
+    },
+    "native_function": "RaiseAlliesAtkDef1"
+  },
+  "COIL": {
+    "carrier": "self_boost",
+    "native_function": "RaiseUserAtkDefAcc1",
+    "native_type": "POISON",
+    "stages": {
+      "ACCURACY": 1,
+      "ATTACK": 1,
+      "DEFENSE": 1
+    }
+  },
+  "COMBATTORQUE": {
+    "carrier": "ball",
+    "cooldown": 90,
+    "cost": 1260,
+    "native_function": "ParalyzeTarget",
+    "native_power": 100,
+    "part": "",
+    "source_flags": [
+      "failcopycat",
+      "failencore",
+      "failinstruct",
+      "failmefirst",
+      "failmimic",
+      "noassist",
+      "nosketch",
+      "nosleeptalk",
+      "protect"
+    ]
+  },
+  "COMETPUNCH": {
+    "carrier": "part_contact",
+    "native_function": "HitTwoToFiveTimes",
+    "native_power": 18,
+    "native_priority": 0,
+    "part": "hand"
+  },
+  "CONFIDE": {
+    "carrier": "line",
+    "native_function": "LowerTargetSpAtk1",
+    "native_type": "NORMAL",
+    "secondary": {
+      "chance": 100,
+      "effect": "special_attack",
+      "stages": 1,
+      "type": "NORMAL"
+    }
+  },
+  "CONFUSERAY": {
+    "carrier": "line",
+    "native_function": "ConfuseTarget",
+    "native_type": "GHOST",
+    "secondary": {
+      "chance": 100,
+      "effect": "confusion",
+      "stages": 1,
+      "type": "GHOST"
+    }
+  },
+  "CONSTRICT": {
+    "carrier": "body_contact",
+    "cooldown": 42,
+    "cost": 600,
+    "native_function": "LowerTargetSpeed1",
+    "native_power": 10,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "CONVERSION": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "conversion",
+      "scope": "instant",
+      "type": "NORMAL"
+    },
+    "native_function": "SetUserTypesToUserMoveType"
+  },
+  "CONVERSION2": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "conversion",
+      "scope": "instant",
+      "type": "NORMAL"
+    },
+    "native_function": "SetUserTypesToResistLastAttack"
+  },
+  "COPYCAT": {
+    "carrier": "copy",
+    "native_function": "UseLastMoveUsed"
+  },
+  "CORROSIVEGAS": {
+    "carrier": "area",
+    "native_function": "CorrodeTargetItem",
+    "native_power": 0,
+    "native_type": "POISON",
+    "target": "AllNearOthers"
+  },
+  "COSMICPOWER": {
+    "carrier": "self_boost",
+    "native_function": "RaiseUserDefSpDef1",
+    "native_type": "PSYCHIC",
+    "stages": {
+      "DEFENSE": 1,
+      "SPECIAL_DEFENSE": 1
+    }
+  },
+  "COTTONGUARD": {
+    "carrier": "self_boost",
+    "native_function": "RaiseUserDefense3",
+    "native_type": "GRASS",
+    "stages": {
+      "DEFENSE": 3
+    }
+  },
+  "COVET": {
+    "carrier": "body_contact",
+    "native_function": "UserTakesTargetItem",
+    "native_power": 60,
+    "native_priority": 0,
+    "part": ""
+  },
+  "CRABHAMMER": {
+    "carrier": "body_contact",
+    "native_function": "None",
+    "native_power": 100,
+    "native_priority": 0,
+    "part": ""
+  },
+  "CROSSCHOP": {
+    "carrier": "body_contact",
+    "native_function": "None",
+    "native_power": 100,
+    "native_priority": 0,
+    "part": ""
+  },
+  "CROSSPOISON": {
+    "carrier": "part_contact",
+    "native_function": "PoisonTarget",
+    "native_power": 70,
+    "native_priority": 0,
+    "part": "claw"
+  },
+  "CRUSHCLAW": {
+    "carrier": "body_contact",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "LowerTargetDefense1",
+    "native_power": 75,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "CURSE": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "curse",
+      "scope": "self",
+      "type": "GHOST"
+    },
+    "native_function": "CurseTargetOrLowerUserSpd1RaiseUserAtkDef1"
   },
   "CUT": {
     "carrier": "part_contact",
@@ -73,6 +933,13 @@
       "slicing"
     ]
   },
+  "DARKESTLARIAT": {
+    "carrier": "body_contact",
+    "native_function": "IgnoreTargetDefSpDefEvaStatStages",
+    "native_power": 85,
+    "native_priority": 0,
+    "part": ""
+  },
   "DARKPULSE": {
     "carrier": "line",
     "cooldown": 78,
@@ -88,6 +955,158 @@
       "pulse"
     ]
   },
+  "DAZZLINGGLEAM": {
+    "carrier": "area",
+    "native_function": "None",
+    "native_power": 80,
+    "native_type": "FAIRY"
+  },
+  "DEFENDORDER": {
+    "carrier": "self_boost",
+    "native_function": "RaiseUserDefSpDef1",
+    "native_type": "BUG",
+    "stages": {
+      "DEFENSE": 1,
+      "SPECIAL_DEFENSE": 1
+    }
+  },
+  "DEFENSECURL": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "curl",
+      "scope": "self",
+      "type": "NORMAL"
+    },
+    "native_function": "RaiseUserDefense1CurlUpUser"
+  },
+  "DEFOG": {
+    "carrier": "line",
+    "native_function": "LowerTargetEvasion1RemoveSideEffects",
+    "secondary": {
+      "chance": 100,
+      "deltas": {
+        "evasion": -1
+      },
+      "effect": "stages",
+      "type": "FLYING"
+    }
+  },
+  "DESTINYBOND": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "destiny",
+      "scope": "self",
+      "type": "GHOST"
+    },
+    "native_function": "AttackerFaintsIfUserFaints"
+  },
+  "DETECT": {
+    "carrier": "barrier",
+    "native_function": "ProtectUser"
+  },
+  "DIG": {
+    "carrier": "body_contact",
+    "native_function": "TwoTurnAttackInvulnerableUnderground",
+    "native_power": 80,
+    "native_priority": 0,
+    "part": ""
+  },
+  "DISABLE": {
+    "carrier": "line",
+    "native_function": "DisableTargetLastMoveUsed",
+    "secondary": {
+      "chance": 100,
+      "effect": "restriction",
+      "mode": "disable",
+      "type": "NORMAL"
+    }
+  },
+  "DISARMINGVOICE": {
+    "carrier": "area",
+    "native_function": "None",
+    "native_power": 40,
+    "native_type": "FAIRY"
+  },
+  "DIVE": {
+    "carrier": "body_contact",
+    "native_function": "TwoTurnAttackInvulnerableUnderwater",
+    "native_power": 80,
+    "native_priority": 0,
+    "part": ""
+  },
+  "DIZZYPUNCH": {
+    "carrier": "part_contact",
+    "cooldown": 72,
+    "cost": 1020,
+    "native_function": "ConfuseTarget",
+    "native_power": 70,
+    "part": "hand",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect",
+      "punch"
+    ]
+  },
+  "DOUBLEEDGE": {
+    "carrier": "body_contact",
+    "native_function": "RecoilThirdOfDamageDealt",
+    "native_power": 120,
+    "native_priority": 0,
+    "part": ""
+  },
+  "DOUBLEKICK": {
+    "carrier": "part_contact",
+    "native_function": "HitTwoTimes",
+    "native_power": 30,
+    "native_priority": 0,
+    "part": "foot"
+  },
+  "DOUBLESLAP": {
+    "carrier": "part_contact",
+    "native_function": "HitTwoToFiveTimes",
+    "native_power": 15,
+    "native_priority": 0,
+    "part": "body"
+  },
+  "DOUBLETEAM": {
+    "carrier": "self_boost",
+    "native_function": "RaiseUserEvasion1",
+    "native_type": "NORMAL",
+    "stages": {
+      "EVASION": 1
+    }
+  },
+  "DRACOMETEOR": {
+    "carrier": "line",
+    "native_function": "LowerUserSpAtk2",
+    "native_power": 130,
+    "native_priority": 0,
+    "part": ""
+  },
+  "DRAGONBREATH": {
+    "carrier": "line",
+    "cooldown": 66,
+    "cost": 960,
+    "native_function": "ParalyzeTarget",
+    "native_power": 60,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "DRAGONCHEER": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "dragon_cheer",
+      "scope": "side",
+      "type": "DRAGON"
+    },
+    "native_function": "RaiseAlliesCriticalHitRate1DragonTypes2"
+  },
   "DRAGONCLAW": {
     "carrier": "body_contact",
     "cooldown": 78,
@@ -101,6 +1120,15 @@
       "mirror",
       "protect"
     ]
+  },
+  "DRAGONDANCE": {
+    "carrier": "self_boost",
+    "native_function": "RaiseUserAtkSpd1",
+    "native_type": "DRAGON",
+    "stages": {
+      "ATTACK": 1,
+      "SPEED": 1
+    }
   },
   "DRAGONHAMMER": {
     "carrier": "body_contact",
@@ -131,6 +1159,56 @@
       "pulse"
     ]
   },
+  "DRAGONRAGE": {
+    "carrier": "line",
+    "native_function": "FixedDamage40",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "DRAGONRUSH": {
+    "carrier": "body_contact",
+    "cooldown": 90,
+    "cost": 1260,
+    "native_function": "FlinchTarget",
+    "native_power": 100,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "minimize",
+      "mirror",
+      "protect"
+    ]
+  },
+  "DRAGONTAIL": {
+    "carrier": "body_contact",
+    "native_function": "SwitchOutTargetDamagingMove",
+    "native_power": 60,
+    "native_priority": -6,
+    "part": ""
+  },
+  "DRAININGKISS": {
+    "carrier": "line",
+    "native_function": "HealUserByThreeQuartersOfDamageDone",
+    "native_power": 50,
+    "native_priority": 0,
+    "part": ""
+  },
+  "DRAINPUNCH": {
+    "carrier": "part_contact",
+    "native_function": "HealUserByHalfOfDamageDone",
+    "native_power": 75,
+    "native_priority": 0,
+    "part": "hand"
+  },
+  "DREAMEATER": {
+    "carrier": "line",
+    "native_function": "HealUserByHalfOfDamageDoneIfTargetAsleep",
+    "native_power": 100,
+    "native_priority": 0,
+    "part": ""
+  },
   "DRILLPECK": {
     "carrier": "body_contact",
     "cooldown": 78,
@@ -146,6 +1224,159 @@
       "protect"
     ]
   },
+  "DRILLRUN": {
+    "carrier": "body_contact",
+    "native_function": "None",
+    "native_power": 80,
+    "native_priority": 0,
+    "part": ""
+  },
+  "DRUMBEATING": {
+    "carrier": "ball",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "LowerTargetSpeed1",
+    "native_power": 80,
+    "part": "",
+    "source_flags": [
+      "mirror",
+      "protect"
+    ]
+  },
+  "DUALCHOP": {
+    "carrier": "part_contact",
+    "native_function": "HitTwoTimes",
+    "native_power": 40,
+    "native_priority": 0,
+    "part": "hand"
+  },
+  "DUALWINGBEAT": {
+    "carrier": "part_contact",
+    "native_function": "HitTwoTimes",
+    "native_power": 40,
+    "native_priority": 0,
+    "part": "body"
+  },
+  "DYNAMICPUNCH": {
+    "carrier": "part_contact",
+    "cooldown": 90,
+    "cost": 1260,
+    "native_function": "ConfuseTarget",
+    "native_power": 100,
+    "part": "hand",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect",
+      "punch"
+    ]
+  },
+  "EARTHPOWER": {
+    "carrier": "line",
+    "cooldown": 84,
+    "cost": 1200,
+    "native_function": "LowerTargetSpDef1",
+    "native_power": 90,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "nonsky",
+      "protect"
+    ]
+  },
+  "ECHOEDVOICE": {
+    "carrier": "line",
+    "native_function": "PowerHigherWithConsecutiveUseOnUserSide",
+    "native_power": 40,
+    "native_priority": 0,
+    "part": ""
+  },
+  "EERIEIMPULSE": {
+    "carrier": "line",
+    "native_function": "LowerTargetSpAtk2",
+    "native_type": "ELECTRIC",
+    "secondary": {
+      "chance": 100,
+      "effect": "special_attack",
+      "stages": 2,
+      "type": "ELECTRIC"
+    }
+  },
+  "EERIESPELL": {
+    "carrier": "line",
+    "native_function": "LowerPPOfTargetLastMoveBy3",
+    "native_power": 80,
+    "native_priority": 0,
+    "part": ""
+  },
+  "EGGBOMB": {
+    "carrier": "ball",
+    "cooldown": 90,
+    "cost": 1260,
+    "native_function": "None",
+    "native_power": 100,
+    "part": "",
+    "source_flags": [
+      "bullet",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "ELECTRICTERRAIN": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "electric",
+      "scope": "terrain",
+      "type": "ELECTRIC"
+    },
+    "native_function": "StartElectricTerrain"
+  },
+  "ELECTROBALL": {
+    "carrier": "ball",
+    "native_function": "PowerHigherWithUserFasterThanTarget",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "EMBARGO": {
+    "carrier": "line",
+    "native_function": "StartTargetCannotUseItem",
+    "secondary": {
+      "chance": 100,
+      "condition": "embargo",
+      "effect": "target_condition",
+      "type": "DARK"
+    }
+  },
+  "ENCORE": {
+    "carrier": "line",
+    "native_function": "DisableTargetUsingDifferentMove",
+    "secondary": {
+      "chance": 100,
+      "effect": "restriction",
+      "mode": "encore",
+      "type": "NORMAL"
+    }
+  },
+  "ENDEAVOR": {
+    "carrier": "body_contact",
+    "native_function": "LowerTargetHPToUserHP",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "ENDURE": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "endure",
+      "scope": "self",
+      "type": "NORMAL"
+    },
+    "native_function": "UserEnduresFaintingThisTurn"
+  },
   "ENERGYBALL": {
     "carrier": "ball",
     "cooldown": 84,
@@ -159,6 +1390,59 @@
       "mirror",
       "protect"
     ]
+  },
+  "ENTRAINMENT": {
+    "carrier": "line",
+    "native_function": "SetTargetAbilityToUserAbility",
+    "secondary": {
+      "chance": 100,
+      "effect": "trait",
+      "mode": "ability_copy",
+      "recipient": "target",
+      "type": "NORMAL",
+      "value": ""
+    }
+  },
+  "EXPANDINGFORCE": {
+    "carrier": "line",
+    "native_function": "HitsAllFoesAndPowersUpInPsychicTerrain",
+    "native_power": 80,
+    "native_priority": 0,
+    "part": ""
+  },
+  "EXPLOSION": {
+    "carrier": "area",
+    "native_function": "UserFaintsExplosive",
+    "native_power": 250,
+    "native_type": "NORMAL",
+    "target": "AllNearOthers"
+  },
+  "EXTRASENSORY": {
+    "carrier": "line",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "FlinchTarget",
+    "native_power": 80,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "EXTREMESPEED": {
+    "carrier": "body_contact",
+    "native_function": "None",
+    "native_power": 80,
+    "native_priority": 2,
+    "part": ""
+  },
+  "FACADE": {
+    "carrier": "body_contact",
+    "native_function": "DoublePowerIfUserPoisonedBurnedParalyzed",
+    "native_power": 70,
+    "native_priority": 0,
+    "part": ""
   },
   "FAIRYWIND": {
     "carrier": "line",
@@ -174,6 +1458,24 @@
       "wind"
     ]
   },
+  "FAKEOUT": {
+    "carrier": "body_contact",
+    "native_function": "FlinchTargetFailsIfNotUserFirstTurn",
+    "native_power": 40,
+    "native_priority": 3,
+    "part": ""
+  },
+  "FAKETEARS": {
+    "carrier": "line",
+    "native_function": "LowerTargetSpDef2",
+    "native_type": "DARK",
+    "secondary": {
+      "chance": 100,
+      "effect": "special_defense",
+      "stages": 2,
+      "type": "DARK"
+    }
+  },
   "FALSESURRENDER": {
     "carrier": "body_contact",
     "cooldown": 78,
@@ -186,6 +1488,31 @@
       "mirror",
       "protect"
     ]
+  },
+  "FALSESWIPE": {
+    "carrier": "body_contact",
+    "native_function": "CannotMakeTargetFaint",
+    "native_power": 40,
+    "native_priority": 0,
+    "part": ""
+  },
+  "FEATHERDANCE": {
+    "carrier": "line",
+    "native_function": "LowerTargetAttack2",
+    "native_type": "FLYING",
+    "secondary": {
+      "chance": 100,
+      "effect": "attack",
+      "stages": 2,
+      "type": "FLYING"
+    }
+  },
+  "FEINT": {
+    "carrier": "ball",
+    "native_function": "RemoveProtections",
+    "native_power": 30,
+    "native_priority": 2,
+    "part": ""
   },
   "FEINTATTACK": {
     "carrier": "body_contact",
@@ -201,6 +1528,225 @@
       "protect"
     ]
   },
+  "FELLSTINGER": {
+    "carrier": "body_contact",
+    "native_function": "RaiseUserAttack3IfTargetFaints",
+    "native_power": 50,
+    "native_priority": 0,
+    "part": ""
+  },
+  "FIERYWRATH": {
+    "carrier": "area",
+    "native_function": "FlinchTarget",
+    "native_power": 90,
+    "native_type": "DARK",
+    "target": "AllNearFoes"
+  },
+  "FINALGAMBIT": {
+    "carrier": "line",
+    "native_function": "UserFaintsFixedDamageUserHP",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "FIREBLAST": {
+    "carrier": "line",
+    "cooldown": 96,
+    "cost": 1320,
+    "native_function": "BurnTarget",
+    "native_power": 110,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "FIREFANG": {
+    "carrier": "part_contact",
+    "native_function": "BurnFlinchTarget",
+    "native_power": 65,
+    "native_priority": 0,
+    "part": "mouth"
+  },
+  "FIRELASH": {
+    "carrier": "body_contact",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "LowerTargetDefense1",
+    "native_power": 80,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "FIREPUNCH": {
+    "carrier": "part_contact",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "BurnTarget",
+    "native_power": 75,
+    "part": "hand",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect",
+      "punch"
+    ]
+  },
+  "FIRESPIN": {
+    "carrier": "line",
+    "native_function": "BindTarget",
+    "native_power": 35,
+    "native_priority": 0,
+    "part": ""
+  },
+  "FIRSTIMPRESSION": {
+    "carrier": "body_contact",
+    "native_function": "FailsIfNotUserFirstTurn",
+    "native_power": 90,
+    "native_priority": 2,
+    "part": ""
+  },
+  "FISSURE": {
+    "carrier": "ball",
+    "native_function": "OHKOHitsUndergroundTarget",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "FLAIL": {
+    "carrier": "body_contact",
+    "native_function": "PowerLowerWithUserHP",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "FLAMECHARGE": {
+    "carrier": "body_contact",
+    "native_function": "RaiseUserSpeed1",
+    "native_power": 50,
+    "native_priority": 0,
+    "part": ""
+  },
+  "FLAMETHROWER": {
+    "carrier": "line",
+    "cooldown": 84,
+    "cost": 1200,
+    "native_function": "BurnTarget",
+    "native_power": 90,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "FLAMEWHEEL": {
+    "carrier": "body_contact",
+    "cooldown": 66,
+    "cost": 960,
+    "native_function": "BurnTarget",
+    "native_power": 60,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "defrost",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "FLAREBLITZ": {
+    "carrier": "body_contact",
+    "native_function": "RecoilThirdOfDamageDealtBurnTarget",
+    "native_power": 120,
+    "native_priority": 0,
+    "part": ""
+  },
+  "FLASH": {
+    "carrier": "line",
+    "native_function": "LowerTargetAccuracy1",
+    "native_type": "NORMAL",
+    "secondary": {
+      "chance": 100,
+      "effect": "accuracy",
+      "stages": 1,
+      "type": "NORMAL"
+    }
+  },
+  "FLASHCANNON": {
+    "carrier": "line",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "LowerTargetSpDef1",
+    "native_power": 80,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "FLATTER": {
+    "carrier": "line",
+    "native_function": "RaiseTargetSpAtk1ConfuseTarget",
+    "secondary": {
+      "chance": 100,
+      "confusion": true,
+      "deltas": {
+        "special_attack": 1
+      },
+      "effect": "stages",
+      "type": "DARK"
+    }
+  },
+  "FLING": {
+    "carrier": "ball",
+    "native_function": "ThrowUserItemAtTarget",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "FLIPTURN": {
+    "carrier": "body_contact",
+    "native_function": "SwitchOutUserDamagingMove",
+    "native_power": 60,
+    "native_priority": 0,
+    "part": ""
+  },
+  "FLOATYFALL": {
+    "carrier": "body_contact",
+    "cooldown": 84,
+    "cost": 1140,
+    "native_function": "FlinchTarget",
+    "native_power": 85,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "gravity",
+      "mirror",
+      "protect"
+    ]
+  },
+  "FLY": {
+    "carrier": "body_contact",
+    "native_function": "TwoTurnAttackInvulnerableInSky",
+    "native_power": 90,
+    "native_priority": 0,
+    "part": ""
+  },
+  "FLYINGPRESS": {
+    "carrier": "body_contact",
+    "native_function": "EffectivenessIncludesFlyingType",
+    "native_power": 100,
+    "native_priority": 0,
+    "part": ""
+  },
   "FOCUSBLAST": {
     "carrier": "ball",
     "cooldown": 102,
@@ -214,6 +1760,413 @@
       "mirror",
       "protect"
     ]
+  },
+  "FOCUSENERGY": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "focus_energy",
+      "scope": "self",
+      "type": "NORMAL"
+    },
+    "native_function": "RaiseUserCriticalHitRate2"
+  },
+  "FOCUSPUNCH": {
+    "carrier": "part_contact",
+    "native_function": "FailsIfUserDamagedThisTurn",
+    "native_power": 150,
+    "native_priority": -3,
+    "part": "hand"
+  },
+  "FOLLOWME": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "lure",
+      "scope": "self",
+      "type": "NORMAL"
+    },
+    "native_function": "RedirectAllMovesToUser"
+  },
+  "FORCEPALM": {
+    "carrier": "body_contact",
+    "cooldown": 66,
+    "cost": 960,
+    "native_function": "ParalyzeTarget",
+    "native_power": 60,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "FORESIGHT": {
+    "carrier": "line",
+    "native_function": "StartNegateTargetEvasionStatStageAndGhostImmunity",
+    "secondary": {
+      "chance": 100,
+      "condition": "identified_ghost",
+      "effect": "target_condition",
+      "type": "NORMAL"
+    }
+  },
+  "FOULPLAY": {
+    "carrier": "body_contact",
+    "native_function": "UseTargetAttackInsteadOfUserAttack",
+    "native_power": 95,
+    "native_priority": 0,
+    "part": ""
+  },
+  "FREEZEDRY": {
+    "carrier": "line",
+    "native_function": "FreezeTargetSuperEffectiveAgainstWater",
+    "native_power": 70,
+    "native_priority": 0,
+    "part": ""
+  },
+  "FREEZINGGLARE": {
+    "carrier": "line",
+    "cooldown": 84,
+    "cost": 1200,
+    "native_function": "FreezeTarget",
+    "native_power": 90,
+    "part": "",
+    "source_flags": [
+      "mirror",
+      "protect"
+    ]
+  },
+  "FRENZYPLANT": {
+    "carrier": "line",
+    "native_function": "AttackAndSkipNextTurn",
+    "native_power": 150,
+    "native_priority": 0,
+    "part": ""
+  },
+  "FROSTBREATH": {
+    "carrier": "line",
+    "native_function": "AlwaysCriticalHit",
+    "native_power": 60,
+    "native_priority": 0,
+    "part": ""
+  },
+  "FRUSTRATION": {
+    "carrier": "body_contact",
+    "native_function": "PowerLowerWithUserHappiness",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "FURYCUTTER": {
+    "carrier": "part_contact",
+    "native_function": "PowerHigherWithConsecutiveUse",
+    "native_power": 40,
+    "native_priority": 0,
+    "part": "claw"
+  },
+  "FUTURESIGHT": {
+    "carrier": "self_boost",
+    "native_function": "AttackTwoTurnsLater"
+  },
+  "GASTROACID": {
+    "carrier": "line",
+    "native_function": "NegateTargetAbility",
+    "secondary": {
+      "chance": 100,
+      "effect": "trait",
+      "mode": "ability_set",
+      "recipient": "target",
+      "type": "POISON",
+      "value": "NONE"
+    }
+  },
+  "GIGADRAIN": {
+    "carrier": "line",
+    "native_function": "HealUserByHalfOfDamageDone",
+    "native_power": 75,
+    "native_priority": 0,
+    "part": ""
+  },
+  "GIGAIMPACT": {
+    "carrier": "body_contact",
+    "native_function": "AttackAndSkipNextTurn",
+    "native_power": 150,
+    "native_priority": 0,
+    "part": ""
+  },
+  "GLACIALLANCE": {
+    "carrier": "area",
+    "native_function": "None",
+    "native_power": 120,
+    "native_type": "ICE"
+  },
+  "GLARE": {
+    "carrier": "line",
+    "native_function": "ParalyzeTarget",
+    "native_type": "NORMAL"
+  },
+  "GRASSKNOT": {
+    "carrier": "line",
+    "native_function": "PowerHigherWithTargetWeight",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "GRASSWHISTLE": {
+    "carrier": "line",
+    "native_function": "SleepTarget",
+    "native_type": "GRASS"
+  },
+  "GRASSYGLIDE": {
+    "carrier": "body_contact",
+    "native_function": "HigherPriorityInGrassyTerrain",
+    "native_power": 55,
+    "native_priority": 0,
+    "part": ""
+  },
+  "GRASSYTERRAIN": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "grass",
+      "scope": "terrain",
+      "type": "GRASS"
+    },
+    "native_function": "StartGrassyTerrain"
+  },
+  "GRAVITY": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "gravity",
+      "scope": "gravity",
+      "type": "PSYCHIC"
+    },
+    "native_function": "StartGravity"
+  },
+  "GROWTH": {
+    "carrier": "self_boost",
+    "native_function": "RaiseUserAtkSpAtk1Or2InSun",
+    "stages": {
+      "ATTACK": 2,
+      "SPECIAL_ATTACK": 2
+    }
+  },
+  "GRUDGE": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "grudge",
+      "scope": "self",
+      "type": "GHOST"
+    },
+    "native_function": "SetAttackerMovePPTo0IfUserFaints"
+  },
+  "GUARDSPLIT": {
+    "carrier": "line",
+    "native_function": "UserTargetAverageBaseDefSpDef",
+    "secondary": {
+      "axes": [
+        "DEFENSE",
+        "SPECIAL_DEFENSE"
+      ],
+      "chance": 100,
+      "effect": "base_transfer",
+      "mode": "mean",
+      "type": "PSYCHIC"
+    }
+  },
+  "GUARDSWAP": {
+    "carrier": "line",
+    "native_function": "UserTargetSwapDefSpDefStages",
+    "secondary": {
+      "axes": [
+        "DEFENSE",
+        "SPECIAL_DEFENSE"
+      ],
+      "chance": 100,
+      "effect": "stage_transfer",
+      "mode": "swap",
+      "type": "PSYCHIC"
+    }
+  },
+  "GUILLOTINE": {
+    "carrier": "body_contact",
+    "native_function": "OHKO",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "GUNKSHOT": {
+    "carrier": "ball",
+    "cooldown": 102,
+    "cost": 1380,
+    "native_function": "PoisonTarget",
+    "native_power": 120,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "GYROBALL": {
+    "carrier": "body_contact",
+    "native_function": "PowerHigherWithTargetFasterThanUser",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "HAIL": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "hail",
+      "scope": "weather",
+      "type": "ICE"
+    },
+    "native_function": "StartHailWeather"
+  },
+  "HAMMERARM": {
+    "carrier": "part_contact",
+    "native_function": "LowerUserSpeed1",
+    "native_power": 100,
+    "native_priority": 0,
+    "part": "hand"
+  },
+  "HAPPYHOUR": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "happy_hour",
+      "scope": "side",
+      "type": "NORMAL"
+    },
+    "native_function": "DoubleMoneyGainedFromBattle"
+  },
+  "HARDPRESS": {
+    "carrier": "body_contact",
+    "native_function": "PowerHigherWithTargetHP100PowerRange",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "HAZE": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "reset_stages",
+      "scope": "instant",
+      "type": "ICE"
+    },
+    "native_function": "ResetAllBattlersStatStages"
+  },
+  "HEADBUTT": {
+    "carrier": "body_contact",
+    "cooldown": 72,
+    "cost": 1020,
+    "native_function": "FlinchTarget",
+    "native_power": 70,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "HEADSMASH": {
+    "carrier": "body_contact",
+    "native_function": "RecoilHalfOfDamageDealt",
+    "native_power": 150,
+    "native_priority": 0,
+    "part": ""
+  },
+  "HEALBELL": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "cure_side",
+      "scope": "instant",
+      "type": "NORMAL"
+    },
+    "native_function": "CureUserPartyStatus"
+  },
+  "HEALBLOCK": {
+    "carrier": "area",
+    "native_function": "DisableTargetHealingMoves",
+    "native_power": 0,
+    "native_type": "PSYCHIC",
+    "target": "AllNearFoes"
+  },
+  "HEALINGWISH": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "switch_heal",
+      "scope": "instant",
+      "type": "PSYCHIC"
+    },
+    "native_function": "UserFaintsHealAndCureReplacement"
+  },
+  "HEALPULSE": {
+    "carrier": "line",
+    "native_function": "HealTargetHalfOfTotalHP",
+    "secondary": {
+      "chance": 100,
+      "effect": "heal_target",
+      "type": "PSYCHIC"
+    }
+  },
+  "HEARTSTAMP": {
+    "carrier": "body_contact",
+    "cooldown": 66,
+    "cost": 960,
+    "native_function": "FlinchTarget",
+    "native_power": 60,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "HEATCRASH": {
+    "carrier": "body_contact",
+    "native_function": "PowerHigherWithUserHeavierThanTarget",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "HEATWAVE": {
+    "carrier": "area",
+    "native_function": "BurnTarget",
+    "native_power": 95,
+    "native_type": "FIRE",
+    "target": "AllNearFoes"
+  },
+  "HEAVYSLAM": {
+    "carrier": "body_contact",
+    "native_function": "PowerHigherWithUserHeavierThanTarget",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "HELPINGHAND": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "helping_hand",
+      "scope": "self",
+      "type": "NORMAL"
+    },
+    "native_function": "PowerUpAllyMove"
+  },
+  "HEX": {
+    "carrier": "line",
+    "native_function": "DoublePowerIfTargetStatusProblem",
+    "native_power": 65,
+    "native_priority": 0,
+    "part": ""
+  },
+  "HIDDENPOWER": {
+    "carrier": "line",
+    "native_function": "TypeDependsOnUserIVs",
+    "native_power": 60,
+    "native_priority": 0,
+    "part": ""
   },
   "HIGHHORSEPOWER": {
     "carrier": "body_contact",
@@ -229,6 +2182,38 @@
       "protect"
     ]
   },
+  "HIGHJUMPKICK": {
+    "carrier": "part_contact",
+    "native_function": "CrashDamageIfFailsUnusableInGravity",
+    "native_power": 130,
+    "native_priority": 0,
+    "part": "foot"
+  },
+  "HOLDBACK": {
+    "carrier": "body_contact",
+    "native_function": "CannotMakeTargetFaint",
+    "native_power": 40,
+    "native_priority": 0,
+    "part": ""
+  },
+  "HOLDHANDS": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "hold_hands",
+      "scope": "instant",
+      "type": "NORMAL"
+    },
+    "native_function": "DoesNothingFailsIfNoAlly"
+  },
+  "HONECLAWS": {
+    "carrier": "self_boost",
+    "native_function": "RaiseUserAtkAcc1",
+    "native_type": "DARK",
+    "stages": {
+      "ACCURACY": 1,
+      "ATTACK": 1
+    }
+  },
   "HORNATTACK": {
     "carrier": "body_contact",
     "cooldown": 72,
@@ -242,6 +2227,56 @@
       "mirror",
       "protect"
     ]
+  },
+  "HORNDRILL": {
+    "carrier": "body_contact",
+    "native_function": "OHKO",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "HOWL": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "howl",
+      "scope": "instant",
+      "type": "NORMAL"
+    },
+    "native_function": "RaiseTargetAttack1"
+  },
+  "HURRICANE": {
+    "carrier": "line",
+    "native_function": "ConfuseTargetAlwaysHitsInRainHitsTargetInSky",
+    "native_power": 110,
+    "native_priority": 0,
+    "part": ""
+  },
+  "HYDROCANNON": {
+    "carrier": "line",
+    "native_function": "AttackAndSkipNextTurn",
+    "native_power": 150,
+    "native_priority": 0,
+    "part": ""
+  },
+  "HYDROPUMP": {
+    "carrier": "line",
+    "cooldown": 96,
+    "cost": 1320,
+    "native_function": "None",
+    "native_power": 110,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "HYPERBEAM": {
+    "carrier": "line",
+    "native_function": "AttackAndSkipNextTurn",
+    "native_power": 150,
+    "native_priority": 0,
+    "part": ""
   },
   "HYPERDRILL": {
     "carrier": "body_contact",
@@ -270,6 +2305,187 @@
       "protect"
     ]
   },
+  "HYPERVOICE": {
+    "carrier": "area",
+    "native_function": "None",
+    "native_power": 90,
+    "native_type": "NORMAL"
+  },
+  "HYPNOSIS": {
+    "carrier": "line",
+    "native_function": "SleepTarget",
+    "native_type": "PSYCHIC"
+  },
+  "ICEBALL": {
+    "carrier": "part_contact",
+    "native_function": "MultiTurnAttackPowersUpEachTurn",
+    "native_power": 30,
+    "native_priority": 0,
+    "part": "body"
+  },
+  "ICEFANG": {
+    "carrier": "part_contact",
+    "native_function": "FreezeFlinchTarget",
+    "native_power": 65,
+    "native_priority": 0,
+    "part": "mouth"
+  },
+  "ICEPUNCH": {
+    "carrier": "part_contact",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "FreezeTarget",
+    "native_power": 75,
+    "part": "hand",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect",
+      "punch"
+    ]
+  },
+  "ICESHARD": {
+    "carrier": "ball",
+    "native_function": "None",
+    "native_power": 40,
+    "native_priority": 1,
+    "part": ""
+  },
+  "ICESPINNER": {
+    "carrier": "body_contact",
+    "native_function": "RemoveTerrainIceSpinner",
+    "native_power": 80,
+    "native_priority": 0,
+    "part": ""
+  },
+  "ICICLECRASH": {
+    "carrier": "ball",
+    "cooldown": 84,
+    "cost": 1140,
+    "native_function": "FlinchTarget",
+    "native_power": 85,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "ICICLESPEAR": {
+    "carrier": "ball",
+    "native_function": "HitTwoToFiveTimes",
+    "native_power": 25,
+    "native_priority": 0,
+    "part": ""
+  },
+  "ICYWIND": {
+    "carrier": "area",
+    "native_function": "LowerTargetSpeed1",
+    "native_power": 55,
+    "native_type": "ICE",
+    "target": "AllNearFoes"
+  },
+  "IMPRISON": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "imprison",
+      "scope": "self",
+      "type": "PSYCHIC"
+    },
+    "native_function": "DisableTargetMovesKnownByUser"
+  },
+  "INCINERATE": {
+    "carrier": "area",
+    "native_function": "DestroyTargetBerryOrGem",
+    "native_power": 60,
+    "native_type": "FIRE",
+    "target": "AllNearFoes"
+  },
+  "INFERNO": {
+    "carrier": "line",
+    "cooldown": 90,
+    "cost": 1260,
+    "native_function": "BurnTarget",
+    "native_power": 100,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "INFESTATION": {
+    "carrier": "line",
+    "native_function": "BindTarget",
+    "native_power": 20,
+    "native_priority": 0,
+    "part": ""
+  },
+  "INGRAIN": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "ingrain",
+      "scope": "self",
+      "type": "GRASS"
+    },
+    "native_function": "StartHealUserEachTurnTrapUserInBattle"
+  },
+  "IONDELUGE": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "ion",
+      "scope": "ion",
+      "type": "ELECTRIC"
+    },
+    "native_function": "NormalMovesBecomeElectric"
+  },
+  "IRONHEAD": {
+    "carrier": "body_contact",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "FlinchTarget",
+    "native_power": 80,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "JUMPKICK": {
+    "carrier": "part_contact",
+    "native_function": "CrashDamageIfFailsUnusableInGravity",
+    "native_power": 100,
+    "native_priority": 0,
+    "part": "foot"
+  },
+  "KARATECHOP": {
+    "carrier": "body_contact",
+    "native_function": "None",
+    "native_power": 50,
+    "native_priority": 0,
+    "part": ""
+  },
+  "KINESIS": {
+    "carrier": "line",
+    "native_function": "LowerTargetAccuracy1",
+    "native_type": "PSYCHIC",
+    "secondary": {
+      "chance": 100,
+      "effect": "accuracy",
+      "stages": 1,
+      "type": "PSYCHIC"
+    }
+  },
+  "KNOCKOFF": {
+    "carrier": "body_contact",
+    "native_function": "RemoveTargetItem",
+    "native_power": 65,
+    "native_priority": 0,
+    "part": ""
+  },
   "KOWTOWCLEAVE": {
     "carrier": "part_contact",
     "cooldown": 84,
@@ -284,6 +2500,326 @@
       "protect",
       "slicing"
     ]
+  },
+  "LASERFOCUS": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "laser_focus",
+      "scope": "self",
+      "type": "NORMAL"
+    },
+    "native_function": "EnsureNextCriticalHit"
+  },
+  "LASHOUT": {
+    "carrier": "body_contact",
+    "native_function": "DoublePowerIfUserStatsLoweredThisTurn",
+    "native_power": 75,
+    "native_priority": 0,
+    "part": ""
+  },
+  "LASTRESORT": {
+    "carrier": "body_contact",
+    "native_function": "FailsIfUserHasUnusedMove",
+    "native_power": 140,
+    "native_priority": 0,
+    "part": ""
+  },
+  "LAVAPLUME": {
+    "carrier": "area",
+    "native_function": "BurnTarget",
+    "native_power": 80,
+    "native_type": "FIRE",
+    "target": "AllNearOthers"
+  },
+  "LEAFAGE": {
+    "carrier": "ball",
+    "cooldown": 54,
+    "cost": 780,
+    "native_function": "None",
+    "native_power": 40,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "LEAFBLADE": {
+    "carrier": "part_contact",
+    "native_function": "None",
+    "native_power": 90,
+    "native_priority": 0,
+    "part": "claw"
+  },
+  "LEAFSTORM": {
+    "carrier": "line",
+    "native_function": "LowerUserSpAtk2",
+    "native_power": 130,
+    "native_priority": 0,
+    "part": ""
+  },
+  "LEAFTORNADO": {
+    "carrier": "line",
+    "native_function": "LowerTargetAccuracy1",
+    "native_power": 65,
+    "native_priority": 0,
+    "part": ""
+  },
+  "LEECHLIFE": {
+    "carrier": "body_contact",
+    "native_function": "HealUserByHalfOfDamageDone",
+    "native_power": 80,
+    "native_priority": 0,
+    "part": ""
+  },
+  "LEECHSEED": {
+    "carrier": "line",
+    "native_function": "StartLeechSeedTarget",
+    "secondary": {
+      "chance": 100,
+      "condition": "leech",
+      "effect": "target_condition",
+      "type": "GRASS"
+    }
+  },
+  "LEER": {
+    "carrier": "area",
+    "native_function": "LowerTargetDefense1",
+    "native_power": 0,
+    "native_type": "NORMAL",
+    "target": "AllNearFoes"
+  },
+  "LICK": {
+    "carrier": "body_contact",
+    "cooldown": 48,
+    "cost": 720,
+    "native_function": "ParalyzeTarget",
+    "native_power": 30,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "LIFEDEW": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "heal_side",
+      "scope": "instant",
+      "type": "WATER"
+    },
+    "native_function": "HealUserAndAlliesQuarterOfTotalHP"
+  },
+  "LIGHTSCREEN": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "special",
+      "scope": "screen",
+      "type": "PSYCHIC"
+    },
+    "native_function": "StartWeakenSpecialDamageAgainstUserSide"
+  },
+  "LIQUIDATION": {
+    "carrier": "body_contact",
+    "cooldown": 84,
+    "cost": 1140,
+    "native_function": "LowerTargetDefense1",
+    "native_power": 85,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "LOCKON": {
+    "carrier": "line",
+    "native_function": "EnsureNextMoveAlwaysHits",
+    "secondary": {
+      "chance": 100,
+      "condition": "lockon",
+      "effect": "target_condition",
+      "type": "NORMAL"
+    }
+  },
+  "LOVELYKISS": {
+    "carrier": "line",
+    "native_function": "SleepTarget",
+    "native_type": "NORMAL"
+  },
+  "LOWKICK": {
+    "carrier": "body_contact",
+    "native_function": "PowerHigherWithTargetWeight",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "LOWSWEEP": {
+    "carrier": "body_contact",
+    "cooldown": 72,
+    "cost": 1020,
+    "native_function": "LowerTargetSpeed1",
+    "native_power": 65,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "LUCKYCHANT": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "lucky_chant",
+      "scope": "side",
+      "type": "NORMAL"
+    },
+    "native_function": "StartPreventCriticalHitsAgainstUserSide"
+  },
+  "LUNGE": {
+    "carrier": "body_contact",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "LowerTargetAttack1",
+    "native_power": 80,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "LUSTERPURGE": {
+    "carrier": "line",
+    "cooldown": 72,
+    "cost": 1020,
+    "native_function": "LowerTargetSpDef1",
+    "native_power": 70,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "MACHPUNCH": {
+    "carrier": "part_contact",
+    "native_function": "None",
+    "native_power": 40,
+    "native_priority": 1,
+    "part": "hand"
+  },
+  "MAGICALLEAF": {
+    "carrier": "line",
+    "cooldown": 66,
+    "cost": 960,
+    "native_function": "None",
+    "native_power": 60,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "MAGICALTORQUE": {
+    "carrier": "ball",
+    "cooldown": 90,
+    "cost": 1260,
+    "native_function": "ConfuseTarget",
+    "native_power": 100,
+    "part": "",
+    "source_flags": [
+      "failcopycat",
+      "failencore",
+      "failinstruct",
+      "failmefirst",
+      "failmimic",
+      "noassist",
+      "nosketch",
+      "nosleeptalk",
+      "protect"
+    ]
+  },
+  "MAGICCOAT": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "magic_coat",
+      "scope": "self",
+      "type": "PSYCHIC"
+    },
+    "native_function": "BounceBackProblemCausingStatusMoves"
+  },
+  "MAGICROOM": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "magic_room",
+      "scope": "items",
+      "type": "PSYCHIC"
+    },
+    "native_function": "StartNegateHeldItems"
+  },
+  "MAGNETBOMB": {
+    "carrier": "ball",
+    "cooldown": 66,
+    "cost": 960,
+    "native_function": "None",
+    "native_power": 60,
+    "part": "",
+    "source_flags": [
+      "bullet",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "MAGNETICFLUX": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "magnetic_flux",
+      "scope": "instant",
+      "type": "ELECTRIC"
+    },
+    "native_function": "RaisePlusMinusUserAndAlliesDefSpDef1"
+  },
+  "MAGNETRISE": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "magnet_rise",
+      "scope": "self",
+      "type": "ELECTRIC"
+    },
+    "native_function": "StartUserAirborne"
+  },
+  "MEANLOOK": {
+    "carrier": "line",
+    "native_function": "TrapTargetInBattle",
+    "secondary": {
+      "chance": 100,
+      "effect": "trap",
+      "escape_only": true,
+      "type": "NORMAL"
+    }
+  },
+  "MEDITATE": {
+    "carrier": "self_boost",
+    "native_function": "RaiseUserAttack1",
+    "native_type": "PSYCHIC",
+    "stages": {
+      "ATTACK": 1
+    }
+  },
+  "MEGADRAIN": {
+    "carrier": "line",
+    "native_function": "HealUserByHalfOfDamageDone",
+    "native_power": 40,
+    "native_priority": 0,
+    "part": ""
   },
   "MEGAHORN": {
     "carrier": "body_contact",
@@ -328,6 +2864,67 @@
       "punch"
     ]
   },
+  "MEMENTO": {
+    "carrier": "line",
+    "native_function": "UserFaintsLowerTargetAtkSpAtk2",
+    "secondary": {
+      "chance": 100,
+      "deltas": {
+        "attack": -2,
+        "special_attack": -2
+      },
+      "effect": "stages",
+      "type": "DARK"
+    }
+  },
+  "METALBURST": {
+    "carrier": "line",
+    "native_function": "CounterDamagePlusHalf",
+    "native_type": "STEEL"
+  },
+  "METALCLAW": {
+    "carrier": "body_contact",
+    "native_function": "RaiseUserAttack1",
+    "native_power": 50,
+    "native_priority": 0,
+    "part": ""
+  },
+  "METALSOUND": {
+    "carrier": "line",
+    "native_function": "LowerTargetSpDef2",
+    "native_type": "STEEL",
+    "secondary": {
+      "chance": 100,
+      "effect": "special_defense",
+      "stages": 2,
+      "type": "STEEL"
+    }
+  },
+  "METEORASSAULT": {
+    "carrier": "ball",
+    "native_function": "AttackAndSkipNextTurn",
+    "native_power": 150,
+    "native_priority": 0,
+    "part": ""
+  },
+  "METEORBEAM": {
+    "carrier": "line",
+    "native_function": "TwoTurnAttackChargeRaiseUserSpAtk1",
+    "native_power": 120,
+    "native_priority": 0,
+    "part": ""
+  },
+  "METEORMASH": {
+    "carrier": "part_contact",
+    "native_function": "RaiseUserAttack1",
+    "native_power": 90,
+    "native_priority": 0,
+    "part": "hand"
+  },
+  "METRONOME": {
+    "carrier": "copy",
+    "native_function": "UseRandomMove"
+  },
   "MIGHTYCLEAVE": {
     "carrier": "part_contact",
     "cooldown": 90,
@@ -342,6 +2939,51 @@
       "slicing"
     ]
   },
+  "MINDREADER": {
+    "carrier": "line",
+    "native_function": "EnsureNextMoveAlwaysHits",
+    "secondary": {
+      "chance": 100,
+      "condition": "lockon",
+      "effect": "target_condition",
+      "type": "NORMAL"
+    }
+  },
+  "MIRACLEEYE": {
+    "carrier": "line",
+    "native_function": "StartNegateTargetEvasionStatStageAndDarkImmunity",
+    "secondary": {
+      "chance": 100,
+      "condition": "identified_dark",
+      "effect": "target_condition",
+      "type": "PSYCHIC"
+    }
+  },
+  "MIRRORCOAT": {
+    "carrier": "line",
+    "native_function": "CounterSpecialDamage",
+    "native_type": "PSYCHIC"
+  },
+  "MIRRORMOVE": {
+    "carrier": "copy",
+    "native_function": "UseLastMoveUsedByTarget"
+  },
+  "MIRRORSHOT": {
+    "carrier": "line",
+    "native_function": "LowerTargetAccuracy1",
+    "native_power": 65,
+    "native_priority": 0,
+    "part": ""
+  },
+  "MIST": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "mist",
+      "scope": "side",
+      "type": "ICE"
+    },
+    "native_function": "StartUserSideImmunityToStatStageLowering"
+  },
   "MISTBALL": {
     "carrier": "ball",
     "cooldown": 72,
@@ -352,6 +2994,413 @@
     "source_flags": [
       "bullet",
       "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "MISTYEXPLOSION": {
+    "carrier": "area",
+    "native_function": "UserFaintsPowersUpInMistyTerrainExplosive",
+    "native_power": 100,
+    "native_type": "FAIRY",
+    "target": "AllNearOthers"
+  },
+  "MISTYTERRAIN": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "misty",
+      "scope": "terrain",
+      "type": "FAIRY"
+    },
+    "native_function": "StartMistyTerrain"
+  },
+  "MOONBLAST": {
+    "carrier": "line",
+    "cooldown": 90,
+    "cost": 1200,
+    "native_function": "LowerTargetSpAtk1",
+    "native_power": 95,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "MOONLIGHT": {
+    "carrier": "self_heal",
+    "native_function": "HealUserDependingOnWeather",
+    "native_type": "FAIRY"
+  },
+  "MORNINGSUN": {
+    "carrier": "self_heal",
+    "native_function": "HealUserDependingOnWeather",
+    "native_type": "NORMAL"
+  },
+  "MOUNTAINGALE": {
+    "carrier": "ball",
+    "cooldown": 90,
+    "cost": 1260,
+    "native_function": "FlinchTarget",
+    "native_power": 100,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "MUDBOMB": {
+    "carrier": "ball",
+    "native_function": "LowerTargetAccuracy1",
+    "native_power": 65,
+    "native_priority": 0,
+    "part": ""
+  },
+  "MUDDYWATER": {
+    "carrier": "area",
+    "native_function": "LowerTargetAccuracy1",
+    "native_power": 90,
+    "native_type": "WATER",
+    "target": "AllNearFoes"
+  },
+  "MUDSHOT": {
+    "carrier": "line",
+    "cooldown": 66,
+    "cost": 900,
+    "native_function": "LowerTargetSpeed1",
+    "native_power": 55,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "MUDSLAP": {
+    "carrier": "line",
+    "native_function": "LowerTargetAccuracy1",
+    "native_power": 20,
+    "native_priority": 0,
+    "part": ""
+  },
+  "MUDSPORT": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "mud_sport",
+      "scope": "sport_electric",
+      "type": "GROUND"
+    },
+    "native_function": "StartWeakenElectricMoves"
+  },
+  "MYSTICALFIRE": {
+    "carrier": "line",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "LowerTargetSpAtk1",
+    "native_power": 75,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "NATURALGIFT": {
+    "carrier": "ball",
+    "native_function": "TypeAndPowerDependOnUserBerry",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "NATUREPOWER": {
+    "carrier": "copy",
+    "native_function": "UseMoveDependingOnEnvironment"
+  },
+  "NEEDLEARM": {
+    "carrier": "body_contact",
+    "cooldown": 66,
+    "cost": 960,
+    "native_function": "FlinchTarget",
+    "native_power": 60,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "NIGHTMARE": {
+    "carrier": "line",
+    "native_function": "StartDamageTargetEachTurnIfTargetAsleep",
+    "secondary": {
+      "chance": 100,
+      "condition": "nightmare",
+      "effect": "target_condition",
+      "type": "GHOST"
+    }
+  },
+  "NIGHTSHADE": {
+    "carrier": "line",
+    "native_function": "FixedDamageUserLevel",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "NIGHTSLASH": {
+    "carrier": "part_contact",
+    "native_function": "None",
+    "native_power": 70,
+    "native_priority": 0,
+    "part": "claw"
+  },
+  "NOBLEROAR": {
+    "carrier": "line",
+    "native_function": "LowerTargetAtkSpAtk1",
+    "secondary": {
+      "chance": 100,
+      "deltas": {
+        "attack": -1,
+        "special_attack": -1
+      },
+      "effect": "stages",
+      "type": "NORMAL"
+    }
+  },
+  "NOXIOUSTORQUE": {
+    "carrier": "ball",
+    "cooldown": 90,
+    "cost": 1260,
+    "native_function": "PoisonTarget",
+    "native_power": 100,
+    "part": "",
+    "source_flags": [
+      "failcopycat",
+      "failencore",
+      "failinstruct",
+      "failmefirst",
+      "failmimic",
+      "noassist",
+      "nosketch",
+      "nosleeptalk",
+      "protect"
+    ]
+  },
+  "NUZZLE": {
+    "carrier": "body_contact",
+    "cooldown": 42,
+    "cost": 660,
+    "native_function": "ParalyzeTarget",
+    "native_power": 20,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "OCTAZOOKA": {
+    "carrier": "ball",
+    "native_function": "LowerTargetAccuracy1",
+    "native_power": 65,
+    "native_priority": 0,
+    "part": ""
+  },
+  "ODORSLEUTH": {
+    "carrier": "line",
+    "native_function": "StartNegateTargetEvasionStatStageAndGhostImmunity",
+    "secondary": {
+      "chance": 100,
+      "condition": "identified_ghost",
+      "effect": "target_condition",
+      "type": "NORMAL"
+    }
+  },
+  "OMINOUSWIND": {
+    "carrier": "line",
+    "native_function": "RaiseUserMainStats1",
+    "native_power": 60,
+    "native_priority": 0,
+    "part": ""
+  },
+  "ORIGINPULSE": {
+    "carrier": "area",
+    "native_function": "None",
+    "native_power": 110,
+    "native_type": "WATER"
+  },
+  "OUTRAGE": {
+    "carrier": "part_contact",
+    "native_function": "MultiTurnAttackConfuseUserAtEnd",
+    "native_power": 120,
+    "native_priority": 0,
+    "part": "body"
+  },
+  "OVERDRIVE": {
+    "carrier": "area",
+    "native_function": "None",
+    "native_power": 80,
+    "native_type": "ELECTRIC"
+  },
+  "OVERHEAT": {
+    "carrier": "line",
+    "native_function": "LowerUserSpAtk2",
+    "native_power": 130,
+    "native_priority": 0,
+    "part": ""
+  },
+  "PAINSPLIT": {
+    "carrier": "line",
+    "native_function": "UserTargetAverageHP",
+    "secondary": {
+      "chance": 100,
+      "effect": "vital_share",
+      "type": "NORMAL"
+    }
+  },
+  "PARTINGSHOT": {
+    "carrier": "line",
+    "native_function": "LowerTargetAtkSpAtk1SwitchOutUser",
+    "secondary": {
+      "chance": 100,
+      "deltas": {
+        "attack": -1,
+        "special_attack": -1
+      },
+      "effect": "stages",
+      "type": "DARK"
+    }
+  },
+  "PAYBACK": {
+    "carrier": "body_contact",
+    "native_function": "DoublePowerIfTargetActed",
+    "native_power": 50,
+    "native_priority": 0,
+    "part": ""
+  },
+  "PAYDAY": {
+    "carrier": "ball",
+    "native_function": "AddMoneyGainedFromBattle",
+    "native_power": 40,
+    "native_priority": 0,
+    "part": ""
+  },
+  "PERISHSONG": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "perish",
+      "scope": "self",
+      "type": "NORMAL"
+    },
+    "native_function": "StartPerishCountsForAllBattlers"
+  },
+  "PETALBLIZZARD": {
+    "carrier": "area",
+    "native_function": "None",
+    "native_power": 90,
+    "native_type": "GRASS",
+    "target": "AllNearOthers"
+  },
+  "PETALDANCE": {
+    "carrier": "line",
+    "native_function": "MultiTurnAttackConfuseUserAtEnd",
+    "native_power": 120,
+    "native_priority": 0,
+    "part": ""
+  },
+  "PINMISSILE": {
+    "carrier": "ball",
+    "native_function": "HitTwoToFiveTimes",
+    "native_power": 25,
+    "native_priority": 0,
+    "part": ""
+  },
+  "PLAYNICE": {
+    "carrier": "line",
+    "native_function": "LowerTargetAttack1",
+    "secondary": {
+      "chance": 100,
+      "deltas": {
+        "attack": -1
+      },
+      "effect": "stages",
+      "type": "NORMAL"
+    }
+  },
+  "PLAYROUGH": {
+    "carrier": "body_contact",
+    "cooldown": 84,
+    "cost": 1200,
+    "native_function": "LowerTargetAttack1",
+    "native_power": 90,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "PLUCK": {
+    "carrier": "part_contact",
+    "native_function": "UserConsumeTargetBerry",
+    "native_power": 60,
+    "native_priority": 0,
+    "part": "beak"
+  },
+  "POISONFANG": {
+    "carrier": "part_contact",
+    "native_function": "BadPoisonTarget",
+    "native_power": 50,
+    "native_priority": 0,
+    "part": "mouth"
+  },
+  "POISONGAS": {
+    "carrier": "area",
+    "native_function": "PoisonTarget",
+    "native_power": 0,
+    "native_type": "POISON",
+    "target": "AllNearFoes"
+  },
+  "POISONJAB": {
+    "carrier": "body_contact",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "PoisonTarget",
+    "native_power": 80,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "POISONTAIL": {
+    "carrier": "body_contact",
+    "native_function": "PoisonTarget",
+    "native_power": 50,
+    "native_priority": 0,
+    "part": ""
+  },
+  "POLTERGEIST": {
+    "carrier": "ball",
+    "native_function": "FailsIfTargetHasNoItem",
+    "native_power": 110,
+    "native_priority": 0,
+    "part": ""
+  },
+  "POUNCE": {
+    "carrier": "body_contact",
+    "cooldown": 60,
+    "cost": 900,
+    "native_function": "LowerTargetSpeed1",
+    "native_power": 50,
+    "part": "",
+    "source_flags": [
+      "contact",
       "mirror",
       "protect"
     ]
@@ -370,6 +3419,86 @@
       "protect"
     ]
   },
+  "POWDERSNOW": {
+    "carrier": "area",
+    "native_function": "FreezeTarget",
+    "native_power": 40,
+    "native_type": "ICE",
+    "target": "AllNearFoes"
+  },
+  "POWERGEM": {
+    "carrier": "line",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "None",
+    "native_power": 80,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "POWERSHIFT": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "base_self_swap",
+      "scope": "instant",
+      "type": "NORMAL"
+    },
+    "native_function": "UserSwapBaseAtkDef"
+  },
+  "POWERSPLIT": {
+    "carrier": "line",
+    "native_function": "UserTargetAverageBaseAtkSpAtk",
+    "secondary": {
+      "axes": [
+        "ATTACK",
+        "SPECIAL_ATTACK"
+      ],
+      "chance": 100,
+      "effect": "base_transfer",
+      "mode": "mean",
+      "type": "PSYCHIC"
+    }
+  },
+  "POWERSWAP": {
+    "carrier": "line",
+    "native_function": "UserTargetSwapAtkSpAtkStages",
+    "secondary": {
+      "axes": [
+        "ATTACK",
+        "SPECIAL_ATTACK"
+      ],
+      "chance": 100,
+      "effect": "stage_transfer",
+      "mode": "swap",
+      "type": "PSYCHIC"
+    }
+  },
+  "POWERTRICK": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "base_self_swap",
+      "scope": "instant",
+      "type": "PSYCHIC"
+    },
+    "native_function": "UserSwapBaseAtkDef"
+  },
+  "POWERTRIP": {
+    "carrier": "body_contact",
+    "native_function": "PowerHigherWithUserPositiveStatStages",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "POWERUPPUNCH": {
+    "carrier": "part_contact",
+    "native_function": "RaiseUserAttack1",
+    "native_power": 40,
+    "native_priority": 0,
+    "part": "hand"
+  },
   "POWERWHIP": {
     "carrier": "body_contact",
     "cooldown": 102,
@@ -383,6 +3512,579 @@
       "mirror",
       "protect"
     ]
+  },
+  "PRECIPICEBLADES": {
+    "carrier": "area",
+    "native_function": "None",
+    "native_power": 120,
+    "native_type": "GROUND"
+  },
+  "PSYCHIC": {
+    "carrier": "line",
+    "cooldown": 84,
+    "cost": 1200,
+    "native_function": "LowerTargetSpDef1",
+    "native_power": 90,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "PSYCHICFANGS": {
+    "carrier": "part_contact",
+    "native_function": "RemoveScreens",
+    "native_power": 85,
+    "native_priority": 0,
+    "part": "mouth"
+  },
+  "PSYCHICNOISE": {
+    "carrier": "line",
+    "native_function": "DisableTargetHealingMoves2Turns",
+    "native_power": 75,
+    "native_priority": 0,
+    "part": ""
+  },
+  "PSYCHICTERRAIN": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "psychic",
+      "scope": "terrain",
+      "type": "PSYCHIC"
+    },
+    "native_function": "StartPsychicTerrain"
+  },
+  "PSYCHOCUT": {
+    "carrier": "ball",
+    "native_function": "None",
+    "native_power": 70,
+    "native_priority": 0,
+    "part": ""
+  },
+  "PSYCHOSHIFT": {
+    "carrier": "line",
+    "native_function": "GiveUserStatusToTarget",
+    "secondary": {
+      "chance": 100,
+      "effect": "status_transfer",
+      "type": "PSYCHIC"
+    }
+  },
+  "PSYCHUP": {
+    "carrier": "line",
+    "native_function": "UserCopyTargetStatStages",
+    "secondary": {
+      "axes": [
+        "ATTACK",
+        "DEFENSE",
+        "SPECIAL_ATTACK",
+        "SPECIAL_DEFENSE",
+        "SPEED",
+        "ACCURACY",
+        "EVASION"
+      ],
+      "chance": 100,
+      "effect": "stage_transfer",
+      "mode": "copy",
+      "type": "NORMAL"
+    }
+  },
+  "PSYSHOCK": {
+    "carrier": "line",
+    "native_function": "UseTargetDefenseInsteadOfTargetSpDef",
+    "native_power": 80,
+    "native_priority": 0,
+    "part": ""
+  },
+  "PSYSTRIKE": {
+    "carrier": "line",
+    "native_function": "UseTargetDefenseInsteadOfTargetSpDef",
+    "native_power": 100,
+    "native_priority": 0,
+    "part": ""
+  },
+  "PSYWAVE": {
+    "carrier": "line",
+    "native_function": "FixedDamageUserLevelRandom",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "PUNISHMENT": {
+    "carrier": "body_contact",
+    "native_function": "PowerHigherWithTargetPositiveStatStages",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "PURSUIT": {
+    "carrier": "body_contact",
+    "native_function": "PursueSwitchingFoe",
+    "native_power": 40,
+    "native_priority": 0,
+    "part": ""
+  },
+  "PYROBALL": {
+    "carrier": "ball",
+    "cooldown": 102,
+    "cost": 1380,
+    "native_function": "BurnTarget",
+    "native_power": 120,
+    "part": "",
+    "source_flags": [
+      "bullet",
+      "defrost",
+      "mirror",
+      "protect"
+    ]
+  },
+  "QUASH": {
+    "carrier": "line",
+    "native_function": "TargetActsLast",
+    "secondary": {
+      "chance": 100,
+      "condition": "quash",
+      "effect": "target_condition",
+      "type": "DARK"
+    }
+  },
+  "QUICKGUARD": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "quick_guard",
+      "scope": "side",
+      "type": "FIGHTING"
+    },
+    "native_function": "ProtectUserSideFromPriorityMoves"
+  },
+  "QUIVERDANCE": {
+    "carrier": "self_boost",
+    "native_function": "RaiseUserSpAtkSpDefSpd1",
+    "native_type": "BUG",
+    "stages": {
+      "SPECIAL_ATTACK": 1,
+      "SPECIAL_DEFENSE": 1,
+      "SPEED": 1
+    }
+  },
+  "RAGEFIST": {
+    "carrier": "part_contact",
+    "native_function": "IncreasePowerEachTimeHit",
+    "native_power": 50,
+    "native_priority": 0,
+    "part": "hand"
+  },
+  "RAGEPOWDER": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "lure",
+      "scope": "self",
+      "type": "BUG"
+    },
+    "native_function": "RedirectAllMovesToUser"
+  },
+  "RAGINGBULL": {
+    "carrier": "body_contact",
+    "native_function": "TypeIsUserSecondTypeRemoveScreens",
+    "native_power": 90,
+    "native_priority": 0,
+    "part": ""
+  },
+  "RAGINGFURY": {
+    "carrier": "ball",
+    "native_function": "MultiTurnAttackConfuseUserAtEnd",
+    "native_power": 120,
+    "native_priority": 0,
+    "part": ""
+  },
+  "RAINDANCE": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "rain",
+      "scope": "weather",
+      "type": "WATER"
+    },
+    "native_function": "StartRainWeather"
+  },
+  "RAPIDSPIN": {
+    "carrier": "body_contact",
+    "native_function": "RemoveUserBindingAndEntryHazards",
+    "native_power": 50,
+    "native_priority": 0,
+    "part": ""
+  },
+  "RAZORLEAF": {
+    "carrier": "area",
+    "native_function": "None",
+    "native_power": 55,
+    "native_type": "GRASS",
+    "target": "AllNearFoes"
+  },
+  "RAZORSHELL": {
+    "carrier": "part_contact",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "LowerTargetDefense1",
+    "native_power": 75,
+    "part": "claw",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect",
+      "slicing"
+    ]
+  },
+  "RAZORWIND": {
+    "carrier": "area",
+    "native_function": "TwoTurnAttack",
+    "native_power": 80,
+    "native_type": "NORMAL",
+    "target": "AllNearFoes"
+  },
+  "RECYCLE": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "recycle",
+      "scope": "instant",
+      "type": "NORMAL"
+    },
+    "native_function": "RestoreUserConsumedItem"
+  },
+  "REFLECT": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "physical",
+      "scope": "screen",
+      "type": "PSYCHIC"
+    },
+    "native_function": "StartWeakenPhysicalDamageAgainstUserSide"
+  },
+  "REFLECTTYPE": {
+    "carrier": "line",
+    "native_function": "SetUserTypesToTargetTypes",
+    "secondary": {
+      "chance": 100,
+      "effect": "trait",
+      "mode": "type_copy",
+      "recipient": "self",
+      "type": "NORMAL",
+      "value": ""
+    }
+  },
+  "REFRESH": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "refresh",
+      "scope": "instant",
+      "type": "NORMAL"
+    },
+    "native_function": "CureUserBurnPoisonParalysis"
+  },
+  "REST": {
+    "carrier": "self_heal",
+    "native_function": "HealUserFullyAndFallAsleep",
+    "native_type": "PSYCHIC"
+  },
+  "RETALIATE": {
+    "carrier": "body_contact",
+    "native_function": "DoublePowerIfAllyFaintedLastTurn",
+    "native_power": 70,
+    "native_priority": 0,
+    "part": ""
+  },
+  "RETURN": {
+    "carrier": "body_contact",
+    "native_function": "PowerHigherWithUserHappiness",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "REVENGE": {
+    "carrier": "body_contact",
+    "native_function": "DoublePowerIfUserLostHPThisTurn",
+    "native_power": 60,
+    "native_priority": -4,
+    "part": ""
+  },
+  "REVERSAL": {
+    "carrier": "body_contact",
+    "native_function": "PowerLowerWithUserHP",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "RISINGVOLTAGE": {
+    "carrier": "line",
+    "native_function": "DoublePowerInElectricTerrain",
+    "native_power": 70,
+    "native_priority": 0,
+    "part": ""
+  },
+  "ROAR": {
+    "carrier": "line",
+    "native_function": "SwitchOutTargetStatusMove",
+    "secondary": {
+      "chance": 100,
+      "effect": "force_exit",
+      "type": "NORMAL"
+    }
+  },
+  "ROCKBLAST": {
+    "carrier": "ball",
+    "native_function": "HitTwoToFiveTimes",
+    "native_power": 25,
+    "native_priority": 0,
+    "part": ""
+  },
+  "ROCKCLIMB": {
+    "carrier": "body_contact",
+    "cooldown": 84,
+    "cost": 1200,
+    "native_function": "ConfuseTarget",
+    "native_power": 90,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "ROCKPOLISH": {
+    "carrier": "self_boost",
+    "native_function": "RaiseUserSpeed2",
+    "native_type": "ROCK",
+    "stages": {
+      "SPEED": 2
+    }
+  },
+  "ROCKSLIDE": {
+    "carrier": "area",
+    "native_function": "FlinchTarget",
+    "native_power": 75,
+    "native_type": "ROCK",
+    "target": "AllNearFoes"
+  },
+  "ROCKSMASH": {
+    "carrier": "body_contact",
+    "cooldown": 54,
+    "cost": 780,
+    "native_function": "LowerTargetDefense1",
+    "native_power": 40,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "ROCKTHROW": {
+    "carrier": "ball",
+    "cooldown": 60,
+    "cost": 900,
+    "native_function": "None",
+    "native_power": 50,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "ROCKTOMB": {
+    "carrier": "ball",
+    "cooldown": 66,
+    "cost": 960,
+    "native_function": "LowerTargetSpeed1",
+    "native_power": 60,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "ROLEPLAY": {
+    "carrier": "line",
+    "native_function": "SetUserAbilityToTargetAbility",
+    "secondary": {
+      "chance": 100,
+      "effect": "trait",
+      "mode": "ability_copy",
+      "recipient": "self",
+      "type": "PSYCHIC",
+      "value": ""
+    }
+  },
+  "ROLLINGKICK": {
+    "carrier": "body_contact",
+    "cooldown": 66,
+    "cost": 960,
+    "native_function": "FlinchTarget",
+    "native_power": 60,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "ROLLOUT": {
+    "carrier": "part_contact",
+    "native_function": "MultiTurnAttackPowersUpEachTurn",
+    "native_power": 30,
+    "native_priority": 0,
+    "part": "body"
+  },
+  "ROTOTILLER": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "rototiller",
+      "scope": "instant",
+      "type": "GROUND"
+    },
+    "native_function": "RaiseGroundedGrassBattlersAtkSpAtk1"
+  },
+  "ROUND": {
+    "carrier": "line",
+    "native_function": "UsedAfterAllyRoundWithDoublePower",
+    "native_power": 60,
+    "native_priority": 0,
+    "part": ""
+  },
+  "SACREDFIRE": {
+    "carrier": "ball",
+    "cooldown": 90,
+    "cost": 1260,
+    "native_function": "BurnTarget",
+    "native_power": 100,
+    "part": "",
+    "source_flags": [
+      "defrost",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "SAFEGUARD": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "safeguard",
+      "scope": "side",
+      "type": "NORMAL"
+    },
+    "native_function": "StartUserSideImmunityToInflictedStatus"
+  },
+  "SANDATTACK": {
+    "carrier": "line",
+    "native_function": "LowerTargetAccuracy1",
+    "native_type": "GROUND",
+    "secondary": {
+      "chance": 100,
+      "effect": "accuracy",
+      "stages": 1,
+      "type": "GROUND"
+    }
+  },
+  "SANDSTORM": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "sand",
+      "scope": "weather",
+      "type": "ROCK"
+    },
+    "native_function": "StartSandstormWeather"
+  },
+  "SANDTOMB": {
+    "carrier": "ball",
+    "native_function": "BindTarget",
+    "native_power": 35,
+    "native_priority": 0,
+    "part": ""
+  },
+  "SCALD": {
+    "carrier": "line",
+    "native_function": "BurnTarget",
+    "native_power": 80,
+    "native_priority": 0,
+    "part": ""
+  },
+  "SCALESHOT": {
+    "carrier": "ball",
+    "native_function": "HitTwoToFiveTimesRaiseUserSpd1LowerUserDef1",
+    "native_power": 25,
+    "native_priority": 0,
+    "part": ""
+  },
+  "SCARYFACE": {
+    "carrier": "line",
+    "native_function": "LowerTargetSpeed2",
+    "native_type": "NORMAL",
+    "secondary": {
+      "chance": 100,
+      "effect": "speed",
+      "stages": 2,
+      "type": "NORMAL"
+    }
+  },
+  "SCORCHINGSANDS": {
+    "carrier": "line",
+    "native_function": "BurnTarget",
+    "native_power": 70,
+    "native_priority": 0,
+    "part": ""
+  },
+  "SEEDBOMB": {
+    "carrier": "ball",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "None",
+    "native_power": 80,
+    "part": "",
+    "source_flags": [
+      "bullet",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "SEISMICTOSS": {
+    "carrier": "body_contact",
+    "native_function": "FixedDamageUserLevel",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "SELFDESTRUCT": {
+    "carrier": "area",
+    "native_function": "UserFaintsExplosive",
+    "native_power": 200,
+    "native_type": "NORMAL",
+    "target": "AllNearOthers"
+  },
+  "SHADOWBONE": {
+    "carrier": "ball",
+    "cooldown": 84,
+    "cost": 1140,
+    "native_function": "LowerTargetDefense1",
+    "native_power": 85,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "SHADOWCLAW": {
+    "carrier": "body_contact",
+    "native_function": "None",
+    "native_power": 70,
+    "native_priority": 0,
+    "part": ""
   },
   "SHADOWPUNCH": {
     "carrier": "body_contact",
@@ -399,6 +4101,165 @@
       "punch"
     ]
   },
+  "SHADOWSNEAK": {
+    "carrier": "body_contact",
+    "native_function": "None",
+    "native_power": 40,
+    "native_priority": 1,
+    "part": ""
+  },
+  "SHARPEN": {
+    "carrier": "self_boost",
+    "native_function": "RaiseUserAttack1",
+    "native_type": "NORMAL",
+    "stages": {
+      "ATTACK": 1
+    }
+  },
+  "SHEERCOLD": {
+    "carrier": "line",
+    "native_function": "OHKOIce",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "SHELLSIDEARM": {
+    "carrier": "line",
+    "native_function": "CategoryDependsOnHigherDamagePoisonTarget",
+    "native_power": 90,
+    "native_priority": 0,
+    "part": ""
+  },
+  "SHELLSMASH": {
+    "carrier": "self_boost",
+    "native_function": "LowerUserDefSpDef1RaiseUserAtkSpAtkSpd2",
+    "stages": {
+      "ATTACK": 2,
+      "DEFENSE": -1,
+      "SPECIAL_ATTACK": 2,
+      "SPECIAL_DEFENSE": -1,
+      "SPEED": 2
+    }
+  },
+  "SHELTER": {
+    "carrier": "self_boost",
+    "native_function": "RaiseUserDefense2",
+    "native_type": "STEEL",
+    "stages": {
+      "DEFENSE": 2
+    }
+  },
+  "SHOCKWAVE": {
+    "carrier": "line",
+    "cooldown": 66,
+    "cost": 960,
+    "native_function": "None",
+    "native_power": 60,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "SIGNALBEAM": {
+    "carrier": "line",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "ConfuseTarget",
+    "native_power": 75,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "SILVERWIND": {
+    "carrier": "line",
+    "native_function": "RaiseUserMainStats1",
+    "native_power": 60,
+    "native_priority": 0,
+    "part": ""
+  },
+  "SIMPLEBEAM": {
+    "carrier": "line",
+    "native_function": "SetTargetAbilityToSimple",
+    "secondary": {
+      "chance": 100,
+      "effect": "trait",
+      "mode": "ability_set",
+      "recipient": "target",
+      "type": "NORMAL",
+      "value": "SIMPLE"
+    }
+  },
+  "SING": {
+    "carrier": "line",
+    "native_function": "SleepTarget",
+    "native_type": "NORMAL"
+  },
+  "SIZZLYSLIDE": {
+    "carrier": "body_contact",
+    "cooldown": 84,
+    "cost": 1140,
+    "native_function": "BurnTarget",
+    "native_power": 85,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "defrost",
+      "mirror",
+      "protect"
+    ]
+  },
+  "SKILLSWAP": {
+    "carrier": "line",
+    "native_function": "UserTargetSwapAbilities",
+    "secondary": {
+      "chance": 100,
+      "effect": "trait",
+      "mode": "ability_swap",
+      "recipient": "target",
+      "type": "PSYCHIC",
+      "value": ""
+    }
+  },
+  "SKITTERSMACK": {
+    "carrier": "body_contact",
+    "cooldown": 72,
+    "cost": 1020,
+    "native_function": "LowerTargetSpAtk1",
+    "native_power": 70,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "SKULLBASH": {
+    "carrier": "body_contact",
+    "native_function": "TwoTurnAttackChargeRaiseUserDefense1",
+    "native_power": 130,
+    "native_priority": 0,
+    "part": ""
+  },
+  "SKYATTACK": {
+    "carrier": "ball",
+    "native_function": "TwoTurnAttackFlinchTarget",
+    "native_power": 140,
+    "native_priority": 0,
+    "part": ""
+  },
+  "SKYUPPERCUT": {
+    "carrier": "part_contact",
+    "native_function": "HitsTargetInSky",
+    "native_power": 85,
+    "native_priority": 0,
+    "part": "hand"
+  },
   "SLAM": {
     "carrier": "body_contact",
     "cooldown": 78,
@@ -411,6 +4272,30 @@
       "metronome",
       "mirror",
       "nonsky",
+      "protect"
+    ]
+  },
+  "SLASH": {
+    "carrier": "part_contact",
+    "native_function": "None",
+    "native_power": 70,
+    "native_priority": 0,
+    "part": "claw"
+  },
+  "SLEEPTALK": {
+    "carrier": "copy",
+    "native_function": "UseRandomUserMoveIfAsleep"
+  },
+  "SLUDGE": {
+    "carrier": "line",
+    "cooldown": 72,
+    "cost": 1020,
+    "native_function": "PoisonTarget",
+    "native_power": 65,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
       "protect"
     ]
   },
@@ -428,6 +4313,20 @@
       "protect"
     ]
   },
+  "SLUDGEWAVE": {
+    "carrier": "area",
+    "native_function": "PoisonTarget",
+    "native_power": 95,
+    "native_type": "POISON",
+    "target": "AllNearOthers"
+  },
+  "SMACKDOWN": {
+    "carrier": "ball",
+    "native_function": "HitsTargetInSkyGroundsTarget",
+    "native_power": 50,
+    "native_priority": 0,
+    "part": ""
+  },
   "SMARTSTRIKE": {
     "carrier": "body_contact",
     "cooldown": 72,
@@ -438,6 +4337,318 @@
     "source_flags": [
       "contact",
       "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "SMELLINGSALTS": {
+    "carrier": "body_contact",
+    "native_function": "DoublePowerIfTargetParalyzedCureTarget",
+    "native_power": 70,
+    "native_priority": 0,
+    "part": ""
+  },
+  "SMOG": {
+    "carrier": "line",
+    "cooldown": 48,
+    "cost": 720,
+    "native_function": "PoisonTarget",
+    "native_power": 30,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "SMOKESCREEN": {
+    "carrier": "line",
+    "native_function": "LowerTargetAccuracy1",
+    "native_type": "NORMAL",
+    "secondary": {
+      "chance": 100,
+      "effect": "accuracy",
+      "stages": 1,
+      "type": "NORMAL"
+    }
+  },
+  "SNARL": {
+    "carrier": "area",
+    "native_function": "LowerTargetSpAtk1",
+    "native_power": 55,
+    "native_type": "DARK",
+    "target": "AllNearFoes"
+  },
+  "SNORE": {
+    "carrier": "line",
+    "native_function": "FlinchTargetFailsIfUserNotAsleep",
+    "native_power": 50,
+    "native_priority": 0,
+    "part": ""
+  },
+  "SNOWSCAPE": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "snow",
+      "scope": "weather",
+      "type": "ICE"
+    },
+    "native_function": "StartHailWeather"
+  },
+  "SOAK": {
+    "carrier": "line",
+    "native_function": "SetTargetTypesToWater",
+    "secondary": {
+      "chance": 100,
+      "effect": "trait",
+      "mode": "type_set",
+      "recipient": "target",
+      "type": "WATER",
+      "value": "WATER"
+    }
+  },
+  "SOLARBEAM": {
+    "carrier": "line",
+    "native_function": "TwoTurnAttackOneTurnInSun",
+    "native_power": 120,
+    "native_priority": 0,
+    "part": ""
+  },
+  "SOLARBLADE": {
+    "carrier": "part_contact",
+    "native_function": "TwoTurnAttackOneTurnInSun",
+    "native_power": 125,
+    "native_priority": 0,
+    "part": "claw"
+  },
+  "SONICBOOM": {
+    "carrier": "line",
+    "native_function": "FixedDamage20",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "SPARK": {
+    "carrier": "body_contact",
+    "cooldown": 72,
+    "cost": 1020,
+    "native_function": "ParalyzeTarget",
+    "native_power": 65,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "SPARKLINGARIA": {
+    "carrier": "area",
+    "native_function": "CureTargetBurn",
+    "native_power": 90,
+    "native_type": "WATER",
+    "target": "AllNearOthers"
+  },
+  "SPEEDSWAP": {
+    "carrier": "line",
+    "native_function": "UserTargetSwapBaseSpeed",
+    "secondary": {
+      "axes": [
+        "SPEED"
+      ],
+      "chance": 100,
+      "effect": "base_transfer",
+      "mode": "swap",
+      "type": "PSYCHIC"
+    }
+  },
+  "SPIKECANNON": {
+    "carrier": "ball",
+    "native_function": "HitTwoToFiveTimes",
+    "native_power": 20,
+    "native_priority": 0,
+    "part": ""
+  },
+  "SPIKES": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "spikes",
+      "scope": "hazard",
+      "type": "GROUND"
+    },
+    "native_function": "AddSpikesToFoeSide"
+  },
+  "SPIRITBREAK": {
+    "carrier": "body_contact",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "LowerTargetSpAtk1",
+    "native_power": 75,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "mirror",
+      "protect"
+    ]
+  },
+  "SPITE": {
+    "carrier": "line",
+    "native_function": "LowerPPOfTargetLastMoveBy4",
+    "secondary": {
+      "chance": 100,
+      "effect": "spite",
+      "type": "GHOST"
+    }
+  },
+  "SPITUP": {
+    "carrier": "line",
+    "native_function": "PowerDependsOnUserStockpile",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "SPLASH": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "noop",
+      "scope": "instant",
+      "type": "NORMAL"
+    },
+    "native_function": "DoesNothingUnusableInGravity"
+  },
+  "SPLISHYSPLASH": {
+    "carrier": "line",
+    "cooldown": 84,
+    "cost": 1140,
+    "native_function": "ParalyzeTarget",
+    "native_power": 85,
+    "part": "",
+    "source_flags": [
+      "mirror",
+      "protect"
+    ]
+  },
+  "SPORE": {
+    "carrier": "cloud",
+    "native_function": "SleepTarget",
+    "native_type": "GRASS"
+  },
+  "SPOTLIGHT": {
+    "carrier": "line",
+    "native_function": "RedirectAllMovesToTarget",
+    "secondary": {
+      "chance": 100,
+      "condition": "spotlight",
+      "effect": "target_condition",
+      "type": "NORMAL"
+    }
+  },
+  "STEALTHROCK": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "stealth_rock",
+      "scope": "hazard",
+      "type": "ROCK"
+    },
+    "native_function": "AddStealthRocksToFoeSide"
+  },
+  "STEAMROLLER": {
+    "carrier": "body_contact",
+    "cooldown": 72,
+    "cost": 1020,
+    "native_function": "FlinchTarget",
+    "native_power": 65,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "minimize",
+      "mirror",
+      "protect"
+    ]
+  },
+  "STEELBEAM": {
+    "carrier": "line",
+    "native_function": "UserLosesHalfOfTotalHP",
+    "native_power": 140,
+    "native_priority": 0,
+    "part": ""
+  },
+  "STEELROLLER": {
+    "carrier": "body_contact",
+    "native_function": "RemoveTerrain",
+    "native_power": 130,
+    "native_priority": 0,
+    "part": ""
+  },
+  "STEELWING": {
+    "carrier": "body_contact",
+    "native_function": "RaiseUserDefense1",
+    "native_power": 70,
+    "native_priority": 0,
+    "part": ""
+  },
+  "STOCKPILE": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "stockpile",
+      "scope": "self",
+      "type": "NORMAL"
+    },
+    "native_function": "UserAddStockpileRaiseDefSpDef1"
+  },
+  "STOMP": {
+    "carrier": "body_contact",
+    "cooldown": 72,
+    "cost": 1020,
+    "native_function": "FlinchTarget",
+    "native_power": 65,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "minimize",
+      "mirror",
+      "nonsky",
+      "protect"
+    ]
+  },
+  "STOMPINGTANTRUM": {
+    "carrier": "body_contact",
+    "native_function": "DoublePowerIfUserLastMoveFailed",
+    "native_power": 75,
+    "native_priority": 0,
+    "part": ""
+  },
+  "STONEEDGE": {
+    "carrier": "ball",
+    "native_function": "None",
+    "native_power": 100,
+    "native_priority": 0,
+    "part": ""
+  },
+  "STOREDPOWER": {
+    "carrier": "line",
+    "native_function": "PowerHigherWithUserPositiveStatStages",
+    "native_power": 20,
+    "native_priority": 0,
+    "part": ""
+  },
+  "STORMTHROW": {
+    "carrier": "body_contact",
+    "native_function": "AlwaysCriticalHit",
+    "native_power": 60,
+    "native_priority": 0,
+    "part": ""
+  },
+  "STRANGESTEAM": {
+    "carrier": "line",
+    "cooldown": 84,
+    "cost": 1200,
+    "native_function": "ConfuseTarget",
+    "native_power": 90,
+    "part": "",
+    "source_flags": [
       "mirror",
       "protect"
     ]
@@ -455,6 +4666,482 @@
       "mirror",
       "protect"
     ]
+  },
+  "STRENGTHSAP": {
+    "carrier": "line",
+    "native_function": "HealUserByTargetAttackLowerTargetAttack1",
+    "secondary": {
+      "chance": 100,
+      "effect": "strength_sap",
+      "type": "GRASS"
+    }
+  },
+  "STRUGGLEBUG": {
+    "carrier": "area",
+    "native_function": "LowerTargetSpAtk1",
+    "native_power": 50,
+    "native_type": "BUG",
+    "target": "AllNearFoes"
+  },
+  "SUBMISSION": {
+    "carrier": "body_contact",
+    "native_function": "RecoilQuarterOfDamageDealt",
+    "native_power": 80,
+    "native_priority": 0,
+    "part": ""
+  },
+  "SUBSTITUTE": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "substitute",
+      "scope": "self",
+      "type": "NORMAL"
+    },
+    "native_function": "UserMakeSubstitute"
+  },
+  "SUCKERPUNCH": {
+    "carrier": "body_contact",
+    "native_function": "FailsIfTargetActed",
+    "native_power": 70,
+    "native_priority": 1,
+    "part": ""
+  },
+  "SUNNYDAY": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "sun",
+      "scope": "weather",
+      "type": "FIRE"
+    },
+    "native_function": "StartSunWeather"
+  },
+  "SUPERCELLSLAM": {
+    "carrier": "part_contact",
+    "native_function": "CrashDamageIfFails",
+    "native_power": 100,
+    "native_priority": 0,
+    "part": "foot"
+  },
+  "SUPERFANG": {
+    "carrier": "body_contact",
+    "native_function": "FixedDamageHalfTargetHP",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "SUPERPOWER": {
+    "carrier": "body_contact",
+    "native_function": "LowerUserAtkDef1",
+    "native_power": 120,
+    "native_priority": 0,
+    "part": ""
+  },
+  "SUPERSONIC": {
+    "carrier": "line",
+    "native_function": "ConfuseTarget",
+    "native_type": "NORMAL",
+    "secondary": {
+      "chance": 100,
+      "effect": "confusion",
+      "stages": 1,
+      "type": "NORMAL"
+    }
+  },
+  "SURF": {
+    "carrier": "area",
+    "native_function": "DoublePowerIfTargetUnderwater",
+    "native_power": 90,
+    "native_type": "WATER",
+    "target": "AllNearOthers"
+  },
+  "SWAGGER": {
+    "carrier": "line",
+    "native_function": "RaiseTargetAttack2ConfuseTarget",
+    "secondary": {
+      "chance": 100,
+      "confusion": true,
+      "deltas": {
+        "attack": 2
+      },
+      "effect": "stages",
+      "type": "NORMAL"
+    }
+  },
+  "SWALLOW": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "swallow",
+      "scope": "instant",
+      "type": "NORMAL"
+    },
+    "native_function": "HealUserDependingOnUserStockpile"
+  },
+  "SWEETKISS": {
+    "carrier": "line",
+    "native_function": "ConfuseTarget",
+    "native_type": "FAIRY",
+    "secondary": {
+      "chance": 100,
+      "effect": "confusion",
+      "stages": 1,
+      "type": "FAIRY"
+    }
+  },
+  "SWEETSCENT": {
+    "carrier": "area",
+    "native_function": "LowerTargetEvasion2",
+    "native_power": 0,
+    "native_type": "NORMAL",
+    "target": "AllNearFoes"
+  },
+  "SWIFT": {
+    "carrier": "area",
+    "native_function": "None",
+    "native_power": 60,
+    "native_type": "NORMAL"
+  },
+  "SWITCHEROO": {
+    "carrier": "line",
+    "native_function": "UserTargetSwapItems",
+    "secondary": {
+      "chance": 100,
+      "effect": "item_swap",
+      "gift": false,
+      "type": "DARK"
+    }
+  },
+  "SYNCHRONOISE": {
+    "carrier": "area",
+    "native_function": "FailsUnlessTargetSharesTypeWithUser",
+    "native_power": 120,
+    "native_type": "PSYCHIC",
+    "target": "AllNearOthers"
+  },
+  "SYNTHESIS": {
+    "carrier": "self_heal",
+    "native_function": "HealUserDependingOnWeather",
+    "native_type": "GRASS"
+  },
+  "TAILGLOW": {
+    "carrier": "self_boost",
+    "native_function": "RaiseUserSpAtk3",
+    "native_type": "BUG",
+    "stages": {
+      "SPECIAL_ATTACK": 3
+    }
+  },
+  "TAILSLAP": {
+    "carrier": "part_contact",
+    "native_function": "HitTwoToFiveTimes",
+    "native_power": 25,
+    "native_priority": 0,
+    "part": "body"
+  },
+  "TAILWHIP": {
+    "carrier": "area",
+    "native_function": "LowerTargetDefense1",
+    "native_power": 0,
+    "native_type": "NORMAL",
+    "target": "AllNearFoes"
+  },
+  "TAILWIND": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "tailwind",
+      "scope": "side",
+      "type": "FLYING"
+    },
+    "native_function": "StartUserSideDoubleSpeed"
+  },
+  "TAKEDOWN": {
+    "carrier": "body_contact",
+    "native_function": "RecoilQuarterOfDamageDealt",
+    "native_power": 90,
+    "native_priority": 0,
+    "part": ""
+  },
+  "TAUNT": {
+    "carrier": "line",
+    "native_function": "DisableTargetStatusMoves",
+    "secondary": {
+      "chance": 100,
+      "effect": "restriction",
+      "mode": "taunt",
+      "type": "DARK"
+    }
+  },
+  "TEETERDANCE": {
+    "carrier": "area",
+    "native_function": "ConfuseTarget",
+    "native_power": 0,
+    "native_type": "NORMAL",
+    "target": "AllNearOthers"
+  },
+  "TEMPERFLARE": {
+    "carrier": "body_contact",
+    "native_function": "DoublePowerIfUserLastMoveFailed",
+    "native_power": 75,
+    "native_priority": 0,
+    "part": ""
+  },
+  "TERABLAST": {
+    "carrier": "line",
+    "native_function": "CategoryDependsOnHigherDamageTera",
+    "native_power": 80,
+    "native_priority": 0,
+    "part": ""
+  },
+  "TERRAINPULSE": {
+    "carrier": "line",
+    "native_function": "TypeAndPowerDependOnTerrain",
+    "native_power": 50,
+    "native_priority": 0,
+    "part": ""
+  },
+  "THIEF": {
+    "carrier": "body_contact",
+    "native_function": "UserTakesTargetItem",
+    "native_power": 60,
+    "native_priority": 0,
+    "part": ""
+  },
+  "THRASH": {
+    "carrier": "part_contact",
+    "native_function": "MultiTurnAttackConfuseUserAtEnd",
+    "native_power": 120,
+    "native_priority": 0,
+    "part": "body"
+  },
+  "THROATCHOP": {
+    "carrier": "body_contact",
+    "native_function": "DisableTargetSoundMoves",
+    "native_power": 80,
+    "native_priority": 0,
+    "part": ""
+  },
+  "THUNDER": {
+    "carrier": "line",
+    "native_function": "ParalyzeTargetAlwaysHitsInRainHitsTargetInSky",
+    "native_power": 110,
+    "native_priority": 0,
+    "part": ""
+  },
+  "THUNDERBOLT": {
+    "carrier": "line",
+    "cooldown": 84,
+    "cost": 1200,
+    "native_function": "ParalyzeTarget",
+    "native_power": 90,
+    "part": "",
+    "source_flags": [
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "THUNDERFANG": {
+    "carrier": "part_contact",
+    "native_function": "ParalyzeFlinchTarget",
+    "native_power": 65,
+    "native_priority": 0,
+    "part": "mouth"
+  },
+  "THUNDEROUSKICK": {
+    "carrier": "body_contact",
+    "cooldown": 84,
+    "cost": 1200,
+    "native_function": "LowerTargetDefense1",
+    "native_power": 90,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "mirror",
+      "protect"
+    ]
+  },
+  "THUNDERPUNCH": {
+    "carrier": "part_contact",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "ParalyzeTarget",
+    "native_power": 75,
+    "part": "hand",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect",
+      "punch"
+    ]
+  },
+  "THUNDERWAVE": {
+    "carrier": "line",
+    "native_function": "ParalyzeTargetIfNotTypeImmune",
+    "native_type": "ELECTRIC"
+  },
+  "TICKLE": {
+    "carrier": "line",
+    "native_function": "LowerTargetAtkDef1",
+    "secondary": {
+      "chance": 100,
+      "deltas": {
+        "attack": -1,
+        "defense": -1
+      },
+      "effect": "stages",
+      "type": "NORMAL"
+    }
+  },
+  "TORMENT": {
+    "carrier": "line",
+    "native_function": "DisableTargetUsingSameMoveConsecutively",
+    "secondary": {
+      "chance": 100,
+      "effect": "restriction",
+      "mode": "torment",
+      "type": "DARK"
+    }
+  },
+  "TOXIC": {
+    "carrier": "line",
+    "native_function": "BadPoisonTarget",
+    "native_type": "POISON"
+  },
+  "TOXICSPIKES": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "toxic_spikes",
+      "scope": "hazard",
+      "type": "POISON"
+    },
+    "native_function": "AddToxicSpikesToFoeSide"
+  },
+  "TRAILBLAZE": {
+    "carrier": "body_contact",
+    "native_function": "RaiseUserSpeed1",
+    "native_power": 50,
+    "native_priority": 0,
+    "part": ""
+  },
+  "TRIATTACK": {
+    "carrier": "line",
+    "native_function": "ParalyzeBurnOrFreezeTarget",
+    "native_power": 80,
+    "native_priority": 0,
+    "part": ""
+  },
+  "TRICK": {
+    "carrier": "line",
+    "native_function": "UserTargetSwapItems",
+    "secondary": {
+      "chance": 100,
+      "effect": "item_swap",
+      "gift": false,
+      "type": "PSYCHIC"
+    }
+  },
+  "TRICKROOM": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "trick_room",
+      "scope": "tempo",
+      "type": "PSYCHIC"
+    },
+    "native_function": "StartSlowerBattlersActFirst"
+  },
+  "TRIPLEAXEL": {
+    "carrier": "part_contact",
+    "native_function": "HitThreeTimesPowersUpWithEachHit",
+    "native_power": 20,
+    "native_priority": 0,
+    "part": "foot"
+  },
+  "TROPKICK": {
+    "carrier": "body_contact",
+    "cooldown": 72,
+    "cost": 1020,
+    "native_function": "LowerTargetAttack1",
+    "native_power": 70,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "TRUMPCARD": {
+    "carrier": "line",
+    "native_function": "PowerHigherWithLessPP",
+    "native_power": 1,
+    "native_priority": 0,
+    "part": ""
+  },
+  "TWINEEDLE": {
+    "carrier": "ball",
+    "native_function": "HitTwoTimesPoisonTarget",
+    "native_power": 25,
+    "native_priority": 0,
+    "part": ""
+  },
+  "TWISTER": {
+    "carrier": "area",
+    "native_function": "FlinchTargetDoublePowerIfTargetInSky",
+    "native_power": 40,
+    "native_type": "DRAGON",
+    "target": "AllNearFoes"
+  },
+  "UPPERHAND": {
+    "carrier": "body_contact",
+    "native_function": "FlinchTargetFailsIfTargetNotUsingPriorityMove",
+    "native_power": 65,
+    "native_priority": 3,
+    "part": ""
+  },
+  "UPROAR": {
+    "carrier": "line",
+    "native_function": "MultiTurnAttackPreventSleeping",
+    "native_power": 90,
+    "native_priority": 0,
+    "part": ""
+  },
+  "UTURN": {
+    "carrier": "body_contact",
+    "native_function": "SwitchOutUserDamagingMove",
+    "native_power": 70,
+    "native_priority": 0,
+    "part": ""
+  },
+  "VACUUMWAVE": {
+    "carrier": "line",
+    "native_function": "None",
+    "native_power": 40,
+    "native_priority": 1,
+    "part": ""
+  },
+  "VENOMDRENCH": {
+    "carrier": "area",
+    "native_function": "LowerPoisonedTargetAtkSpAtkSpd1",
+    "native_power": 0,
+    "native_type": "POISON",
+    "target": "AllNearFoes"
+  },
+  "VENOSHOCK": {
+    "carrier": "line",
+    "native_function": "DoublePowerIfTargetPoisoned",
+    "native_power": 65,
+    "native_priority": 0,
+    "part": ""
+  },
+  "VICTORYDANCE": {
+    "carrier": "self_boost",
+    "native_function": "RaiseUserAtkDefSpd1",
+    "native_type": "FIGHTING",
+    "stages": {
+      "ATTACK": 1,
+      "DEFENSE": 1,
+      "SPEED": 1
+    }
   },
   "VINEWHIP": {
     "carrier": "body_contact",
@@ -484,6 +5171,48 @@
       "protect"
     ]
   },
+  "VITALTHROW": {
+    "carrier": "body_contact",
+    "native_function": "None",
+    "native_power": 70,
+    "native_priority": -1,
+    "part": ""
+  },
+  "VOLTSWITCH": {
+    "carrier": "line",
+    "native_function": "SwitchOutUserDamagingMove",
+    "native_power": 70,
+    "native_priority": 0,
+    "part": ""
+  },
+  "VOLTTACKLE": {
+    "carrier": "body_contact",
+    "native_function": "RecoilThirdOfDamageDealtParalyzeTarget",
+    "native_power": 120,
+    "native_priority": 0,
+    "part": ""
+  },
+  "WAKEUPSLAP": {
+    "carrier": "body_contact",
+    "native_function": "DoublePowerIfTargetAsleepCureTarget",
+    "native_power": 70,
+    "native_priority": 0,
+    "part": ""
+  },
+  "WATERFALL": {
+    "carrier": "body_contact",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "FlinchTarget",
+    "native_power": 80,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
   "WATERPULSE": {
     "carrier": "line",
     "cooldown": 66,
@@ -498,6 +5227,127 @@
       "protect",
       "pulse"
     ]
+  },
+  "WATERSPORT": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "water_sport",
+      "scope": "sport_fire",
+      "type": "WATER"
+    },
+    "native_function": "StartWeakenFireMoves"
+  },
+  "WATERSPOUT": {
+    "carrier": "area",
+    "native_function": "PowerHigherWithUserHP",
+    "native_power": 150,
+    "native_type": "WATER",
+    "target": "AllNearFoes"
+  },
+  "WAVECRASH": {
+    "carrier": "body_contact",
+    "native_function": "RecoilThirdOfDamageDealt",
+    "native_power": 120,
+    "native_priority": 0,
+    "part": ""
+  },
+  "WEATHERBALL": {
+    "carrier": "ball",
+    "native_function": "TypeAndPowerDependOnWeather",
+    "native_power": 50,
+    "native_priority": 0,
+    "part": ""
+  },
+  "WHIRLPOOL": {
+    "carrier": "line",
+    "native_function": "BindTargetDoublePowerIfTargetUnderwater",
+    "native_power": 35,
+    "native_priority": 0,
+    "part": ""
+  },
+  "WHIRLWIND": {
+    "carrier": "line",
+    "native_function": "SwitchOutTargetStatusMove",
+    "secondary": {
+      "chance": 100,
+      "effect": "force_exit",
+      "type": "NORMAL"
+    }
+  },
+  "WIDEGUARD": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "wide_guard",
+      "scope": "side",
+      "type": "ROCK"
+    },
+    "native_function": "ProtectUserSideFromMultiTargetDamagingMoves"
+  },
+  "WILDCHARGE": {
+    "carrier": "body_contact",
+    "native_function": "RecoilQuarterOfDamageDealt",
+    "native_power": 90,
+    "native_priority": 0,
+    "part": ""
+  },
+  "WILLOWISP": {
+    "carrier": "line",
+    "native_function": "BurnTarget",
+    "native_type": "FIRE"
+  },
+  "WISH": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "wish",
+      "scope": "self",
+      "type": "NORMAL"
+    },
+    "native_function": "HealUserPositionNextTurn"
+  },
+  "WITHDRAW": {
+    "carrier": "self_boost",
+    "native_function": "RaiseUserDefense1",
+    "native_type": "WATER",
+    "stages": {
+      "DEFENSE": 1
+    }
+  },
+  "WONDERROOM": {
+    "carrier": "self_boost",
+    "field": {
+      "kind": "wonder",
+      "scope": "room",
+      "type": "PSYCHIC"
+    },
+    "native_function": "StartSwapAllBattlersBaseDefensiveStats"
+  },
+  "WOODHAMMER": {
+    "carrier": "body_contact",
+    "native_function": "RecoilThirdOfDamageDealt",
+    "native_power": 120,
+    "native_priority": 0,
+    "part": ""
+  },
+  "WORKUP": {
+    "carrier": "self_boost",
+    "native_function": "RaiseUserAtkSpAtk1",
+    "native_type": "NORMAL",
+    "stages": {
+      "ATTACK": 1,
+      "SPECIAL_ATTACK": 1
+    }
+  },
+  "WORRYSEED": {
+    "carrier": "line",
+    "native_function": "SetTargetAbilityToInsomnia",
+    "secondary": {
+      "chance": 100,
+      "effect": "trait",
+      "mode": "ability_set",
+      "recipient": "target",
+      "type": "GRASS",
+      "value": "INSOMNIA"
+    }
   },
   "XSCISSOR": {
     "carrier": "part_contact",
@@ -514,6 +5364,16 @@
       "slicing"
     ]
   },
+  "YAWN": {
+    "carrier": "line",
+    "native_function": "SleepTargetNextTurn",
+    "secondary": {
+      "chance": 100,
+      "condition": "drowsy",
+      "effect": "target_condition",
+      "type": "NORMAL"
+    }
+  },
   "ZAPCANNON": {
     "carrier": "ball",
     "cooldown": 102,
@@ -523,6 +5383,34 @@
     "part": "",
     "source_flags": [
       "bullet",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "ZENHEADBUTT": {
+    "carrier": "body_contact",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "FlinchTarget",
+    "native_power": 80,
+    "part": "",
+    "source_flags": [
+      "contact",
+      "metronome",
+      "mirror",
+      "protect"
+    ]
+  },
+  "ZINGZAP": {
+    "carrier": "body_contact",
+    "cooldown": 78,
+    "cost": 1080,
+    "native_function": "FlinchTarget",
+    "native_power": 80,
+    "part": "",
+    "source_flags": [
+      "contact",
       "metronome",
       "mirror",
       "protect"

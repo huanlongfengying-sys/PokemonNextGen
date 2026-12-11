@@ -1,12 +1,47 @@
 extends Node2D
 const Caves=preload("res://runtime/ecology/ecology_caves.gd")
 const Art=preload("res://runtime/ecology/ecology_cave_art.gd")
+const Terrain=preload("res://runtime/ecology/ecology_terrain.gd")
+const H=preload("res://runtime/ecology/ecology_heightfield.gd")
+const Climate=preload("res://runtime/ecology/ecology_climate.gd")
+const OrbitMesh=preload("res://runtime/ecology/ecology_orbit_mesh.gd")
+var depth_terrain:Node2D
+var depth_terrain_version:=-1
+var native_depth_enabled:=false
+var entrance_lights:Dictionary={}
+var entrance_light_texture:GradientTexture2D
+var entrance_occluders:Dictionary={}
+class WaterMask:
+	var water_cells:Dictionary={}
+	func key(p:Vector2i)->String:return "%d,%d"%[p.x,p.y]
+var river_texture:Texture2D
+var river_layer:TileMapLayer
+var river_mask:=WaterMask.new()
+func prepare_river_art()->void:
+	if river_texture!=null:return
+	var water:=Image.load_from_file(ProjectSettings.globalize_path("res://runtime/ecology/data/env4_water.png"))
+	if water==null or water.is_empty():return
+	var rock:=Art.load_atlas().get_image().get_region(Rect2i(32,512,32,32))
+	var spec:Variant=JSON.parse_string(FileAccess.get_file_as_string("res://native_input/27501.json"))
+	var ts:=Terrain.atlas(rock,rock,water,spec.patterns)
+	river_texture=ts.get_source(0).texture
+	river_layer=TileMapLayer.new();river_layer.tile_set=ts;river_layer.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	river_layer.z_index=1
+	add_child(river_layer)
+	# TileMap coordinates are centered by Godot; align to native cave cells.
+	river_layer.position=Vector2.ZERO
+	# Draw base cave below animated river but above the black viewport.
+	z_index=-2
+	actor_layer.z_index=2
 const Animator=preload("res://runtime/presentation/ecology_readable_animator.gd")
 var world:RefCounted
 var cave_id:String=""
 var actor_layer:Node2D
 var animator:=Animator.new()
 var actors:Dictionary={}
+var selected:=""
+var influence_overlay:Node2D
+const InfluenceOverlay=preload("res://runtime/presentation/ecology_influence_overlay.gd")
 var tiles_version:int=-1
 var cache_views:Array[Sprite2D]=[]
 var material_views:Dictionary={}
@@ -23,61 +58,193 @@ func configure(w,id:String)->bool:
 	rendered_presentation_serial=int(w.totals.get("presentation_serial",0))
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	actor_layer=Node2D.new(); actor_layer.y_sort_enabled=true; add_child(actor_layer)
+	set_orbit_pose()
 	queue_redraw()
 	return true
+func set_orbit_pose()->void:
+	if world==null or not is_instance_valid(actor_layer):return
+	# Native cave floor, water, light occluders share a single affine
+	# projection. The actor parent cancels it, so all upright sprites use
+	# their projected foot points instead of rotating sideways.
+	transform=H.cave_transform(world);actor_layer.transform=transform.affine_inverse()
+func actor_point(a:Dictionary)->Vector2:return H.cave_project(world,Caves.render_point(a))
 func _draw()->void:
 	if world==null or not world.caves.has(cave_id): return
+	if native_depth_enabled:return
 	var c:Dictionary=world.caves[cave_id]; var atlas:=Art.load_atlas()
 	if atlas==null: return
 	var size:=Caves.pos(c.size)
-	draw_rect(Rect2(Vector2.ZERO,Vector2(size)*32.0),Color("161510"))
-	for y in range(size.y):
-		for x in range(size.x):
-			var p:=Vector2i(x,y); var t:=Caves.tile(c,p)
-			var dst:=Rect2(Vector2(p)*32.0,Vector2(32,32))
-			if not t.is_empty():
-				# Original FA_Caves plain floor and occasional native pebble
-				# variants; stable per coordinate, never flicker on redraw.
-				var variation:=posmod(hash(c.id+":"+Caves.key(p)),19)
-				var floor_rect:=Rect2(32,512,32,32)
-				if c.kind=="mountain":
-					if variation==0: floor_rect=Rect2(0,576,32,32)
-					elif variation==1: floor_rect=Rect2(32,704,32,32)
-				else:
-					floor_rect=Rect2(128+32*(variation%4),864+32*(variation%2),32,32)
-				draw_texture_rect_region(atlas,dst,floor_rect)
-				continue
-			var left:=not Caves.tile(c,p+Vector2i.LEFT).is_empty()
-			var right:=not Caves.tile(c,p+Vector2i.RIGHT).is_empty()
-			var up:=not Caves.tile(c,p+Vector2i.UP).is_empty()
-			var down:=not Caves.tile(c,p+Vector2i.DOWN).is_empty()
-			if left or right or up or down:
-				var rock:=Rect2(32,544,32,32)
-				if up or down:
-					if left and not right: rock=Rect2(64,544,32,32)
-					elif right and not left: rock=Rect2(0,544,32,32)
-				elif left and not right: rock=Rect2(64,512,32,32)
-				elif right and not left: rock=Rect2(0,512,32,32)
-				draw_texture_rect_region(atlas,dst,rock,Color.WHITE if c.kind=="mountain" else Color(0.78,0.77,0.63))
+	# Rotating near the entrance must reveal solid darkness, not the
+	# engine's default grey clear color outside the cave rectangle.
+	draw_rect(Rect2(Vector2(Caves.origin(c))*32.0,Vector2(size)*32.0).grow(4096),Color.BLACK)
+	draw_rect(Rect2(Vector2(Caves.origin(c))*32.0,Vector2(size)*32.0),Color("161510"))
+	# Sparse floor and its wall frontier: no scan of untouched solid rock.
+	var visible_cells:Dictionary={}
+	for k in c.tiles:
+		var q:=Caves.point(k)
+		visible_cells[q]=true
+		for d in Caves.DIRS:
+			var wall:Vector2i=q+d
+			if Caves.inside(c,wall):visible_cells[wall]=true
+	for p in visible_cells:
+		var t:=Caves.tile(c,p)
+		var dst:=Rect2(Vector2(p)*32.0,Vector2(32,32))
+		if not t.is_empty():
+			# Original FA_Caves plain floor and occasional native pebble
+			# variants; stable per coordinate, never flicker on redraw.
+			var variation:=posmod(hash(c.id+":"+Caves.key(p)),19)
+			var floor_rect:=Rect2(32,512,32,32)
+			if c.kind=="mountain":
+				if variation==0: floor_rect=Rect2(0,576,32,32)
+				elif variation==1: floor_rect=Rect2(32,704,32,32)
+			else:
+				floor_rect=Rect2(128+32*(variation%4),864+32*(variation%2),32,32)
+			if int(t.get("mineral",0))>0:floor_rect=Rect2(0,576,32,32)
+			draw_texture_rect_region(atlas,dst,floor_rect)
+			if int(t.get("fungus",0))>0:
+				var tex:Texture2D=animator.texture("env9_fungus")
+				if tex!=null:draw_texture_rect(tex,Rect2(dst.position+Vector2(8,4),Vector2(16,28)),false)
+			continue
+		var left:=not Caves.tile(c,p+Vector2i.LEFT).is_empty()
+		var right:=not Caves.tile(c,p+Vector2i.RIGHT).is_empty()
+		var up:=not Caves.tile(c,p+Vector2i.UP).is_empty()
+		var down:=not Caves.tile(c,p+Vector2i.DOWN).is_empty()
+		if left or right or up or down:
+			var rock:=Rect2(32,544,32,32)
+			if up or down:
+				if left and not right: rock=Rect2(64,544,32,32)
+				elif right and not left: rock=Rect2(0,544,32,32)
+			elif left and not right: rock=Rect2(64,512,32,32)
+			elif right and not left: rock=Rect2(0,512,32,32)
+			draw_texture_rect_region(atlas,dst,rock,Color.WHITE if c.kind=="mountain" else Color(0.78,0.77,0.63))
 	for e in c.portals:
+		if e.get("aquatic",false):continue
 		var dst:=Rect2(Vector2(Caves.pos(e.inside))*32.0,Vector2(32,32))
 		draw_texture_rect_region(atlas,dst,Rect2(128,576,32,32),Color.WHITE if e.open else Color(0.4,0.4,0.4))
+func sync_depth_terrain(enabled:bool)->void:
+	if native_depth_enabled!=enabled:
+		native_depth_enabled=enabled;queue_redraw()
+	if river_layer!=null:river_layer.visible=not enabled
+	if not enabled:
+		if is_instance_valid(depth_terrain):depth_terrain.hide()
+		return
+	if not is_instance_valid(depth_terrain):
+		depth_terrain=OrbitMesh.new();depth_terrain.name="CaveSurfaces";actor_layer.add_child(depth_terrain)
+	depth_terrain.show();depth_terrain.set_pose(H.view_yaw(world),H.view_pitch(world))
+	if depth_terrain_version==tiles_version:return
+	depth_terrain_version=tiles_version
+	depth_terrain.clear_chunks()
+	var c:Dictionary=world.caves[cave_id];var atlas:=Art.load_atlas();var rows:Dictionary={}
+	var tint:=Color.WHITE if c.kind=="mountain" else Color(0.78,0.77,0.63)
+	var frontier:Dictionary={}
+	for k in c.tiles:
+		var p:=Caves.point(k);var t:Dictionary=c.tiles[k];var variation:=posmod(hash(c.id+":"+Caves.key(p)),19)
+		var floor_rect:=Rect2(32,512,32,32)
+		if c.kind=="mountain":
+			if variation==0:floor_rect=Rect2(0,576,32,32)
+			elif variation==1:floor_rect=Rect2(32,704,32,32)
+		else:floor_rect=Rect2(128+32*(variation%4),864+32*(variation%2),32,32)
+		if int(t.get("mineral",0))>0:floor_rect=Rect2(0,576,32,32)
+		cave_quad(rows,atlas,p,0.0,2,floor_rect,Color.WHITE)
+		if river_layer!=null and river_layer.get_cell_source_id(p)>=0:depth_terrain.top(rows,river_layer,p,PackedFloat32Array([0,0,0,0,0,0,0,0,0]),true)
+		if int(t.get("fungus",0))>0:
+			var tex:Texture2D=animator.texture("env9_fungus")
+			if tex!=null:cave_quad(rows,tex,p,0.0,5,Rect2(Vector2.ZERO,Vector2(tex.get_size())),Color.WHITE)
+		for d:Vector2i in Caves.DIRS:
+			var q:=p+d
+			if Caves.inside(c,q) and Caves.tile(c,q).is_empty():frontier[q]=true
+	for p:Vector2i in frontier:
+		cave_quad(rows,atlas,p,32.0,2,Rect2(32,544,32,32),tint)
+		for d:Vector2i in Caves.DIRS:
+			if Caves.tile(c,p+d).is_empty():continue
+			var center:=Vector2(p)*32.0+Vector2(16,16);var tangent:=Vector2(-d.y,d.x)*16.0
+			var a:=center+Vector2(d)*16.0-tangent;var b:=center+Vector2(d)*16.0+tangent
+			depth_terrain.quad(rows,atlas,OrbitMesh.depth(32),d,Vector2.ZERO,1,0.18,1.0,PackedVector2Array([a,b,b,a]),[32.0,32.0,0.0,0.0],Rect2(32,544,32,32),tint.darkened(0.20))
+	for e in c.portals:
+		if not e.get("aquatic",false):cave_quad(rows,atlas,Caves.pos(e.inside),0.0,5,Rect2(128,576,32,32),Color.WHITE if e.open else Color(0.4,0.4,0.4))
+	depth_terrain.chunks[Vector2i.ZERO]=depth_terrain.upload_rows(rows,Rect2i(Caves.origin(c),Caves.pos(c.size)))
+func cave_quad(rows:Dictionary,tex:Texture2D,p:Vector2i,h:float,bias:int,uv:Rect2,tint:Color)->void:
+	var at:=Vector2(p)*32.0
+	depth_terrain.quad(rows,tex,OrbitMesh.depth(h,bias),Vector2i.ZERO,Vector2.ZERO,1,0.18,1.0,PackedVector2Array([at,at+Vector2(32,0),at+Vector2(32,32),at+Vector2(0,32)]),[h,h,h,h],uv,tint)
+const VisualScope=preload("res://runtime/ecology/ecology_visual_scope.gd")
+func sync_entrance_occluders(c:Dictionary)->void:
+	# Native Godot light occluders at the actual rock/floor boundary.
+	# Only the finite entrance-light radius is relevant, not the whole cave.
+	var wanted:Dictionary={}
+	if c.kind=="mountain":
+		for e in c.portals:
+			if e.get("aquatic",false):continue
+			var center:=Caves.pos(e.inside)
+			for y in range(-4,5):
+				for x in range(-4,5):
+					var p:=center+Vector2i(x,y)
+					if Caves.tile(c,p).is_empty():continue
+					for d in Caves.DIRS:
+						if not Caves.tile(c,p+d).is_empty():continue
+						var wall:Vector2i=p+d
+						var corner:=Vector2(wall)*32.0
+						wanted[wall]=PackedVector2Array([corner,corner+Vector2(32,0),corner+Vector2(32,32),corner+Vector2(0,32)])
+	for key in entrance_occluders.keys():
+		if not wanted.has(key):entrance_occluders[key].queue_free();entrance_occluders.erase(key)
+	for key in wanted:
+		if entrance_occluders.has(key):continue
+		var shape:=OccluderPolygon2D.new();shape.closed=true;shape.polygon=wanted[key]
+		var node:=LightOccluder2D.new();node.occluder=shape;node.occluder_light_mask=1
+		add_child(node);entrance_occluders[key]=node
+func sync_entrance_light(c:Dictionary)->void:
+	# Only the short entrance apron receives daylight. Deeper galleries
+	# retain the existing darkness and require a real equipped light.
+	var incoming:=Climate.tint(world)
+	var strength:=maxf(incoming.r,maxf(incoming.g,incoming.b)) if Climate.daylight(world) else 0.0
+	var active:Dictionary={}
+	for i in range(c.portals.size()):
+		var e:Dictionary=c.portals[i]
+		var p:=Vector2(Caves.pos(e.inside))*32.0+Vector2(16,16)
+		if c.kind!="mountain" or e.get("aquatic",false) or not e.open or strength<=0.0 or not VisualScope.intersects(self,to_global(p),Vector2(112,112)):continue
+		active[i]=true
+		var lamp:PointLight2D=entrance_lights.get(i)
+		if not is_instance_valid(lamp):
+			if entrance_light_texture==null:
+				entrance_light_texture=GradientTexture2D.new();entrance_light_texture.width=224;entrance_light_texture.height=224
+				entrance_light_texture.fill=GradientTexture2D.FILL_RADIAL;entrance_light_texture.fill_from=Vector2(0.5,0.5);entrance_light_texture.fill_to=Vector2(1,0.5)
+				var gradient:=Gradient.new();gradient.offsets=PackedFloat32Array([0.0,0.28,1.0]);gradient.colors=PackedColorArray([Color.WHITE,Color(1,1,1,0.65),Color(1,1,1,0)])
+				entrance_light_texture.gradient=gradient
+			lamp=PointLight2D.new();lamp.name="EntranceDaylight_%d"%i;lamp.texture=entrance_light_texture;lamp.shadow_enabled=true;lamp.shadow_item_cull_mask=1;add_child(lamp);entrance_lights[i]=lamp
+		lamp.position=p;lamp.color=incoming.lightened(0.2);lamp.energy=strength*0.8;lamp.enabled=true
+	for i in entrance_lights.keys():
+		if not active.has(i):entrance_lights[i].queue_free();entrance_lights.erase(i)
 func sync(delta:float)->void:
 	if world==null or not world.caves.has(cave_id): return
 	var c:Dictionary=world.caves[cave_id]
-	var version:=hash([c.tiles,c.portals])
-	if tiles_version!=version: tiles_version=version; queue_redraw()
+	sync_entrance_light(c)
+	var area:=VisualScope.rect(self)
+	var version:=hash([c.tiles,c.portals,c.get("river",{}).get("cells",{}),c.get("river",{}).get("stock",0)>0])
+	if tiles_version!=version:
+		tiles_version=version;queue_redraw();sync_entrance_occluders(c)
+		if int(c.get("river",{}).get("stock",0))>0:
+			prepare_river_art()
+			if river_layer!=null:
+				river_layer.clear();river_mask.water_cells=c.river.cells
+				for k in c.river.cells:
+					var p:=Caves.point(k)
+					river_layer.set_cell(p,0,Vector2i(Terrain.water_pattern(river_mask,p)+2,0))
+		elif river_layer!=null:river_layer.clear()
 	for uid in actors.keys():
 		var a:Dictionary=world.animals.get(uid,{})
 		if a.get("underground",{}).get("cave","")!=cave_id or (not a.get("alive",false) and int(a.get("corpse_until",-1))<=world.minute):
 			actors[uid].queue_free(); actors.erase(uid)
+		elif not area.intersects(VisualScope.body_rect(world,a,actor_layer.to_global(actor_point(a)))):
+			VisualScope.stop_actor(actors[uid]);actors[uid].hide();actors[uid].queue_free();actors.erase(uid)
 	for a in world.animals.values():
 		if a.get("underground",{}).get("cave","")!=cave_id or (not a.alive and int(a.get("corpse_until",-1))<=world.minute): continue
+		if not area.intersects(VisualScope.body_rect(world,a,actor_layer.to_global(actor_point(a)))):continue
 		if not actors.has(a.uid):
 			var node:=animator.make(a); actor_layer.add_child(node); actors[a.uid]=node
 		var node:Node2D=actors[a.uid]
+		var tribe:Dictionary=world.tribes.get(world.Tribes.group_of(world,a.uid),{})
+		animator.TribeMarker.bind_role(world,node,a,tribe)
 		var old:=node.position
-		node.position=Caves.render_point(a); node.set_meta("physical_height",0.0); node.set_meta("target_position",node.position)
+		node.position=actor_point(a); node.set_meta("physical_height",0.0); node.set_meta("target_position",node.position)
 		var session:Dictionary=world.duels.get(world.duel_of(a.uid),{})
 		var motor:Dictionary=session.get("rt",{}).get("motors",{}).get(a.uid,{})
 		node.set_meta("rt_phase",motor.get("phase",""))
@@ -87,7 +254,7 @@ func sync(delta:float)->void:
 			charge=world.Realtime.Program.selected(world,session,a)
 			if charge.is_empty(): charge=world.Realtime.Program.native_recipe(world,"TACKLE")
 		node.set_meta("rt_charge_program",charge)
-		node.set_meta("rt_heading",world.Motor.unpack(motor.get("heading",[1.0,0.0])))
+		node.set_meta("rt_heading",H.plane_project(world,world.Motor.unpack(motor.get("heading",[1.0,0.0]))))
 		node.set_meta("rt_release",session.get("id","")+":"+str(motor.attack.id) if motor.get("attack",{}).has("id") else "")
 		var recipe:Dictionary=motor.get("attack",{}).get("program",{})
 		var offsets:Array=[]
@@ -96,10 +263,10 @@ func sync(delta:float)->void:
 			if recipe.carrier=="compound":
 				var shapes:Array=[]; var headings:Array=[]; var recipes:Array=[]
 				for st in world.Realtime.Compound.visuals(a,motor,false,world):
-					offsets.append(st.point-world.Motor.point(a)); shapes.append(st.shape); headings.append(st.heading); recipes.append(st.recipe)
+					offsets.append(H.plane_project(world,st.point-world.Motor.point(a))); shapes.append(st.shape); headings.append(H.plane_project(world,st.heading).normalized()); recipes.append(st.recipe)
 				node.set_meta("rt_carrier_shapes",shapes); node.set_meta("rt_carrier_headings",headings); node.set_meta("rt_carrier_recipes",recipes)
 			else:
-				for point in world.Realtime.Carrier.visual_points(motor,world): offsets.append(point-world.Motor.point(a))
+				for point in world.Realtime.Carrier.visual_points(motor,world): offsets.append(H.plane_project(world,point-world.Motor.point(a)))
 		node.set_meta("rt_carrier_offsets",offsets)
 		if not offsets.is_empty(): node.set_meta("rt_carrier_offset",offsets[0])
 		elif node.has_meta("rt_carrier_offset"): node.remove_meta("rt_carrier_offset")
@@ -107,7 +274,7 @@ func sync(delta:float)->void:
 			var age:int=int(motor.age)
 			if world.Realtime.Combo.count(recipe.base)>0: age=mini(world.Realtime.BodySkill.ACTIVE,world.Realtime.Combo.local_age(age))
 			var origin:Vector2=world.Motor.point(a)
-			node.set_meta("rt_body_offset",Vector2(world.Realtime.BodySkill.program_state(a,recipe,origin,world.Motor.unpack(motor.heading),age,motor.attack.get("body_trace",{})).point)-origin)
+			node.set_meta("rt_body_offset",H.plane_project(world,Vector2(world.Realtime.BodySkill.program_state(a,recipe,origin,world.Motor.unpack(motor.heading),age,motor.attack.get("body_trace",{})).point)-origin))
 		elif node.has_meta("rt_body_offset"): node.remove_meta("rt_body_offset")
 		var tick:int=int(session.get("rt",{}).get("ticks",0))
 		var buff:Dictionary=motor.get("body_boost",{})
@@ -154,9 +321,18 @@ func sync(delta:float)->void:
 		if group[0].region=="cave:"+cave_id: CoherentView.sync_group(world,actor_layer,coherent_views,wanted,animator,group)
 	for key in coherent_views.keys():
 		if not wanted.has(key): coherent_views[key].queue_free(); coherent_views.erase(key)
-	MeatView.sync(world,actor_layer,meat_views,animator,cave_id,Rect2i(Vector2i.ZERO,Vector2i(1000,1000)))
+	var min_at:=Vector2.INF;var max_at:=-Vector2.INF
+	for corner in [area.position,Vector2(area.end.x,area.position.y),area.end,Vector2(area.position.x,area.end.y)]:
+		var at:=to_local(corner)/32.0;min_at=min_at.min(at);max_at=max_at.max(at)
+	var lo:=Vector2i(min_at.floor());var hi:=Vector2i(max_at.ceil())
+	MeatView.sync(world,actor_layer,meat_views,animator,cave_id,Rect2i(lo,hi-lo).grow(1))
 	for uid in actors:
-		animator.update(actors[uid],world.animals[uid],delta,1.0,true)
+		var a:Dictionary=world.animals[uid]
+		if H.view_turn(world)!=0:a=a.duplicate(false);a.direction=H.view_facing(world,int(a.direction))
+		animator.update(actors[uid],a,delta,1.0,true)
+	if not is_instance_valid(influence_overlay) and actors.has(selected):
+		influence_overlay=InfluenceOverlay.new();influence_overlay.z_index=1;add_child(influence_overlay)
+	if is_instance_valid(influence_overlay):influence_overlay.update_selection(world,selected if actors.has(selected) else "",cave_id)
 	for receipt in world.events:
 		if receipt.kind!="hit" or int(receipt.data.get("serial",0))<=rendered_hit_serial: continue
 		rendered_hit_serial=int(receipt.data.serial)
@@ -166,7 +342,7 @@ func sync(delta:float)->void:
 		var program:Dictionary=receipt.data.get("program",{})
 		if program.is_empty(): program=world.Realtime.Program.native_recipe(world,move)
 		program=animator.BattleVFX.Semantics.receipt_program(program,receipt.data.rt)
-		animator.damage_feedback(actors[receipt.uid],world.animals[receipt.uid],to_global(source),int(receipt.data.amount),bool(receipt.data.fatal),move,program)
+		animator.damage_feedback(actors[receipt.uid],world.animals[receipt.uid],actor_layer.to_global(H.cave_project(world,source)),int(receipt.data.amount),bool(receipt.data.fatal),move,program)
 	# Actual cached food batches get a visible original seed icon, never
 	# decorative stock before anything has been deposited.
 	while cache_views.size()>c.cache.size(): cache_views.pop_back().queue_free()
@@ -178,8 +354,8 @@ func sync(delta:float)->void:
 	if sites.is_empty(): return
 	while cache_views.size()<c.cache.size():
 		var i:=cache_views.size(); var s:=Sprite2D.new(); s.texture=animator.texture("seed_food"); s.scale=Vector2.ONE*0.25
-		s.position=Vector2(sites[i%sites.size()])*32.0+Vector2(16+(i/sites.size())*3,24)
 		actor_layer.add_child(s); cache_views.append(s)
+	for i in range(cache_views.size()):cache_views[i].position=H.cave_transform(world)*(Vector2(sites[i%sites.size()])*32.0+Vector2(16+(i/sites.size())*3,24))
 func sync_materials(c:Dictionary,sites:Array)->void:
 	var wanted:Dictionary={}
 	var textures:Dictionary={"branch":"env_branch","wood":"env_wood","stone":"env3_rock"}
@@ -195,7 +371,7 @@ func sync_materials(c:Dictionary,sites:Array)->void:
 					actor_layer.add_child(s); material_views[id]=s
 				var v:Sprite2D=material_views[id]
 				var offset:=i/sites.size()
-				v.position=Vector2(sites[i%sites.size()])*32.0+Vector2(6+int(offset)%4*6,6+int(offset)/4*6)
+				v.position=H.cave_transform(world)*(Vector2(sites[i%sites.size()])*32.0+Vector2(6+int(offset)%4*6,6+int(offset)/4*6))
 				i+=1
 	for id in material_views.keys():
 		if not wanted.has(id): material_views[id].queue_free(); material_views.erase(id)
@@ -203,6 +379,7 @@ func describe(at:Vector2i)->String:
 	var meat_info:String=MeatView.describe_at(world,cave_id,at,1)
 	if meat_info!="": return meat_info
 	var c:Dictionary=world.caves[cave_id]; var t:=Caves.tile(c,at)
+	if c.get("river",{}).get("cells",{}).has(Caves.key(at)):return "Underground river | Water %d / %d | Depth %d"%[c.river.stock,Caves.river_capacity(c),Caves.river_depth(c,at)]
 	var name:String={"passage":"通道","hall":"入口大厅","chamber":"洞室","alcove":"岩壁凹室","rest":"休息室","nursery":"育幼室","storage":"储藏室"}.get(t.get("room",""),"岩壁")
 	var occupants:=0
 	for a in world.animals.values():

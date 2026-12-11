@@ -17,7 +17,7 @@ func run()->void:
 		if pack.get("kind")=="seed": carried_seed+=int(pack.amount)
 		if pack.get("kind")=="water": carried_water+=int(pack.amount)
 	check(noticed.size()>0 and fled.size()>0,"naturally occurring unselected enemy avoidance")
-	check(stock(w,"seed")+carried_seed==seed+int(w.totals.get("seed_growth",0))-int(w.totals.get("seed_eaten",0))-int(w.totals.get("bird_seed_lost",0)),"one-day mixed seed conservation")
+	check(stock(w,"seed")+carried_seed==seed+int(w.totals.get("seed_growth",0))-int(w.totals.get("seed_eaten",0))-int(w.totals.get("bird_seed_lost",0))-int(w.totals.get("seed_germinated",0)),"one-day mixed seed conservation")
 	check(stock(w,"water")+carried_water==water+int(w.totals.get("water_growth",0))-int(w.totals.water_drunk)-int(w.totals.get("bird_water_lost",0)),"one-day mixed water conservation")
 	check(severe==0 and invalid==0,"no severe deprivation or invalid position with proactive avoidance")
 	var c:=clone(w)

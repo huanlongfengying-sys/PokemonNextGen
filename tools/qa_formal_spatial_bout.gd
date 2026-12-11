@@ -51,7 +51,7 @@ func run()->void:
 	root.add_child(game); await process_frame
 	var w=game.ecology
 	check(preload("res://tools/qa_formal_founder_policy.gd").valid(w),"formal current founder policy")
-	check(Trainer.register(w,Trainer.PLAYER,10),"native trainer registration")
+	check(w.trainers.has(Trainer.PLAYER) and Trainer.bag(w,Trainer.PLAYER)!=null and not Trainer.register(w,Trainer.PLAYER,10),"native trainer registration")
 	var p:=open_ground(game,w); var wet:=water_cell(w)
 	check(p.x>=0 and wet.x>=0,"native land and deep water")
 	if p.x<0 or wet.x<0: quit(1); return

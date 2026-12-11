@@ -529,15 +529,37 @@ static func sensor_variant(rng:RandomNumberGenerator,w,a:Dictionary,P,p:Dictiona
 ## Typed composite grammar built from actual callable operations.
 ## Every leaf uses the existing paid native release and receipt cursor.
 static func design_chain(w,a:Dictionary,P,seed:int)->Dictionary:
-	var available:=Operations.callable_actions(w,a,P).values().filter(func(p):return not P.Delivery.detachable(p) or P.Delivery.world_field(p))
+	var available:=Operations.callable_actions(w,a,P).values().filter(func(p):return (not P.Delivery.detachable(p) or P.Delivery.world_field(p)) and P.stage_ready(w,a,p))
 	if available.size()<2: return {}
+	var rng:=RandomNumberGenerator.new(); rng.seed=seed
+	var body:Array=available.filter(func(p):return P.Stamina.brace_allowed(p))
+	var advanced:Array=body.filter(func(p):return P.Stamina.advanced_stage(p))
+	if body.size()>=2 and not advanced.is_empty():
+		var strong:Dictionary=pick(rng,advanced)
+		var plain:Array=body.filter(func(p):return P.Energy.battle_cost(w,a,p)<P.Energy.battle_cost(w,a,strong))
+		if not plain.is_empty():
+			var fallback:Dictionary=pick(rng,plain);var stages:Array=[]
+			var remaining:int=P.Stamina.MAX
+			var n:int=2+roundi(2.0*clampf(float(a.contest.get("smart",0))/255.0,0.0,1.0))
+			for i in range(n):
+				var chosen:Dictionary=pick(rng,body)
+				if P.Energy.battle_cost(w,a,chosen)>remaining:chosen=fallback
+				if P.Energy.battle_cost(w,a,chosen)>remaining:break
+				remaining-=P.Energy.battle_cost(w,a,chosen)
+				var condition:Dictionary={"op":"eq","metric":"received_hit","value":1} if i==0 else {"op":"gte","metric":"self_anger","value":35}
+				stages.append({"when":"always","mode":"selector","steps":[{"when":condition,"recipe":strong},{"when":"always","recipe":chosen}]})
+			var composed:Dictionary={"mode":"sequence","steps":stages}
+			if stages.size()>=2 and P.plan_allowed(w,a,composed):return composed
 	var families:Dictionary={}
 	for p in available:
 		var family:=Operations.family(P,p)
 		if not families.has(family): families[family]=[]
 		families[family].append(p)
-	if families.size()<2: return {}
-	var rng:=RandomNumberGenerator.new(); rng.seed=seed
+	if families.size()<2:
+		var repeat_steps:Array=[]
+		for i in range(2):repeat_steps.append({"when":"always","recipe":pick(rng,available)})
+		var repeated:Dictionary={"mode":"sequence","steps":repeat_steps}
+		return repeated if P.plan_allowed(w,a,repeated) else {}
 	var kinds:=families.keys(); kinds.sort()
 	var ordered:Array=[]
 	while not kinds.is_empty():

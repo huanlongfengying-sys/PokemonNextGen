@@ -12,8 +12,12 @@ static func prepare(game)->bool:
 	var p:Vector2i=game.ecology_spawn(w)
 	if p.x<0:return false
 	var previous=game.ecology
+	var old_uid:String=game.native_avatar.uid
+	var old_ref=game.native_avatar.world_ref
+	game.native_avatar.uid="";game.native_avatar.world_ref=null
 	game.ecology=w
 	if not game.load_map(w.region_id(p),p,2):
-		game.ecology=previous;return false
+		game.ecology=previous;game.native_avatar.uid=old_uid;game.native_avatar.world_ref=old_ref;return false
+	if not game.activate_native_avatar():return false
 	print("EXPLICIT_DENSE_FIXTURE ",w.animals.size())
 	return true

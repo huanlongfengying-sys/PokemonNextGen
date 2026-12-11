@@ -6,6 +6,7 @@ const Traits=preload("res://runtime/ecology/ecology_social_traits.gd")
 const Vitals=preload("res://runtime/ecology/ecology_vitals.gd")
 const Motor=preload("res://runtime/ecology/ecology_motor.gd")
 const Relations=preload("res://runtime/ecology/ecology_relationships.gd")
+const Strategy=preload("res://runtime/ecology/ecology_strategic_cognition.gd")
 const COOLDOWN=180
 static func recent(a:Dictionary,kind:String,other:String,now:int,minutes:int)->Dictionary:
 	for i in range(a.memories.size()-1,-1,-1):
@@ -91,7 +92,8 @@ static func contested(w,a:Dictionary,b:Dictionary)->Dictionary:
 			if r.kind=="tree": scarce=scarce or r.occupants.size()>=maxi(1,w.Entities.tree_slots(r)-1)
 			if scarce: return {"kind":"resource","resource":id,"center":w.xy(local)}
 	var home:Variant=center(w,a)
-	if home!=null and (Profiles.territoriality(a)>=0.65 or rival_groups(w,a,b) and Profiles.territoriality(a)>=0.30) and w.Defense.grounded(a) and w.Defense.grounded(b) and a.energy>=50 and a.sleep_pressure<65 and w.distance(w.pos(a.cell),home)<=4 and w.distance(w.pos(b.cell),home)<=3:
+	var intent:=Strategy.region_goal(w,a)
+	if home!=null and intent not in ["avoid","recover"] and (Profiles.territoriality(a)>=0.65 or rival_groups(w,a,b) and Profiles.territoriality(a)>=0.30 or intent=="expand") and w.Defense.grounded(a) and w.Defense.grounded(b) and a.energy>=50 and a.sleep_pressure<65 and w.distance(w.pos(a.cell),home)<=(6 if intent=="expand" else 4) and w.distance(w.pos(b.cell),home)<=(5 if intent=="expand" else 3):
 		return {"kind":"territory","resource":"","center":w.xy(home)}
 	return {}
 static func power(w,a:Dictionary,b:Dictionary)->float:
@@ -143,6 +145,7 @@ static func relationship_loss(w,a:Dictionary,b:Dictionary)->void:
 static func yield_to(w,loser:Dictionary,winner:Dictionary,claim:Dictionary)->void:
 	var d:=claim.duplicate(true); d.other=winner.uid
 	remember(w,loser,"competition_yielded",d)
+	Strategy.record(w,winner,loser,claim)
 	loser.spar_retry=maxi(int(loser.get("spar_retry",0)),w.minute+COOLDOWN)
 	relationship_loss(w,loser,winner)
 	if loser.hp>0 and loser.alive:
@@ -202,6 +205,8 @@ static func advance_tick(w,state:Dictionary)->bool:
 		if not recent(a,"competition_yielded",b.uid,w.minute,COOLDOWN).is_empty() or not recent(b,"competition_yielded",a.uid,w.minute,COOLDOWN).is_empty(): continue
 		var claim:=contested(w,a,b)
 		if claim.is_empty(): continue
+		if w.has_method("wake_cohort_actor"):w.wake_cohort_actor(a.uid);w.wake_cohort_actor(b.uid)
+		if not ready(w,a) or not ready(w,b) or claim!=contested(w,a,b):continue
 		var warning:=recent(a,"competition_warning",b.uid,w.minute,30)
 		if warning.is_empty() or not same_claim(warning.data,claim):
 			if not recent(b,"competition_warning",a.uid,w.minute,30).is_empty(): continue
@@ -217,7 +222,9 @@ static func advance_tick(w,state:Dictionary)->bool:
 			relationship_loss(w,a,b); relationship_loss(w,b,a)
 		elif w.minute>int(warning.minute):
 			var ratio:=power(w,a,b)/maxf(1.0,power(w,b,a))
-			if ratio>1.35 or float(Traits.traits(b).courage)<0.30: yield_to(w,b,a,claim)
+			if Strategy.known_loss(w,b,a) and ratio>=0.85:yield_to(w,b,a,claim)
+			elif Strategy.known_loss(w,a,b) and ratio<=1.15:yield_to(w,a,b,claim)
+			elif ratio>1.35 or float(Traits.traits(b).courage)<0.30: yield_to(w,b,a,claim)
 			elif ratio<0.72 or float(Traits.traits(a).courage)<0.30: yield_to(w,a,b,claim)
 			elif start_group_contest(w,a,b,claim,warning):pass
 			elif rival_groups(w,a,b) and (w.Tribes.border_arrived(w,a) or w.Tribes.border_arrived(w,b)) and w.minute-int(warning.minute)<20:continue

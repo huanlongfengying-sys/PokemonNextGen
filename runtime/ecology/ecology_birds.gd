@@ -1,4 +1,6 @@
 extends RefCounted
+const Climate=preload("res://runtime/ecology/ecology_climate.gd")
+const NutritionSize=preload("res://runtime/ecology/ecology_size.gd")
 const Vitals=preload("res://runtime/ecology/ecology_vitals.gd")
 ## Shared bird life policy. State is stored on the original individual/tree.
 ## No secondary population, HP, economy, or clock.
@@ -41,28 +43,34 @@ static func install_seed_resources(w)->Array:
 	return sites
 
 static func remember_tackle(w,a:Dictionary)->bool:
-	# Native level-one move, remembered by the canonical move owner. One
-	# slot is reserved for the currently implemented real-time attack.
+	# Native level-one move, remembered by the canonical move owner.
 	for m in a.moves:
 		if m.id=="TACKLE": return true
 	if not w.individual.species(a).moves.any(func(x):return x[0]<=a.level and x[1]=="TACKLE"): return false
 	var p=w.individual.unit(a)
-	if not p.learn_move("TACKLE",-1 if a.moves.size()<4 else 0): return false
+	if not p.learn_move("TACKLE"): return false
 	return true
 
 static func eat_seed(w,a:Dictionary,amount:int)->void:
 	a.seed_eaten=int(a.get("seed_eaten",0))+amount
 	w.totals.seed_eaten=int(w.totals.get("seed_eaten",0))+amount
-	a.hunger=maxf(0,float(a.hunger)-Profiles.Size.satiation(a,amount,8.0,Profiles.get_profile(a)))
+	a.hunger=maxf(0,float(a.hunger)-Profiles.Size.food_satiation(a,amount,8.0,Profiles.get_profile(a)))
 	a.activity="eat_seed"
 	w.Experience.nutrition(w,a,"seed",float(amount)/Profiles.Size.demand(a,Profiles.get_profile(a)))
 	if Profiles.bird(a) and not dependent(a): remember_tackle(w,a)
 
+# Nutritional qualification uses retained intake, not raw fruit mass.
+# Keep actual seed counts unchanged and share this owner in both modes.
+static func credit_fruit(a:Dictionary,before:float)->void:
+	if not Profiles.bird(a):return
+	var p:=Profiles.get_profile(a)
+	var retained:=maxf(0.0,before-float(a.hunger))*Profiles.Size.food_demand(a,p)/(8.0*Profiles.Size.FOOD_UNIT_FACTOR)
+	a.bird_fruit_credit=snappedf(minf(20.0,float(a.get("bird_fruit_credit",0.0))+retained),0.000001)
 static func hatched(w,a:Dictionary)->void:
 	if a.attached!="": a.bird_home=a.attached
 	a.bird_feeds=0
 	a.bird_growth_origin=1
-	a.seed_eaten=0
+	a.seed_eaten=0;a.erase("bird_fruit_credit")
 	w.event("chick_hatched",a.uid,{"tree":a.attached,"parents":a.parents.duplicate()})
 
 static func dependent(a:Dictionary)->bool:
@@ -70,7 +78,7 @@ static func dependent(a:Dictionary)->bool:
 
 static func nursery_occupied(w,r:Dictionary)->bool:
 	for uid in r.occupants:
-		if w.animals.has(uid) and dependent(w.animals[uid]): return true
+		if not w.SpatialMotion.resident(w,uid).is_empty() and dependent(w.SpatialMotion.resident(w,uid)): return true
 	return false
 
 static func child_for(w,a:Dictionary)->Dictionary:
@@ -165,7 +173,7 @@ static func feed_child(w,a:Dictionary,child:Dictionary)->bool:
 	child.bird_feeds=int(child.get("bird_feeds",0))+1
 	a.erase("bird_carry"); a.activity="feed_chick"; a.target=tree.id
 	child.activity=("eat_meat" if pack.get("meat",false) else "bite") if pack.kind=="prey" else "eat_seed" if pack.kind=="seed" else "drink"
-	a.energy=maxf(0,float(a.energy)-0.8)
+	NutritionSize.pay_energy(a,maxf(0,float(a.energy)-0.8))
 	w.event("feed_chick",a.uid,{"child":child.uid,"resource":tree.id,"kind":pack.kind,"amount":amount,"prey":pack.get("prey",""),"meat":pack.get("meat",false)})
 	return true
 
@@ -199,7 +207,7 @@ static func eat_prey(w,a:Dictionary,pack:Dictionary)->void:
 		w.Meat.release(w,pack,a)
 		return
 	var amount:int=pack.amount
-	a.hunger=maxf(0.0,float(a.hunger)-Profiles.Size.satiation(a,amount,12.0,Profiles.get_profile(a)))
+	a.hunger=maxf(0.0,float(a.hunger)-Profiles.Size.food_satiation(a,amount,12.0,Profiles.get_profile(a)))
 	a.activity="bite"
 	w.totals.prey_food_eaten=int(w.totals.get("prey_food_eaten",0))+amount
 	w.totals.prey_consumed=int(w.totals.get("prey_consumed",0))+1
@@ -214,28 +222,83 @@ static func prey_count(w,predator:Dictionary={})->int:
 
 static func formal_hunts(w)->bool:
 	return w.kanto_test_profile or w.formal_predation_enabled
+static func hunt_reserve(w,a:Dictionary)->float:
+	# The same contact floor is used by locomotion, recovery and admission.
+	return 35.0 if w.expanded_formal_kanto else 35.0
 static func prey_floor(w)->int:
 	return 0 if formal_hunts(w) else 4
+static func population_allows_hunt(w,a:Dictionary)->bool:
+	# Formal predation has no artificial protection floor; actual candidate
+	# admission already requires a live edible body. No global census here.
+	return prey_floor(w)==0 or prey_count(w,a)>prey_floor(w)
 
 # Critical hunger cannot itself prohibit a hungry animal from trying
 # to acquire food. The existing movement/combat owner still pays every
 # action; severe thirst, exhaustion and injury remain real limitations.
 static func urgent_hunt(w,a:Dictionary)->bool:
 	if not formal_hunts(w) or a.hunger<70.0 or a.thirst>=80.0:return false
-	var rate:float=maxf(0.01,float(Profiles.get_profile(a).hunger_rate))
-	return a.thirst<60.0 or (95.0-float(a.hunger))/rate<(95.0-float(a.thirst))/0.22
+	var rate:float=maxf(0.01,Profiles.Size.hunger_step(Profiles.get_profile(a)))
+	return a.thirst<60.0 or not w.FoodSearch.water_first(w,a)
+## The decision, pursuit and contact share the same physical admission.
+## In the formal ecology the utility calculation owns opponent-specific
+## injury risk; a second arbitrary health gate at contact is contradictory.
+static func contact_ready(w,a:Dictionary)->bool:
+	if w.expanded_formal_kanto:
+		return a.alive and a.hp>0 and a.energy>=hunt_reserve(w,a) and a.thirst<80.0 and (a.thirst<70.0 or not w.FoodSearch.water_first(w,a))
+	var urgent:=urgent_hunt(w,a)
+	return a.energy>=35 and Vitals.percent(a)>=(50 if urgent else 70) and (urgent or (a.hunger<(95 if formal_hunts(w) else 75) and a.thirst<70))
 static func hunt_ready(w,a:Dictionary)->bool:
+	if not Climate.hunt_allowed(w,a):return false
 	if a.has("bird_carry") or a.has("bird_avoid") or a.has("rt_air") or a.has("rt_space") or a.has("rt_walk") or not a.play_partner.is_empty(): return false
 	var urgent:=urgent_hunt(w,a)
-	var ordinary:bool=a.hunger>=36 and a.hunger<(95 if formal_hunts(w) else 65) and a.thirst<55 and a.energy>=60 and Vitals.percent(a)>=80
-	var desperate:bool=urgent and a.energy>=40 and Vitals.percent(a)>=50
+	var ordinary_water:bool=a.thirst<55 or (w.expanded_formal_kanto and a.thirst<70 and not w.FoodSearch.water_first(w,a))
+	var ordinary:bool=a.hunger>=(30 if formal_hunts(w) else 36) and a.hunger<(95 if formal_hunts(w) else 65) and ordinary_water and a.energy>=60 and Vitals.percent(a)>=(70 if w.expanded_formal_kanto else 80)
+	var desperate:bool=urgent and a.energy>=40 and Vitals.percent(a)>=lerpf(50.0,15.0,clampf((float(a.hunger)-70.0)/30.0,0.0,1.0))
+	if w.expanded_formal_kanto:
+		ordinary=a.hunger>=30.0 and contact_ready(w,a);desperate=false
 	return w.continuous_space_enabled and w.realtime_combat_enabled and Profiles.hunts(a) and not dependent(a) and a.alive and a.hp>0 and (ordinary or desperate) and a.leisure_id=="" and a.courtship.is_empty() and w.duel_of(a.uid)=="" and w.minute>=int(a.get("bird_hunt_retry",0)) and not w.Tribes.on_duty(w,a.uid)
 
 static func end_hunt(w,a:Dictionary,reason:String)->void:
 	if not a.has("bird_hunt"): return
 	w.event("hunt_ended",a.uid,{"prey":a.bird_hunt.prey,"reason":reason})
-	a.erase("bird_hunt"); a.bird_hunt_retry=w.minute+(60 if urgent_hunt(w,a) and reason!="fed" else 180)
+	w.journey_paths.erase(a.uid)
+	a.erase("bird_hunt")
+	var retry:int=30 if urgent_hunt(w,a) and reason!="fed" else 180
+	if w.expanded_formal_kanto and a.hunger>=35 and a.energy>=35 and Vitals.percent(a)>=70:
+		if reason in ["meat_left","fed","no_reachable_attack_stand","search_blocked","search_exhausted","search_failed"]:retry=15
+		elif reason=="interrupted":retry=30
+	if w.expanded_formal_kanto and a.hunger>=30:
+		retry=5 if reason in ["fed","meat_left"] else 15 if a.hunger>=70 else 30
+		if reason=="knockout":retry=30
+	a.bird_hunt_retry=w.minute+retry
 	a.erase("bird_survey")
+
+static func learn_contact(w,a:Dictionary,b:Dictionary,session:String)->void:
+	if not w.expanded_formal_kanto:return
+	var damage_in:=0.0;var damage_out:=0.0
+	for e in w.events:
+		if e.kind!="hit" or e.data.get("session")!=session:continue
+		var loss:float=maxf(0.0,float(e.data.get("hp_before",0))-float(e.data.get("hp_after",0)))
+		if e.uid==a.uid and e.data.get("attacker")==b.uid:damage_in+=loss
+		if e.uid==b.uid and e.data.get("attacker")==a.uid:damage_out+=loss
+	learn_damage(w,a,b,damage_in,damage_out)
+static func learn_damage(w,a:Dictionary,b:Dictionary,damage_in:float,damage_out:float)->void:
+	if not w.expanded_formal_kanto:return
+	if damage_in+damage_out<=0:return
+	var rows:Dictionary=a.get("hunt_risk",{});var key:String=b.species_id
+	var incoming:float=100.0*damage_in/maxi(1,Vitals.maximum(a));var outgoing:float=100.0*damage_out/maxi(1,Vitals.maximum(b))
+	var ratio:float=clampf(incoming/maxf(5.0,outgoing),0.0,12.0)
+	var old:Dictionary=rows.get(key,{"ratio":ratio,"samples":0,"last":w.minute})
+	rows[key]={"ratio":lerpf(float(old.ratio),ratio,0.5),"samples":mini(8,int(old.samples)+1),"last":w.minute}
+	if rows.size()>12:
+		var ids:Array=rows.keys();ids.sort_custom(func(x,y):return rows[x].last<rows[y].last if rows[x].last!=rows[y].last else x<y);rows.erase(ids[0])
+	a.hunt_risk=rows
+	w.event("hunt_risk_learned",a.uid,{"species":key,"damage_in":damage_in,"damage_out":damage_out,"ratio":rows[key].ratio})
+
+static func unsafe_contact(w,a:Dictionary,b:Dictionary)->bool:
+	if not w.expanded_formal_kanto or a.hp<=0 or b.hp<=0:return false
+	var own:=Vitals.percent(a);var rival:=Vitals.percent(b)
+	return a.energy<18.0 or (own<25.0 and rival>own*1.5 and rival>15.0)
 
 # Shared destination, independent hunters and finite prey reservations.
 # No automatic hits, forced joining, or cross-region teleport.
@@ -270,30 +333,203 @@ static func start_raid(w,a:Dictionary)->bool:
 	w.event("bird_raid_departure",a.uid,{"center":w.xy(plan.center),"leader":plan.leader})
 	return true
 
-static func hunt_tick(w,a:Dictionary)->bool:
+# The existing physical motor calls this at committed path edges.
+# No extra biological tick, food, damage or invented target location.
+static func chase_edge(w,a:Dictionary)->bool:
+	var hunt:Dictionary=a.get("bird_hunt",{})
+	if hunt.is_empty() or hunt.caught or w.duel_of(a.uid)!="" or w.Defense.active(a) or not a.alive or a.hp<=0 or a.energy<35 or a.thirst>=80 or a.has("rt_air") or a.has("rt_walk") or a.has("rt_space") or not w.animals.has(hunt.prey):return false
+	var b:Dictionary=w.animals[hunt.prey]
+	if not b.alive or b.hp<=0 or not Profiles.prey_for(a,b) or w.Defense.concealed(w,b) or b.attached!="" or b.has("underground") or w.duel_of(b.uid)!="" or not Life.seen(w,a,b,Life.hunt_radius(w,a) if w.expanded_formal_kanto else 320.0):return false
+	hunt.last_seen=b.cell.duplicate()
+	if w.Combat.start_hunt(w,a,b) or w.Combat.start_air(w,a,b,"hunt"):
+		w.journey_paths.erase(a.uid)
+		return true
+	if Profiles.flies(a) or Profiles.aquatic_resident(a) or a.attached!="":return false
+	var here:Vector2i=w.pos(a.cell)
+	var target:Vector2i=w.pos(b.cell)
+	var cache:Dictionary=w.journey_paths.get(a.uid,{})
+	if cache.get("action","")=="chase" and cache.get("prey","")==b.uid and cache.get("source",[])==b.cell:
+		var cursor:int=cache.cursor;var points:Array=cache.points
+		if cursor>0 and cursor<points.size() and points[cursor-1]==here:
+			var next:Vector2i=points[cursor]
+			if Motor.queue_ground(w,a,next,"chase"):
+				cache.cursor=cursor+1
+				a.target=b.uid
+				return true
+	w.journey_paths.erase(a.uid)
+	var mask:Dictionary=w.ground_blockers(a.uid)
+	mask.merge(w.SpatialMotion.ground_mask(w,a,true),true)
+	var goals:Array=[]
+	for d in w.DIRS:
+		var q:Vector2i=target+d*w.Combat.spacing(a,b,d)
+		if not w.walkable(q) or q==w.player_obstacle or (q!=here and mask.has(w.key(q))):continue
+		if q==here:
+			# At an exact legal stand while the target is still in motion.
+			# Wait for the next real decision, rather than backing away.
+			return true
+		var path:Array=w.route(here,q,false,mask)
+		if path.is_empty():continue
+		goals.append({"goal":q,"path":path,"cost":path.size()})
+	goals.sort_custom(func(x,y):return x.cost<y.cost if x.cost!=y.cost else w.key(x.goal)<w.key(y.goal))
+	for row in goals:
+		if Motor.queue_ground(w,a,row.path[0],"chase"):
+			a.target=b.uid
+			w.journey_paths[a.uid]={"resource":"","prey":b.uid,"source":b.cell.duplicate(),"goal":w.xy(row.goal),"action":"chase","points":row.path,"cursor":1}
+			return true
+	return false
+
+# Search accessible observation points, not the unseen prey's current cell.
+static func search_last_seen(w,a:Dictionary,hunt:Dictionary)->bool:
+	var last:Vector2i=w.pos(hunt.last_seen)
+	var here:Vector2i=w.pos(a.cell)
+	var wet:bool=Profiles.aquatic_resident(a)
+	var flying:bool=Profiles.flies(a)
+	var reach=preload("res://runtime/ecology/ecology_local_reach.gd")
+	var blocked:Dictionary=w.ground_blockers(a.uid)
+	if not wet and not flying:blocked.merge(w.SpatialMotion.ground_mask(w,a,true),true)
+	var paths:Dictionary={}
+	if wet:paths=reach.water_routes(w,here,blocked,24,a)
+	elif not flying:paths=reach.distances(w,here,24,blocked)
+	var memory:Dictionary=a.get("forage_search",{})
+	var choices:Array=[]
+	for dx in range(-3,4):
+		for dy in range(-3,4):
+			var q:=last+Vector2i(dx,dy)
+			if q==here or not w.inside(q) or w.distance(last,q)>3:continue
+			if wet:
+				if not paths.has(q):continue
+			else:
+				if not w.walkable(q) or not w.SpatialMotion.landing_clear(w,a,q):continue
+				if not flying and not paths.has(q):continue
+			if not w.Habitat.sight_clear(w,Vector3(q.x*32,q.y*32,0),Vector3(last.x*32,last.y*32,16)):continue
+			if memory.get("history",[]).any(func(old):return w.pos(old)==q):continue
+			var cost:float=w.distance(here,q)+w.distance(last,q)*0.5
+			if memory.has("goal") and w.pos(memory.goal)==q:cost-=20
+			choices.append({"goal":q,"cost":cost})
+	choices.sort_custom(func(x,y):return x.cost<y.cost if x.cost!=y.cost else w.key(x.goal)<w.key(y.goal))
+	for choice in choices.slice(0,6):
+		if w.FoodSearch.navigate_to(w,a,choice.goal):return true
+	return false
+
+## Decision estimates, never a battle outcome. Only call on observed prey.
+## Own real attributes, visible condition and species-typical opposition;
+## no target IV/EV, hidden position, artificial protection or resource credit.
+static func hunt_value(w,a:Dictionary,b:Dictionary,steps:float,recent_failure:bool=false)->Dictionary:
+	var own:Dictionary=w.individual.stats(a)
+	var base:Dictionary=w.individual.species(b).get("base_stats",{})
+	if own.is_empty() or base.is_empty() or steps<0:return {}
+	var demand:float=maxf(0.1,Profiles.Size.food_demand(a,Profiles.get_profile(a)))
+	var food:float=float(w.Meat.yield_g(w,b))*float(w.Meat.density(b))/1000.0/demand
+	# A hunter values what its stomach can actually accept, not unlimited meat.
+	var gain:=minf(float(a.hunger),food)
+	var level:float=maxf(1,float(b.level))
+	var atk:float=maxf(float(own.ATTACK),float(own.SPECIAL_ATTACK))
+	var defend:float=(float(own.DEFENSE)+float(own.SPECIAL_DEFENSE))*0.5
+	var rival_atk:float=(2.0*maxf(float(base.ATTACK),float(base.SPECIAL_ATTACK))+16.0)*level/100.0+5.0
+	var rival_def:float=(float(base.DEFENSE)+float(base.SPECIAL_DEFENSE)+16.0)*level/100.0+5.0
+	var rival_speed:float=(2.0*float(base.SPEED)+16.0)*level/100.0+5.0
+	var own_health:=maxf(0.05,Vitals.percent(a)/100.0)
+	var rival_health:=maxf(0.05,Vitals.percent(b)/100.0)
+	var own_power:=atk/maxf(1.0,rival_def)*own_health*(0.45+0.55*float(a.energy)/100.0)
+	var rival_power:=rival_atk/maxf(1.0,defend)*rival_health*(0.35+0.65*float(b.energy)/100.0)
+	var advantage:=own_power/maxf(0.01,rival_power)
+	var mobility:=clampf(float(own.SPEED)/maxf(1.0,rival_speed),0.3,2.5)
+	var success:=clampf(advantage/(advantage+0.65)*clampf(0.65+mobility*0.35,0.6,1.1),0.05,0.95)
+	if recent_failure:success*=0.45
+	var injury:=clampf(18.0*rival_power/maxf(0.15,own_power),2.0,85.0)
+	var learned:Dictionary=a.get("hunt_risk",{}).get(b.species_id,{})
+	if not learned.is_empty() and w.minute-int(learned.last)<=10080:
+		var expected:float=float(learned.ratio)*Vitals.percent(b)
+		injury=maxf(injury,minf(100.0,expected))
+		success=minf(success,clampf(Vitals.percent(a)/maxf(1.0,expected+Vitals.percent(a)*0.2),0.05,0.95))
+	var travel:float=steps*0.16*Profiles.Size.inertia(a,Profiles.get_profile(a))*w.movement_energy_factor()
+	var energy:=travel+clampf(9.0+10.0/maxf(0.25,advantage),10.0,42.0)
+	var urgency:=clampf((float(a.hunger)-45.0)/55.0,0.0,1.0)
+	var spent:=energy*Profiles.Size.EXERTION_HUNGER
+	# Near starvation, doing nothing also risks real HP loss. Compare the
+	# pursuit against that alternative, not against a zero-risk idle state.
+	var avoided_loss:float=urgency*minf(gain,12.0)*0.65
+	var score:=success*(gain+avoided_loss)-spent-(1.0-success)*injury*(0.45-0.25*urgency)-steps*0.15
+	var viable:=success>=lerpf(0.48,0.25,urgency) and energy+lerpf(18.0,8.0,urgency)<=float(a.energy) and float(a.energy)-travel>=hunt_reserve(w,a) and injury<=Vitals.percent(a)*lerpf(0.45,0.95,urgency) and score>0.0
+	return {"score":score,"success":success,"gain":gain,"injury":injury,"energy":energy,"viable":viable,"steps":steps}
+
+## One bounded reachability map per decision; share it across observed prey.
+static func hunt_reach(w,a:Dictionary,limit:int=18)->Dictionary:
+	var here:Vector2i=w.pos(a.cell)
+	if w.expanded_formal_kanto:limit=maxi(limit,mini(32,ceili(Life.hunt_radius(w,a)/32.0)+6))
+	var reach=preload("res://runtime/ecology/ecology_local_reach.gd")
+	if Profiles.flies(a):return {}
+	var blocked:Dictionary=w.ground_blockers(a.uid)
+	if Profiles.aquatic_resident(a):return reach.water_routes(w,here,blocked,limit,a)
+	blocked.merge(w.SpatialMotion.ground_mask(w,a,true),true)
+	return reach.distances(w,here,limit,blocked)
+
+static func hunt_steps(w,a:Dictionary,b:Dictionary,paths:Dictionary,landing_context:Dictionary={})->float:
+	var here:Vector2i=w.pos(a.cell);var target:Vector2i=w.pos(b.cell)
+	var wet:=Profiles.aquatic_resident(a);var flying:=Profiles.flies(a)
+	if wet and (not Profiles.aquatic_resident(b) or not w.Entities.liquid_at(w,target)):return -1.0
+	var best:=INF
+	var reach=preload("res://runtime/ecology/ecology_local_reach.gd")
+	for d in w.DIRS:
+		var q:Vector2i=target+d*w.Combat.spacing(a,b,d)
+		if q==w.player_obstacle:continue
+		if flying and not wet:
+			if w.walkable(q) and (q==here or w.SpatialMotion.landing_clear(w,a,q,landing_context)):best=minf(best,float(w.distance(here,q)))
+		else:best=minf(best,reach.distance_at(paths,here,q))
+	return -1.0 if is_inf(best) else best
+
+static func hunt_tick(w,a:Dictionary,allow_survey:bool=true)->bool:
 	if not Profiles.hunts(a): return false
 	var hunt:Dictionary=a.get("bird_hunt",{})
 	if hunt.is_empty():
-		if not hunt_ready(w,a) or prey_count(w,a)<=prey_floor(w):
-			if not Profiles.bird(a): return false
+		if w.Meat.forage_egg(w,a):return true
+		if not hunt_ready(w,a) or not population_allows_hunt(w,a):
+			if not allow_survey or not Profiles.bird(a): return false
 			if a.get("bird_survey",{}).get("kind","")=="raid" and a.alive and a.hp>0 and a.energy>=35 and (a.thirst<55 and a.hunger<95 or urgent_hunt(w,a)) and a.leisure_id=="" and a.courtship.is_empty() and w.duel_of(a.uid)=="" and not w.Defense.active(a) and not a.has("rt_air") and not a.has("rt_walk") and not a.has("rt_space") and prey_count(w,a)>prey_floor(w):
 				if Life.survey(w,a): return true
 			a.erase("bird_survey"); return false
 		if not formal_hunts(w) and not a.has("bird_survey") and w.minute%60!=0: return false
 		# Hunger and finite local prey govern hunting, not random scripted kills.
-		var best:Dictionary={}; var distance:=INF
-		var reserved:Dictionary={}
+		var best:Dictionary={}; var distance:=INF;var best_value:Dictionary={};var paths:Dictionary={};var paths_ready:=false
+		var landing_context:Dictionary={}
+		var reserved:Dictionary={};var failed:Dictionary={}
+		if formal_hunts(w):
+			for e in w.events.slice(maxi(0,w.events.size()-96)):
+				if e.kind=="hunt_ended" and e.uid==a.uid and e.data.get("reason") in ["no_reachable_attack_stand","no_water_approach","search_blocked","search_exhausted","search_failed","lost_or_needs","left_water","unprofitable"] and w.minute-e.minute<=180:failed[e.data.prey]=true
 		for hunter in w.animals.values():
 			var claim:Dictionary=hunter.get("bird_hunt",{})
 			if claim.has("prey"): reserved[claim.prey]=true
-		for b in w.animals.values():
-			if not Profiles.prey_for(a,b) or not b.alive or b.is_egg or b.hp<=0 or b.attached!="" or w.duel_of(b.uid)!="" or w.Defense.concealed(w,b) or not Life.seen(w,a,b,224.0 if w.SpatialMotion.airborne(a) else 192.0): continue
+		var observed:Array=Life.Perception.candidates(w,a,Life.hunt_radius(w,a)) if w.expanded_formal_kanto else w.animals.values()
+		for b in observed:
+			if not Profiles.prey_for(a,b) or not b.alive or b.is_egg or b.hp<=0 or b.attached!="" or w.duel_of(b.uid)!="" or w.Defense.concealed(w,b) or not Life.seen(w,a,b,Life.hunt_radius(w,a) if w.expanded_formal_kanto else 320.0 if formal_hunts(w) else 224.0 if w.SpatialMotion.airborne(a) else 192.0): continue
 			if reserved.has(b.uid): continue
+			if w.expanded_formal_kanto:
+				# Real visible prey is a navigational clue even if the current
+				# attack stand is beyond the bounded local path search.
+				w.FoodSearch.remember(w,a,"prey",w.pos(b.cell))
+				if not paths_ready:
+					paths=hunt_reach(w,a)
+					if Profiles.flies(a):landing_context=w.SpatialMotion.landing_search_context(w,a)
+					paths_ready=true
+				var value:=hunt_value(w,a,b,hunt_steps(w,a,b,paths,landing_context),failed.has(b.uid))
+				if value.is_empty() or not value.viable:continue
+				if best_value.is_empty() or value.score>best_value.score:
+					best=b;best_value=value
+				continue
 			var d:=Motor.point3(w,a).distance_to(Motor.point3(w,b))
-			if d<distance: best=b; distance=d
+			# Only observed bodies are ranked: prefer manageable prey to a
+			# long chase after a much stronger target.
+			var benefit:float=float(w.Meat.yield_g(w,b))*w.Meat.density(b)/1000.0/maxf(0.1,Profiles.Size.food_demand(a,Profiles.get_profile(a)))
+			var risk:float=maxf(0.0,float(b.level-a.level))*12.0+float(b.hp)*0.2
+			var cost:float=(d+risk)/(1.0+minf(80.0,benefit)*0.025) if formal_hunts(w) else d+risk
+			# Do not repeatedly choose prey which this same hunter recently
+			# failed to reach. Local receipts are bounded and already saved.
+			if failed.has(b.uid):cost+=100.0
+			if cost<distance:best=b;distance=cost
 		if best.is_empty():
+			if not allow_survey:return false
 			if not Profiles.bird(a):
-				a.bird_hunt_retry=w.minute+60
+				if not w.expanded_formal_kanto:a.bird_hunt_retry=w.minute+15
 				return false
 			if not a.has("bird_survey") and not start_raid(w,a): Life.survey_start(w,a,w.pos(a.cell),"survey")
 			if Life.survey(w,a): return true
@@ -303,14 +539,14 @@ static func hunt_tick(w,a:Dictionary)->bool:
 		a.erase("bird_survey")
 		a.bird_hunt={"prey":best.uid,"started":w.minute,"caught":false,"last_seen":best.cell.duplicate()}
 		hunt=a.bird_hunt
-		w.event("hunt_started",a.uid,{"prey":best.uid})
+		w.event("hunt_started",a.uid,{"prey":best.uid,"estimate":best_value})
 	if not w.animals.has(hunt.prey): end_hunt(w,a,"missing"); return false
 	var b:Dictionary=w.animals[hunt.prey]
 	if Profiles.aquatic_resident(a) and (not Profiles.aquatic_resident(b) or not w.Entities.liquid_at(w,w.pos(a.cell)) or not w.Entities.liquid_at(w,w.pos(b.cell))):
 		end_hunt(w,a,"left_water"); return false
 	if b.has("containment") or b.has("underground"):
 		end_hunt(w,a,"left_world"); return false
-	if w.minute-int(hunt.started)>90 or a.energy<35 or a.thirst>=(80 if urgent_hunt(w,a) else 70) or (not formal_hunts(w) and a.hunger>=75) or not b.alive:
+	if w.minute-int(hunt.started)>(150 if formal_hunts(w) else 90) or (not contact_ready(w,a) if w.expanded_formal_kanto else a.energy<35 or a.thirst>=(80 if urgent_hunt(w,a) else 70) or (not formal_hunts(w) and a.hunger>=75)) or not b.alive:
 		end_hunt(w,a,"lost_or_needs"); return false
 	if hunt.caught:
 		if b.hp!=0 or b.get("caught_by","")!=a.uid: end_hunt(w,a,"escaped"); return false
@@ -326,26 +562,38 @@ static func hunt_tick(w,a:Dictionary)->bool:
 					w.event("prey_carried",a.uid,{"prey":b.uid,"child":child.uid,"amount":pack.amount,"unit":"g"})
 					end_hunt(w,a,"carried"); return true
 			if w.Meat.eat_ground(w,a,b):
+				if w.expanded_formal_kanto:w.FoodSearch.remember(w,a,"prey",w.pos(b.cell));w.FoodSearch.remember(w,a,"food",w.pos(b.cell))
 				end_hunt(w,a,"fed"); return true
 			end_hunt(w,a,"meat_left"); return true
-	elif b.hp<=0 or prey_count(w,a)<=prey_floor(w):
+	elif b.hp<=0 or not population_allows_hunt(w,a):
 		end_hunt(w,a,"protected_population"); return false
 	if not hunt.caught:
-		var visible:=Life.seen(w,a,b,224.0)
+		var visible:=Life.seen(w,a,b,Life.hunt_radius(w,a) if w.expanded_formal_kanto else 320.0 if formal_hunts(w) else 224.0)
 		if visible and w.Defense.concealed(w,b) and w.Defense.grounded(a) and w.distance(w.pos(a.cell),w.pos(b.cell))<=1:
 			w.event("bird_refuge_found",a.uid,{"prey":b.uid,"refuge":b.defense.refuge})
 			w.Defense.alert(w,b,a.uid,w.pos(a.cell),"predator")
 			b.defense.phase="flee"; b.defense.refuge=""; b.activity="startle"
 		if visible and not w.Defense.concealed(w,b) and b.attached=="":
 			hunt.last_seen=b.cell.duplicate(); hunt.erase("search_until"); hunt.erase("probed"); a.erase("bird_survey")
+			# Sunk travel is not a reason to keep chasing. Re-evaluate only
+			# visible prey at a bounded biological cadence, before contact.
+			if w.expanded_formal_kanto and w.minute-int(hunt.started)>=15 and w.minute%15==0 and w.duel_of(a.uid)=="":
+				var estimate:=hunt_value(w,a,b,hunt_steps(w,a,b,hunt_reach(w,a)))
+				if estimate.is_empty() or not estimate.viable:
+					end_hunt(w,a,"unprofitable");return false
 		else:
 			if not hunt.has("last_seen"): end_hunt(w,a,"lost"); return false
 			if not hunt.has("search_until"): hunt.search_until=w.minute+35
 			if w.minute>=int(hunt.search_until): end_hunt(w,a,"search_failed"); return false
+			if w.expanded_formal_kanto:
+				if search_last_seen(w,a,hunt):return true
+				end_hunt(w,a,"search_exhausted");return false
 			if not Profiles.bird(a):
 				var remembered:Vector2i=w.pos(hunt.last_seen)
-				w.approach(a,{"id":"","goal":remembered},"crawl")
-				return true
+				var reached:bool=w.approach(a,{"id":"","goal":remembered},"fly" if Profiles.flies(a) else "crawl")
+				if reached:end_hunt(w,a,"search_exhausted");return false
+				if a.has("rt_walk") or a.has("rt_space"):return true
+				end_hunt(w,a,"search_blocked");return false
 			var last:Vector2i=w.pos(hunt.last_seen)
 			if not hunt.get("probed",false):
 				for d in w.DIRS:
@@ -359,10 +607,13 @@ static func hunt_tick(w,a:Dictionary)->bool:
 			if not a.has("bird_survey"): Life.survey_start(w,a,last,"search")
 			if Life.survey(w,a): return true
 			end_hunt(w,a,"search_exhausted"); return false
-	if w.distance(w.pos(a.cell),w.pos(b.cell))<=4 and b.hp>0:
+	if w.distance(w.pos(a.cell),w.pos(b.cell))<=4 and b.hp>0 and w.Defense.senses_enemy(w,b,a):
 		w.Defense.alert(w,b,a.uid,w.pos(a.cell),"predator")
 	if not hunt.caught and w.Combat.start_hunt(w,a,b): return true
 	if not hunt.caught and w.Combat.start_air(w,a,b,"hunt"): return true
+	if formal_hunts(w) and not hunt.caught and not Profiles.flies(a) and not Profiles.aquatic_resident(a):
+		if chase_edge(w,a):return true
+		end_hunt(w,a,"no_reachable_attack_stand");return false
 	if Profiles.aquatic_resident(a):
 		# Swim one swept, legal cell at a time. The existing contact duel pays
 		# every hit; arrival here never awards food or damage.
@@ -370,35 +621,51 @@ static func hunt_tick(w,a:Dictionary)->bool:
 		var target:Vector2i=w.pos(b.cell)
 		var aquatic_goal:=Vector2i(-1,-1)
 		var aquatic_score:=99999
+		var reach=preload("res://runtime/ecology/ecology_local_reach.gd")
+		var routes:Dictionary=reach.water_routes(w,here,w.ground_blockers(a.uid),24,a)
+		var path:Array=[]
 		for d in w.DIRS:
 			var candidate:Vector2i=target+d*w.Combat.spacing(a,b,d)
-			if not w.Entities.liquid_at(w,candidate): continue
-			var cost:int=w.distance(here,candidate)
+			if not routes.has(candidate): continue
+			var candidate_path:Array=reach.path_from(routes,here,candidate)
+			var cost:int=candidate_path.size()
 			if cost<aquatic_score:
-				aquatic_score=cost; aquatic_goal=candidate
+				aquatic_score=cost; aquatic_goal=candidate;path=candidate_path
 		if aquatic_goal.x<0:
 			end_hunt(w,a,"no_water_approach"); return false
-		if here==aquatic_goal: return true
-		var reach=preload("res://runtime/ecology/ecology_local_reach.gd")
-		var path:Array=reach.path_from(reach.water_routes(w,here,w.ground_blockers(a.uid),64),here,aquatic_goal)
+		if here==aquatic_goal:
+			# A moving target may finish its edge at the next decision. A
+			# stationary rejected contact must not pin the hunter indefinitely.
+			if b.has("rt_walk") or b.has("rt_space"):return true
+			end_hunt(w,a,"no_water_approach");return false
 		if not path.is_empty() and Motor.queue_ground(w,a,path[0],"swim"): return true
-		return false
+		end_hunt(w,a,"no_water_approach");return false
 	# Land at a legal adjacent attack position. Never teleport the prey or
 	# credit a hit while flying above it.
-	var goal:=Vector2i(-1,-1); var score:=999
+	var goals:Array=[]
 	for d in w.DIRS:
 		var p:Vector2i=w.pos(b.cell)+d*w.Combat.spacing(a,b,d)
-		if not w.walkable(p) or p==w.player_obstacle or not w.SpatialMotion.landing_clear(w,a,p): continue
-		var cost:int=w.distance(w.pos(a.cell),p)
-		if cost<score: score=cost; goal=p
-	if goal.x<0: end_hunt(w,a,"no_landing"); return false
-	w.approach(a,{"id":"","goal":goal,"keep_air":not hunt.caught},"fly" if Profiles.flies(a) else "crawl")
-	return true
+		if w.walkable(p) and p!=w.player_obstacle and w.SpatialMotion.landing_clear(w,a,p):goals.append(p)
+	goals.sort_custom(func(x,y):return w.distance(w.pos(a.cell),x)<w.distance(w.pos(a.cell),y))
+	for goal in goals:
+		var before:=Motor.point3(w,a)
+		var reached:bool=w.approach(a,{"id":b.uid if formal_hunts(w) and not hunt.caught else "","goal":goal,"keep_air":not hunt.caught and Profiles.flies(a)},"fly" if Profiles.flies(a) else "crawl")
+		if a.has("rt_walk") or a.has("rt_space") or Motor.point3(w,a).distance_to(before)>0.001:return true
+		if reached and not hunt.caught and (w.Combat.start_hunt(w,a,b) or w.Combat.start_air(w,a,b,"hunt")):return true
+	end_hunt(w,a,"no_reachable_attack_stand");return false
 
 static func valid(w,a:Dictionary,actors:Dictionary,rs:Dictionary,now:int=-1)->bool:
 	if not Life.valid(w,a,actors,rs,now): return false
+	if a.has("bird_fruit_credit") and (not Profiles.bird(a) or not Vitals.bounded(a.bird_fruit_credit,0,20)):return false
+	if a.has("hunt_risk"):
+		if not a.hunt_risk is Dictionary or a.hunt_risk.size()>12:return false
+		for species in a.hunt_risk:
+			var r:Variant=a.hunt_risk[species]
+			if not Profiles.supports_species(species) or not r is Dictionary or r.size()!=3 or not Vitals.bounded(r.get("ratio"),0,12) or not w.Combat.integral(r.get("samples")) or r.samples<1 or r.samples>8 or not Life.stamp(w,r.get("last"),now):return false
 	for field in ["seed_eaten","bird_feeds","bird_growth_origin"]:
-		if a.has(field) and ((not Profiles.bird(a) and not (field=="seed_eaten" and Profiles.get_profile(a).get("diet")=="seed")) or not w.Combat.integral(a[field]) or a[field]<0): return false
+		# Keep historical seed receipts of species that were migrated to
+		# mineral nutrition. Their present diet is no longer seed.
+		if a.has(field) and ((not Profiles.bird(a) and not (field=="seed_eaten" and (Profiles.get_profile(a).get("diet")=="seed" or Profiles.capability(a,"legacy_seed_diet")))) or not w.Combat.integral(a[field]) or a[field]<0): return false
 	if a.has("bird_home"):
 		if not Profiles.bird(a) or a.is_egg or not a.bird_home is String or not rs.has(a.bird_home) or rs[a.bird_home].kind!="tree" or a.parents.size()!=2: return false
 	if a.has("bird_carry"):

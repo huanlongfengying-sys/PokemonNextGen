@@ -15,10 +15,10 @@ func key_item(id: String) -> bool:
 	return "KeyItem" in catalog.get_record("items",id).get("flags",[])
 
 func capacity(id: String) -> int:
-	return 1 if key_item(id) else STACK_LIMIT
+	return 1 if key_item(id) else clampi(int(catalog.get_record("items",id).get("stack_limit",STACK_LIMIT)),1,STACK_LIMIT)
 
 func can_add(id: String, amount: int) -> bool:
-	return amount>0 and catalog.has_record("items",id) and quantity(id)+amount<=capacity(id)
+	return amount>0 and catalog.has_record("items",id) and amount<=capacity(id)-quantity(id)
 
 func add(id: String, amount: int = 1) -> bool:
 	if not can_add(id,amount): return false
@@ -30,6 +30,25 @@ func remove(id: String, amount: int = 1) -> bool:
 	var left:=quantity(id)-amount
 	if left==0: counts.erase(id)
 	else: counts[id]=left
+	return true
+
+## One atomic material conversion, usable by actors and storage facilities.
+func exchange(inputs:Dictionary,outputs:Dictionary,max_types:int=-1)->bool:
+	for part in [inputs,outputs]:
+		for id in part:
+			if not id is String or not NextGenPokemonIndividual.integral(part[id]) or part[id]<1 or part[id]>STACK_LIMIT:return false
+	var before:=snapshot()
+	for id in inputs:
+		if not remove(id,int(inputs[id])):counts=before;return false
+	for id in outputs:
+		if not add(id,int(outputs[id])):counts=before;return false
+	if max_types>=0 and counts.size()>max_types:counts=before;return false
+	return true
+
+func transfer_to(other:NextGenPokemonBag,id:String,amount:int,max_types:int=-1)->bool:
+	if other==null or other==self or amount<=0 or quantity(id)<amount or not other.can_add(id,amount):return false
+	if max_types>=0 and not other.counts.has(id) and other.counts.size()>=max_types:return false
+	remove(id,amount);other.add(id,amount)
 	return true
 
 func pocket(pocket_id: int) -> Array:

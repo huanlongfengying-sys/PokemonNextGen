@@ -19,12 +19,16 @@ static func initialize(w)->void:
 		w.home_ranges[key]={"center":w.xy(center),"radius":RADIUS,"occupied_hours":0,"last":w.minute,"claimed":false}
 static func hourly(w)->void:
 	var groups:Dictionary={}
-	for a in w.animals.values():
+	var single:Dictionary={}
+	var residents:Array=w.animals.values()
+	if w.has_method("total_population"):residents.append_array(w.habitat_records.values())
+	for a in residents:
 		if not a.alive or a.is_egg or a.has("underground"): continue
 		var key:=family(w,a)
 		if not w.home_ranges.has(key): continue
 		if not groups.has(key): groups[key]=[]
 		groups[key].append(w.pos(a.cell))
+		single[key]=a
 	for key in w.home_ranges:
 		var row:Dictionary=w.home_ranges[key]; var center:Vector2i=w.pos(row.center)
 		var pts:Array=groups.get(key,[])
@@ -42,6 +46,10 @@ static func hourly(w)->void:
 			w.event("home_range_abandoned","",{"family":key,"center":row.center})
 		# If most members genuinely settled elsewhere, move the anchor there
 		# rather than teleporting the animals or assigning arbitrary ownership.
+		if pts.size()==1 and local==0 and int(row.occupied_hours)==0 and w.expanded_formal_kanto:
+			var actor:Dictionary=single[key]
+			if w.FoodSearch.habitat_evidence(w,actor,w.pos(actor.cell)) and not w.Competition.avoids_home(w,actor,w.pos(actor.cell)):
+				row.center=w.xy(w.pos(actor.cell));w.event("home_range_shifted","",{"family":key,"center":row.center,"members":1})
 		if pts.size()>=2 and local*2<pts.size() and int(row.occupied_hours)==0:
 			var best:Vector2i=pts[0]; var count:=0
 			for q in pts:
@@ -86,7 +94,11 @@ static func tick_actor(w,a:Dictionary)->bool:
 		if a.has("rt_walk") or a.has("rt_space") or w.Motor.point3(w,a).distance_to(before)>0.001: return true
 	return false
 static func settle_individual(w,a:Dictionary)->void:
-	if not w.Profiles.solitary(a) or a.has("ecology_home") or not w.Profiles.mobile(a) or not w.Profiles.stage(a,"adult") or w.Profiles.aquatic_resident(a) or a.custody!="wild" or a.has("underground") or not w.Defense.grounded(a) or w.Defense.active(a) or w.duel_of(a.uid)!="" or a.activity!="rest": return
+	if not w.Profiles.solitary(a) or not w.Profiles.mobile(a) or not w.Profiles.stage(a,"adult") or w.Profiles.aquatic_resident(a) or a.custody!="wild" or a.has("underground") or not w.Defense.grounded(a) or w.Defense.active(a) or w.duel_of(a.uid)!="" or a.activity!="rest": return
+	if a.has("ecology_home"):
+		if w.expanded_formal_kanto and w.optional_due(a,60) and w.distance(w.pos(a.cell),w.pos(a.ecology_home))>12 and w.FoodSearch.habitat_evidence(w,a,w.pos(a.cell)) and not w.FoodSearch.habitat_evidence(w,a,w.pos(a.ecology_home)) and not w.Competition.avoids_home(w,a,w.pos(a.cell)):
+			var old:Array=a.ecology_home.duplicate();a.ecology_home=w.xy(w.pos(a.cell));w.event("individual_range_relocated",a.uid,{"from":old,"center":a.ecology_home})
+		return
 	# A safe resting site is a real settlement even when hunger is 25–45.
 	# Returning to it remains subordinate to food and water.
 	a.ecology_home=w.xy(w.pos(a.cell))

@@ -8,7 +8,7 @@ func clone_rodent(w:Model)->Model:
 	return null
 func run()->void:
 	var w:=Model.new(); w.spatial_motion_enabled=true; w.size_variation_enabled=true; w.realtime_combat_enabled=true; w.bird_family_enabled=true; w.rodent_family_enabled=true; w.caves_enabled=true; w.continuous_ground_enabled=true; w.continuous_space_enabled=true
-	w.setup(20261204); w.minute=420
+	w.setup(20261204); w.minute=1260 # nocturnal rodent eligibility
 	var actors:Array=[]; var p:=point(w)
 	for a in w.animals.values():
 		if a.species_id!="RATTATA" or a.has("underground"): continue

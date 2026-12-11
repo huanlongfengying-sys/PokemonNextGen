@@ -15,6 +15,7 @@ static func pain(a:Dictionary)->float:
 static func infected(a:Dictionary)->bool:
 	return float(a.get("infection_load",0))>=INFECTION_THRESHOLD
 static func receive(w,a:Dictionary,damage:int,context:Dictionary)->void:
+	if damage<=0:return
 	var ratio:float=float(damage)/maxf(1.0,float(w.individual.stats(a).HP))
 	a.impact_pain=snappedf(minf(100,float(a.get("impact_pain",0))+ratio*18.0),0.001)
 	# A real strong bite may bruise or scratch even during controlled play.

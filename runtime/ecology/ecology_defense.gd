@@ -6,6 +6,8 @@ const Profiles=preload("res://runtime/ecology/ecology_profiles.gd")
 const Habitat=preload("res://runtime/ecology/ecology_environment.gd")
 const Motor=preload("res://runtime/ecology/ecology_motor.gd")
 const Traits=preload("res://runtime/ecology/ecology_social_traits.gd")
+const Relations=preload("res://runtime/ecology/ecology_relationships.gd")
+const Reach=preload("res://runtime/ecology/ecology_local_reach.gd")
 const SAFE_MINUTES:=15
 const SIGHT_CELLS:=4
 ## Species relationship is independent of the predator's current hunger,
@@ -16,24 +18,66 @@ static func natural_enemy(a:Dictionary,b:Dictionary)->bool:
 	return (Profiles.prey_for(b,a,true) or Profiles.prey_for(b,a)) and not b.get("is_egg",false)
 static func senses_enemy(w,a:Dictionary,b:Dictionary)->bool:
 	if not natural_enemy(a,b) or not b.alive or b.hp<=0 or w.Birds.dependent(b): return false
+	if w.expanded_formal_kanto:return w.Birds.Life.Perception.direct(w,a,b)
 	var p:Vector3=w.SpatialMotion.location(w,a,w.pos(a.cell),int(a.get("flight_level",0)),w.SpatialMotion.airborne(a))
 	var q:Vector3=w.SpatialMotion.location(w,b,w.pos(b.cell),int(b.get("flight_level",0)),w.SpatialMotion.airborne(b))
 	if p.distance_to(q)>128.0: return false
 	return detectable(w,w.pos(a.cell),b) and Habitat.sight_clear(w,p,q)
+static func response_radius(w,a:Dictionary)->float:
+	return clampf(w.Birds.Life.Perception.detection_range(w,a)*0.65,128.0,512.0) if w.expanded_formal_kanto else 128.0
+const RISK_MEMORY_MINUTES:=720
+static func remember_enemy(w,a:Dictionary,b:Dictionary)->void:
+	var region:String=w.get_meta("region_id","")
+	for m in a.get("memories",[]):
+		if m.kind=="predator_sighted" and m.data.get("other")==b.uid and m.data.get("region")==region and w.minute-int(m.minute)<15:return
+	var data:Dictionary={"other":b.uid,"region":region,"cell":w.xy(w.pos(b.cell))}
+	w.event("predator_sighted",a.uid,data)
+	Relations.remember(a,{"kind":"predator_sighted","minute":w.minute,"uid":a.uid,"data":data})
+static func remember_relocation(w,a:Dictionary,j:Dictionary)->void:
+	w.event("predator_relocation_started",a.uid,j)
+	Relations.remember(a,{"kind":"predator_relocation_started","minute":w.minute,"uid":a.uid,"data":j})
+static func risk_cost(w,a:Dictionary,p:Vector2i)->float:
+	var risk:=0.0
+	for m in a.get("memories",[]):
+		if m.kind!="predator_sighted" or m.data.get("region")!=w.get_meta("region_id","") or w.minute-int(m.minute)>=RISK_MEMORY_MINUTES:continue
+		var age:=float(w.minute-int(m.minute))
+		var d:float=w.distance(p,w.pos(m.data.cell))
+		risk=maxf(risk,maxf(0.0,16.0-d)*3.0*(1.0-age/RISK_MEMORY_MINUTES))
+	return risk
+static func departure_risk(w,a:Dictionary,here:Vector2i,d:Vector2i)->float:
+	# Sample the initial approach, not only the far end beyond a threat.
+	# A short path past a predator must not beat a safe adjacent exit.
+	var risk:=0.0
+	for n in [2,4,8,12]:
+		risk+=risk_cost(w,a,here+d*n)
+	return risk
+static func relocation_due(w,a:Dictionary)->bool:
+	var count:=0
+	for m in a.get("memories",[]):
+		if m.kind=="predator_relocation_started" and a.has("region_journey") and m.data==a.region_journey:return true
+		if m.kind=="predator_sighted" and m.data.get("region")==w.get_meta("region_id","") and w.minute-int(m.minute)<RISK_MEMORY_MINUTES:count+=1
+	return count>=2 and risk_cost(w,a,w.pos(a.cell))>0.0
 static func observe_enemies(w,a:Dictionary)->void:
-	if Profiles.get_profile(a).get("prey_tag","")=="" or not Profiles.mobile(a) or w.duel_of(a.uid)!="": return
+	if not Profiles.mobile(a) or w.duel_of(a.uid)!="": return
 	if a.get("defense",{}).get("kind")=="hit": return
 	var hidden:=concealed(w,a)
 	var nearest:Dictionary={}; var score:=INF
 	var origin:Vector3=w.SpatialMotion.location(w,a,w.pos(a.cell),int(a.get("flight_level",0)),w.SpatialMotion.airborne(a))
-	for b in w.animals.values():
+	# Perception does not equal immediate panic. Preserve feeding and
+	# ordinary life unless a predator is close enough to be a real threat.
+	var response_range:float=response_radius(w,a)
+	var candidates:Array=w.Birds.Life.Perception.candidates(w,a,response_range) if w.expanded_formal_kanto else w.animals.values()
+	for b in candidates:
 		# Stationary bodies have the exact logical-cell XY, even in flight.
 		# Transiting and attached bodies fall through to the full geometry.
 		if b.attached=="" and not b.has("rt_position") and not b.has("rt_air") and not b.has("rt_space"):
 			var cell:Vector2i=w.pos(b.cell)
-			if absf(origin.x-cell.x*32.0)>128.0 or absf(origin.y-cell.y*32.0)>128.0: continue
+			if absf(origin.x-cell.x*32.0)>response_range or absf(origin.y-cell.y*32.0)>response_range: continue
+		if w.expanded_formal_kanto and origin.distance_to(Motor.point3(w,b))>response_range:continue
 		if not senses_enemy(w,a,b): continue
 		var d:float=Vector2(w.pos(a.cell)-w.pos(b.cell)).length()
+		remember_enemy(w,a,b)
+		if a.has("region_journey") and d>4.0:continue
 		if (a.hunger>=85 or a.thirst>=85 or a.energy<8) and d>1.0: continue
 		# A bird hunting another larva is more urgent than a feeding bird.
 		var priority:float=d-(1.0 if b.has("bird_hunt") else 0.0)
@@ -134,6 +178,7 @@ static func canopy_tick(w,a:Dictionary,threat:Vector2i)->bool:
 			d.refuge=""; d.erase("canopy_goal"); d.erase("canopy_slot"); return false
 	return true
 static func alert(w,a:Dictionary,source:String,where:Vector2i,kind:String)->void:
+	if w.has_method("wake_cohort_actor"):w.wake_cohort_actor(a.uid)
 	if kind=="player" and not w.player_perception_enabled: return
 	if not Profiles.mobile(a) or w.Birds.dependent(a) or not w.inside(where): return
 	if kind=="hit" and (source==a.uid or not w.animals.has(source)): return
@@ -204,19 +249,49 @@ static func find_refuge(w,a:Dictionary,threat:Vector2i)->String:
 static func escape_goal(w,a:Dictionary,threat:Vector2i)->Vector2i:
 	var here:Vector2i=w.pos(a.cell); var best:=here; var distance:int=w.distance(here,threat)
 	var blocked:Dictionary=w.ground_blockers(a.uid)
+	if w.expanded_formal_kanto and grounded(a):
+		var options:=retreat_candidates(w,a,threat,blocked,5)
+		for row in options.slice(0,8):
+			if w.SpatialMotion.landing_clear(w,a,row.goal):return row.goal
 	for d in w.DIRS:
 		var p:Vector2i=here+d
-		if not w.walkable(p) or p==w.player_obstacle or blocked.has(w.key(p)): continue
+		if not w.Entities.surface_passable(w,a,p) or p==w.player_obstacle or blocked.has(w.key(p)): continue
 		if w.spatial_motion_enabled and not w.SpatialMotion.landing_clear(w,a,p): continue
 		var value:int=w.distance(p,threat)
 		if value>distance: distance=value; best=p
 	return best
+static func retreat_candidates(w,a:Dictionary,threat:Vector2i,blocked:Dictionary,steps:int)->Array:
+	var here:Vector2i=w.pos(a.cell)
+	var wet:=Profiles.aquatic_resident(a)
+	var routes:Dictionary=Reach.water_routes(w,here,blocked,steps,a) if wet else Reach.distances(w,here,steps,blocked)
+	var out:Array=[]
+	for q in routes:
+		if q==here or w.distance(q,threat)<=w.distance(here,threat):continue
+		var path:Array=Reach.path_from(routes,here,q) if wet else []
+		var length:int=path.size() if wet else int(routes[q])
+		if length<=0:continue
+		out.append({"goal":q,"score":float(w.distance(q,threat)-w.distance(here,threat))*3.0-float(length)*0.5-risk_cost(w,a,q)*0.2,"routes":routes})
+	out.sort_custom(func(a,b):return a.score>b.score)
+	return out
 static func tick(w,a:Dictionary)->bool:
 	if not w.player_perception_enabled and a.get("defense",{}).get("kind")=="player":
 		clear(w,a,"observer_disabled")
 	observe_player(w,a)
 	observe_enemies(w,a)
-	if not active(a): return false
+	if not active(a):
+		if not Profiles.mobile(a) or w.duel_of(a.uid)!="" or a.hunger>=85 or a.thirst>=85 or a.energy<8:return false
+		var sense=w.Birds.Life.Perception
+		var cue:Dictionary=sense.phantom(w,a,"vision")
+		if cue.is_empty():cue=sense.phantom(w,a,"hearing")
+		if cue.is_empty() or cue.point.distance_to(Motor.point3(w,a))>response_radius(w,a):return false
+		if cue.get("species_id","")!="" and not natural_enemy(a,{"species_id":cue.species_id,"is_egg":false,"size_value":0.0}):return false
+		var here:Vector2i=w.pos(a.cell)
+		var threat:=Vector2i(roundi(cue.point.x/32.0),roundi(cue.point.y/32.0))
+		if a.has("rt_walk") or a.has("rt_space") or a.has("rt_air"):return true
+		var goal:=escape_goal(w,a,threat)
+		if goal!=here:w.approach(a,{"id":"","goal":goal},"crawl")
+		else:a.activity="startle"
+		return true
 	if not Profiles.mobile(a):
 		clear(w,a,"unavailable"); return false
 	var d:Dictionary=a.defense
@@ -230,7 +305,7 @@ static func tick(w,a:Dictionary)->bool:
 	elif d.kind in ["hit","predator","enemy","competition"] and w.animals.has(d.source):
 		var other:Dictionary=w.animals[d.source]
 		if other.alive and other.hp>0:
-			threat=w.pos(other.cell); seen=senses_enemy(w,a,other) if d.kind in ["enemy","predator"] else w.distance(here,threat)<=SIGHT_CELLS
+			threat=w.pos(other.cell); seen=senses_enemy(w,a,other) and Motor.point3(w,a).distance_to(Motor.point3(w,other))<=response_radius(w,a) if d.kind in ["enemy","predator"] else w.distance(here,threat)<=SIGHT_CELLS
 	if seen:
 		d.last_seen=w.minute; d.cell=w.xy(threat)
 	if not seen and w.minute-int(d.last_seen)>=SAFE_MINUTES:
@@ -249,6 +324,8 @@ static func tick(w,a:Dictionary)->bool:
 	if (a.hunger>=85 or a.thirst>=85 or a.energy<8) and w.distance(here,threat)>1:
 		clear(w,a,"urgent_need"); return false
 	if a.has("rt_walk") or a.has("rt_space"): return true
+	if d.kind=="enemy" and relocation_due(w,a) and grounded(a) and a.custody=="wild" and Profiles.stage(a,"adult") and a.energy>=25 and w.distance(here,threat)>6 and w.get_meta("regional_migration_enabled",false) and w.optional_due(a,60):
+		clear(w,a,"relocate");return false
 	if seen and d.kind=="hit" and not d.countered and w.Realtime.Group.try_conflict(w,a): return true
 	if d.kind in ["enemy","predator"] and seen and not d.countered and d.phase!="hidden" and willing_to_drive(w,a,w.animals[d.source]) and w.Combat.start_defense(w,a.uid,d.source): return true
 	if w.resources.get(d.refuge,{}).get("kind")=="tree" or a.attached!="" or Profiles.flies(a):
@@ -280,7 +357,7 @@ static func tick(w,a:Dictionary)->bool:
 	if canopy_tick(w,a,threat): return true
 	var goal:=escape_goal(w,a,threat)
 	if goal!=here:
-		w.approach(a,{"id":"","goal":goal},"crawl")
+		w.approach(a,{"id":"","goal":goal},"swim" if Profiles.aquatic_resident(a) else "crawl")
 		return true
 	# No synthetic hit: the counter uses the authoritative existing realtime
 	# Tackle session, only if a real attacker remains in reach.

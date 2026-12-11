@@ -5,9 +5,10 @@ extends RefCounted
 const Stamina=preload("res://runtime/ecology/ecology_combat_stamina.gd")
 const Vitals=preload("res://runtime/ecology/ecology_vitals.gd")
 const TICKS:=6
-const FUNCTIONS={"BurnTarget":"BURN","PoisonTarget":"POISON","FreezeTarget":"FROZEN","ParalyzeTarget":"PARALYSIS","SleepTarget":"SLEEP"}
-const DURATIONS={"BURN":12,"POISON":12,"FROZEN":3,"PARALYSIS":6,"SLEEP":3}
+const FUNCTIONS={"BurnTarget":"BURN","PoisonTarget":"POISON","BadPoisonTarget":"TOXIC","FreezeTarget":"FROZEN","ParalyzeTarget":"PARALYSIS","ParalyzeTargetIfNotTypeImmune":"PARALYSIS","SleepTarget":"SLEEP"}
+const DURATIONS={"BURN":12,"POISON":12,"TOXIC":12,"FROZEN":3,"PARALYSIS":6,"SLEEP":3}
 const POWDERS=["POISONPOWDER","SLEEPPOWDER","STUNSPORE"]
+const CONTACT=preload("res://runtime/ecology/ecology_skill_registry.gd").STATUS_CONTACT
 ## Generic material contact has a bounded independent chance; the named
 ## move catalog still supplies the exact behavior of legacy recipes.
 const INNATE={
@@ -18,6 +19,8 @@ const INNATE={
 	"CAPABILITY_SLEEP":["SLEEP","GRASS",30]
 }
 static func spec(w,move:String)->Dictionary:
+	var extra:Dictionary=preload("res://runtime/ecology/ecology_skill_registry.gd").STATUS_RULES.get(move,{})
+	if not extra.is_empty():return {"status":extra.status,"type":extra.type,"chance":extra.chance,"duration":DURATIONS.get(extra.status,0),"contact_only":false,"trigger":extra.get("trigger","")}
 	if INNATE.has(move):
 		var info:Array=INNATE[move]
 		return {"status":info[0],"type":info[1],"chance":info[2],"duration":DURATIONS[info[0]],"contact_only":false}
@@ -30,7 +33,7 @@ static func immune(status:String,move:String,types:Array,ability:String,item:Str
 	if (move in POWDERS or move=="CAPABILITY_SLEEP") and ("GRASS" in types or ability=="OVERCOAT" or item=="SAFETYGOGGLES"): return true
 	match status:
 		"BURN": return "FIRE" in types or ability in ["WATERVEIL","WATERBUBBLE"]
-		"POISON": return "POISON" in types or "STEEL" in types or ability=="IMMUNITY"
+		"POISON","TOXIC": return "POISON" in types or "STEEL" in types or ability=="IMMUNITY"
 		"FROZEN": return "ICE" in types or ability=="MAGMAARMOR"
 		"PARALYSIS": return "ELECTRIC" in types or ability=="LIMBER"
 		"SLEEP": return ability in ["INSOMNIA","VITALSPIRIT","SWEETVEIL"]
@@ -45,12 +48,28 @@ static func actual_effect(w,a:Dictionary,b:Dictionary,m:Dictionary,hit:int,conta
 	var row:=spec(w,recipe.base)
 	if row.is_empty() or row.contact_only!=(hit==0): return {}
 	var share:int=int(recipe.mix.get(row.type,0)); var chance:=floori(float(row.chance)*share*contact_share/10000.0)
+	var choice:=0
+	if row.status=="TRIAD":
+		choice=w.rng.randi_range(1,3);row.status=["PARALYSIS","BURN","FROZEN"][choice-1];row.duration=DURATIONS[row.status]
 	var ability:String=w.Realtime.TransformSkill.ability(b); var types:Array=w.Realtime.TransformSkill.types(w,b)
-	var blocked:bool=immune(row.status,recipe.base,types,ability,b.held_item) or (row.status=="PARALYSIS" and row.type=="ELECTRIC" and "GROUND" in types)
+	var blocked:bool=immune(row.status,recipe.base,types,ability,w.Realtime.Items.active_item(w,b)) or (row.status=="PARALYSIS" and row.type=="ELECTRIC" and "GROUND" in types)
+	var guard:Dictionary=w.Realtime.Program.EnvironmentSkill.status_guard(w,b,row.status)
+	blocked=blocked or not guard.is_empty()
 	var roll:int=w.rng.randi_range(1,100); var before:String=b.status
-	var applied:bool=not blocked and before=="NONE" and roll<=chance
+	var triggered:bool=row.get("trigger","")!="raised" or w.Realtime.Secondary.recent_change(w,w.Realtime.Program.EnvironmentSkill.current(w,b),b.uid,true)
+	var applied:bool=not blocked and before=="NONE" and roll<=chance and triggered
 	if applied: b.status=row.status; b.status_turns=row.duration
-	return {"move":recipe.base,"status":row.status,"share":share,"contact_share":contact_share,"chance":chance,"roll":roll,"immune":blocked,"before":before,"applied":applied,"duration":row.duration,"ability":ability,"item":b.held_item,"hit":hit}
+	var out:Dictionary={"move":recipe.base,"status":row.status,"share":share,"contact_share":contact_share,"chance":chance,"roll":roll,"immune":blocked,"before":before,"applied":applied,"duration":row.duration,"ability":ability,"item":w.Realtime.Items.active_item(w,b),"hit":hit}
+	if row.get("trigger","")=="raised":out.triggered=triggered
+	if choice>0:out.choice=choice
+	if not guard.is_empty():out.field_guard=guard
+	if b.has("battle_trait"):out.trait_types=types.duplicate()
+	return out
+static func contact_cure(w,s:Dictionary,a:Dictionary,b:Dictionary,move:String,hit:int)->void:
+	var expected:String={"SMELLINGSALTS":"PARALYSIS","WAKEUPSLAP":"SLEEP","SPARKLINGARIA":"BURN"}.get(move,"")
+	if expected!="" and b.hp>0 and b.status==expected:
+		w.event("skill_contact_cure",b.uid,{"source":a.uid,"session":s.id,"move":move,"hit":hit,"status":expected,"turns":int(b.status_turns)})
+		b.status="NONE";b.status_turns=0
 static func apply(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,contact_share:int=100)->Dictionary:
 	var p:Dictionary=m.attack.get("program",{})
 	if p.is_empty() or not b.alive or b.hp<=0 or not Stamina.valid_cost(m.attack,p.base): return {}
@@ -59,21 +78,29 @@ static func apply(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,contact_
 	var found:bool=w.recent_events("hit").any(func(e):return e.uid==b.uid and e.data.serial==serial and e.data.attacker==a.uid and e.data.session==s.id and e.data.move==p.base and e.data.rt.attack==m.attack.id)
 	if not found: return {}
 	if p.base!="DISCHARGE": return actual_effect(w,a,b,m,serial,contact_share)
-	var immune:bool="ELECTRIC" in w.individual.species(b).types or b.ability=="LIMBER"
+	var guard:Dictionary=w.Realtime.Program.EnvironmentSkill.status_guard(w,b,"PARALYSIS")
+	var current_types:Array=w.Realtime.TransformSkill.types(w,b);var current_ability:String=w.Realtime.TransformSkill.ability(b)
+	var immune:bool="ELECTRIC" in current_types or current_ability=="LIMBER" or not guard.is_empty()
 	var share:int=int(p.mix.get("ELECTRIC",0))
 	var chance:int=floori(30.0*share/100.0)
 	var before:String=b.status; var roll:int=w.rng.randi_range(1,100)
 	var applied:bool=not immune and before=="NONE" and roll<=chance
 	if applied: b.status="PARALYSIS"; b.status_turns=TICKS
-	w.event("skill_paralysis",b.uid,{"source":a.uid,"session":s.id,"attack":int(m.attack.id),"hit":serial,"share":share,"chance":chance,"roll":roll,"immune":immune,"before":before,"applied":applied,"ability":b.ability})
+	var receipt:Dictionary={"source":a.uid,"session":s.id,"attack":int(m.attack.id),"hit":serial,"share":share,"chance":chance,"roll":roll,"immune":immune,"before":before,"applied":applied,"ability":current_ability}
+	if b.has("battle_trait"):receipt.trait_types=current_types.duplicate()
+	if not guard.is_empty():receipt.field_guard=guard;receipt.tick=int(s.rt.ticks)
+	w.event("skill_paralysis",b.uid,receipt)
 	return {}
 static func tick(w,a:Dictionary)->void:
 	if not a.alive or a.hp<=0 or not DURATIONS.has(a.status) or int(a.status_turns)<=0: return
 	var status:String=a.status
-	if status in ["BURN","POISON"]:
+	if status in ["BURN","POISON","TOXIC"]:
 		var before:float=float(a.hp)+float(a.hp_residual)
-		Vitals.harm(w,a,2.0 if status=="BURN" else 3.0)
-		w.event("skill_status_damage",a.uid,{"status":status,"before":before,"after":float(a.hp)+float(a.hp_residual),"cap":Vitals.maximum(a)})
+		var stage:int=clampi(int(DURATIONS.get(status,0))-int(a.status_turns)+1,1,12)
+		Vitals.harm(w,a,2.0 if status=="BURN" else 3.0 if status=="POISON" else 6.25*stage)
+		var receipt:Dictionary={"status":status,"before":before,"after":float(a.hp)+float(a.hp_residual),"cap":Vitals.maximum(a)}
+		if status=="TOXIC":receipt.stage=stage
+		w.event("skill_status_damage",a.uid,receipt)
 		if a.hp==0: w.Motor.knockout_air(w,a); return
 	a.status_turns=int(a.status_turns)-1
 	if a.status_turns==0:
@@ -81,20 +108,33 @@ static func tick(w,a:Dictionary)->void:
 		w.event("skill_paralysis_recovered" if status=="PARALYSIS" else "skill_status_recovered",a.uid,{} if status=="PARALYSIS" else {"status":status})
 static func stalled(w,s:Dictionary,a:Dictionary)->bool:
 	if immobile(a): return true
+	if not w.Realtime.Program.EnvironmentSkill.active(s,"target:attract:"+a.uid).is_empty() and w.rng.randi_range(1,100)<=50:return true
 	if a.status!="PARALYSIS": return false
 	var roll:int=w.rng.randi_range(1,100)
 	if roll>25: return false
 	w.event("skill_paralysis_stalled",a.uid,{"session":s.id,"tick":int(s.rt.ticks),"roll":roll})
 	return true
 static func valid_effect(w,p:Variant,recipe:Dictionary,types:Array)->bool:
-	if not p is Dictionary or p.size()!=13 or p.get("move")!=recipe.get("base") or not p.get("applied") is bool or not p.get("immune") is bool or not p.get("before") is String or not p.get("ability") is String or not p.get("item") is String: return false
+	if not p is Dictionary or p.size()!=13+int(p.has("field_guard"))+int(p.has("trait_types"))+int(p.has("choice"))+int(p.has("triggered")) or p.get("move")!=recipe.get("base") or not p.get("applied") is bool or not p.get("immune") is bool or not p.get("before") is String or not p.get("ability") is String or not p.get("item") is String: return false
 	var row:=spec(w,recipe.base)
-	if row.is_empty() or p.get("status")!=row.status: return false
+	if row.is_empty():return false
+	if row.status=="TRIAD":
+		if not Stamina.integer(p.get("choice")) or p.choice<1 or p.choice>3:return false
+		row.status=["PARALYSIS","BURN","FROZEN"][int(p.choice)-1];row.duration=DURATIONS[row.status]
+	elif p.has("choice"):return false
+	if p.get("status")!=row.status:return false
 	for k in ["share","contact_share","chance","roll","duration","hit"]:
 		if not Stamina.integer(p.get(k)): return false
 	if p.share!=recipe.mix.get(row.type,0) or p.contact_share<10 or p.contact_share>100 or p.chance!=floori(float(row.chance)*p.share*p.contact_share/10000.0) or p.roll<1 or p.roll>100 or p.duration!=row.duration or p.hit<0 or row.contact_only!=(p.hit==0): return false
+	if p.has("trait_types"):
+		if not w.Realtime.TransformSkill.valid_types(p.trait_types):return false
+		types=p.trait_types
 	var blocked:bool=immune(row.status,recipe.base,types,p.ability,p.item) or (row.status=="PARALYSIS" and row.type=="ELECTRIC" and "GROUND" in types)
-	return p.immune==blocked and p.applied==(not blocked and p.before=="NONE" and p.roll<=p.chance)
+	if p.has("field_guard"):
+		if not w.Realtime.Program.EnvironmentSkill.valid_guard(p.field_guard,p.status):return false
+		blocked=true
+	if p.has("triggered")!=(row.get("trigger","")=="raised") or p.has("triggered") and not p.triggered is bool:return false
+	return p.immune==blocked and p.applied==(not blocked and p.before=="NONE" and p.roll<=p.chance and p.get("triggered",true))
 static func valid_new_history(w,actors:Dictionary,events:Array,now:int)->bool:
 	var hits:Dictionary={}; var live:Dictionary={}; var first:=0; var used:Dictionary={}
 	for e in events:
@@ -103,10 +143,10 @@ static func valid_new_history(w,actors:Dictionary,events:Array,now:int)->bool:
 			if first==0: first=int(d.serial)
 			hits[int(d.serial)]=e
 			if d.get("hp_after",1)==0: live.erase(e.uid)
-		elif e.kind=="battle_action" and d.get("rt",{}).has("status_effect"):
+		elif e.kind in ["battle_action","skill_area_contact","skill_combo_status"] and d.get("rt",{}).has("status_effect"):
 			var p:Variant=d.rt.status_effect
-			var target:String=d.target
-			var species:Dictionary=w.individual.catalog.get_record("species",str(d.get("target_body_species",d.body_species)))
+			var target:String=e.uid if d.rt.has("magic_coat") else d.target
+			var species:Dictionary=w.individual.catalog.get_record("species",str(d.body_species if d.rt.has("magic_coat") else d.get("target_body_species",d.body_species)))
 			if not actors.has(target) or species.is_empty() or not d.get("program") is Dictionary or not valid_effect(w,p,d.program,species.types) or d.rt.reason!="contact": return false
 			if p.contact_share!=int(d.rt.get("air_contact",d.rt.get("carrier",{})).get("share",100)): return false
 			if p.hit>0:
@@ -117,10 +157,56 @@ static func valid_new_history(w,actors:Dictionary,events:Array,now:int)->bool:
 					if h.is_empty() or h.uid!=target or h.data.attacker!=e.uid or h.data.move!=d.move or h.data.session!=d.session or h.data.rt.attack!=d.rt.attack or h.data.amount!=d.damage: return false
 			elif (d.effect=="status")!=p.applied or d.damage!=0: return false
 			if p.applied: live[target]={"status":p.status,"until":int(e.minute)+int(p.duration)*5}
+		elif e.kind=="battle_action" and d.move=="PSYCHOSHIFT" and d.get("rt",{}).get("secondary",{}).get("applied",false):
+			var q:Dictionary=d.rt.secondary.transfer
+			if not w.Realtime.Secondary.valid_action(d) or not actors.has(d.target):return false
+			if live.has(e.uid) and (live[e.uid].status!=q.status or live[e.uid].until!=int(e.minute)+int(q.turns)*5):return false
+			live.erase(e.uid);live[d.target]={"status":q.status,"until":int(e.minute)+int(q.turns)*5}
+		elif e.kind=="skill_hazard_transition" and d.get("inside",false):
+			if not actors.has(e.uid):return false
+			var p:Dictionary=d.field;var q:Variant=d.get("effect")
+			if not q is Dictionary or q.size()!=11 or not w.Realtime.TransformSkill.valid_types(q.get("types")) or not q.get("grounded") is bool or not q.get("ability") is String or not q.get("item") is String or not q.get("guard") is Dictionary or not q.get("absorb") is bool or not Stamina.integer(q.get("cap")) or q.cap<1 or not Vitals.bounded(q.get("before"),0,q.cap) or not Vitals.bounded(q.get("after"),0,q.cap) or q.before<=0:return false
+			var layers:int=p.support[0].layers
+			var next:String=q.status_before
+			var percent:=0.0
+			if q.ability!="MAGICGUARD" and q.item!="HEAVYDUTYBOOTS":
+				if p.kind=="stealth_rock":percent=12.5*w.Combat.effectiveness_types(q.types,"ROCK")
+				elif p.kind=="spikes" and q.grounded:percent=[0.0,12.5,100.0/6.0,25.0][layers]
+			if q.absorb!=(p.kind=="toxic_spikes" and q.grounded and "POISON" in q.types):return false
+			if p.kind=="toxic_spikes" and q.grounded and not q.absorb and q.item!="HEAVYDUTYBOOTS" and next=="NONE" and q.guard.is_empty():
+				var candidate:="TOXIC" if layers>=2 else "POISON"
+				if not immune(candidate,p.move,q.types,q.ability,q.item):next=candidate
+			if q.status_after!=next or absf(float(q.after)-maxf(0.0,float(q.before)-float(q.cap)*percent/100.0))>0.00001:return false
+			if next!=q.status_before:live[e.uid]={"status":next,"until":int(e.minute)+int(DURATIONS[next])*5}
+		elif e.kind=="rt_move_released" and d.get("move")=="UPROAR":
+			for row in d.get("uproar",{}).get("support",[]):
+				if not actors.has(row.uid):return false
+				live.erase(row.uid)
+		elif e.kind=="skill_target_condition_pulse" and d.get("condition",{}).get("kind")=="drowsy" and d.get("applied",false):
+			if not actors.has(e.uid):return false
+			live[e.uid]={"status":"SLEEP","until":int(e.minute)+15}
+		elif e.kind=="battle_action" and d.get("rt",{}).get("field_condition",{}).get("kind") in ["cure_side","refresh"]:
+			for row in d.rt.field_condition.support:
+				if not actors.has(row.uid):return false
+				live.erase(row.uid)
+		elif e.kind=="battle_action" and d.get("rt",{}).get("secondary",{}).get("trait",{}).get("woke",false):
+			live.erase(e.uid if w.Realtime.Secondary.on_user(d.move) else d.target)
+		elif e.kind=="battle_action" and d.get("move")=="REST" and d.get("rt",{}).has("heal"):
+			var p:Dictionary=d.rt.heal
+			if p.get("status_after")!="SLEEP" or p.get("sleep_ticks")!=3:return false
+			live[e.uid]={"status":"SLEEP","until":int(e.minute)+15}
 		elif e.kind=="battle_action" and d.get("rt",{}).has("payload_status"):
 			var p:Dictionary=d.rt.payload_status
 			if not actors.has(d.target) or not w.Realtime.Program.has_payload(d.get("program",{})): return false
 			if p.applied: live[d.target]={"status":p.status,"until":int(e.minute)+int(p.duration)*5}
+		elif e.kind=="cohort_bout_action" and d.has("statistical_effects"):
+			if not actors.has(d.get("target")) or not d.get("program") is Dictionary or not d.get("statistical_effects") is Dictionary:return false
+			var recipe:Dictionary=d.program
+			var species:Dictionary=w.individual.catalog.get_record("species",str(d.get("target_species","")))
+			if species.is_empty() or d.get("model")!="statistical_exchange" or not Stamina.advanced_stage(recipe) or not Stamina.valid_cost(d,str(d.get("move",""))) or d.get("roll",1.0)>=d.get("chance",0.0) or d.get("hp_after",0)<=0:return false
+			if not w.Realtime.Program.Payload.valid_status_group(w,d.statistical_effects,recipe,recipe.get("payload",[]),100,species.types,true):return false
+			var p:Dictionary=d.statistical_effects.get("payload_status",{})
+			if p.get("applied",false):live[d.target]={"status":p.status,"until":int(e.minute)+int(p.duration)*5}
 		elif e.kind=="world_field_pulse" and d.get("effects",{}).get("payload_status",{}).get("applied",false):
 			var p:Dictionary=d.effects.payload_status
 			if not actors.has(d.target): return false
@@ -128,14 +214,28 @@ static func valid_new_history(w,actors:Dictionary,events:Array,now:int)->bool:
 		elif e.kind in ["ecology_knockout","regional_transfer_out","regional_transfer_in"]:
 			live.erase(e.uid)
 		elif e.kind=="skill_status_damage":
-			if not actors.has(e.uid) or d.get("status") not in ["BURN","POISON"] or not Stamina.integer(d.get("cap")) or d.cap<1 or not Vitals.bounded(d.get("before"),0,d.cap) or not Vitals.bounded(d.get("after"),0,d.cap): return false
-			if absf(float(d.after)-maxf(0,float(d.before)-float(d.cap)*(0.02 if d.status=="BURN" else 0.03)))>0.00001: return false
+			if not actors.has(e.uid) or d.get("status") not in ["BURN","POISON","TOXIC"] or not Stamina.integer(d.get("cap")) or d.cap<1 or not Vitals.bounded(d.get("before"),0,d.cap) or not Vitals.bounded(d.get("after"),0,d.cap): return false
+			var factor:float=0.02 if d.status=="BURN" else 0.03
+			if d.status=="TOXIC":
+				if not Stamina.integer(d.get("stage")) or d.stage<1 or d.stage>DURATIONS.TOXIC:return false
+				var active:Dictionary=live.get(e.uid,{})
+				if not active.is_empty() and (active.status!="TOXIC" or d.stage!=DURATIONS.TOXIC-int(active.until-e.minute)/5):return false
+				factor=float(d.stage)/16.0
+			elif d.has("stage"):return false
+			if absf(float(d.after)-maxf(0,float(d.before)-float(d.cap)*factor))>0.00001: return false
 		elif e.kind in ["skill_status_recovered","skill_paralysis_recovered"]:
 			if not actors.has(e.uid): return false
 			if live.has(e.uid):
 				var expected:Dictionary=live[e.uid]
 				if e.minute!=expected.until or expected.status!=(d.get("status") if e.kind=="skill_status_recovered" else "PARALYSIS"): return false
 				live.erase(e.uid)
+		elif e.kind=="skill_contact_cure":
+			if not actors.has(e.uid) or not Stamina.integer(d.get("hit")) or d.get("status")!={"SMELLINGSALTS":"PARALYSIS","WAKEUPSLAP":"SLEEP","SPARKLINGARIA":"BURN"}.get(d.get("move",""),"") or not Stamina.integer(d.get("turns")) or d.turns<=0 or d.turns>DURATIONS.get(d.status,0):return false
+			var h:Dictionary=hits.get(int(d.hit),{})
+			if h.is_empty() or h.uid!=e.uid or h.data.attacker!=d.source or h.data.move!=d.move or h.data.session!=d.session:return false
+			live.erase(e.uid)
+		elif e.kind=="skill_switch_replacement" and d.get("field",{}).get("kind")=="switch_heal":
+			live.erase(e.uid)
 		elif e.kind=="skill_item_consumed" and d.get("status_after")=="NONE" and d.get("status_before")!="NONE":
 			live.erase(e.uid)
 	for uid in live:
@@ -150,7 +250,7 @@ static func valid_history(w,actors:Dictionary,events:Array,now:int)->bool:
 			if floor_serial==0: floor_serial=int(d.serial)
 			hits[int(d.serial)]=e
 		elif e.kind=="skill_paralysis":
-			if not actors.has(e.uid) or not actors.has(d.get("source")) or d.source==e.uid or d.size()!=11 or not d.get("session") is String or not d.get("before") is String or not d.get("ability") is String or not d.get("applied") is bool or not d.get("immune") is bool: return false
+			if not actors.has(e.uid) or not actors.has(d.get("source")) or d.source==e.uid or d.size()!=11+2*int(d.has("field_guard"))+int(d.has("trait_types")) or not d.get("session") is String or not d.get("before") is String or not d.get("ability") is String or not d.get("applied") is bool or not d.get("immune") is bool: return false
 			for k in ["attack","hit","share","chance","roll"]:
 				if not Stamina.integer(d.get(k)): return false
 			if d.attack<1 or d.attack>6 or d.hit<1 or d.share<0 or d.share>100 or int(d.share)%5!=0 or d.chance!=floori(30.0*d.share/100.0) or d.roll<1 or d.roll>100 or d.applied!=(not d.immune and d.before=="NONE" and d.roll<=d.chance) or consumed.has(int(d.hit)): return false
@@ -159,12 +259,19 @@ static func valid_history(w,actors:Dictionary,events:Array,now:int)->bool:
 				var hit:Dictionary=hits.get(int(d.hit),{})
 				if hit.is_empty() or hit.uid!=e.uid or hit.minute!=e.minute or hit.data.attacker!=d.source or hit.data.session!=d.session or hit.data.move!="DISCHARGE" or hit.data.hp_after<=0 or hit.data.rt.attack!=d.attack or hit.data.rt.get("area",{}).get("mix",{}).get("ELECTRIC",0)!=d.share: return false
 				var species:Dictionary=w.individual.catalog.get_record("species",str(hit.data.get("target_body_species",hit.data.body_species)))
-				if species.is_empty() or d.immune!=("ELECTRIC" in species.types or d.ability=="LIMBER"): return false
+				if species.is_empty() or d.immune!=("ELECTRIC" in d.get("trait_types",species.types) or d.ability=="LIMBER" or d.has("field_guard")) or d.has("field_guard") and d.get("tick")!=hit.data.rt.tick: return false
 			if d.applied: latest[e.uid]=int(e.minute)
 		elif e.kind=="battle_action" and (d.get("rt",{}).get("status_effect",{}).get("status")=="PARALYSIS" and d.rt.status_effect.applied or d.get("rt",{}).get("payload_status",{}).get("status")=="PARALYSIS" and d.rt.payload_status.applied):
-			latest[d.target]=int(e.minute)
+			latest[e.uid if d.rt.has("magic_coat") else d.target]=int(e.minute)
 		elif e.kind=="world_field_pulse" and d.get("effects",{}).get("payload_status",{}).get("status")=="PARALYSIS" and d.effects.payload_status.applied:
 			latest[d.target]=int(e.minute)
+		elif e.kind=="battle_action" and d.get("rt",{}).get("field_condition",{}).get("kind") in ["cure_side","refresh"]:
+			for row in d.rt.field_condition.support:latest.erase(row.uid)
+		elif e.kind=="battle_action" and d.get("move")=="REST" and d.get("rt",{}).has("heal"):
+			latest.erase(e.uid)
+		elif e.kind=="skill_contact_cure":latest.erase(e.uid)
+		elif e.kind=="skill_switch_replacement" and d.get("field",{}).get("kind")=="switch_heal":
+			latest.erase(e.uid)
 		elif e.kind=="skill_item_consumed" and d.get("status_after")=="NONE":
 			latest.erase(e.uid)
 		elif e.kind in ["regional_transfer_out","regional_transfer_in"]:

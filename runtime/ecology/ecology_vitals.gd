@@ -40,6 +40,9 @@ static func valid(a:Dictionary,now:int=-1)->bool:
 	var hp:int=int(a.hp); var cap:=maximum(a)
 	if cap<1 or hp<0 or hp>cap or float(hp)+float(r)>cap or float(hp)+float(r)<0: return false
 	if hp==0 and float(r)!=0.0: return false
+	if a.has("ko_recover_at"):
+		var deadline:Variant=a.ko_recover_at
+		if not Individual.integral(deadline) or deadline<0 or (now>=0 and deadline>now+KO_REST_MINUTES):return false
 	if a.has("ko_danger_since"):
 		var t:Variant=a.ko_danger_since
 		if not a.alive or hp!=0 or not Individual.integral(t) or t<0 or (now>=0 and t>now): return false
@@ -57,6 +60,7 @@ static func change(a:Dictionary,delta:float)->float:
 	if int(a.hp)==0: a.hp_residual=0.0; a.status="NONE"; a.status_turns=0
 	return percent(a)-before
 static func harm(w,a:Dictionary,amount:float)->float:
+	if w.has_method("wake_cohort_actor"):w.wake_cohort_actor(a.uid)
 	if amount<=0.0 or int(a.hp)<=0: return 0.0
 	var loss:float=-change(a,-amount)
 	if a.hp==0:
@@ -64,7 +68,12 @@ static func harm(w,a:Dictionary,amount:float)->float:
 		a.activity="knockdown"
 		w.event("ecology_knockout",a.uid,{"loss_percent":loss})
 	return maxf(0,loss)
+static func thermal_critical(w,a:Dictionary)->bool:
+	if not a.has("body_temperature"):return false
+	var t:Dictionary=w.Profiles.get_profile(a).get("thermal",{})
+	return not t.is_empty() and absf(float(a.get("body_temperature",t.optimum))-float(t.optimum))>float(t.tolerance)+7.0
 static func recover(w,a:Dictionary)->void:
+	if thermal_critical(w,a):return
 	if not a.alive or a.is_egg or a.activity not in ["rest","sleep","pupa_rest"]: return
 	if float(a.get("bleeding",0))>0.0 or float(a.get("infection_load",0))>=20.0: return
 	if a.has("ko_danger_since") or (w.Profiles.stage(a,"pupa") and (a.reserve<=0 or a.attached=="")): return
@@ -80,7 +89,7 @@ static func recover(w,a:Dictionary)->void:
 	if a.hunger>=60 or a.thirst>=60: return
 	change(a,3.0 if a.activity=="sleep" else 0.5 if a.activity=="pupa_rest" else 2.0)
 static func critical(a:Dictionary,w)->bool:
-	var hazard:bool=a.hunger>=95 or a.thirst>=95 or (w.Profiles.stage(a,"pupa") and a.reserve<=0) or float(a.get("bleeding",0))>0.0 or float(a.get("infection_load",0))>=20.0
+	var hazard:bool=thermal_critical(w,a) or a.hunger>=95 or a.thirst>=95 or (w.Profiles.stage(a,"pupa") and a.reserve<=0) or float(a.get("bleeding",0))>0.0 or float(a.get("infection_load",0))>=20.0
 	if w.Profiles.stage(a,"adult"):
 		var age:float=float(a[w.Profiles.get_profile(a).get("age_field","age")])
 		hazard=hazard or age>=w.Profiles.adult_lifespan_minutes(a)
@@ -91,9 +100,9 @@ static func ko_tick(w,a:Dictionary)->void:
 	if not critical(a,w): a.erase("ko_danger_since"); return
 	if not a.has("ko_danger_since"): a.ko_danger_since=w.minute
 	if w.minute-int(a.ko_danger_since)>=KO_DANGER_MINUTES:
-		var cause:="dehydration" if a.thirst>=95 else "starvation" if a.hunger>=95 or (w.Profiles.stage(a,"pupa") and a.reserve<=0) else "infection" if float(a.get("infection_load",0))>=20 else "bleeding" if float(a.get("bleeding",0))>0 else "age"
+		var cause:="dehydration" if a.thirst>=95 else "starvation" if a.hunger>=95 or (w.Profiles.stage(a,"pupa") and a.reserve<=0) else "infection" if float(a.get("infection_load",0))>=20 else "bleeding" if float(a.get("bleeding",0))>0 else "thermal_exposure" if thermal_critical(w,a) else "age"
 		w.die(a,cause)
 static func restore_energy(a:Dictionary,amount:float,sleeping:bool=false)->void:
-	if not a.alive or a.is_egg or int(a.hp)<=0 or amount<=0 or int(a.get("skill_clock",{}).get("delay",0))>0: return
+	if not a.alive or a.is_egg or int(a.hp)<=0 or not is_finite(amount) or amount<=0 or int(a.get("skill_clock",{}).get("delay",0))>0: return
 	var factor:=1.0 if sleeping else lerpf(1.0,0.25,clampf(float(a.get("sleep_pressure",0))/100.0,0,1))
 	a.energy=minf(100,float(a.energy)+amount*factor)

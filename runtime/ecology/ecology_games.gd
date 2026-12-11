@@ -1,4 +1,5 @@
 extends RefCounted
+const NutritionSize=preload("res://runtime/ecology/ecology_size.gd")
 ## Multi-participant physical games. No progress or benefit while merely
 ## travelling to the venue. Game state belongs to the existing leisure session.
 const Profiles=preload("res://runtime/ecology/ecology_profiles.gd")
@@ -149,7 +150,7 @@ static func reward(w,s:Dictionary,uid:String,others:Array)->void:
 	var joy:float=6.5*float(Traits.interest(a,cat))*maxf(0.12,1.0-float(a.activity_saturation[cat])/100.0)
 	a.entertainment=minf(100,float(a.entertainment)+joy)
 	a.activity_saturation[cat]=minf(100,float(a.activity_saturation[cat])+3.2)
-	a.energy=maxf(0,float(a.energy)-(1.0 if s.mode=="hide_seek" else 1.6)); a.hunger=minf(100,float(a.hunger)+0.15)
+	NutritionSize.pay_energy(a,maxf(0,float(a.energy)-(1.0 if s.mode=="hide_seek" else 1.6))); a.hunger=minf(100,float(a.hunger)+0.15)
 	Traits.practice(a,s.mode,5)
 	m.minutes=int(m.minutes)+5
 	w.totals.leisure_modes[s.mode]=int(w.totals.leisure_modes.get(s.mode,0))+5

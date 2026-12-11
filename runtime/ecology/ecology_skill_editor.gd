@@ -10,7 +10,8 @@ var quick_mix:=OptionButton.new()
 var quick_guard:=OptionButton.new()
 var quick_archive:=OptionButton.new()
 var quick_panel:=VBoxContainer.new()
-var advanced_scroll:=ScrollContainer.new()
+var advanced_scroll:=VBoxContainer.new()
+var content_scroll:=ScrollContainer.new()
 var advanced_switch:=CheckButton.new()
 var quick_icon:=TextureRect.new()
 var quick_info:=Label.new()
@@ -29,6 +30,7 @@ var shares:Array[SpinBox]=[]
 var fan:=OptionButton.new()
 var delay:=SpinBox.new()
 var output_scale:=SpinBox.new()
+var brace_scale:=SpinBox.new()
 var output_quote:=Label.new()
 var formation_toggle:=CheckBox.new()
 var compression:=SpinBox.new()
@@ -48,6 +50,7 @@ var fan_dialog:=AcceptDialog.new()
 var fan_text:=TextEdit.new()
 var fan_status:=Label.new()
 var condition:=OptionButton.new()
+var observation_trigger:=OptionButton.new()
 var release_guard_dialog:=AcceptDialog.new()
 var release_guard_text:=TextEdit.new()
 var material_toggle:=CheckButton.new()
@@ -81,6 +84,7 @@ var vm_code:Array=[]
 var fusion_code:Array=[]
 var vm_button:=Button.new()
 var payload_code:Array=[]
+var sensory_policy_text:=LineEdit.new()
 var payload_dialog:=AcceptDialog.new()
 var payload_target:=OptionButton.new()
 var payload_text:=TextEdit.new()
@@ -88,6 +92,12 @@ var payload_status:=Label.new()
 var payload_button:=Button.new()
 var multi_toggle:=CheckButton.new()
 var delivery_policy:Dictionary={}
+var morph_policy:Dictionary={"factor":125,"duration":10}
+var morph_editing:=false
+var form_picker:=OptionButton.new()
+var support_toggle:=CheckBox.new()
+var delivery_hint:=Label.new()
+var delivery_presets:HFlowContainer
 var delivery_dialog:=AcceptDialog.new()
 var delivery_target:=OptionButton.new()
 var delivery_text:=TextEdit.new()
@@ -97,10 +107,17 @@ var space_direction:=OptionButton.new()
 var space_distance:=SpinBox.new()
 var space_phase:=SpinBox.new()
 func _ready()->void:
-	title="招式研发"; min_size=Vector2i(490,350); ok_button_text="开始研发"
+	title="招式研发"; min_size=Vector2i(320,230); ok_button_text="开始研发"
 	theme=UI.theme()
 	var backdrop:=PanelContainer.new();backdrop.theme=theme;backdrop.add_theme_stylebox_override("panel",UI.skin());add_child(backdrop)
-	var shell:=VBoxContainer.new();shell.theme=theme;shell.add_theme_constant_override("separation",7);backdrop.add_child(shell)
+	# The dialogue's confirmation row belongs to AcceptDialog, outside the
+	# scrollable content. Large recipes and short viewports cannot push it
+	# past the screen edge.
+	backdrop.add_child(content_scroll)
+	content_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	content_scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	content_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
+	var shell:=VBoxContainer.new();shell.theme=theme;shell.add_theme_constant_override("separation",7);shell.size_flags_horizontal=Control.SIZE_EXPAND_FILL;content_scroll.add_child(shell)
 	get_ok_button().custom_minimum_size=Vector2(142,34)
 	quick_info.add_theme_font_size_override("font_size",17)
 	var head:=HBoxContainer.new();shell.add_child(head)
@@ -119,16 +136,18 @@ func _ready()->void:
 		refresh())
 	quick_archive.item_selected.connect(func(i):
 		if i>0:load_archive(i);quick_sync())
-	shell.add_child(advanced_scroll);advanced_scroll.custom_minimum_size=Vector2(460,270);advanced_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL;advanced_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	shell.add_child(advanced_scroll);advanced_scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var v:=VBoxContainer.new();advanced_scroll.add_child(v);v.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	advanced_switch.toggled.connect(func(on):
-		advanced_scroll.visible=on;quick_panel.visible=not on;resize_editor()
+		advanced_scroll.visible=on;quick_panel.visible=not on;content_scroll.scroll_vertical=0;call_deferred("resize_editor")
 		if not on:quick_sync())
 	advanced_scroll.hide()
 	row(v,"基础技术",base); row(v,"载体",carrier); row(v,"已研究配方",archive)
 	output_scale.min_value=100;output_scale.max_value=600;output_scale.step=25;output_scale.value=100;output_scale.suffix="%"
 	row(v,"总输出倍率",output_scale);v.add_child(output_quote)
 	output_scale.value_changed.connect(func(_x):refresh())
+	brace_scale.min_value=0;brace_scale.max_value=60;brace_scale.step=10;brace_scale.suffix="%"
+	row(v,"阶段抗冲击",brace_scale);brace_scale.value_changed.connect(func(_x):refresh())
 	formation_toggle.text="附着部位能量球";row(v,"能量形态",formation_toggle)
 	compression.min_value=25;compression.max_value=100;compression.step=5;compression.value=50;compression.suffix="%"
 	spin_rate.min_value=0;spin_rate.max_value=1800;spin_rate.step=100;spin_rate.value=900;spin_rate.suffix=" rpm"
@@ -140,7 +159,7 @@ func _ready()->void:
 	world_throw.toggled.connect(func(_on):refresh())
 	release_tick.value_changed.connect(func(_x):refresh())
 	formation_toggle.toggled.connect(func(on):
-		if not on:output_scale.set_value_no_signal(100)
+		if on:brace_scale.set_value_no_signal(0)
 		refresh())
 	compression.value_changed.connect(func(_x):refresh());spin_rate.value_changed.connect(func(_x):refresh())
 	for control in [pulse_count,pulse_gap,pulse_start]:control.step=1
@@ -181,6 +200,13 @@ func _ready()->void:
 	setup_fan()
 	for label in ["无条件","48像素内","未被束缚","已被束缚"]: condition.add_item(label)
 	row(v,"释放条件",condition)
+	observation_trigger.add_item("物理接触");observation_trigger.set_item_metadata(0,"")
+	for mode in Program.Operations.OBSERVATION_TRIGGERS:
+		observation_trigger.add_item(Program.Operations.OBSERVATION_TRIGGERS[mode])
+		observation_trigger.set_item_metadata(observation_trigger.item_count-1,mode)
+	row(v,"效果触发",observation_trigger);observation_trigger.item_selected.connect(func(_i):refresh())
+	sensory_policy_text.placeholder_text='{"duration":100,"offset":[64,0],"channels":["vision"]}'
+	row(v,"幻象参数（JSON）",sensory_policy_text);sensory_policy_text.text_changed.connect(func(_s):refresh())
 	for direction in Program.SpaceSkill.MODES:
 		space_direction.add_item({"toward":"朝向目标","away":"背离目标","left":"左侧","right":"右侧"}[direction])
 		space_direction.set_item_metadata(space_direction.item_count-1,direction)
@@ -202,7 +228,7 @@ func _ready()->void:
 	structural_toggle.text="递归结构组合";row(v,"物理组合",structural_toggle);structural_toggle.toggled.connect(func(_x):refresh())
 	reaction_interval.min_value=0; reaction_interval.max_value=60; reaction_interval.step=1; row(v,"反应间隔 / 帧（0为即时）",reaction_interval); reaction_interval.value_changed.connect(func(_x):refresh())
 	v.add_child(preview); preview.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	base.item_selected.connect(func(_i): output_scale.set_value_no_signal(100);formation_toggle.set_pressed_no_signal(false);world_throw.set_pressed_no_signal(false); populate_carriers(); refresh()); carrier.item_selected.connect(func(_i):refresh()); fan.item_selected.connect(func(_i):preserved_split=[]; refresh()); delay.value_changed.connect(func(_x):refresh()); condition.item_selected.connect(func(_i):refresh())
+	base.item_selected.connect(func(_i): output_scale.set_value_no_signal(100);brace_scale.set_value_no_signal(0);formation_toggle.set_pressed_no_signal(false);world_throw.set_pressed_no_signal(false); populate_carriers(); refresh()); carrier.item_selected.connect(func(_i):refresh()); fan.item_selected.connect(func(_i):preserved_split=[]; refresh()); delay.value_changed.connect(func(_x):refresh()); condition.item_selected.connect(func(_i):refresh())
 	archive.item_selected.connect(load_archive); confirmed.connect(submit)
 	chain_mode.add_item("顺序"); chain_mode.add_item("条件选择"); row(v,"技能链模式",chain_mode)
 	chain_length.min_value=2; chain_length.max_value=8; chain_length.step=1; chain_length.value=2; row(v,"指令数",chain_length)
@@ -271,7 +297,9 @@ func open_energy()->void:
 	energy_view.open_for(world,actor,t)
 func resize_editor()->void:
 	var avail:Vector2i=get_tree().root.size
-	size=Vector2i(mini(560,maxi(490,avail.x-50)),mini(530,maxi(350,avail.y-90)) if advanced_switch.button_pressed else 350)
+	var desired:=Vector2i(mini(580,maxi(320,avail.x-40)),mini(540 if advanced_switch.button_pressed else 460,maxi(230,avail.y-64)))
+	size=desired
+	if visible and get_tree().root.gui_embed_subwindows:position=(avail-size)/2
 func quick_choices()->Array:
 	if quick_current.is_empty() or quick_options.has(quick_current):return quick_options
 	var choices:=quick_options.duplicate();choices.push_front(quick_current);return choices
@@ -329,39 +357,43 @@ func quick_sync()->void:
 func row(v:VBoxContainer,title_text:String,c:Control)->void:
 	var h:=HBoxContainer.new(); var l:=Label.new(); l.text=title_text; l.custom_minimum_size.x=132; h.add_child(l); c.size_flags_horizontal=Control.SIZE_EXPAND_FILL; h.add_child(c); v.add_child(h)
 func open_for(w,a:Dictionary)->void:
-	world=w; actor=a; loading=true; preserved_split=[]; vm_code=[]; fusion_code=[]; payload_code=[]; delivery_policy={}; multi_toggle.button_pressed=false; base.clear(); archive.clear(); archive.add_item("新配方")
+	world=w; actor=a; loading=true; preserved_split=[]; vm_code=[]; fusion_code=[]; payload_code=[]; delivery_policy={};morph_policy={"factor":125,"duration":10}; multi_toggle.button_pressed=false; base.clear(); archive.clear(); archive.add_item("新配方")
 	var known:Dictionary={"NORMAL":true}
+	var physical:bool=a.get("species_id","")=="HUMAN"
 	for k in Program.energy_types(w,a): known[k]=true
 	for slot in a.moves:
 		var r:Dictionary=w.individual.catalog.get_record("moves",slot.id)
-		if Program.FORMS.has(slot.id): base.add_item(str(r.get("real_name",slot.id))); base.set_item_metadata(base.item_count-1,slot.id)
+		if Program.FORMS.has(slot.id) and (not physical or Program.Human.physical_recipe(Program.native_recipe(w,str(slot.id)))): base.add_item(str(r.get("real_name",slot.id))); base.set_item_metadata(base.item_count-1,slot.id)
 		if r.get("type","") in Program.TYPES and not Program.Energy.blocked(w,a,r.type): known[r.type]=true
 	for move in Program.Capability.available_bases(a,w):
 		var part:=Program.Capability.part_for(move)
-		var label:String={"mouth":"嘴部","beak":"鸟喙","wing":"翅膀","claw":"爪","tail":"尾巴","talon":"趾爪","body":"身体"}.get(part,part)
-		base.add_item("生理能量释放" if move==Program.Capability.ID else "生理强化" if move==Program.Capability.BOOST else "生理恢复" if move==Program.Capability.HEAL else "空间与相位操作" if move==Program.Capability.SPACE else "生理部位攻击 · "+label)
+		var label:String={"mouth":"嘴部","beak":"鸟喙","wing":"翅膀","claw":"爪","tail":"尾巴","talon":"趾爪","body":"身体","hand":"拳击","foot":"踢击"}.get(part,part)
+		base.add_item("生理能量释放" if move==Program.Capability.ID else "生理强化" if move==Program.Capability.BOOST else "生理恢复" if move==Program.Capability.HEAL else "空间与相位操作" if move==Program.Capability.SPACE else "身体形体变化" if move==Program.Capability.MORPH else "生理部位攻击 · "+label)
 		base.set_item_metadata(base.item_count-1,move)
-	if Program.Capability.ID not in Program.Capability.available_bases(a,w) and Program.Capability.candidates(a,world).filter(func(x):return Program.payload_allowed(x.base)).size()>=2:
+	if not physical and Program.Capability.ID not in Program.Capability.available_bases(a,w) and Program.Capability.candidates(a,world).filter(func(x):return Program.payload_allowed(x.base)).size()>=2:
 		base.add_item("复合执行器"); base.set_item_metadata(base.item_count-1,Program.Capability.ID)
 	for t in types:
 		t.clear(); t.add_item("无"); t.set_item_metadata(0,"")
 		for k in Program.TYPES:
 			if known.has(k): t.add_item(Program.TYPE_NAMES[k]); t.set_item_metadata(t.item_count-1,k)
 	for r in Program.records(a).values():
+		if physical and not Program.Human.physical_recipe(r.recipe):continue
 		archive.add_item(Program.describe(r.recipe)+" · %d/%d"%[r.hits,Program.MASTERY_HITS]); archive.set_item_metadata(archive.item_count-1,r.recipe)
 	for i in range(types.size()): types[i].select(0); shares[i].value=0
 	reaction_interval.value=0;structural_toggle.set_pressed_no_signal(false)
 	fan.select(0); delay.value=0; fork_after.value=0; merge_after.value=0; condition.select(0); archive.select(0); coalesce_toggle.set_pressed_no_signal(false); couple_toggle.set_pressed_no_signal(false)
-	output_scale.set_value_no_signal(100);formation_toggle.set_pressed_no_signal(false);sync_pulse_controls();populate_carriers()
+	output_scale.set_value_no_signal(100);brace_scale.set_value_no_signal(0);formation_toggle.set_pressed_no_signal(false);sync_pulse_controls();populate_carriers()
 	var options:=Program.candidates(w,a)
 	quick_options=options.filter(func(p):return not p.is_empty() and Program.knows(w,a,p) and not p.has("vm") and (p.base!="TACKLE" or p.mix.size()>1))
-	if a.has("skill_research"): set_recipe(a.skill_research.recipe)
+	if a.has("skill_research") and (not physical or Program.Human.physical_recipe(a.skill_research.recipe)): set_recipe(a.skill_research.recipe)
 	elif not options.is_empty(): set_recipe(options[0])
 	populate_chain()
-	quick_icon.texture=UI.party_icon(str(a.species_id))
-	quick_info.text=world.Profiles.name_of(a.species_id)+" · 招式研发"
+	var human:bool=physical
+	quick_icon.texture=UI.texture("star") if human or a.species_id=="HUMAN" else UI.party_icon(str(a.species_id))
+	quick_info.text=("人类 · 普通 / 格斗物理招式" if human else world.Profiles.name_of(a.species_id)+" · 招式研发")
+	energy_button.visible=not human
 	advanced_switch.set_pressed_no_signal(false);advanced_scroll.hide();quick_panel.show();quick_sync()
-	loading=false; refresh(); refresh_chain(); resize_editor();popup_centered()
+	loading=false; refresh(); refresh_chain();content_scroll.scroll_vertical=0;resize_editor();popup_centered(size);call_deferred("resize_editor")
 func populate_carriers()->void:
 	carrier.clear()
 	if base.selected<0: return
@@ -389,6 +421,7 @@ func set_recipe(p:Dictionary)->void:
 		select_meta(types[i],t); shares[i].value=p.mix[t]; i+=1
 	while i<types.size(): types[i].select(0); shares[i].value=0; i+=1
 	output_scale.set_value_no_signal(p.get("output",100))
+	brace_scale.set_value_no_signal(p.get("brace",0))
 	formation_toggle.set_pressed_no_signal(p.has("formation"))
 	compression.set_value_no_signal(p.get("formation",{}).get("compression",50))
 	spin_rate.set_value_no_signal(p.get("formation",{}).get("spin",900))
@@ -399,7 +432,10 @@ func set_recipe(p:Dictionary)->void:
 	vm_code=p.get("vm",[]).duplicate(true)
 	fusion_code=p.get("after_fusion",[]).duplicate(true)
 	payload_code=p.get("payload",[]).duplicate(true)
+	select_meta(observation_trigger,p.get("observe",""))
+	sensory_policy_text.text=JSON.stringify(p.sensory) if p.has("sensory") else ""
 	delivery_policy=p.get("delivery",{}).duplicate(true);sync_pulse_controls()
+	morph_policy=p.get("morph",{"factor":125,"duration":10}).duplicate(true)
 	var spatial:Dictionary=p.get("space",{})
 	select_meta(space_direction,spatial.get("direction","away")); space_distance.value=spatial.get("distance",64); space_phase.value=spatial.get("phase",0)
 	multi_toggle.set_pressed_no_signal(p.get("multi",false))
@@ -448,6 +484,10 @@ func draft(split_override:Array=[])->Dictionary:
 		if t=="" or mix.has(t): return {}
 		mix[t]=n
 	var p:Dictionary={"base":id,"carrier":carrier.get_selected_metadata(),"mix":mix}
+	if id==Program.Capability.MORPH:
+		p.morph=morph_policy.duplicate(true)
+		if condition.selected>0:p.condition=release_guard_value()
+		return Program.compile(p)
 	if Program.spatial_shift(id):
 		p.space={"direction":space_direction.get_selected_metadata(),"distance":int(space_distance.value),"phase":int(space_phase.value)}
 		if condition.selected>0: p.condition=release_guard_value()
@@ -468,8 +508,18 @@ func draft(split_override:Array=[])->Dictionary:
 	if not vm_code.is_empty(): p.vm=vm_code.duplicate(true)
 	if couple_toggle.button_pressed and fan.selected==0 and not fusion_code.is_empty(): p.after_fusion=fusion_code.duplicate(true)
 	if not payload_code.is_empty(): p.payload=payload_code.duplicate(true)
+	if observation_trigger.selected>0:
+		p.observe=observation_trigger.get_selected_metadata()
+		if not sensory_policy_text.text.strip_edges().is_empty():
+			var policy:Variant=JSON.parse_string(sensory_policy_text.text)
+			if not policy is Dictionary:return {}
+			p.sensory=policy
 	if not delivery_policy.is_empty(): p.delivery=delivery_policy.duplicate(true)
 	if multi_toggle.button_pressed: p.multi=true
+	if p.get("delivery",{}).has("construct"):
+		p.multi=true
+		if not p.has("payload"):p.payload=[{"kind":"damage","share":100}]
+		if not p.has("vm"):p.vm=[{"op":"wait","ticks":7},{"op":"velocity","percent":25}]
 	if formation_toggle.button_pressed:
 		p.formation={"compression":int(compression.value),"spin":int(spin_rate.value)}
 		if shear_rate.value>0:p.formation.shear=int(shear_rate.value)
@@ -482,6 +532,7 @@ func draft(split_override:Array=[])->Dictionary:
 		if (not world_throw.button_pressed or release_tick.value<=0) and p.get("delivery",{}).get("world",false):p.erase("delivery");p.erase("multi")
 	elif Program.Capability.part_for(id)!="" and p.get("delivery",{}).get("world",false):p.erase("delivery");p.erase("multi")
 	if output_scale.value>100:p.output=int(output_scale.value)
+	if brace_scale.value>0:p.brace=int(brace_scale.value)
 	return Program.compile(p)
 func setup_fan()->void:
 	add_child(fan_dialog); fan_dialog.title="高级分裂树"; fan_dialog.min_size=Vector2i(620,440)
@@ -507,7 +558,7 @@ func refresh()->void:
 	if loading or world==null: return
 	vm_button.text="轨迹指令 (%d)"%vm_code.size()
 	payload_button.text="效果配方 (%d)"%payload_code.size()
-	delivery_button.text="触发与递送"+(" ("+str(delivery_policy.mode)+")" if not delivery_policy.is_empty() else "")
+	delivery_button.text="形体参数" if base.selected>=0 and base.get_selected_metadata()==Program.Capability.MORPH else "触发与递送"+(" ("+str(delivery_policy.mode)+")" if not delivery_policy.is_empty() else "")
 	var spatial:bool=base.selected>=0 and Program.spatial_shift(str(base.get_selected_metadata()))
 	for c in [space_direction,space_distance,space_phase]: c.get_parent().visible=spatial
 	var p:=draft(); var valid:=not p.is_empty() and Program.valid_program(p) and Program.knows(world,actor,p)
@@ -516,8 +567,15 @@ func refresh()->void:
 	formation_toggle.get_parent().visible=part;compression.get_parent().visible=part and formation_toggle.button_pressed;spin_rate.get_parent().visible=compression.get_parent().visible;release_tick.get_parent().visible=compression.get_parent().visible
 	shear_rate.get_parent().visible=compression.get_parent().visible
 	world_throw.get_parent().visible=part and formation_toggle.button_pressed and release_tick.value>0
-	output_scale.editable=cap_cast or part and formation_toggle.button_pressed
+	output_scale.editable=cap_cast or part
+	brace_scale.get_parent().visible=part and not formation_toggle.button_pressed
+	brace_scale.editable=brace_scale.get_parent().visible
 	output_quote.text="高输出仅用于直接能量攻击（含分支与周期）。" if p.is_empty() else "实际体力消耗 %.1f SP"% (float(Program.Energy.battle_cost(world,actor,p))/Program.Stamina.UNIT)
+	if not p.is_empty() and Program.Stamina.advanced_stage(p):
+		output_quote.text+=" / 难度 %d / 当前能力 %.0f"%[Program.Stamina.stage_difficulty(p),Program.stage_capacity(world,actor,p)]
+		if not Program.stage_ready(world,actor,p):output_quote.text+="（暂无法执行）"
+	elif not p.is_empty() and Program.Human.is_actor(actor):
+		output_quote.text+=" / 难度 %d / 当前能力 %.0f"%[Program.Human.difficulty(Program,p),Program.Human.capacity(Program,actor,p)]
 	if p.has("formation"):
 		output_quote.text+=" / 接触半径 %.1f px"%Program.Formation.radius(p)
 	if not p.is_empty() and p.get("delivery",{}).get("mode")=="pulse":
@@ -526,9 +584,10 @@ func refresh()->void:
 		output_quote.text+=" / 末次触发 %.2f秒 / 名义 %.1f SP每秒"%[seconds,float(Program.Energy.battle_cost(world,actor,p))/Program.Stamina.UNIT/maxf(seconds,0.01)]
 		if d.get("stream",false):output_quote.text+=" / "+str(d.count)+" 连续采样"
 		if d.has("weights") and d.count<=8:output_quote.text+=" / "+str(d.weights)+"%"
-	get_ok_button().disabled=not valid or (p.get("base")=="TACKLE" and p.get("mix",{}).size()<2)
+	get_ok_button().disabled=not valid or (p.get("base")=="TACKLE" and p.get("mix",{}).size()<2) or (actor.get("human_skill_actor",false) and not Program.stage_ready(world,actor,p))
 	var research:Dictionary=actor.get("skill_research",{})
 	var progress:="尚未开始研发 · 需要真实友好切磋"
+	if actor.get("human_skill_actor",false):progress="训练家配方 · 实际命中积累熟练度；仅显示已接线操作"
 	if not research.is_empty():progress="当前研发：%d/%d 次有效命中"%[int(research.hits),Program.MASTERY_HITS]+(" · 已装备" if research.equipped else "")
 	equip_button.visible=not research.is_empty() and int(research.get("hits",0))>=Program.MASTERY_HITS and not research.get("equipped",false) and Program.Energy.can_equip(world,actor,research.recipe)
 	if not research.is_empty() and int(research.get("hits",0))>=Program.MASTERY_HITS and not research.get("equipped",false) and not Program.Energy.can_equip(world,actor,research.recipe):progress+=" · 尚需练习新能量"
@@ -600,7 +659,7 @@ func setup_tree()->void:
 		guard_text.text=JSON.stringify(Program.chain_at(tree_plan,tree_path).when,"  ",true); guard_dialog.popup_centered())
 	add_child(guard_dialog); guard_dialog.title="真实感知条件"; guard_dialog.min_size=Vector2i(520,300)
 	var panel:=VBoxContainer.new(); guard_dialog.add_child(panel)
-	var hint:=Label.new(); hint.text="支持 all / any / not 与 gte / lte / eq。指标："+str(Program.Operations.WORLD_METRICS.keys()); hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; panel.add_child(hint)
+	var hint:=Label.new(); hint.text="支持 all / any / not 与 gte / lte / eq。指标："+str(Program.Operations.WORLD_METRICS.merged(Program.Operations.REACTION_METRICS).keys()); hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; panel.add_child(hint)
 	guard_text.custom_minimum_size=Vector2(480,180); panel.add_child(guard_text)
 	guard_text.text_changed.connect(func():guard_dialog.get_ok_button().disabled=not Program.Operations.guard_valid(JSON.parse_string(guard_text.text)))
 	guard_dialog.confirmed.connect(func():
@@ -745,11 +804,10 @@ func setup_payload()->void:
 	for pair in [["纯伤害",[{"kind":"damage","share":100}]],["伤害和束缚",[{"kind":"damage","share":50},{"kind":"bind","share":50,"technique":"STRINGSHOT"}]],["条件伤害与束缚",[{"kind":"damage","share":50,"when":{"op":"lte","metric":"age","value":12}},{"kind":"bind","share":50,"technique":"STRINGSHOT","when":{"op":"gte","metric":"age","value":13}}]],["纯中毒",[{"kind":"status","share":100,"technique":"POISONPOWDER"}]],["恢复",[{"kind":"heal","share":100,"technique":"RECOVER"}]],["防御强化",[{"kind":"fortify","share":100,"technique":"HARDEN"}]],["生理强化组合",[{"kind":"damage","share":50},{"kind":"fortify","share":50,"technique":"CAPABILITY_BOOST"}]],["生理恢复组合",[{"kind":"damage","share":50},{"kind":"heal","share":50,"technique":"CAPABILITY_HEAL"}]],["拦截屏障",[{"kind":"guard","share":100,"technique":"PROTECT"}]],["清空",[]]]:
 		var b:=Button.new(); b.text=pair[0]; h.add_child(b); var rows:Array=pair[1]
 		b.pressed.connect(func():payload_text.text=JSON.stringify(rows,"  ",true); refresh_payload())
-	var innate_labels:Dictionary={"CAPABILITY_BIND_FIBER":"材料纤维束缚","CAPABILITY_BIND_CHARGE":"电荷束缚","CAPABILITY_GUARD":"材料拦截屏障","CAPABILITY_BURN":"热能灼伤","CAPABILITY_POISON":"毒素接触","CAPABILITY_FREEZE":"低温冻结","CAPABILITY_PARALYZE":"电荷麻痹","CAPABILITY_SLEEP":"草系催眠"}
 	for technique in Program.Operations.INNATE_EFFECTS:
 		var descriptor:Dictionary=Program.Operations.INNATE_EFFECTS[technique]
 		var rows:Array=[{"kind":descriptor.kind,"share":100,"technique":technique}]
-		var b:=Button.new(); b.text=innate_labels[technique]; h.add_child(b)
+		var b:=Button.new(); b.text=descriptor.get("label",technique); h.add_child(b)
 		b.pressed.connect(func():payload_text.text=JSON.stringify(rows,"  ",true); refresh_payload())
 	v.add_child(payload_status); payload_text.text_changed.connect(refresh_payload)
 	payload_dialog.confirmed.connect(func():
@@ -785,9 +843,13 @@ func setup_delivery()->void:
 	var v:=VBoxContainer.new(); delivery_dialog.add_child(v)
 	row(v,"递送目标",delivery_target)
 	delivery_target.item_selected.connect(func(_i):load_delivery_target())
-	var hint:=Label.new(); hint.text="每支载体的周期触发最多4次；递送序列最多8步。停驻场域使用轨迹中的停驻指令；穿透与重飞接触新目标；附着和重飞以最近真实接触为起点。重飞可配置独立vm；return=true须真正离开再命中原目标。"; hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; v.add_child(hint)
+	delivery_hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;v.add_child(delivery_hint)
+	row(v,"构造体素材",form_picker)
+	support_toggle.text="允许接触承载（受实际质量限制）";v.add_child(support_toggle)
+	form_picker.item_selected.connect(func(_i):apply_form_picker())
+	support_toggle.toggled.connect(func(_on):apply_form_picker())
 	delivery_text.custom_minimum_size=Vector2(520,140); v.add_child(delivery_text)
-	var h:=HFlowContainer.new(); v.add_child(h)
+	var h:=HFlowContainer.new();v.add_child(h);delivery_presets=h
 	for pair in [["周期场域",{"mode":"pulse","start":7,"interval":10,"count":3}],["独立长效场域",{"mode":"pulse","start":12,"interval":45,"count":4,"detach":true}],["多人周期场域",{"mode":"pulse","start":12,"interval":12,"count":3,"targets":2}],["穿透",{"mode":"pierce","count":2}],["附着",{"mode":"attach","interval":12,"count":3}],["穿透后附着",{"mode":"sequence","steps":[{"op":"contact"},{"op":"pierce"},{"op":"attach","interval":8}]}],["附着后重新飞行",{"mode":"sequence","steps":[{"op":"contact"},{"op":"attach","interval":8},{"op":"relaunch","turn":0}]}],["连续附着与重飞",{"mode":"sequence","steps":[{"op":"contact"},{"op":"attach","interval":6},{"op":"relaunch","turn":0},{"op":"attach","interval":5},{"op":"relaunch","turn":0},{"op":"attach","interval":5}]}],["回旋追踪",{"mode":"sequence","steps":[{"op":"contact"},{"op":"attach","interval":5},{"op":"relaunch","turn":180,"return":true,"vm":[{"op":"wait","ticks":5},{"op":"turn","degrees":90},{"op":"turn","degrees":90},{"op":"track","rate":10}]},{"op":"attach","interval":5}]}],["单次",{}]]:
 		var b:=Button.new(); b.text=pair[0]; h.add_child(b); var policy:Dictionary=pair[1]
 		b.pressed.connect(func():delivery_text.text=JSON.stringify(policy,"  ",true); refresh_delivery())
@@ -797,6 +859,10 @@ func setup_delivery()->void:
 	delivery_dialog.confirmed.connect(func():
 		var raw:Variant=JSON.parse_string(delivery_text.text)
 		if not raw is Dictionary: return
+		if morph_editing:
+			var m:=Program.Morph.compile(raw)
+			if not m.is_empty():morph_policy=m;refresh()
+			return
 		var d:=Program.Delivery.compile(raw)
 		if not raw.is_empty() and d.is_empty(): return
 		if delivery_target.selected==0: delivery_policy=d;sync_pulse_controls()
@@ -807,6 +873,19 @@ func setup_delivery()->void:
 			else: preserved_split[i].delivery=d
 		refresh())
 func open_delivery()->void:
+	morph_editing=base.selected>=0 and base.get_selected_metadata()==Program.Capability.MORPH
+	delivery_dialog.title="形体参数" if morph_editing else "有限触发与递送"
+	delivery_target.get_parent().visible=not morph_editing
+	form_picker.get_parent().visible=not morph_editing
+	support_toggle.visible=not morph_editing
+	delivery_presets.visible=not morph_editing
+	delivery_hint.text="factor：整体比例；duration：持续分钟；axes：[长,宽,高]；parts：部位名对应[数量,长度百分比]。例如 wing:[2,180]。replicas：1～2 个付费实体分身（factor=100，不与其他形体参数混用）。参数由现有身体与能量规则校验。" if morph_editing else "选择本地形体素材可形成独立移动构造体。承载按质量与接触判断；素材不额外赋予能力。递送及柔性构造的其他参数沿用下方 JSON。"
+	if morph_editing:
+		delivery_text.text=JSON.stringify(morph_policy,"  ",true);refresh_delivery();delivery_dialog.popup_centered();return
+	form_picker.clear();form_picker.add_item("无（普通能量）");form_picker.set_item_metadata(0,"")
+	for id in world.Profiles.FAMILY:
+		if not Program.Delivery.Construct.visual_form(id):continue
+		form_picker.add_item(world.Profiles.name_of(id));form_picker.set_item_metadata(form_picker.item_count-1,id)
 	delivery_target.clear(); delivery_target.add_item("全部分支共用")
 	if fan.selected>0:
 		if preserved_split.size()!=fan.selected+1:
@@ -816,8 +895,30 @@ func open_delivery()->void:
 func load_delivery_target()->void:
 	var d:Dictionary=delivery_policy if delivery_target.selected<=0 else preserved_split[delivery_target.selected-1].get("delivery",{})
 	delivery_text.text=JSON.stringify(d,"  ",true); refresh_delivery()
+	form_picker.select(0);select_meta(form_picker,d.get("construct",{}).get("form",""))
+	support_toggle.set_pressed_no_signal(d.get("construct",{}).get("support",false))
+func apply_form_picker()->void:
+	if morph_editing or form_picker.selected<0:return
+	var raw:Variant=JSON.parse_string(delivery_text.text)
+	var d:Dictionary=raw if raw is Dictionary else {}
+	var form:String=form_picker.get_selected_metadata()
+	if form=="" and not support_toggle.button_pressed:
+		if d.has("construct"):d.construct.erase("form");d.construct.erase("support")
+	else:
+		if not d.get("construct",{}).get("mode","")=="free":
+			d={"mode":"pulse","start":7,"interval":16,"count":4,"detach":true,"world":true,"drift":true,"seek":8,"construct":{"mode":"free","sense":128,"width":24}}
+		if form!="":d.construct.form=form
+		else:d.construct.erase("form")
+		if support_toggle.button_pressed:d.construct.support=true
+		else:d.construct.erase("support")
+	delivery_text.text=JSON.stringify(d,"  ",true);refresh_delivery()
 func refresh_delivery()->void:
 	var raw:Variant=JSON.parse_string(delivery_text.text)
+	if morph_editing:
+		var ok:=raw is Dictionary and not Program.Morph.compile(raw).is_empty()
+		delivery_dialog.get_ok_button().disabled=not ok
+		delivery_status.text="合法形体；实际能力由身体和能量决定。" if ok else "形体参数不合法"
+		return
 	var valid:bool=raw is Dictionary and (raw.is_empty() or not Program.Delivery.compile(raw).is_empty())
 	delivery_dialog.get_ok_button().disabled=not valid
 	delivery_status.text="预算合法；提交仍须掌握效果和形态。" if valid else "触发次数、间隔或方式不合法"

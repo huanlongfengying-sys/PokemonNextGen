@@ -5,6 +5,7 @@ const Coordinates=preload("res://runtime/ecology/ecology_coordinate_limits.gd")
 const Motor=preload("res://runtime/ecology/ecology_motor.gd")
 const Stamina=preload("res://runtime/ecology/ecology_combat_stamina.gd")
 const Body=preload("res://runtime/ecology/ecology_body.gd")
+const Dynamics=preload("res://runtime/ecology/ecology_body_dynamics.gd")
 const DURATION=90
 const MOVES=["BIND","WRAP"]
 static func holding(s:Dictionary,uid:String)->bool:
@@ -42,7 +43,7 @@ static func update(w,s:Dictionary)->void:
 	var reason:=""
 	if int(s.rt.ticks)>=int(g.until): reason="expired"
 	elif not a.alive or not b.alive or a.hp<=0 or b.hp<=0 or s.rt.motors[a.uid].stun>0: reason="interrupted"
-	elif Motor.point3(w,a).distance_to(Motor.point3(w,b))>float(g.range): reason="separated"
+	elif not Dynamics.within_span(Motor.point3(w,a),Motor.point3(w,b),float(g.range)): reason="separated"
 	elif not (w.Caves.combat_visible(w,a,b) if s.has("cave") else w.Habitat.sight_clear(w,Motor.point3(w,a),Motor.point3(w,b))): reason="blocked"
 	if reason!="":
 		var receipt:Dictionary={"session":s.id,"attack":g.attack,"holder":g.holder,"tick":s.rt.ticks,"reason":reason,"source":Motor.pack(Motor.point(a)),"target":Motor.pack(Motor.point(b))}
@@ -60,7 +61,7 @@ static func escape_direction(w,s:Dictionary,a:Dictionary,b:Dictionary)->Vector2:
 		var resistance:float=w.Realtime.effective_stat(w,b,"ATTACK")*1.5
 		var payment:=Stamina.spend(a,"EVADE")
 		if not payment.is_empty():
-			var duration:=30 if own>=resistance else 12
+			var duration:=30 if Dynamics.force_sufficient(own,resistance) else 12
 			m.grip_escape_until=int(s.rt.ticks)+duration
 			var receipt:Dictionary={"session":s.id,"attack":g.attack,"holder":b.uid,"tick":s.rt.ticks,"until":m.grip_escape_until,"force":own,"resistance":resistance}; receipt.merge(payment)
 			w.event("grip_escape",a.uid,receipt)

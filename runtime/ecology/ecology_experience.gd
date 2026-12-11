@@ -25,9 +25,9 @@ static func effective(level:int,source:int,base:float,early_life:bool=false)->fl
 	var source_rank:int=maxi(10,source) if early_life and level<=10 else maxi(20-level,source) if early_life else source
 	return maxf(0.0,base)*gap_factor(level,source_rank)*maturity_factor(level)
 static func eligible(a:Dictionary)->bool:
-	return a.get("alive",false) and not a.get("is_egg",true) and int(a.get("hp",0))>0 and int(a.get("level",100))<100
+	return a.get("alive",false) and not a.get("is_egg",true) and int(a.get("hp",0))>0 and int(a.get("level",100))<100 and not a.has("projection")
 static func grant(w,a:Dictionary,source:int,base:float,reason:String,early_life:bool=false,proof:Dictionary={})->int:
-	if not eligible(a) or source<1 or source>100 or not is_finite(base) or base<=0: return 0
+	if not eligible(a) or not is_same(w.animals.get(a.uid,{}),a) or source<1 or source>100 or not is_finite(base) or base<=0: return 0
 	var level:int=a.level; var old:int=a.exp
 	var raw:=effective(level,source,base,early_life)
 	var micro:=roundi(raw*SCALE)+int(a.get("exp_fraction",0))
@@ -42,7 +42,7 @@ static func grant(w,a:Dictionary,source:int,base:float,reason:String,early_life:
 		w.event("experience_gained",a.uid,{"reason":reason,"source_level":source,"base":base,"before":old,"after":a.exp,"levels":[level,a.level],"amount":credited,"proof":proof})
 	return credited
 static func nutrition(w,a:Dictionary,kind:String,amount:float,source_level:int=0)->int:
-	if not FOOD.has(kind) or amount<=0: return 0
+	if not FOOD.has(kind) or not is_finite(amount) or amount<=0 or not is_same(w.animals.get(a.uid,{}),a): return 0
 	w.Waste.intake(w,a,kind,amount*w.Profiles.Size.demand(a,w.Profiles.get_profile(a)))
 	var row:Array=FOOD[kind]
 	return grant(w,a,source_level if source_level>0 else int(row[1]),amount*float(row[0]),"nutrition:"+kind,true,{"amount":amount})

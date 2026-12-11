@@ -1,4 +1,5 @@
 extends RefCounted
+const Climate=preload("res://runtime/ecology/ecology_climate.gd")
 ## Sparse, conservative cell transfer. Reuses the deferred pair-transfer
 ## method of the existing SpringSoil (fluid2d_demo MIT) and active-cell
 ## approach of the retained GopherSand donor. Values are game energy
@@ -116,7 +117,8 @@ static func absorb(w,d:Dictionary)->int:
 # Weather is an explicit finite external energy input, like rainfall.
 # One deterministic storm pulse daily, independent of resident positions.
 static func storm(w)->void:
-	if not w.expanded_formal_kanto or not w.environment_enabled or w.minute<=0 or w.minute%1440!=720: return
+	if not w.expanded_formal_kanto or not w.environment_enabled or w.minute<=0 or w.minute%1440!=720 or Climate.daily(w).weather!="storm": return
+	if w.events.any(func(e):return e.kind=="ambient_storm_charge" and e.minute==w.minute):return
 	var day:int=int(w.minute/1440)
 	var strikes:=0
 	for y in range(12,w.map_height,24):
@@ -227,6 +229,15 @@ static func valid(w,state:Variant,totals:Dictionary,soil:Dictionary,water:Dictio
 			var n:Variant=state[key][k]
 			if k not in CHANNELS or not w.Combat.integral(n) or n<=0 or n>1000000000: return false
 			sums[k]=int(sums.get(k,0))+int(n)
+	# Sediment remains a recoverable part of the recorded solute sink.
+	# A snapshot cannot mint a second stock of previously removed solute.
+	var retained:=0
+	for r in resources.values():
+		if not r is Dictionary or not r.get("building",{}) is Dictionary:return false
+		var n:Variant=r.get("building",{}).get("sediment",0)
+		if not w.Combat.integral(n) or n<0:return false
+		retained+=int(n)
+	if not w.Combat.integral(totals.get("ambient_solute_sink",0)) or retained>int(totals.get("ambient_solute_sink",0)):return false
 	var observed:Dictionary={}
 	var reaction_sink:=0
 	for e in events:
@@ -243,6 +254,19 @@ static func valid(w,state:Variant,totals:Dictionary,soil:Dictionary,water:Dictio
 			var r:Dictionary=e.data
 			if r.get("kind")!="melt" or r.get("units")!=MELT_COST or r.get("after")!=0 or not r.get("cell") is Array or r.cell.size()!=2 or not water.has(w.key(w.pos(r.cell))) or not w.Combat.integral(r.get("before")) or int(r.before)<=int(e.minute): return false
 			reaction_sink+=MELT_COST
+		if e.get("kind")=="surface_phase_change":
+			var r:Dictionary=e.data
+			if r.get("material")!="steam" or not w.Combat.integral(r.get("amount")) or r.amount<=0 or r.amount>4 or r.get("stone")!=r.amount or not r.get("cell") is Array or r.cell.size()!=2 or not w.inside(w.pos(r.cell)):return false
+			observed.heat=int(observed.get("heat",0))+int(r.amount)*8
+		if e.get("kind")=="surface_vent":
+			var r:Dictionary=e.data
+			var vent:Dictionary=resources.get(r.get("resource",""),{})
+			if vent.get("kind")!="vent" or not w.Combat.integral(r.get("amount")) or r.amount<=0 or r.amount>2 or r.get("heat")!=r.amount*12 or r.get("cell")!=vent.cell:return false
+			observed.heat=int(observed.get("heat",0))+int(r.heat)
+		if e.get("kind")=="surface_slime":
+			var r:Dictionary=e.data
+			if not w.Combat.integral(r.get("units")) or r.units<=0 or r.get("residue")!=r.units*100 or not r.get("cell") is Array or r.cell.size()!=2 or not w.inside(w.pos(r.cell)):return false
+			observed.solute=int(observed.get("solute",0))+int(r.units)
 		var d:Dictionary=e.data if e.get("kind")=="skill_material_contact" else e.data.get("material",{}) if e.get("kind")=="world_field_ended" else {}
 		if not d.has("ambient_units"): continue
 		var k:=channel(d.get("kind",""))

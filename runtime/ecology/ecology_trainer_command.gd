@@ -2,21 +2,147 @@ extends RefCounted
 ## Intent adapter only. Actual movement, costs and damage remain in Realtime.
 const Trainer=preload("res://runtime/ecology/ecology_trainer.gd")
 const TACTICS=["auto","attack","defend","withdraw"]
-const ACTIONS=["move","evade","stop","retreat","jump","guard","counter"]
+const ACTIONS=["move","evade","stop","retreat","jump","guard","counter","chain"]
+## Direct local control and trainer commands share the exact same motor
+## order queue. Control is not custody, species, or a free action.
+static func directly_controlled(w,a:Dictionary)->bool:
+	return w.get_meta("direct_control_uid","")==a.uid
+static func bind_direct(w,uid:String)->bool:
+	if w.biology_pending():return false
+	if uid!="" and (not w.animals.has(uid) or not w.Profiles.biological_mobile(w.animals[uid]) or Trainer.contained(w.animals[uid])):return false
+	var old:String=w.get_meta("direct_control_uid","")
+	if old==uid:return true
+	if old!="":
+		var sid:String=w.duel_of(old)
+		if w.duels.has(sid):
+			var m:Dictionary=w.duels[sid].get("rt",{}).get("motors",{}).get(old,{})
+			if m.get("trainer_order",{}).get("direct",false):m.erase("trainer_order")
+			m.erase("direct_motion")
+	if uid=="":w.remove_meta("direct_control_uid")
+	else:
+		w.set_meta("direct_control_uid",uid)
+		var a:Dictionary=w.animals[uid]
+		if w.duel_of(uid)=="":
+			w.Motor.cancel_walk(a);w.Social.cancel(w,a);w.Leisure.remove(w,a,"manual_control");w.Courtship.cancel(w,a)
+	return true
+## A one-tile movement intent uses the existing physical motors both in
+## and out of combat. No input path may write a new cell or waive costs.
+static func direct_step(w,uid:String,dir:Vector2i)->bool:
+	if w.biology_pending() or not w.animals.has(uid) or absi(dir.x)+absi(dir.y)!=1:return false
+	var a:Dictionary=w.animals[uid]
+	if not directly_controlled(w,a) or not w.Profiles.biological_mobile(a) or a.attached!="" or a.has("rt_air") or a.has("rt_space") or w.Realtime.StatusSkill.immobile(a):return false
+	var sid:String=w.duel_of(uid)
+	if sid=="":
+		if a.has("underground"):
+			var u:Dictionary=a.underground
+			if u.has("motion") or u.has("point_goal"):return false
+			w.Caves.request_move(w,a,w.pos(u.cell)+dir)
+			return u.has("motion") or u.has("point_goal")
+		return w.Motor.queue_ground(w,a,w.pos(a.cell)+dir,"crawl")
+	var s:Dictionary=w.duels[sid];var m:Dictionary=s.get("rt",{}).get("motors",{}).get(uid,{})
+	if m.is_empty() or s.rt.ending!="" or s.rt.get("retired",{}).has(uid) or s.get("airborne_combat",false) or s.get("water_combat",false) or m.phase!="ready" or m.stun>0 or not m.attack.is_empty() or m.has("direct_motion"):return false
+	var from:Vector2=w.Motor.point(a);var dest:=Vector2(w.pos(a.underground.cell) if a.has("underground") else w.pos(a.cell))*32.0+Vector2(dir)*32.0
+	if not w.Motor.clear(w,a,from,dest):return false
+	cancel_pending(w,s,uid,"manual_movement")
+	m.direct_motion={"to":w.Motor.pack(dest),"issued":s.rt.ticks}
+	return true
+static func direct_heading(w,uid:String,heading:Vector2)->bool:
+	if w.biology_pending() or not w.animals.has(uid) or not heading.is_finite() or heading.length_squared()<0.001:return false
+	var a:Dictionary=w.animals[uid]
+	if not a.get("player_avatar",false) or not directly_controlled(w,a) or not w.Profiles.biological_mobile(a) or a.attached!="" or a.has("rt_air") or a.has("rt_space") or w.Realtime.StatusSkill.immobile(a):return false
+	var from:Vector2=w.Motor.point(a);var dest:=from+heading.normalized()*16.0
+	var sid:String=w.duel_of(uid)
+	if sid=="":return w.Caves.request_point(w,a,dest) if a.has("underground") else w.Motor.queue_ground_point(w,a,dest)
+	var s:Dictionary=w.duels[sid];var m:Dictionary=s.get("rt",{}).get("motors",{}).get(uid,{})
+	if m.is_empty() or s.rt.ending!="" or s.rt.get("retired",{}).has(uid) or s.get("airborne_combat",false) or s.get("water_combat",false) or m.phase!="ready" or m.stun>0 or not m.attack.is_empty() or m.has("direct_motion"):return false
+	if not w.Motor.clear(w,a,from,dest):return false
+	cancel_pending(w,s,uid,"manual_movement");m.direct_motion={"to":w.Motor.pack(dest),"issued":s.rt.ticks}
+	return true
+static func drive_direct(w,s:Dictionary,a:Dictionary,m:Dictionary,elapsed:float)->bool:
+	if not m.has("direct_motion"):return false
+	if not directly_controlled(w,a) or m.phase!="ready" or m.stun>0 or s.rt.ticks-int(m.direct_motion.issued)>360:
+		m.erase("direct_motion");return false
+	var at:Vector2=w.Motor.point(a);var dest:Vector2=w.Motor.unpack(m.direct_motion.to)
+	var offset:=dest-at
+	if offset.length()<0.01:
+		m.erase("direct_motion");m.velocity=[0.0,0.0];return false
+	var wish:Vector2=offset.normalized()*w.Motor.actor_speed(w,a)*w.Realtime.slow(s,m)*w.Realtime.speed_boost(s,m)
+	var v:Vector2=w.Motor.accelerate(a,w.Motor.unpack(m.velocity),wish,elapsed)
+	var to:=at+v.limit_length(offset.length()/elapsed)*elapsed
+	if v.dot(offset)<=0.0 or not w.Motor.move(w,a,to,false,true,-1.0,[],elapsed):
+		m.erase("direct_motion");m.velocity=[0.0,0.0];return false
+	m.velocity=w.Motor.pack(v);w.Realtime.face(a,v);a.activity="crawl"
+	if to.distance_to(dest)<0.01:m.erase("direct_motion");m.velocity=[0.0,0.0]
+	return true
+static func start_direct(w,uid:String,target:String)->bool:
+	if w.biology_pending() or uid==target or not w.animals.has(uid) or not w.animals.has(target):return false
+	var a:Dictionary=w.animals[uid];var b:Dictionary=w.animals[target]
+	if not directly_controlled(w,a) or not w.Realtime.Group.live_member(w,a) or not w.Realtime.Group.live_member(w,b) or not w.Realtime.connected_pair(w,a,b):return false
+	var group=w.Realtime.Group
+	var old:String=w.duel_of(uid);var other:String=w.duel_of(target)
+	if old!="" and old==other and group.opposing(w.duels[old],uid,target):return true
+	if (old!="" or other!="") and not group.bridge_possible(w,a,b):return false
+	var edge={"source":uid,"target":target,"self_intent":true}
+	w.event("actor_engagement_intent",uid,{"edge":edge.duplicate(true)})
+	if old!="" or other!="":return group.request(w,a,b,edge)
+	return group.start(w,[uid,target],true,[edge])
+static func issue_direct(w,uid:String,kind:String,value:String="",target:String="",condition:Variant="always")->Dictionary:
+	if w.biology_pending() or not w.animals.has(uid) or kind not in ACTIONS:return {"ok":false,"reason":"missing_or_busy"}
+	var a:Dictionary=w.animals[uid]
+	if not directly_controlled(w,a):return {"ok":false,"reason":"not_controlled"}
+	var sid:String=w.duel_of(uid)
+	if sid=="" or w.duels[sid].phase!="realtime":return {"ok":false,"reason":"not_fighting"}
+	var s:Dictionary=w.duels[sid];var m:Dictionary=s.rt.motors[uid]
+	if s.rt.ending!="" or s.rt.get("retired",{}).has(uid):return {"ok":false,"reason":"venue"}
+	if kind=="move":
+		var p:=recipe_for(w,a,value)
+		if p.is_empty() or not w.Realtime.Program.knows(w,a,p) or not w.Realtime.Program.venue_permits(s,p.base) or not w.Realtime.Program.Operations.guard_valid(condition):return {"ok":false,"reason":"unknown_or_unsupported_move"}
+		if target=="":target=w.Realtime.Group.opponent(s,uid)
+		if target not in s.ids or not w.Realtime.Group.opposing(s,uid,target) or not w.animals[target].alive or w.animals[target].hp<=0:return {"ok":false,"reason":"invalid_target"}
+		# Do not replace a committed cast or alter the windup's recipe.
+		if m.phase=="windup" or m.phase=="dash" or not m.attack.is_empty():return {"ok":false,"reason":"committed"}
+	if kind=="chain":
+		if not w.Realtime.Program.plan_allowed(w,a,a.get("skill_chain",{})):return {"ok":false,"reason":"unknown_or_unsupported_move"}
+		if target=="":target=w.Realtime.Group.opponent(s,uid)
+		if target not in s.ids or not w.Realtime.Group.opposing(s,uid,target) or not w.Realtime.Group.available_target(w,s,target):return {"ok":false,"reason":"invalid_target"}
+		if m.phase=="windup" or m.phase=="dash" or not m.attack.is_empty():return {"ok":false,"reason":"committed"}
+	m.erase("direct_motion")
+	var now:int=s.rt.ticks
+	m.erase("trainer_hold_until")
+	m.trainer_order={"kind":kind,"move":value if kind=="move" else "","issued":now,"react":now,"expires":now+(360 if kind in ["move","chain"] else 180 if kind in ["evade","guard","jump"] else 45),"source":a.underground.cell.duplicate() if a.has("underground") else a.cell.duplicate(),"direct":true}
+	if kind=="move":
+		m.trainer_order.target=target;m.trainer_order.condition=w.Realtime.Program.Operations.normalize_guard(condition)
+	elif kind=="chain":
+		m.trainer_order.target=target;m.trainer_order.condition="always"
+	w.event("actor_order",uid,{"session":sid,"kind":kind,"move":m.trainer_order.move,"tick":now})
+	return {"ok":true,"uid":uid}
 static func pending(s:Dictionary,a:Dictionary)->Dictionary:
 	return s.get("rt",{}).get("motors",{}).get(a.uid,{}).get("trainer_order",{})
 static func move_pending(s:Dictionary,a:Dictionary)->bool:
 	return pending(s,a).get("kind")=="move"
 static func recipe_for(w,a:Dictionary,value:String)->Dictionary:
+	if value=="weapon":
+		var E=preload("res://runtime/ecology/ecology_player_equipment.gd")
+		if not a.has("human_equipment") or E.weapon(w,a.human_equipment,w.HumanNPC.owner(a)).is_empty():return {}
+		return recipe_for(w,a,"innate:hand:NORMAL")
+	if value.begins_with("innate:"):
+		var parts:=value.split(":")
+		if parts.size()!=3:return {}
+		var p:Dictionary=w.Realtime.Program.compile({"carrier":"part_contact","part":parts[1],"mix":{parts[2]:100}})
+		return p if w.Realtime.Program.innate_strike(p) and w.Realtime.Program.knows(w,a,p,false) else {}
 	if not value.begins_with("recipe:"): return w.Realtime.Program.native_recipe(w,value)
 	var key:=value.trim_prefix("recipe:")
 	var p:Dictionary=w.Realtime.Program.records(a).get(key,{}).get("recipe",{})
 	return p if not p.is_empty() and w.Realtime.Program.recipe_key(p)==key and w.Realtime.Program.research_intent(a,key) and w.Realtime.Program.chain_allowed(w,a,p) else {}
 static func recipe(w,s:Dictionary,a:Dictionary)->Dictionary:
 	var o:=pending(s,a)
+	if o.get("direct",false) and not directly_controlled(w,a):return {}
 	if o.get("kind")!="move" or int(s.rt.ticks)<int(o.react) or int(s.rt.ticks)>int(o.expires): return {}
 	var p:=recipe_for(w,a,str(o.move))
-	if o.get("target",w.Realtime.Group.opponent(s,a.uid))!=w.Realtime.Group.opponent(s,a.uid) or not w.Realtime.Program.Operations.evaluate(w,s,a,w.Realtime.Program,o.get("condition","always"),p): return {}
+	var target:String=o.get("target",w.Realtime.Group.opponent(s,a.uid))
+	var current:String=w.Realtime.Group.opponent(s,a.uid)
+	if target!=current and not (s.get("group",false) and w.Realtime.Program.EnvironmentSkill.lure_target(w,s,a,w.Realtime.Group.adjacency(s)[a.uid],target)==current):return {}
+	if not w.Realtime.Program.Operations.evaluate(w,s,a,w.Realtime.Program,o.get("condition","always"),p): return {}
 	return p if w.Realtime.Program.knows(w,a,p) and w.Realtime.Program.executable(w,s,a,p) and w.Realtime.Stamina.available(a,p.base,w.Realtime.Program.Energy.discount(w,a,p),p) else {}
 static func cave_can_signal(w,cave:String,at:Vector2i,a:Dictionary)->bool:
 	if a.get("underground",{}).get("cave","")!=cave or not w.caves.has(cave): return false
@@ -83,7 +209,7 @@ static func issue(w,id:String,at:Vector2i,uid:String,kind:String,value:String=""
 		else: m.trainer_tactic=value
 		w.event("trainer_tactic",uid,{"session":sid,"trainer":id,"value":value})
 		return {"ok":true,"uid":uid}
-	if kind not in ACTIONS: return {"ok":false,"reason":"unknown_order"}
+	if kind not in ACTIONS or kind=="chain": return {"ok":false,"reason":"unknown_order"}
 	if kind=="move":
 		var p:=recipe_for(w,a,value)
 		if not w.Realtime.Program.knows(w,a,p) or not w.Realtime.Program.venue_permits(s,p.base): return {"ok":false,"reason":"unknown_or_unsupported_move"}
@@ -123,15 +249,20 @@ static func before(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->bool:
 		m.erase("trainer_hold_until")
 	var o:=pending(s,a)
 	if o.is_empty(): return false
+	if o.get("direct",false) and not directly_controlled(w,a):
+		m.erase("trainer_order");return false
 	if now>int(o.expires):
 		w.event("trainer_order_expired",a.uid,{"session":s.id,"kind":o.kind,"move":o.move,"tick":now,"reason":"no_legal_opportunity"})
 		m.erase("trainer_order"); return false
-	if now<int(o.react) or o.kind=="move": return false
+	if o.kind=="chain" and (not w.Realtime.Group.available_target(w,s,o.get("target","")) or not w.Realtime.Group.opposing(s,a.uid,o.get("target",""))):
+		cancel_pending(w,s,a.uid,"invalid_target");return false
+	if now<int(o.react) or o.kind in ["move","chain"]: return false
 	if m.stun>0: return false
 	if o.kind=="stop":
 		if m.phase=="dash": w.Realtime.resolve(w,s,a,b,m,"interrupted")
 		if m.phase=="windup": m.phase="ready"; m.age=0; m.erase("intent_program")
-		m.erase("trainer_order"); m.trainer_hold_until=now+12
+		m.erase("trainer_order")
+		if not o.get("direct",false):m.trainer_hold_until=now+12
 		w.event("trainer_order_executed",a.uid,{"session":s.id,"kind":"stop","tick":now})
 		return true
 	if m.phase=="dash": return false
@@ -195,6 +326,9 @@ static func decision(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,norma
 	if o.get("kind") in ["evade","guard","jump"] and int(s.rt.ticks)>=int(o.react):return "hold"
 	if move_pending(s,a):
 		return "attack" if not recipe(w,s,a).is_empty() else "hold"
+	if o.get("kind")=="chain" and directly_controlled(w,a):return "attack" if o.get("target","")==b.uid and not w.Realtime.Program.chain_selected(w,s,a).is_empty() else "hold"
+	if w.Realtime.CopySkill.once(m.get("copied",{})):return "attack" if not w.Realtime.Program.research_selected(w,s,a).is_empty() else "hold"
+	if directly_controlled(w,a):return "hold"
 	var t:String=m.get("trainer_tactic","auto")
 	if t=="withdraw": return "withdraw"
 	if t=="defend":
@@ -205,11 +339,19 @@ static func decision(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,norma
 	if t=="attack": return "attack"
 	return normal
 static func valid(w,s:Dictionary,a:Dictionary,m:Dictionary)->bool:
+	if m.has("direct_motion"):
+		var d:Variant=m.direct_motion
+		if not d is Dictionary or d.size()!=2 or m.phase!="ready" or not m.attack.is_empty() or not w.Combat.integral(d.get("issued")) or d.issued<0 or d.issued>s.rt.ticks or s.rt.ticks-int(d.issued)>360 or not w.Motor.valid_pair(d.get("to"),maxf(w.map_width,w.map_height)*32.0):return false
+		var to:Vector2=w.Motor.unpack(d.to)
+		if to.distance_to(w.Motor.point(a))>64.0 or (not a.get("player_avatar",false) and not to.is_equal_approx(Vector2(Vector2i(roundi(to.x/32.0),roundi(to.y/32.0)))*32.0)):return false
 	if m.has("trainer_tactic") and (a.get("custody")!="trainer" or m.trainer_tactic not in TACTICS): return false
 	if m.has("trainer_hold_until") and (a.get("custody")!="trainer" or not w.Combat.integral(m.trainer_hold_until) or m.trainer_hold_until<0 or m.trainer_hold_until>s.rt.ticks+12): return false
 	if not m.has("trainer_order"): return true
 	var o:Variant=m.trainer_order
-	if a.get("custody")!="trainer" or not o is Dictionary or o.size() not in [6,8] or o.get("kind") not in ACTIONS or not o.get("move") is String: return false
+	if not o is Dictionary:return false
+	var direct:bool=o.get("direct",false)
+	if o.has("direct") and o.direct!=true:return false
+	if (not direct and a.get("custody")!="trainer") or o.size()-int(direct) not in [6,8] or o.get("kind") not in ACTIONS or not o.get("move") is String: return false
 	for k in ["issued","react","expires"]:
 		if not w.Combat.integral(o.get(k)): return false
 	if o.issued<0 or o.issued>s.rt.ticks or o.react<o.issued or o.react>o.issued+180 or o.expires<o.react or o.expires>o.react+360: return false
@@ -219,6 +361,9 @@ static func valid(w,s:Dictionary,a:Dictionary,m:Dictionary)->bool:
 		# Cave dimensions are validated against the saved cave graph by the world owner.
 		if p.x<1 or p.y<1 or p.x>=26 or p.y>=20: return false
 	elif not w.inside(w.pos(o.source)): return false
-	if o.kind!="move": return o.size()==6 and o.move==""
-	if o.size()==8 and (not o.has("target") or o.target not in s.ids or not w.Realtime.Group.opposing(s,a.uid,o.target) or not w.Realtime.Program.Operations.guard_valid(o.get("condition"))): return false
+	if o.kind=="chain":
+		# Legacy orders without a target can load, but before() cancels them.
+		return direct and o.move=="" and w.Realtime.Program.chain_shape(a.get("skill_chain",{})) and (o.size()-int(direct)==6 or (o.size()-int(direct)==8 and o.get("target","") in s.ids and w.Realtime.Group.opposing(s,a.uid,o.target) and o.get("condition")=="always"))
+	if o.kind!="move": return o.size()-int(direct)==6 and o.move==""
+	if o.size()-int(direct)==8 and (not o.has("target") or o.target not in s.ids or not w.Realtime.Group.opposing(s,a.uid,o.target) or not w.Realtime.Program.Operations.guard_valid(o.get("condition"))): return false
 	return w.Realtime.Program.knows(w,a,recipe_for(w,a,o.move),false)

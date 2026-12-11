@@ -16,6 +16,7 @@ const TASKS={"leaf_push":[0.85,"mouth","leaf",3],"leaf_toss":[1.05,"mouth","leaf
 const RODENT_ACTIONS={"burrow_dig":[0.7,"foot","dust",8],"rodent_sniff":[0.85,"mouth","",0],"rodent_carry":[0.5,"foot","",0],"rodent_nibble":[0.7,"mouth","leaf",4]}
 const BIRD_ACTIONS={"bank_turn":[0.65,"wing","air",3],"preen":[1.2,"mouth","",0],"dust_bath":[1.4,"foot","dust",9],"beak_rub":[1.1,"mouth","leaf",3],"chick_beg":[0.85,"mouth","",0],"alarm_call":[0.75,"mouth","",0],"nest_guard":[1.2,"center","",0]}
 static func clip_for(action:String)->Array:
+	if action=="throw":return [0.42,"center","",0]
 	if RODENT_ACTIONS.has(action): return RODENT_ACTIONS[action]
 	if BIRD_ACTIONS.has(action): return BIRD_ACTIONS[action]
 	return CLIPS.get(action,EXTRA.get(action,GAMES.get(action,TASKS.get(action,CLIPS.rest))))
@@ -25,7 +26,7 @@ static func action_ids()->Array:
 ## body label. The matrix is a presentation contract, not permission to
 ## bypass the authoritative movement, task, feeding or breeding gates.
 static func applicable(id:String,action:String)->bool:
-	var p:Dictionary=Profiles.FAMILY.get(id,{})
+	var p:Dictionary=Profiles.declaration(id)
 	if p.is_empty(): return false
 	var a:Dictionary={"species_id":id,"is_egg":false}
 	var mobile:bool=p.mobile

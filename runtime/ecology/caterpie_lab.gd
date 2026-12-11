@@ -6,12 +6,14 @@ const SaveQueue = preload("res://runtime/ecology/ecology_save_queue.gd")
 const Inspector = preload("res://runtime/ecology/ecology_inspector.gd")
 const Profiles = preload("res://runtime/ecology/ecology_profiles.gd")
 const Animator=preload("res://runtime/ecology/ecology_animator.gd")
+const ConstructView=preload("res://runtime/ecology/ecology_construct_view.gd")
 const Terrain=preload("res://runtime/ecology/ecology_terrain.gd")
 const Canopy=preload("res://runtime/ecology/ecology_canopy.gdshader")
 const CaveArt=preload("res://runtime/ecology/ecology_cave_art.gd")
 const SkillEditor=preload("res://runtime/ecology/ecology_skill_editor.gd")
 signal skill_changed
 var skill_editor:AcceptDialog
+var research_pending:Dictionary={}
 var animator:=Animator.new()
 var resource_reactions:Dictionary={}
 var field_views:Dictionary={}
@@ -46,12 +48,92 @@ var field_elapsed:=0.0
 var local_resources:Array=[]
 var local_resource_minute:=-1
 var terrain_cells_written:=0
+var resource_render_candidates:=0
+static var rock_face_textures:Dictionary={}
+var height_waterfall_layer:TileMapLayer
+var waterfall_candidates:Dictionary={}
+var waterfall_specs:Dictionary={}
+var height_faces:TileMapLayer
+var rendered_height_revision:=-1
+var rendered_height_edits:Dictionary={}
 var animation_calls_last:=0
 var visibility_scans:=0
+const OrbitMesh=preload("res://runtime/ecology/ecology_orbit_mesh.gd")
+const BuildingOrbit=preload("res://runtime/ecology/ecology_building_orbit.gd")
+var orbit_mesh:Node2D
+func orbit_active()->bool:return Model.Entities.Heightfield.continuous_view(world)
+func orbit_mark(p:Vector2i)->void:
+	if is_instance_valid(orbit_mesh):orbit_mesh.mark_cell(p,SECTION_SIZE)
+func sync_orbit_mesh()->void:
+	if not orbit_active():return
+	if not is_instance_valid(orbit_mesh):
+		orbit_mesh=OrbitMesh.new();orbit_mesh.name="OrbitTerrain";add_child(orbit_mesh)
+		get_node("Terrain").hide()
+		for layer in [height_faces,height_waterfall_layer,snow_layer]:
+			if is_instance_valid(layer):layer.hide()
+		orbit_mesh.set_pose(Model.Entities.Heightfield.view_yaw(world),Model.Entities.Heightfield.view_pitch(world))
+	orbit_mesh.sync(self)
+func orbit_depth(node:Node2D,h:float,bias:int=7)->void:
+	if not is_instance_valid(node):return
+	var previous:int=int(node.get_meta("orbit_applied_depth",-9999))
+	var base:int=int(node.get_meta("orbit_native_depth",node.z_index)) if previous==node.z_index else node.z_index
+	node.set_meta("orbit_native_depth",base)
+	var z:=OrbitMesh.depth(h,bias+base) if orbit_active() else base
+	node.z_index=z;node.set_meta("orbit_applied_depth",z)
+func orbit_depth_all()->void:
+	if not orbit_active():return
+	var H=Model.Entities.Heightfield
+	for id in plants:
+		if world.resources.has(id):
+			var r:Dictionary=world.resources[id];var lift:=0.0;var bias:=7
+			if r.kind=="structure":
+				var typ:=BuildingOrbit.kind(r)
+				if typ in ["roof","deck"]:lift=BuildingOrbit.ROOF_LEVEL if typ=="roof" else 32.0;bias=5
+				elif typ=="ground":bias=4
+				elif world.Entities.Buildings.upper(r):lift=32.0
+			orbit_depth(plants[id].get_parent(),H.height(world,world.pos(r.cell))+lift,bias)
+	orbit_depth_actors()
+	for id in cave_entrances:
+		var node:Node2D=cave_entrances[id]
+		orbit_depth(node,float(node.get_meta("orbit_support",0)))
+	for id in soil_views:
+		var p:=Vector2i(int(str(id).get_slice(",",0)),int(str(id).get_slice(",",1)))
+		orbit_depth(soil_views[id],H.height(world,p),5)
+func orbit_depth_actors()->void:
+	if not orbit_active():return
+	var H=Model.Entities.Heightfield
+	for uid in actors:
+		if world.animals.has(uid):orbit_depth(actors[uid],H.height(world,world.pos(world.animals[uid].cell))+float(actors[uid].get_meta("physical_height",0.0)))
+func reproject_orbit_entities()->void:
+	if not orbit_active():return
+	var H=Model.Entities.Heightfield
+	if is_instance_valid(orbit_mesh):orbit_mesh.set_pose(H.view_yaw(world),H.view_pitch(world))
+	for id in plants:
+		if not world.resources.has(id):continue
+		var node:Node2D=plants[id].get_parent();var r:Dictionary=world.resources[id]
+		node.position=feet(world.pos(r.cell))
+		if r.kind=="structure":project_building_plane(r,plants[id],node)
+		if tree_geometry.has(id):tree_geometry[id].root=node.position
+	for uid in actors.keys():
+		if not world.animals.has(uid):continue
+		var a:Dictionary=world.animals[uid];var n:Node2D=actors[uid]
+		var old:Variant=n.get_meta("motion") if n.has_meta("motion") else null
+		if old is Tween and old.is_running():old.kill()
+		var loc:Vector3=world.SpatialMotion.location(world,a,world.pos(a.cell),int(a.get("flight_level",0)),world.SpatialMotion.airborne(a))
+		set_physical_sample(n,loc);n.set_meta("target_position",n.position);n.set_meta("target_height",loc.z)
+		if n.has_meta("travel_row"):n.remove_meta("travel_row")
+	for id in soil_views:
+		var p:=Vector2i(int(str(id).get_slice(",",0)),int(str(id).get_slice(",",1)))
+		soil_views[id].position=feet(p)-Vector2(0,16)
+	for id in track_views:
+		if world.resources.has(id):track_views[id].position=feet(world.pos(world.resources[id].cell))-Vector2(0,16)
+	make_cave_entrances();sync_nests();MeatView.sync(world,actor_layer,meat_views,animator,"",visual_region())
+	refresh_actor_visibility();sync_realtime_actors(true);orbit_depth_all()
 
 # Camera sections are presentation only. The original world remains authoritative.
 func streaming()->bool:
 	return world.expanded_formal_kanto and embedded
+func view_cell(p:Vector2i)->Vector2i:return Model.Entities.Heightfield.view_cell(world,p)
 func camera_pixel_rect(padding:float=0.0)->Rect2:
 	var screen:=get_viewport_rect().size
 	var focus:=feet(player_cell) if not is_instance_valid(player) else player.position
@@ -61,16 +143,26 @@ func camera_pixel_rect(padding:float=0.0)->Rect2:
 	var half:=screen/Vector2(maxf(zoom.x,0.01),maxf(zoom.y,0.01))*0.5
 	if is_instance_valid(cam) and render_ready:
 		focus=cam.get_screen_center_position()
-	else:
-		var bounds:=Rect2(Vector2(render_region.position*TILE),Vector2(render_region.size*TILE))
+	elif not orbit_active():
+		var projected:Rect2i=Model.Entities.Heightfield.view_rect(world,render_region)
+		var bounds:=Rect2(Vector2(projected.position*TILE),Vector2(projected.size*TILE))
 		focus.x=clampf(focus.x,bounds.position.x+half.x,maxf(bounds.position.x+half.x,bounds.end.x-half.x))
 		focus.y=clampf(focus.y,bounds.position.y+half.y,maxf(bounds.position.y+half.y,bounds.end.y-half.y))
 	return Rect2(focus-half,half*2.0).grow(padding)
 func camera_cells(padding:float=0.0)->Rect2i:
 	var rect:=camera_pixel_rect(padding)
+	if orbit_active():
+		var H=Model.Entities.Heightfield
+		rect.size.y+=H.MAX_DISPLAY_HEIGHT
+		var a:=Vector2.INF;var b:=-Vector2.INF
+		for point in [rect.position,Vector2(rect.end.x,rect.position.y),rect.end,Vector2(rect.position.x,rect.end.y)]:
+			var q:Vector2=H.plane_unproject(world,point-Vector2(16,16))/32.0
+			a=a.min(q);b=b.max(q)
+		return Rect2i(Vector2i(a.floor())-Vector2i.ONE,Vector2i(b.ceil()-a.floor())+Vector2i.ONE*2).intersection(render_region)
 	var first:=Vector2i(floori(rect.position.x/TILE),floori(rect.position.y/TILE))
 	var last:=Vector2i(ceili(rect.end.x/TILE),ceili(rect.end.y/TILE))
-	return Rect2i(first,last-first).intersection(render_region)
+	if Model.Entities.Heightfield.enabled(world):last.y+=ceili(float(Model.Entities.Heightfield.MAX_DISPLAY_HEIGHT)/TILE)
+	return Model.Entities.Heightfield.world_rect(world,Rect2i(first,last-first)).intersection(render_region)
 func visual_region()->Rect2i:
 	return section_rect if streaming() and section_rect.has_area() else render_region
 func in_actor_view(a:Dictionary,buffer:float=160.0)->bool:
@@ -78,14 +170,59 @@ func in_actor_view(a:Dictionary,buffer:float=160.0)->bool:
 	if not render_region.has_point(world.pos(a.cell)): return false
 	var rect:=camera_pixel_rect(buffer)
 	return rect.has_point(feet(world.pos(a.cell))) or rect.has_point(feet(world.pos(a.cell))-Vector2(0,float(a.get("flight_level",0))*32.0))
-func effect_visible(pos:Vector2)->bool:
-	return camera_pixel_rect(96).has_point(pos) if streaming() else not is_instance_valid(player) or pos.distance_to(player.position)<=RENDER_RADIUS
+const VisualScope=preload("res://runtime/ecology/ecology_visual_scope.gd")
+var visual_transients:Array[Node2D]=[]
+var capture_hidden_uid:=""
+var capture_hidden_at:=Vector2.ZERO
+var visual_lit_buildings:Dictionary={}
+func effect_visible(pos:Vector2,radius:float=0.0)->bool:
+	var bounds:=camera_pixel_rect()
+	return bounds.has_point(pos) if radius<=0.0 else bounds.intersects(Rect2(pos-Vector2.ONE*radius,Vector2.ONE*radius*2.0))
+func actor_foot(a:Dictionary)->Vector2:
+	if world.spatial_motion_enabled:
+		var loc:Vector3=world.SpatialMotion.location(world,a,world.pos(a.cell),int(a.get("flight_level",0)),world.SpatialMotion.airborne(a))
+		return Model.Entities.Heightfield.project(world,loc)
+	return feet(world.pos(a.cell))-Vector2(0,float(a.get("flight_level",0))*32.0)
+func actor_visible(a:Dictionary,area:Rect2)->bool:
+	return render_region.has_point(world.pos(a.cell)) and area.intersects(VisualScope.body_rect(world,a,actor_foot(a)))
+func actor_node_visible(uid:String)->bool:
+	if not actors.has(uid) or not world.animals.has(uid):return false
+	var n:Node2D=actors[uid]
+	return camera_pixel_rect().intersects(VisualScope.body_rect(world,world.animals[uid],n.position-Vector2(0,float(n.get_meta("physical_height",0.0)))))
+func update_local_effects()->void:
+	for i in range(visual_transients.size()-1,-1,-1):
+		var fx:=visual_transients[i]
+		if not is_instance_valid(fx) or fx.is_queued_for_deletion():visual_transients.remove_at(i);continue
+		if not effect_visible(fx.global_position,float(fx.get_meta("visual_extent",32.0))):
+			fx.hide();fx.queue_free();visual_transients.remove_at(i)
+	for id in visual_lit_buildings.keys():
+		if not plants.has(id) or not world.resources.has(id):visual_lit_buildings.erase(id);continue
+		var s:Sprite2D=plants[id];var n:Node2D=s.get_parent();var r:Dictionary=world.resources[id]
+		var light:PointLight2D=n.get_node_or_null("CampfireLight")
+		var flame:AnimatedSprite2D=n.get_node_or_null("CampfireFlame")
+		var lit:bool=Model.Entities.Buildings.visual_lit(world,r)
+		var body_on:=effect_visible(n.global_position,32.0)
+		var light_on:=lit and effect_visible(n.global_position,190.0)
+		if light_on and light==null:configure_building(r,s,n);continue
+		if light!=null:light.enabled=light_on
+		if flame!=null:
+			if lit and body_on:
+				flame.show();s.hide()
+				if not flame.is_playing():flame.play("default")
+			else:flame.stop();flame.hide();s.show()
+		elif lit and body_on and Model.Entities.Buildings.type_of(r) in ["ECO_BUILD_FIRE","ECO_BUILD_SMELTER"]:configure_building(r,s,n)
+
 
 func stream_sections()->bool:
 	if not streaming(): return false
 	var layer:TileMapLayer=get_node_or_null("Terrain")
 	if layer==null: return false
 	var rect:=camera_cells(256.0)
+	if orbit_active():
+		var half:=camera_pixel_rect(64.0).size*0.5
+		var pitch:float=Model.Entities.Heightfield.view_pitch(world)
+		var radius:=ceili(Vector2(half.x,(half.y+Model.Entities.Heightfield.MAX_DISPLAY_HEIGHT)/pitch).length()/32.0)+2
+		rect=Rect2i(player_cell-Vector2i.ONE*radius,Vector2i.ONE*(radius*2+1)).intersection(render_region)
 	if not rect.has_area(): return false
 	var begin:=Vector2i(floori(float(rect.position.x)/SECTION_SIZE),floori(float(rect.position.y)/SECTION_SIZE))
 	var end:=Vector2i(floori(float(rect.end.x-1)/SECTION_SIZE),floori(float(rect.end.y-1)/SECTION_SIZE))
@@ -93,17 +230,43 @@ func stream_sections()->bool:
 	for y in range(begin.y,end.y+1):
 		for x in range(begin.x,end.x+1):
 			var k:=Vector2i(x,y); desired[k]=true
-	if desired==loaded_sections: return false
+	var revision:int=world.totals.get("surface_height_revision",0)
+	var height_changed:bool=revision!=rendered_height_revision
+	if desired==loaded_sections and not height_changed:return false
+	var dirty:Dictionary={}
+	if height_changed:
+		var edits:Dictionary=world.totals.get("surface_height_edits",{})
+		var keys:=rendered_height_edits.duplicate()
+		keys.merge(edits,true)
+		for key in keys:
+			if rendered_height_edits.get(key,-1)==edits.get(key,-1):continue
+			var p:=Vector2i(int(str(key).get_slice(",",0)),int(str(key).get_slice(",",1)))
+			# Material and face selection use the four adjacent supports.
+			for d in [Vector2i.ZERO,Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+				dirty[p+d]=true
+			if is_instance_valid(orbit_mesh):
+				for dy in range(-1,2):
+					for dx in range(-1,2):orbit_mesh.mark_cell(p+Vector2i(dx,dy),SECTION_SIZE)
+		rendered_height_edits=edits.duplicate()
+	rendered_height_revision=revision
 	for k in loaded_sections:
 		if desired.has(k): continue
+		if is_instance_valid(orbit_mesh):orbit_mesh.mark(k)
 		var area:=Rect2i(k*SECTION_SIZE,Vector2i(SECTION_SIZE,SECTION_SIZE)).intersection(render_region)
 		for y in range(area.position.y,area.end.y):
-			for x in range(area.position.x,area.end.x): layer.erase_cell(Vector2i(x,y))
+			for x in range(area.position.x,area.end.x):
+				var p:=Vector2i(x,y)
+				layer.erase_cell(view_cell(p))
+				if is_instance_valid(height_faces):height_faces.erase_cell(view_cell(p))
 	for k in desired:
 		if loaded_sections.has(k): continue
 		var area:=Rect2i(k*SECTION_SIZE,Vector2i(SECTION_SIZE,SECTION_SIZE)).intersection(render_region)
 		for y in range(area.position.y,area.end.y):
 			for x in range(area.position.x,area.end.x): write_ground_cell(layer,Vector2i(x,y))
+	for p:Vector2i in dirty:
+		if not render_region.has_point(p):continue
+		var k:=Vector2i(floori(float(p.x)/SECTION_SIZE),floori(float(p.y)/SECTION_SIZE))
+		if loaded_sections.has(k) and desired.has(k):write_ground_cell(layer,p)
 	loaded_sections=desired
 	section_rect=Rect2i(begin*SECTION_SIZE,(end-begin+Vector2i.ONE)*SECTION_SIZE).intersection(render_region)
 	local_resource_minute=-1
@@ -113,16 +276,30 @@ func visible_resources()->Array:
 	if not streaming(): return world.resources.values()
 	if local_resource_minute==world.minute: return local_resources
 	local_resources=[]
-	var area:=visual_region().grow(2)
-	for r in world.resources.values():
-		if area.has_point(world.pos(r.cell)): local_resources.append(r)
+	var area:=visual_region().grow(2).intersection(render_region)
+	resource_render_candidates=0
+	if area.has_area():
+		var lo:Vector2i=world.search_section(area.position)
+		var hi:Vector2i=world.search_section(area.end-Vector2i.ONE)
+		var seen:Dictionary={}
+		for sections in world.resource_sections.values():
+			for y in range(lo.y,hi.y+1):
+				for x in range(lo.x,hi.x+1):
+					for id in sections.get(Vector2i(x,y),{}):seen[id]=true
+		# Mobile leaves and connected water retain their existing indexes.
+		for kind in ["leaf","water"]:
+			for id in world.resource_kind_index.get(kind,[]):seen[id]=true
+		for id in seen:
+			var r:Dictionary=world.resources.get(id,{})
+			resource_render_candidates+=1
+			if not r.is_empty() and area.has_point(world.pos(r.cell)):local_resources.append(r)
 	local_resource_minute=world.minute
 	return local_resources
 
 func prune_far_resources()->void:
 	var area:=visual_region().grow(2)
 	for id in plants.keys():
-		if world.resources.has(id) and area.has_point(world.pos(world.resources[id].cell)): continue
+		if world.resources.has(id) and area.has_point(world.pos(world.resources[id].cell)) and render_region.has_point(world.pos(world.resources[id].cell)): continue
 		var node:Node2D=plants[id].get_parent()
 		node.queue_free(); plants.erase(id); tree_geometry.erase(id); resource_reactions.erase(id)
 	for k in soil_views.keys():
@@ -137,13 +314,67 @@ func refresh_sections()->bool:
 	make_resources(); make_cave_entrances(); sync_soil(); sync_water_state(); sync_nests()
 	MeatView.sync(world,actor_layer,meat_views,animator,"",visual_region())
 	end_refuge_render()
+	if orbit_active():sync_orbit_mesh();orbit_depth_all()
 	return true
+
+func reorient_view()->void:
+	# Rotate only loaded presentation cells. Existing entity nodes and the
+	# authoritative terrain, ecology, movement and inventories are retained.
+	var layer:TileMapLayer=get_node_or_null("Terrain")
+	if layer==null:return
+	if orbit_active() and streaming():render_region=Rect2i(0,0,world.map_width,world.map_height)
+	if is_instance_valid(orbit_mesh):orbit_mesh.clear_chunks()
+	layer.clear();loaded_sections.clear();section_rect=Rect2i();last_visibility_rect=Rect2i()
+	if is_instance_valid(height_faces):height_faces.clear()
+	if is_instance_valid(height_waterfall_layer):height_waterfall_layer.clear()
+	if is_instance_valid(snow_layer):snow_layer.clear()
+	snow_drawn.clear();snow_hour=-1;local_resource_minute=-1
+	for fx in visual_transients:
+		if is_instance_valid(fx):fx.queue_free()
+	visual_transients.clear()
+	for fx in field_views.values():
+		if is_instance_valid(fx):fx.queue_free()
+	field_views.clear()
+	if streaming():refresh_sections()
+	else:
+		for y in range(render_region.position.y,render_region.end.y):
+			for x in range(render_region.position.x,render_region.end.x):write_ground_cell(layer,Vector2i(x,y))
+	sync_actors(false);sync_realtime_actors();sync_waterfall_visibility();sync_orbit_mesh();orbit_depth_all()
 
 var plants: Dictionary = {}
 var tree_geometry: Dictionary = {}
 var soil_views:Dictionary={}
 var track_views:Dictionary={}
 var soil_layer:Node2D
+var snow_layer:TileMapLayer
+var snow_drawn:Dictionary={}
+var snow_hour:int=-1
+var snow_rect:=Rect2i()
+func sync_snow()->void:
+	if not is_instance_valid(snow_layer):return
+	var area:=visual_region()
+	var hour:=int(world.minute/60)
+	if hour==snow_hour and area==snow_rect:return
+	snow_hour=hour;snow_rect=area
+	var mask:Dictionary={}
+	for y in range(area.position.y-1,area.end.y+1):
+		for x in range(area.position.x-1,area.end.x+1):
+			var p:=Vector2i(x,y);var k:String=world.key(p)
+			var amount:int=world.soil.get(k,{}).get("snowpack",0)
+			if amount>0 and not world.water_cells.has(k):mask[k]=amount
+	var next:Dictionary={}
+	for k in mask:
+		var p:=Vector2i(int(str(k).get_slice(",",0)),int(str(k).get_slice(",",1)))
+		if not area.has_point(p):continue
+		var tile:=Vector2i(Terrain.mask_pattern(world,mask,p),0)
+		var alt:=1 if int(mask[k])<10 else 2 if int(mask[k])<25 else 0
+		next[p]=true
+		alt=projected_tile(snow_layer,tile,alt,p)
+		var q:=view_cell(p)
+		if snow_layer.get_cell_atlas_coords(q)!=tile or snow_layer.get_cell_alternative_tile(q)!=alt:snow_layer.set_cell(q,0,tile,alt);orbit_mark(p)
+	for p in snow_drawn:
+		if not next.has(p):snow_layer.erase_cell(view_cell(p));orbit_mark(p)
+	snow_drawn=next
 var cave_entrances:Dictionary={}
 var cave_inspection:Node2D
 var cave_inspection_panel:PanelContainer
@@ -177,6 +408,8 @@ var inspector: PanelContainer
 var hud_canvas: CanvasLayer
 var formal_inspect_open:=false
 var selected := ""
+const InfluenceOverlay=preload("res://runtime/presentation/ecology_influence_overlay.gd")
+var influence_overlay:Node2D
 var render_ready := false
 var embedded := false
 var embedded_speed:=1.0
@@ -197,7 +430,7 @@ func texture(id:String) -> Texture2D:
 		texture_cache[id]=ImageTexture.create_from_image(im)
 	return texture_cache[id]
 
-func feet(p:Vector2i) -> Vector2: return Vector2(p.x*TILE+16,p.y*TILE+32)
+func feet(p:Vector2i) -> Vector2: return Model.Entities.Heightfield.project_cell(world,p)
 
 func _ready() -> void:
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
@@ -205,6 +438,7 @@ func _ready() -> void:
 	# in-memory fixture. It must never load or create a second journal.
 	save_enabled=false
 	if world.kanto_test_profile and not embedded: render_region=Rect2i(0,0,world.map_width,world.map_height)
+	if orbit_active() and streaming():render_region=Rect2i(0,0,world.map_width,world.map_height)
 	if save_enabled:
 		save_store=Save.new(save_path)
 		for entry in save_store.candidates():
@@ -223,6 +457,7 @@ func _ready() -> void:
 	if not world.events.is_empty(): vfx_event_cursor=world.events.back()
 	make_ground()
 	actor_layer=Node2D.new(); actor_layer.y_sort_enabled=true; add_child(actor_layer)
+	building_floor_layer=Node2D.new();building_floor_layer.name="BuiltFloors";add_child(building_floor_layer);move_child(building_floor_layer,actor_layer.get_index())
 	make_resources()
 	make_cave_entrances()
 	player=Sprite2D.new(); player.texture=texture("player"); player.hframes=4; player.vframes=4; player.offset=Vector2(0,-player.texture.get_height()/8.0); player.position=feet(player_cell); actor_layer.add_child(player)
@@ -235,56 +470,206 @@ func _ready() -> void:
 	sync_actors(false); render_ready=true
 	commit()
 
-func make_ground() -> void:
+func terrain_art(geography:bool,biome:String,environment:bool,landforms:bool)->Dictionary:
 	var terrain:=image_file("terrain")
 	var water:=image_file("water")
 	var grass:=terrain.get_region(Rect2i(32,0,32,32)) # native tile ID 385
 	var grass2:=terrain.get_region(Rect2i(64,0,32,32)) # native tile ID 386
-	if world.environment_enabled:
+	if environment:
 		var unified:=image_file("env3_ground")
 		if unified!=null:
 			grass=unified.get_region(Rect2i(0,0,32,32))
 			grass2=unified.get_region(Rect2i(32,0,32,32))
 		var muted_water:=image_file("env4_water")
 		if muted_water!=null: water=muted_water
+		if geography:
+			var palette:String={"rainforest":"rainforest","grassland":"grassland","savanna":"grassland","desert":"desert","wetland":"wetland","snow":"snow","tundra":"snow","taiga":"rainforest","volcanic":"volcanic"}.get(biome,"")
+			if palette!="":
+				var native_ground:=image_file("geo_ground_"+palette)
+				if native_ground!=null:
+					grass=native_ground.get_region(Rect2i(0,0,32,32))
+					grass2=native_ground.get_region(Rect2i(32,0,32,32))
 	# Keep the source tiles and select quarters from actual water neighbours.
 	var spec:Variant=JSON.parse_string(FileAccess.get_file_as_string("res://native_input/27501.json"))
 	var patterns:Array=spec.patterns
 	var ts:=Terrain.atlas(grass,grass2,water,patterns)
-	var layer:=TileMapLayer.new(); layer.name="Terrain"; layer.tile_set=ts; add_child(layer)
+	if geography:
+		var beach:=image_file("geo_ground_coast")
+		if beach!=null:
+			var beach_source:=TileSetAtlasSource.new()
+			beach_source.texture=ImageTexture.create_from_image(beach)
+			beach_source.texture_region_size=Vector2i(32,32)
+			ts.add_source(beach_source,2)
+			beach_source.create_tile(Vector2i.ZERO);beach_source.create_tile(Vector2i(1,0))
+	if landforms:
+		# Existing cave donor atlas: a native mineral ground tile, not
+		# grass painted brown and not an independent rock entity.
+		var stone:=image_file("height_top_rock")
+		if stone!=null:
+			var rock_source:=TileSetAtlasSource.new()
+			rock_source.texture=ImageTexture.create_from_image(stone)
+			rock_source.texture_region_size=Vector2i(32,32)
+			ts.add_source(rock_source,1)
+			for i in range(stone.get_width()/32):rock_source.create_tile(Vector2i(i,0))
+	return {"tileset":ts,"grass":grass,"grass2":grass2,"patterns":patterns}
+func make_ground() -> void:
+	var art:=terrain_art(world.totals.get("world_geography_v3",false),world.get_meta("regional_climate",{}).get("biome","forest"),world.environment_enabled,world.totals.get("natural_landforms_v2",false))
+	var patterns:Array=art.patterns
+	var layer:=TileMapLayer.new(); layer.name="Terrain"; layer.tile_set=art.tileset; add_child(layer)
+	if Model.Entities.Heightfield.enabled(world):
+		height_faces=make_height_faces(art.grass,art.grass2)
+		layer.y_sort_enabled=true
+		height_waterfall_layer=height_overlay("TerrainWaterfalls","height_waterfall",true)
 	if streaming():
 		stream_sections()
 	else:
 		for y in range(render_region.position.y,render_region.end.y):
 			for x in range(render_region.position.x,render_region.end.x): write_ground_cell(layer,Vector2i(x,y))
 	if world.environment_enabled:
+		var snow_path:="res://runtime/ecology/data/weather/snow_ground.png"
+		var snow_image:Image=null
+		if ResourceLoader.exists(snow_path,"Texture2D"):snow_image=load(snow_path).get_image()
+		else:snow_image=Image.load_from_file(snow_path)
+		if snow_image!=null and not snow_image.is_empty():
+			snow_layer=TileMapLayer.new();snow_layer.name="SnowSurface";snow_layer.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+			snow_layer.tile_set=Terrain.snow_atlas(snow_image,patterns);add_child(snow_layer)
 		soil_layer=Node2D.new(); soil_layer.name="SoilSurface"; add_child(soil_layer)
 		sync_soil()
 
+func height_overlay(layer_name:String,asset:String,animated:bool)->TileMapLayer:
+	var art:=texture(asset)
+	if art==null:return null
+	var layer:=TileMapLayer.new();layer.name=layer_name;layer.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	var ts:=TileSet.new();ts.tile_size=Vector2i(32,32)
+	var src:=TileSetAtlasSource.new();src.texture=art
+	src.texture_region_size=Vector2i(32,32 if animated else 16)
+	ts.add_source(src,0);src.create_tile(Vector2i.ZERO)
+	if animated:
+		src.set_tile_animation_columns(Vector2i.ZERO,4)
+		src.set_tile_animation_frames_count(Vector2i.ZERO,4)
+		for frame in range(4):src.set_tile_animation_frame_duration(Vector2i.ZERO,frame,0.12)
+	for i in range(1,5):
+		src.create_alternative_tile(Vector2i.ZERO,i)
+		var data:=src.get_tile_data(Vector2i.ZERO,i)
+		var d:Vector2i=[Vector2i.DOWN,Vector2i.UP,Vector2i.RIGHT,Vector2i.LEFT][i-1]
+		data.transpose=d.x!=0
+		data.flip_v=d.y<0
+		data.flip_h=d.x<0
+		if not animated:data.texture_origin=d*8
+	layer.tile_set=ts;add_child(layer);return layer
+func height_alternative(d:Vector2i)->int:
+	return 1 if d==Vector2i.DOWN else 2 if d==Vector2i.UP else 3 if d==Vector2i.RIGHT else 4
+func waterfall_face(p:Vector2i,d:Vector2i)->Vector2i:
+	var H=Model.Entities.Heightfield
+	var drop:int=H.display_height(world,p)-H.display_height(world,p+d)
+	d=H.view_direction(world,d)
+	if d==Vector2i.UP:return Vector2i(0,projected_tile(height_waterfall_layer,Vector2i.ZERO,height_alternative(d),p))
+	if drop<=0:return Vector2i(0,projected_tile(height_waterfall_layer,Vector2i.ZERO,1,p))
+	var ts:=height_waterfall_layer.tile_set
+	if not ts.has_source(drop):
+		var donor:=texture("height_waterfall").get_image()
+		donor.convert(Image.FORMAT_RGBA8)
+		var strip:=Image.create(128,drop,false,Image.FORMAT_RGBA8)
+		for frame in range(4):
+			for y in range(0,drop,32):
+				strip.blit_rect(donor,Rect2i(frame*32,0,32,mini(32,drop-y)),Vector2i(frame*32,y))
+		var src:=TileSetAtlasSource.new();src.texture=ImageTexture.create_from_image(strip);src.texture_region_size=Vector2i(32,drop)
+		ts.add_source(src,drop);src.create_tile(Vector2i.ZERO)
+		src.set_tile_animation_columns(Vector2i.ZERO,4);src.set_tile_animation_frames_count(Vector2i.ZERO,4)
+		for frame in range(4):src.set_tile_animation_frame_duration(Vector2i.ZERO,frame,0.12)
+	var src:=ts.get_source(drop) as TileSetAtlasSource
+	var alt:=1+int(H.height(world,p)/8)+16*height_alternative(d)
+	if not src.has_alternative_tile(Vector2i.ZERO,alt):
+		src.create_alternative_tile(Vector2i.ZERO,alt)
+		src.get_tile_data(Vector2i.ZERO,alt).texture_origin=Vector2i(-16*d.x,H.display_height(world,p)-16*d.y-int(drop/2))
+	return Vector2i(drop,alt)
+func projected_tile(layer:TileMapLayer,tile:Vector2i,base:int,p:Vector2i,source:int=0)->int:
+	var h:int=Model.Entities.Heightfield.height(world,p)
+	if h==0:return base
+	var atlas:=layer.tile_set.get_source(source) as TileSetAtlasSource
+	var alt:=64+base*16+int(h/8)
+	if not atlas.has_alternative_tile(tile,alt):
+		atlas.create_alternative_tile(tile,alt)
+		var original:=atlas.get_tile_data(tile,base);var data:=atlas.get_tile_data(tile,alt)
+		data.modulate=original.modulate;data.flip_h=original.flip_h;data.flip_v=original.flip_v;data.transpose=original.transpose
+		# Godot TileMapLayer subtracts texture_origin from the destination.
+		# Positive origin moves the artwork UP, matching project_cell.
+		data.texture_origin=original.texture_origin+Vector2i(0,Model.Entities.Heightfield.display_height(world,p))
+	return alt
+func rock_face_texture(art:Texture2D,pixels:int)->Texture2D:
+	if rock_face_textures.has(pixels):return rock_face_textures[pixels]
+	var donor:=art.get_image()
+	donor.convert(Image.FORMAT_RGBA8)
+	var face:=Image.create(donor.get_width(),pixels,false,Image.FORMAT_RGBA8)
+	for x in range(0,donor.get_width(),32):
+		for y in range(0,pixels,32):
+			# Preserve the original pixel tiles; alternate native rock courses.
+			var variant:=posmod(x/32+y/32,donor.get_width()/32)*32
+			face.blit_rect(donor,Rect2i(variant,0,32,mini(32,pixels-y)),Vector2i(x,y))
+	var tex:=ImageTexture.create_from_image(face)
+	rock_face_textures[pixels]=tex
+	return tex
+func make_height_faces(ground:Image,ground2:Image)->TileMapLayer:
+	var art:=texture("height_face_rock")
+	if art==null:return null
+	var layer:=TileMapLayer.new();layer.name="HeightFaces";layer.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	var ts:=TileSet.new();ts.tile_size=Vector2i(32,32)
+	# Rock atlas sources are created only when a visible drop needs them.
+	# Shallow terraces use the actual biome's two ground tiles, not a
+	# temperate grass strip pasted across volcanic or snowy terrain.
+	var face:=Image.create(64,8,false,Image.FORMAT_RGBA8)
+	face.blit_rect(ground,Rect2i(0,24,32,8),Vector2i.ZERO)
+	face.blit_rect(ground2,Rect2i(0,24,32,8),Vector2i(32,0))
+	var src:=TileSetAtlasSource.new();src.texture=ImageTexture.create_from_image(face);src.texture_region_size=Vector2i(32,8)
+	ts.add_source(src,1008);src.create_tile(Vector2i.ZERO);src.create_tile(Vector2i(1,0))
+	layer.tile_set=ts;add_child(layer);return layer
+func write_height_face(p:Vector2i)->void:
+	if not is_instance_valid(height_faces):return
+	var H=Model.Entities.Heightfield
+	var front:Vector2i=H.tile_direction(world,Vector2i.DOWN)
+	var right:Vector2i=H.tile_direction(world,Vector2i.RIGHT)
+	var drop:int=H.height(world,p)-H.height(world,p+front)
+	if drop<=0:
+		height_faces.erase_cell(view_cell(p));return
+	var h:int=Model.Entities.Heightfield.height(world,p)
+	var top:int=Model.Entities.Heightfield.display_height(world,p)
+	var pixels:int=top-Model.Entities.Heightfield.display_height(world,p+front)
+	if pixels<=0:height_faces.erase_cell(view_cell(p));return
+	var source:=1008 if pixels==8 and not Model.Entities.Heightfield.rocky(world,p) and height_faces.tile_set.has_source(1008) else pixels
+	if not height_faces.tile_set.has_source(source):
+		var tex:=rock_face_texture(texture("height_face_rock"),pixels)
+		var src:=TileSetAtlasSource.new();src.texture=tex;src.texture_region_size=Vector2i(32,pixels)
+		height_faces.tile_set.add_source(src,source)
+		for i in range(tex.get_width()/32):src.create_tile(Vector2i(i,0))
+	var atlas:=height_faces.tile_set.get_source(source) as TileSetAtlasSource
+	var tile:=Vector2i(posmod(hash(p),atlas.texture.get_width()/32),0)
+	var side:=clampi(roundi(float(H.height(world,p+right)-H.height(world,p-right))/16.0),-2,2)
+	var alt:=1+int(h/8)+11*(side+2)
+	if not atlas.has_alternative_tile(tile,alt):
+		atlas.create_alternative_tile(tile,alt)
+		var data:=atlas.get_tile_data(tile,alt)
+		data.texture_origin=Vector2i(0,top-16-int(pixels/2))
+		var tone:=1.0+float(side)*0.055
+		data.modulate=(Color(0.82,0.82,0.78) if source==1008 else Color(0.70,0.66,0.63))*Color(tone,tone,tone)
+	height_faces.set_cell(view_cell(p),source,tile,alt)
 func write_ground_cell(layer:TileMapLayer,p:Vector2i)->void:
-	var x:=p.x; var y:=p.y; var tile:=0 if (x*13+y*17)%11!=0 else 1
-	if world.environment_enabled:
-		# Spatially correlated terrain texture rather than repeating
-		# diagonal stripes. No extra resource entities or blockers.
-		var patch:=sin(float(x)*0.43+sin(float(y)*0.21))+cos(float(y)*0.39)
-		tile=1 if patch>1.0 or Model.Entities.hash_cell(world,p,44)%29==0 else 0
-	var alt:=0
-	if world.water_cells.has(world.key(p)):
-		tile=Terrain.water_pattern(world,p)+2
-		if world.environment_enabled:
-			var depth:int=Model.Entities.water_depth(world,p)
-			var atlas:=layer.tile_set.get_source(0) as TileSetAtlasSource
-			if not atlas.has_alternative_tile(Vector2i(tile,0),depth):
-				atlas.create_alternative_tile(Vector2i(tile,0),depth)
-				atlas.get_tile_data(Vector2i(tile,0),depth).modulate=[Color.WHITE,Color(1.0,1.0,1.0),Color(0.86,0.95,1.0),Color(0.68,0.83,0.98)][depth]
-			alt=depth
-	layer.set_cell(p,0,Vector2i(tile,0),alt)
+	var spec:=Terrain.ground_spec(world,p,layer.tile_set.has_source(1),layer.tile_set.has_source(2));Terrain.apply_material(layer,spec)
+	var source:int=spec[0];var tile:int=spec[1];var alt:int=spec[2]
+	layer.set_cell(view_cell(p),source,Vector2i(tile,0),projected_tile(layer,Vector2i(tile,0),alt,p,source))
+	write_height_face(p)
+	orbit_mark(p)
 	terrain_cells_written+=1
+
+func water_shade(depth:int,alt:int)->Color:
+	return Terrain.water_shade(depth,alt)
 
 func sync_water_state()->void:
 	var layer:TileMapLayer=get_node_or_null("Terrain")
 	if layer==null: return
 	var atlas:=layer.tile_set.get_source(0) as TileSetAtlasSource
+	var old_falls:=waterfall_candidates.duplicate()
+	waterfall_candidates.clear()
+	waterfall_specs.clear()
 	var keys:Array=[]
 	if streaming():
 		var area:=visual_region()
@@ -299,13 +684,43 @@ func sync_water_state()->void:
 		var tile:=Vector2i(Terrain.water_pattern(world,p)+2,0)
 		var depth:int=Model.Entities.water_depth(world,p)
 		var alt:=4 if Model.Entities.frozen_at(world,p) else 5 if Model.Entities.Basins.medium(world,p)=="fresh" and not Model.Entities.potable_at(world,p) else depth
+		if alt==depth and world.totals.get("world_geography_v3",false) and Model.Entities.Basins.medium(world,p)=="marine":alt=20+clampi(ceili(float(Model.Entities.water_column(world,p))/16.0),1,8)
 		if not atlas.has_alternative_tile(tile,alt):
 			atlas.create_alternative_tile(tile,alt)
-			atlas.get_tile_data(tile,alt).modulate=Color(1.5,1.6,1.8) if alt==4 else Color(1.1,0.7,1.35) if alt==5 else Color.WHITE
-		if layer.get_cell_alternative_tile(p)!=alt: layer.set_cell(p,0,tile,alt)
+			atlas.get_tile_data(tile,alt).modulate=water_shade(depth,alt)
+		alt=projected_tile(layer,tile,alt,p)
+		var q:=view_cell(p)
+		if layer.get_cell_alternative_tile(q)!=alt or layer.get_cell_atlas_coords(q)!=tile: layer.set_cell(q,0,tile,alt);orbit_mark(p)
+		if is_instance_valid(height_waterfall_layer) and Model.Entities.Heightfield.height(world,p)>Model.Entities.Heightfield.MAX_WALK_RISE and Model.Entities.liquid_at(world,p):
+			var direction:Vector2i=Model.Entities.Heightfield.down(world,p)
+			if direction!=Vector2i.ZERO and Model.Entities.Heightfield.height(world,p)-Model.Entities.Heightfield.height(world,p+direction)>Model.Entities.Heightfield.MAX_WALK_RISE:
+				waterfall_candidates[p]=direction
+	if orbit_active():
+		for p in old_falls:
+			if old_falls[p]!=waterfall_candidates.get(p,Vector2i.ZERO):orbit_mark(p)
+		for p in waterfall_candidates:
+			if waterfall_candidates[p]!=old_falls.get(p,Vector2i.ZERO):orbit_mark(p)
+	sync_waterfall_visibility()
+
+func sync_waterfall_visibility()->void:
+	if not is_instance_valid(height_waterfall_layer):return
+	if waterfall_candidates.is_empty() and height_waterfall_layer.get_used_cells().is_empty():return
+	var active_rect:=camera_cells()
+	var visible:Dictionary={}
+	for p:Vector2i in waterfall_candidates:
+		if not active_rect.has_point(p) or not effect_visible(feet(p)-Vector2(0,16),32.0):continue
+		var q:=view_cell(p)
+		visible[q]=true
+		if not waterfall_specs.has(p):waterfall_specs[p]=waterfall_face(p,waterfall_candidates[p])
+		var spec:Vector2i=waterfall_specs[p]
+		if height_waterfall_layer.get_cell_source_id(q)!=spec.x or height_waterfall_layer.get_cell_alternative_tile(q)!=spec.y:
+			height_waterfall_layer.set_cell(q,spec.x,Vector2i.ZERO,spec.y)
+	for p in height_waterfall_layer.get_used_cells():
+		if not visible.has(p):height_waterfall_layer.erase_cell(p)
 
 func sync_soil()->void:
 	if not is_instance_valid(soil_layer): return
+	sync_snow()
 	sync_tracks()
 	var keys:Array=[]
 	if streaming():
@@ -319,12 +734,15 @@ func sync_soil()->void:
 		var p:=Vector2i(int(str(k).get_slice(",",0)),int(str(k).get_slice(",",1)))
 		if not visual_region().has_point(p): continue
 		var data:Dictionary=world.soil[k]
-		if int(data.disturbed)<=0:
+		var slime:int=Model.Entities.Next.slime_at(world,p)
+		if int(data.disturbed)<=0 and slime<8:
 			if soil_views.has(k): soil_views[k].queue_free(); soil_views.erase(k)
 			continue
 		if not soil_views.has(k):
 			var s:=Sprite2D.new(); s.texture=texture("env7_dust"); s.position=feet(p)-Vector2(0,16); soil_layer.add_child(s); soil_views[k]=s
-		soil_views[k].modulate=Color(0.78,0.74,0.65,clampf(float(data.disturbed)/40.0,0.25,1.0))
+		soil_views[k].position=feet(p)-Vector2(0,16)
+		soil_views[k].texture=texture("env17_mud" if slime>=8 else "env7_dust")
+		soil_views[k].modulate=Color(0.55,0.68,0.38,clampf(float(slime)/32.0,0.35,0.9)) if slime>=8 else Color(0.78,0.74,0.65,clampf(float(data.disturbed)/40.0,0.25,1.0))
 
 func sync_tracks()->void:
 	var seen:Dictionary={}
@@ -365,17 +783,24 @@ func end_refuge_render()->void:
 	if refuge_render_depth==0:refuge_render_owners.clear()
 func render_refuge_occupant(id:String)->String:
 	return str(refuge_render_owners.get(id,"")) if refuge_render_depth>0 else world.Defense.occupant(world,id)
+var building_floor_layer:Node2D
 func make_resources() -> void:
 	begin_refuge_render()
 	for r in visible_resources():
-		if r.kind=="water" or plants.has(r.id): continue
+		if r.kind=="water" or plants.has(r.id) or not render_region.has_point(world.pos(r.cell)): continue
 		if (streaming() or r.kind!="leaf") and not visual_region().grow(2).has_point(world.pos(r.cell)): continue
 		var node:=Node2D.new(); node.position=feet(world.pos(r.cell)); node.name=str(r.id).replace(":","_"); actor_layer.add_child(node)
+		if r.kind=="structure" and Model.Entities.Buildings.layer(Model.Entities.Buildings.type_of(r))==1:
+			node.reparent(building_floor_layer)
 		var n:=int(str(r.id).get_slice(":",1))
 		var s:=Sprite2D.new(); s.texture=texture("mature_tree" if r.kind=="tree" else "grass_shelter" if r.kind=="grass" else "leaf_fx" if r.kind=="leaf" else "flower" if n%2==0 else "flower_alt")
 		if r.kind=="flower" and world.environment_enabled:
 			s.texture=texture("env3_flower" if n%2==0 else "env3_flower_alt")
-		if r.has("environment") and Model.Entities.art(r)!="" and not r.environment.get("legacy_geometry",false):
+		if r.kind=="structure":
+			configure_building(r,s,node)
+		elif r.kind=="berry" or Model.Entities.Berries.is_plant(r):
+			configure_berry(r,s,node)
+		elif r.has("environment") and Model.Entities.art(r)!="" and not r.environment.get("legacy_geometry",false):
 			configure_entity(r,s,node)
 		elif r.kind=="tree":
 			# Original PA tree uses a 64x64 frame. Root stays on its single trunk
@@ -406,22 +831,208 @@ func make_resources() -> void:
 				var f:=Model.Entities.flower_scale(r)
 				s.scale=Vector2.ONE*f; s.position.y=-16*f
 		node.add_child(s); plants[r.id]=s
+		if r.has("environment"):s.set_meta("resource_health",float(r.environment.health))
 	end_refuge_render()
+
+## Existing art only. Cosmetic copies are local and disappear automatically;
+## the resource node is immediately replaced by the authoritative stump/rubble.
+func resource_break_feedback(r:Dictionary,s:Sprite2D,before:float)->void:
+	if not effect_visible(s.global_position,32.0) or not s.visible:return
+	var now:float=float(r.building.hp if r.kind=="structure" else r.environment.health)
+	var destroyed:bool=before>0 and now<=0
+	if not destroyed and r.kind not in ["tree","rock","log","ore","structure"]:return
+	var root_fx:=Node2D.new();actor_layer.add_child(root_fx)
+	root_fx.global_position=s.get_parent().global_position;root_fx.z_index=6
+	root_fx.set_meta("visual_extent",72.0);visual_transients.append(root_fx)
+	var t:=create_tween().bind_node(root_fx).set_parallel(true)
+	if destroyed and r.kind=="tree":
+		var falling:=s.duplicate() as Sprite2D
+		falling.material=null;falling.rotation=0;root_fx.add_child(falling)
+		var sign_x:float=-1.0 if root_fx.global_position.x<player.global_position.x else 1.0
+		t.tween_property(root_fx,"rotation",sign_x*1.43,0.68).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		t.tween_property(falling,"modulate:a",0.0,0.22).set_delay(0.57)
+	elif not destroyed:
+		resource_reactions[r.id]=0.65
+		var original:=s.position
+		var shake:=create_tween().bind_node(s)
+		s.set_meta("visual_shake",shake)
+		shake.tween_property(s,"position",original+Vector2(3,0),0.045)
+		shake.tween_property(s,"position",original-Vector2(3,0),0.045)
+		shake.tween_property(s,"position",original,0.055)
+	var particles:=CPUParticles2D.new()
+	particles.emitting=false;particles.one_shot=true;particles.amount=14 if destroyed else 5
+	particles.lifetime=0.62 if destroyed else 0.30;particles.explosiveness=1.0
+	particles.texture=animator.particle_texture("leaf") if r.kind=="tree" else texture("env9_log") if r.kind=="structure" else texture("env3_rock")
+	particles.direction=Vector2(0,-1);particles.spread=80;particles.gravity=Vector2(0,165)
+	particles.initial_velocity_min=30;particles.initial_velocity_max=88 if destroyed else 45
+	particles.scale_amount_min=0.12;particles.scale_amount_max=0.33
+	particles.position=Vector2(0,-12);root_fx.add_child(particles);particles.emitting=true
+	t.tween_interval(0.85 if destroyed else 0.42)
+	t.chain().tween_callback(root_fx.queue_free)
+	root_fx.set_meta("resource_break",r.id if destroyed else "")
+
+func configure_berry(r:Dictionary,s:Sprite2D,node:Node2D)->void:
+	var tex:=Model.Entities.Berries.texture(r)
+	if tex==null:return
+	s.texture=tex;s.hframes=1;s.vframes=1;s.region_enabled=false;s.material=null
+	var plant:=Model.Entities.Berries.is_plant(r)
+	var height:float=clampf(24.0+24.0*float(r.environment.size),24.0,64.0) if plant else 14.0
+	if plant:height*=0.48+0.13*float(Model.Entities.Berries.stage(r))
+	s.scale=Vector2.ONE*(height/maxf(1.0,tex.get_height() if plant else maxf(tex.get_width(),tex.get_height())))
+	s.position=Vector2(0,-height/2.0 if plant else -5.0)
+	s.visible=bool(r.environment.health>0) if plant else int(r.stock)>0
+	node.z_index=1 if plant and render_refuge_occupant(r.id)!="" else 0
+	s.self_modulate=Color.WHITE
+
+func refresh_roof_visibility(at:Vector2i)->void:
+	var B=Model.Entities.Buildings
+	if world.resource_kind_index.get("structure",[]).is_empty():return
+	for id in plants:
+		var r:Dictionary=world.resources.get(id,{})
+		if B.type_of(r)!="ECO_BUILD_ROOF":continue
+		var sprite:Sprite2D=plants[id]
+		update_roof_light(r,sprite,sprite.get_parent(),roof_cutaway(at,world.pos(r.cell)))
+		project_building_plane(r,sprite,sprite.get_parent())
+func roof_cutaway(at:Vector2i,p:Vector2i)->bool:
+	var B=Model.Entities.Buildings
+	if B.type_of(B.layer_at(world,at,0))!="ECO_BUILD_ROOF":return false
+	var rooms:Dictionary=B.rooms(world)
+	if rooms.has(at):return rooms.has(p) and rooms[p]==rooms[at]
+	# In an incomplete shelter preserve the original local reveal.
+	return not rooms.has(p) and world.distance(at,p)<=3
+func pick_building(screen:Vector2,center:Vector2i,radius:int=8,opaque_only:bool=false)->Dictionary:
+	if not orbit_active():return {}
+	var best:Dictionary={};var rank:=-INF
+	for id in world.indexed_resource_ids("structure",center,radius):
+		if not plants.has(id) or not world.resources.has(id):continue
+		var r:Dictionary=world.resources[id];var sprite:Sprite2D=plants[id];var node:Node2D=sprite.get_parent()
+		if not node.is_visible_in_tree():continue
+		var group:Node2D=node.get_node_or_null("BuildingVolume");var hit:=false
+		if is_instance_valid(group) and group.visible:
+			if group.modulate.a<0.5 or (opaque_only and BuildingOrbit.kind(r)=="ground"):continue
+			for poly:Polygon2D in group.get_children():
+				if not poly.visible:continue
+				var local:=poly.get_global_transform_with_canvas().affine_inverse()*screen
+				if Geometry2D.is_point_in_polygon(local,poly.polygon):hit=true;break
+		elif not opaque_only and sprite.is_visible_in_tree():
+			var local:=sprite.get_global_transform_with_canvas().affine_inverse()*screen
+			hit=sprite.get_rect().has_point(local) and sprite.is_pixel_opaque(local)
+		if not hit:continue
+		var score:=float(node.z_index)*100000.0+node.global_position.y
+		if score>rank:rank=score;best={"resource":r,"depth":node.z_index,"y":node.global_position.y}
+	return best
+func update_roof_light(r:Dictionary,s:Sprite2D,node:Node2D,faded:bool)->void:
+	# The roof artwork remains an ordinary sprite. Only an intersecting,
+	# revealed tile gets the small local illumination overlay.
+	node.modulate.a=1.0
+	s.self_modulate.a=0.22 if faded else 1.0
+	var shadow:Polygon2D=node.get_node_or_null("RoofDayShade")
+	var visible_now:=faded and effect_visible(node.global_position,32.0)
+	if not visible_now:
+		if shadow!=null:shadow.hide()
+		return
+	var B=Model.Entities.Buildings
+	var alpha:=clampf((world.Climate.light(world)-B.local_light(world,world.pos(r.cell)))*0.85,0.0,0.85)
+	if alpha<=0.001:
+		if shadow!=null:shadow.hide()
+		return
+	if shadow==null:
+		shadow=Polygon2D.new();shadow.name="RoofDayShade"
+		shadow.polygon=PackedVector2Array([Vector2(-16,-32),Vector2(16,-32),Vector2(16,0),Vector2(-16,0)])
+		node.add_child(shadow);node.move_child(shadow,0)
+	shadow.color=Color(0,0,0,alpha);shadow.show()
+func project_building_plane(r:Dictionary,s:Sprite2D,node:Node2D)->void:
+	var volume:=BuildingOrbit.sync(world,r,s,node)
+	if not orbit_active():return
+	var B=Model.Entities.Buildings;var kind:String=B.type_of(r)
+	if not volume and B.layer(kind)!=1 and kind!="ECO_BUILD_ROOF" and kind!="ECO_BUILD_MAT":return
+	if s.texture==null:return
+	var H=Model.Entities.Heightfield;var scale_factor:Vector2=B.TYPES[kind].size/s.texture.get_size()
+	var at:=Vector2(0,-16-(32 if B.upper(r) else 0))
+	if not volume or BuildingOrbit.kind(r)=="ground":s.transform=Transform2D(H.plane_project(world,Vector2.RIGHT)*scale_factor.x,H.plane_project(world,Vector2.DOWN)*scale_factor.y,at)
+	var shadow:Polygon2D=node.get_node_or_null("RoofDayShade")
+	if shadow!=null:shadow.transform=Transform2D(H.plane_project(world,Vector2.RIGHT),H.plane_project(world,Vector2.DOWN),Vector2(0,-16)+H.plane_project(world,Vector2(0,16)))
+func configure_building(r:Dictionary,s:Sprite2D,node:Node2D)->void:
+	var B=Model.Entities.Buildings
+	var kind:String=B.type_of(r)
+	var name:String=B.art(r,world.minute)
+	if B.TYPES[kind].get("signal_lamp",false) and B.visual_lit(world,r):name="lamp_on"
+	if name=="fire_on" and effect_visible(node.global_position,32.0):name=["fire_on","fire_on2","fire_on3"][posmod(int(Time.get_ticks_msec()/180),3)]
+	var tex:Texture2D=B.texture(name)
+	if tex==null:return
+	s.texture=tex;s.hframes=1;s.vframes=1;s.region_enabled=false;s.material=null;s.visible=true
+	var dim:Vector2=B.TYPES[kind].size
+	if B.TYPES[kind].get("axis_art","")==name:dim=Vector2(dim.y,dim.x)
+	s.scale=dim/tex.get_size();s.position=Vector2(0,-dim.y/2)
+	s.modulate=Color.WHITE.lerp(Color("a0a0a0"),1.0-float(r.building.hp)/float(B.TYPES[kind].hp))
+	node.z_index=0
+	if B.upper(r):
+		s.position.y-=32
+		node.z_index=2
+	if B.TYPES[kind].get("furniture_support",false):
+		s.position.y=-32
+		node.z_index=1
+	if kind=="ECO_BUILD_MAT":
+		s.position.y=-dim.y/2-(32 if B.upper(r) else 0)
+		node.z_index=1 if B.upper(r) else -1
+	if kind=="ECO_BUILD_ROOF":
+		node.z_index=4
+		update_roof_light(r,s,node,roof_cutaway(world.player_obstacle,world.pos(r.cell)))
+		s.position.y=-16
+	project_building_plane(r,s,node)
+	var lamp:PointLight2D=node.get_node_or_null("CampfireLight")
+	var anim:AnimatedSprite2D=node.get_node_or_null("CampfireFlame")
+	if B.visual_lit(world,r):
+		visual_lit_buildings[r.id]=true
+		if kind in ["ECO_BUILD_FIRE","ECO_BUILD_SMELTER"] and effect_visible(node.global_position,32.0):
+			if anim==null:
+				anim=AnimatedSprite2D.new();anim.name="CampfireFlame";anim.sprite_frames=B.animation() if kind=="ECO_BUILD_FIRE" else B.smelter_animation();anim.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+				anim.position=s.position;anim.scale=s.scale;node.add_child(anim)
+			anim.show();s.hide()
+			if not anim.is_playing():anim.play("default")
+		elif anim!=null:anim.stop();anim.hide()
+		if not effect_visible(node.global_position,190.0):
+			if lamp!=null:lamp.enabled=false
+			return
+		if lamp==null:
+			lamp=PointLight2D.new();lamp.name="CampfireLight";lamp.position=Vector2(0,-32 if kind=="ECO_BUILD_LAMP" else -12);lamp.color=Color("ffc280");lamp.energy=0.95 if kind=="ECO_BUILD_LAMP" else 1.15
+			var radial:=GradientTexture2D.new();radial.width=256;radial.height=256;radial.fill=GradientTexture2D.FILL_RADIAL;radial.fill_from=Vector2(0.5,0.5);radial.fill_to=Vector2(1,0.5)
+			var gradient:=Gradient.new();gradient.colors=PackedColorArray([Color.WHITE,Color(1,1,1,0)]);radial.gradient=gradient;lamp.texture=radial;lamp.texture_scale=1.45
+			if B.TYPES[kind].get("signal_lamp",false):lamp.energy=0.42;lamp.texture_scale=0.85
+			node.add_child(lamp)
+		lamp.enabled=true
+	else:
+		visual_lit_buildings.erase(r.id)
+		if kind=="ECO_BUILD_LAMP" or B.TYPES[kind].get("signal_lamp",false):s.modulate=s.modulate.darkened(0.45)
+		if lamp!=null:lamp.enabled=false
+		if anim!=null:anim.stop();anim.hide()
 
 func configure_entity(r:Dictionary,s:Sprite2D,node:Node2D)->void:
 	var art:String=Model.Entities.art(r)
+	if Model.Entities.Next.frozen_puddle(world,r):art="env17_ice"
+	if Model.Entities.Next.ice_column(world,r):art="env17_icicle"
+	var cooled:bool=r.kind=="lava" and r.stock==0 and int(r.environment.products.stone)>0
+	if cooled:art="env3_rock"
 	if art=="": return
 	var tex:=texture(art)
 	if tex==null: return
 	s.hframes=1; s.vframes=1; s.region_enabled=false; s.texture=tex
+	s.visible=true
 	var height:float=32.0; var width:float=32.0
 	if r.kind in Model.Entities.Next.KINDS:
 		var geom:=Model.Entities.Next.geometry(r)
-		width=geom.x; height=geom.y; s.visible=r.stock>0
+		width=geom.x; height=geom.y; s.visible=r.stock>0 or r.kind=="hive" or cooled
+		if r.kind=="web":width=40.0;height=width*float(tex.get_height())/float(tex.get_width())
+		if Model.Entities.Next.ice_column(world,r):width=20.0;height=clampf(float(r.stock)*4.0,16.0,48.0)
+		if cooled:width=24.0;height=20.0
 		node.z_index=1 if r.kind in Model.Entities.Next.COVER and render_refuge_occupant(r.id)!="" else 0
 	elif r.kind in Model.Entities.More.KINDS:
 		var geom:=Model.Entities.More.geometry(r)
 		width=geom.x; height=geom.y
+		if r.kind=="ore":
+			height=32.0 if art!="env9_ore" else 40.0
+			width=height*float(tex.get_width())/float(tex.get_height())
+			if width>32.0:height*=32.0/width;width=32.0
 		s.visible=r.stock>0
 		# Only a real hiding occupant needs foliage above its body. Otherwise
 		# the normal feet-based Y order keeps ground moss below tree crowns.
@@ -430,6 +1041,7 @@ func configure_entity(r:Dictionary,s:Sprite2D,node:Node2D)->void:
 		"tree":
 			height=Model.Entities.height(r) if r.environment.health>0 else 18.0*Model.Entities.tree_size(r)
 			width=Model.Entities.width(r) if r.environment.health>0 else 26.0*Model.Entities.tree_size(r)
+			if art=="env17_dead_tree":height=48.0*Model.Entities.tree_size(r);width=24.0*Model.Entities.tree_size(r)
 			tree_geometry[r.id]={"height":height,"width":width,"scale":height/64.0,"root":node.position}
 			if r.environment.health>0:
 				if not s.material is ShaderMaterial:
@@ -451,9 +1063,16 @@ func configure_entity(r:Dictionary,s:Sprite2D,node:Node2D)->void:
 			if r.environment.health<=0: height*=0.45; width*=0.8
 	s.scale=Vector2(width/tex.get_width(),height/tex.get_height())
 	s.position=Vector2(0,-height/2.0)
+	if r.kind in ["rock","ore"]:
+		var region:Rect2i=Model.Entities.Heightfield.view_rect(world,render_region)
+		var lo:=Vector2(region.position*TILE)+Vector2(width,height)*0.5
+		var hi:=Vector2(region.end*TILE)-Vector2(width,height)*0.5
+		var center:=node.position+s.position
+		s.position=Vector2(clampf(center.x,lo.x,maxf(lo.x,hi.x)),clampf(center.y,lo.y,maxf(lo.y,hi.y)))-node.position
 	s.set_meta("entity_art",art)
 	s.set_meta("entity_geometry",Vector2(width,height))
 	s.self_modulate=Color(1.0,0.76+0.24*float(r.environment.health)/100.0,0.7+0.3*float(r.environment.health)/100.0)
+	if r.kind=="web":s.self_modulate.a=clampf(0.45+0.55*float(r.stock)/maxf(1.0,float(r.capacity)),0.0,1.0)
 
 func make_cave_entrances()->void:
 	var active:Dictionary={}
@@ -470,6 +1089,7 @@ func make_cave_entrances()->void:
 			if not is_instance_valid(s):
 				s=Sprite2D.new()
 				s.texture=texture("env4_mountain_mouth" if c.kind=="mountain" else "env7_burrow") if world.environment_enabled else CaveArt.portal(c.kind)
+				if c.kind=="mountain" and world.totals.get("natural_landforms_v2",false):s.texture=CaveArt.portal(c.kind)
 				if s.texture==null: s.free(); continue
 				if c.kind=="burrow": s.scale=Vector2.ONE*(1.0 if world.environment_enabled else 0.75)
 				elif world.environment_enabled: s.scale=Vector2.ONE*(32.0/float(s.texture.get_width()))
@@ -480,6 +1100,12 @@ func make_cave_entrances()->void:
 					marker.position=Vector2(-47.0/s.scale.x,-float(s.texture.get_height())/2.0-19.0/s.scale.y)
 					marker.add_theme_font_size_override("font_size",14); marker.add_theme_constant_override("outline_size",4); marker.add_theme_color_override("font_outline_color",Color("29261f")); s.add_child(marker)
 			s.position=feet(p)+Vector2(0,-float(s.texture.get_height())*s.scale.y/2.0)
+			s.set_meta("orbit_support",Model.Entities.Heightfield.height(world,p))
+			if c.kind=="mountain":
+				# The physical entrance faces south. Do not paint a front-facing
+				# black hole on the reverse side of its supporting mountain.
+				var facing:Vector2=Model.Entities.Heightfield.plane_project(world,Vector2.DOWN)
+				s.visible=facing.y>0.15
 			s.modulate=Color.WHITE if e.open else Color(0.45,0.45,0.45)
 			var label:=s.get_node_or_null("PortalLabel") as Label
 			if label!=null: label.text=("山洞入口 · E" if embedded else "山洞入口 · Z") if e.open else "山洞封闭"
@@ -491,7 +1117,7 @@ func make_actor(a:Dictionary) -> Node2D:
 	if actor_pool.is_empty():
 		node=animator.make(a); actor_layer.add_child(node); pool_created+=1
 	else:
-		node=actor_pool.pop_back(); animator.reset(node,a); pool_reused+=1
+		node=actor_pool.pop_back();node.process_mode=Node.PROCESS_MODE_INHERIT;animator.reset(node,a); pool_reused+=1
 	node.show(); return node
 
 func release_actor(uid:String)->void:
@@ -499,19 +1125,20 @@ func release_actor(uid:String)->void:
 	var node:Node2D=actors[uid]; actors.erase(uid)
 	var old:Variant=node.get_meta("motion") if node.has_meta("motion") else null
 	if old is Tween and old.is_running(): old.kill()
-	node.get_node("ActionParticles").emitting=false; node.get_node("MaterialHit").emitting=false; node.get_node("ActionSound").stop()
-	node.get_node("ImpactSound").stop()
-	node.hide()
+	VisualScope.stop_actor(node)
+	ConstructView.clear_parts(node)
+	node.hide();node.process_mode=Node.PROCESS_MODE_DISABLED
 	node.name="pool_%d"%node.get_instance_id()
 	if actor_pool.size()<32: actor_pool.append(node)
 	else: node.queue_free()
 
 func refresh_actor_visibility()->void:
 	visibility_scans+=1
+	var visible_area:=camera_pixel_rect()
 	for uid in actors.keys():
-		if not world.animals.has(uid) or not world.visible_body(world.animals[uid]) or not in_actor_view(world.animals[uid]): release_actor(uid)
+		if not world.animals.has(uid) or not world.visible_body(world.animals[uid]) or not actor_visible(world.animals[uid],visible_area): release_actor(uid)
 	for a in world.animals.values():
-		if world.visible_body(a) and not actors.has(a.uid) and in_actor_view(a,96.0):
+		if world.visible_body(a) and not actors.has(a.uid) and actor_visible(a,visible_area):
 			sync_actors(false,true); break
 
 func sync_actors(animate:bool=true,fresh_only:bool=false) -> void:
@@ -530,7 +1157,18 @@ func sync_actors(animate:bool=true,fresh_only:bool=false) -> void:
 	for r in ([] if streaming() and fresh_only else visible_resources()):
 		if not plants.has(r.id): continue
 		var s:Sprite2D=plants[r.id]
-		if r.has("environment") and Model.Entities.art(r)!="" and not r.environment.get("legacy_geometry",false):
+		if r.kind!="leaf":s.get_parent().position=feet(world.pos(r.cell))
+		if tree_geometry.has(r.id):tree_geometry[r.id].root=s.get_parent().position
+		if r.has("environment"):
+			var health:float=float(r.environment.health)
+			var previous:float=float(s.get_meta("resource_health",health))
+			if animate and previous>health:resource_break_feedback(r,s,previous)
+			s.set_meta("resource_health",health)
+		if r.kind=="structure":
+			configure_building(r,s,s.get_parent())
+		elif r.kind=="berry" or Model.Entities.Berries.is_plant(r):
+			configure_berry(r,s,s.get_parent())
+		elif r.has("environment") and Model.Entities.art(r)!="" and not r.environment.get("legacy_geometry",false):
 			configure_entity(r,s,s.get_parent())
 			if r.kind=="tree": s.z_index=1 if render_refuge_occupant(r.id)!="" else 0
 		elif r.kind=="tree":
@@ -547,7 +1185,7 @@ func sync_actors(animate:bool=true,fresh_only:bool=false) -> void:
 			if parent.position.distance_to(dest)>0.1:
 				var old:Variant=parent.get_meta("leaf_motion") if parent.has_meta("leaf_motion") else null
 				if old is Tween and old.is_running(): old.kill()
-				if animate and s.visible and r.get("last_move",{}).get("minute",-1)==world.minute:
+				if animate and s.visible and effect_visible(parent.position,12.0) and r.get("last_move",{}).get("minute",-1)==world.minute:
 					var motion:=create_tween()
 					motion.tween_property(parent,"position",dest,0.45)
 					if bool(r.last_move.get("toss",false)):
@@ -569,11 +1207,12 @@ func sync_actors(animate:bool=true,fresh_only:bool=false) -> void:
 				physical_hold=minf(0.30,physical_duration*0.45); break
 	for r in visible_resources():
 		if r.kind=="leaf" and r.get("carrier","")!="": carried_by[r.carrier]=true
+	var actor_area:=camera_pixel_rect()
 	for a in world.animals.values():
 		if not world.visible_body(a):
 			if actors.has(a.uid): release_actor(a.uid)
 			continue
-		if not in_actor_view(a):
+		if not actor_visible(a,actor_area):
 			release_actor(a.uid); continue
 		var fresh:=not actors.has(a.uid)
 		if fresh_only and not fresh: continue
@@ -587,10 +1226,9 @@ func sync_actors(animate:bool=true,fresh_only:bool=false) -> void:
 		node.set_meta("rt_phased",world.Realtime.SpaceSkill.phased_motor(live_motor))
 		node.set_meta("rt_program",live_motor.get("attack",{}).get("program",{}))
 		sync_body_skill_visual(node,a,live_motor)
-		if not live_motor.is_empty(): node.set_meta("rt_stun",int(live_motor.stun))
+		if not live_motor.is_empty(): node.set_meta("rt_stun",int(live_motor.get("stun",0)))
 		var tribe:Dictionary=world.tribes.get(world.Tribes.group_of(world,a.uid),{})
-		node.set_meta("tribe_leader",tribe.get("leader","")==a.uid)
-		node.set_meta("tribe_mission",tribe.get("mission",{}).get("kind","") if tribe.get("mission",{}).get("slots",{}).has(a.uid) else "")
+		animator.TribeMarker.bind_role(world,node,a,tribe)
 		# Presentation derives role from the active authoritative round, not
 		# from a second, randomly chosen animation state.
 		var chase:Dictionary=world.activities.get(a.get("leisure_id",""),{})
@@ -619,7 +1257,7 @@ func sync_actors(animate:bool=true,fresh_only:bool=false) -> void:
 		var p:=feet(world.pos(a.cell))
 		var physical_height:=0.0
 		var segment:Dictionary={}
-		if a.attached!="" and world.resources.has(a.attached):
+		if a.attached!="" and world.resources.has(a.attached) and world.resources[a.attached].kind=="tree":
 			var r:Dictionary=world.resources[a.attached]; var slot:int=world.branch_slot(a)
 			var geo:Dictionary=tree_geometry[r.id]; var factor:float=geo.scale
 			var branch:float=[-17.0,17.0,0.0][clampi(slot,0,2)]
@@ -638,7 +1276,8 @@ func sync_actors(animate:bool=true,fresh_only:bool=false) -> void:
 		if node.has_meta("travel_row"): node.remove_meta("travel_row")
 		if world.spatial_motion_enabled:
 			var loc:Vector3=world.SpatialMotion.location(world,a,world.pos(a.cell),int(a.get("flight_level",0)),world.SpatialMotion.airborne(a))
-			p=Vector2(loc.x+16.0,loc.y+32.0); physical_height=loc.z
+			p=Model.Entities.Heightfield.project(world,Vector3(loc.x,loc.y,0)); physical_height=loc.z
+			if physical_height>32.0 and (Model.Entities.Buildings.deck_supported(world,a) or a.get("rt_space",{}).get("action","") in ["building_walk","building_cross"]):node.z_index=2
 			if not a.alive and physical_height>0.0: node.z_index=1
 			var seg:Dictionary=world.space_segments.get(a.uid,{})
 			if not seg.is_empty() and int(seg.minute)==world.minute:
@@ -698,17 +1337,17 @@ func sync_actors(animate:bool=true,fresh_only:bool=false) -> void:
 		if receipt.kind!="battle_action" or int(receipt.data.get("serial",0))<=rendered_battle_serial: continue
 		rendered_battle_serial=int(receipt.data.serial)
 		if receipt.data.has("rt"): continue
-		if actors.has(receipt.uid) and Model.Combat.SUPPORTED.has(receipt.data.move):
+		if actor_node_visible(receipt.uid) and Model.Combat.SUPPORTED.has(receipt.data.move):
 			var target:Vector2=feet(world.pos(receipt.data.to))+Vector2(0,-12)
 			if actors.has(receipt.data.target):
 				var other:Node2D=actors[receipt.data.target]; var sprite:Sprite2D=other.get_node("Sprite")
 				target=other.to_global(animator.body.anchor(sprite,world.animals[receipt.data.target],"hit"))
 			animator.cue_attack(actors[receipt.uid],Model.Combat.SUPPORTED[receipt.data.move],target,str(receipt.data.move),str(receipt.data.effect))
-			if receipt.data.effect=="miss" and actors.has(receipt.data.target): animator.cue_reaction(actors[receipt.data.target],"flinch",0.30)
+			if receipt.data.effect=="miss" and actor_node_visible(receipt.data.target): animator.cue_reaction(actors[receipt.data.target],"flinch",0.30)
 	for receipt in world.events:
 		if receipt.kind!="leaf_passed" or int(receipt.data.get("serial",0))<=rendered_leaf_serial: continue
 		rendered_leaf_serial=int(receipt.data.serial)
-		if actors.has(receipt.uid) and actors.has(receipt.data.to) and plants.has(receipt.data.resource):
+		if actor_node_visible(receipt.uid) and actor_node_visible(receipt.data.to) and plants.has(receipt.data.resource):
 			start_leaf_transfer(receipt)
 	for receipt in world.events:
 		var serial:int=int(receipt.data.get("presentation_serial",0))
@@ -716,9 +1355,10 @@ func sync_actors(animate:bool=true,fresh_only:bool=false) -> void:
 		var paid:bool=receipt.kind in ["meat_eaten","eat_leaf","eat_seed","feed_chick","nectar","drink","waste_eaten","absorb_charge","absorb_gas","absorb_life_energy","absorb_root_light","absorb_fruit"]
 		var new_event:bool=serial>rendered_presentation_serial
 		rendered_presentation_serial=maxi(rendered_presentation_serial,serial)
-		if not actors.has(receipt.uid) or receipt.minute!=world.minute: continue
+		if not actor_node_visible(receipt.uid) or receipt.minute!=world.minute: continue
 		var node:Node2D=actors[receipt.uid]; var a:Dictionary=world.animals[receipt.uid]
 		if paid:
+			if not new_event:continue
 			var expected:String="eat_meat" if receipt.kind=="meat_eaten" else "eat_waste" if receipt.kind=="waste_eaten" else str(receipt.kind)
 			if str(a.activity)!=expected or serial<=int(node.get_meta("last_paid_food_serial",0)): continue
 			node.set_meta("last_paid_food_serial",serial)
@@ -742,13 +1382,16 @@ func sync_actors(animate:bool=true,fresh_only:bool=false) -> void:
 		elif new_event and receipt.kind in ["leisure_declined","courtship_declined"] and Model.Needs.mood(a)<55: animator.cue_reaction(node,"sad")
 	end_refuge_render()
 	update_hud()
+	if orbit_active():sync_orbit_mesh();orbit_depth_all()
 
 func set_physical_sample(node:Node2D,point:Vector3)->void:
-	node.position=Vector2(point.x+16.0,point.y+32.0)
+	node.position=Model.Entities.Heightfield.project(world,Vector3(point.x,point.y,0))
 	node.set_meta("physical_height",point.z)
 
 func realtime_motor(uid:String)->Dictionary:
 	if not world.realtime_combat_enabled: return {}
+	var external:Dictionary=world.get_meta("human_combat_motor",{})
+	if external.get("uid","")==uid:return external
 	var id:=world.duel_of(uid)
 	if id=="" or world.duels[id].phase!="realtime": return {}
 	return world.duels[id].rt.motors.get(uid,{})
@@ -758,10 +1401,13 @@ func sync_damage_receipts(physical_hold:float=0.30)->void:
 		if receipt.kind!="hit" or int(receipt.data.get("serial",0))<=rendered_hit_serial: continue
 		rendered_hit_serial=int(receipt.data.serial)
 		if receipt.data.get("rt",{}).has("cave"): continue
-		if actors.has(receipt.uid):
+		if actor_node_visible(receipt.uid):
 			var from:Vector2=feet(world.pos(receipt.data.from)) if receipt.data.has("from") else actors[receipt.data.attacker].global_position if actors.has(receipt.data.attacker) else actors[receipt.uid].global_position
-			if receipt.data.has("rt"):
-				var at:Vector2=world.Motor.unpack(receipt.data.rt.source)+Vector2(16,32)
+			if receipt.data.has("player_contact"):
+				animator.damage_feedback(actors[receipt.uid],world.animals[receipt.uid],from,int(receipt.data.amount),false,str(receipt.data.move),receipt.data.program)
+			elif receipt.data.has("rt"):
+				var raw:Vector2=world.Motor.unpack(receipt.data.rt.source)
+				var at:Vector2=Model.Entities.Heightfield.project(world,Vector3(raw.x,raw.y,0))
 				var program:Dictionary=receipt.data.get("program",{})
 				if program.is_empty():
 					for paid in world.events:
@@ -790,21 +1436,32 @@ func sync_realtime_actors(update_fields:bool=true)->void:
 		set_physical_sample(node,at)
 		# Offscreen buffered bodies retain only their actual position. Do not
 		# evaluate projectile graphics, shader state or bone/skill rendering.
-		if streaming() and not camera_pixel_rect(96.0).has_point(node.position-Vector2(0,at.z)):
-			continue
+		if not camera_pixel_rect().intersects(VisualScope.body_rect(world,a,node.position-Vector2(0,at.z))):
+			release_actor(uid);continue
 		node.z_index=1 if at.z>0 and not world.Defense.concealed(world,a) else 0
+		if at.z>32.0 and (Model.Entities.Buildings.deck_supported(world,a) or a.get("rt_space",{}).get("action","") in ["building_walk","building_cross"]):node.z_index=2
 		node.set_meta("target_position",node.position); node.set_meta("target_height",at.z)
 		node.set_meta("rt_phase",m.get("phase","")); node.set_meta("rt_stun",int(m.get("stun",0)))
 		node.set_meta("rt_phased",world.Realtime.SpaceSkill.phased_motor(m))
 		node.set_meta("rt_program",m.get("attack",{}).get("program",{}))
 		sync_body_skill_visual(node,a,m)
+		if m.get("player_external",false):
+			node.set_meta("rt_charge_program",m.get("attack",{}).get("program",{}) if m.phase=="windup" else {})
+			node.set_meta("rt_heading",Model.Entities.Heightfield.plane_project(world,world.Motor.unpack(m.heading)))
+			node.set_meta("rt_age",m.age)
+			node.set_meta("rt_release","human:"+str(m.get("attack",{}).id) if m.get("attack",{}).has("id") else "")
+			node.set_meta("rt_carrier_offsets",[]);node.set_meta("rt_carrier_recipes",[])
+			node.set_meta("rt_guard_radius",0);node.set_meta("rt_net_bound",false)
+			node.set_meta("rt_travel",node.position-previous_position)
+			if node.has_meta("rt_carrier_offset"):node.remove_meta("rt_carrier_offset")
+			continue
 		var session:Dictionary=world.duels.get(world.duel_of(uid),{})
 		var charge:Dictionary={}
 		if m.get("phase")=="windup":
 			charge=Model.Realtime.Program.selected(world,session,a)
 			if charge.is_empty(): charge=Model.Realtime.Program.native_recipe(world,"TACKLE")
 		node.set_meta("rt_charge_program",charge)
-		node.set_meta("rt_heading",Model.Realtime.Motor.unpack(m.get("heading",[1.0,0.0])))
+		node.set_meta("rt_heading",Model.Entities.Heightfield.plane_project(world,Model.Realtime.Motor.unpack(m.get("heading",[1.0,0.0]))))
 		node.set_meta("rt_net_bound",int(m.get("net_until",0))>int(session.get("rt",{}).get("ticks",0)))
 		node.set_meta("rt_guard_radius",int(m.get("guard_field",{}).get("radius",0)) if Model.Realtime.Program.Payload.Guard.active(m.get("guard_field",{}),int(session.get("rt",{}).get("ticks",0))) else 0)
 		if m.get("phase")=="dash" and not m.get("attack",{}).get("program",{}).get("coalesce",false) and Model.Realtime.Program.ranged(str(m.get("attack",{}).get("program",{}).get("base","TACKLE"))):
@@ -813,16 +1470,18 @@ func sync_realtime_actors(update_fields:bool=true)->void:
 				var spatial:bool=session.get("airborne_combat",false)
 				var shapes:Array=[]; var headings:Array=[]; var recipes:Array=[]
 				for st in Model.Realtime.Compound.visuals(a,m,spatial,world):
-					var d:Variant=st.point-(world.Motor.point3(world,a) if spatial else world.Motor.point(a))
-					offsets.append(Vector2(d.x,d.y-(d.z if spatial else 0.0)))
-					shapes.append(st.shape); headings.append(Vector2(st.heading.x,st.heading.y-(st.heading.z if spatial else 0.0)).normalized()); recipes.append(animator.BattleVFX.Semantics.live_program(st.recipe,st.get("resume",{}),int(st.get("visual_age",m.age)),st.shape))
+					var origin:Vector3=world.Motor.point3(world,a)
+					var target:=Vector3(st.point.x,st.point.y,st.point.z if spatial else origin.z)
+					offsets.append(Model.Entities.Heightfield.project_delta(world,origin,target))
+					shapes.append(st.shape); headings.append(Model.Entities.Heightfield.project_heading(world,Vector3(st.heading.x,st.heading.y,st.heading.z if spatial else 0.0)).normalized()); recipes.append(animator.BattleVFX.Semantics.live_program(st.recipe,st.get("resume",{}),int(st.get("visual_age",m.age)),st.shape))
 				node.set_meta("rt_carrier_shapes",shapes); node.set_meta("rt_carrier_headings",headings); node.set_meta("rt_carrier_recipes",recipes)
 			elif session.get("airborne_combat",false):
 				for carrier in Model.Realtime.AirSkill.visual_points(a,m,world):
-					var d:Vector3=carrier-world.Motor.point3(world,a)
-					offsets.append(Vector2(d.x,d.y-d.z))
+					offsets.append(Model.Entities.Heightfield.project_delta(world,world.Motor.point3(world,a),carrier))
 			else:
-				for carrier in Model.Realtime.Carrier.visual_points(m,world): offsets.append(carrier-world.Motor.point(a))
+				for carrier in Model.Realtime.Carrier.visual_points(m,world):
+					var origin:Vector3=world.Motor.point3(world,a)
+					offsets.append(Model.Entities.Heightfield.project_delta(world,origin,Vector3(carrier.x,carrier.y,origin.z)))
 			node.set_meta("rt_carrier_offsets",offsets)
 			if m.attack.program.carrier!="compound":
 				var recipes:Array=[]
@@ -832,7 +1491,8 @@ func sync_realtime_actors(update_fields:bool=true)->void:
 					var seed:=Model.Realtime.Program.Delivery.resume_for(world,m,i)
 					recipes.append(animator.BattleVFX.Semantics.live_program(m.attack.program,seed,age,""))
 				node.set_meta("rt_carrier_recipes",recipes)
-				node.set_meta("rt_carrier_headings",Model.Realtime.AirSkill.visual_headings(a,m,world) if session.get("airborne_combat",false) else Model.Realtime.Carrier.visual_headings(m,world))
+				var headings:Array=Model.Realtime.AirSkill.visual_headings(a,m,world) if session.get("airborne_combat",false) else Model.Realtime.Carrier.visual_headings(m,world)
+				node.set_meta("rt_carrier_headings",headings.map(func(h):return Model.Entities.Heightfield.plane_project(world,h).normalized()))
 				node.set_meta("rt_carrier_shapes",Model.Realtime.AirSkill.visual_shapes(a,m,world) if session.get("airborne_combat",false) else Model.Realtime.Carrier.visual_shapes(m,world))
 				node.set_meta("rt_carrier_shape",Model.Realtime.Carrier.current_shape(m.attack,maxi(0,int(m.age)-int(m.attack.program.get("delay",0)))))
 			if not offsets.is_empty(): node.set_meta("rt_carrier_offset",offsets[0])
@@ -866,24 +1526,30 @@ func sync_field_views()->void:
 					var elements:=animator.skill_atlas.ordered(branch.program if p.carrier=="compound" else p)
 					var child:Dictionary=Model.Realtime.Carrier.children(p)[i]
 					var heading:=Model.Realtime.Motor.unpack(field.heading).rotated(deg_to_rad(Model.Realtime.Program.Delivery.initial_angle(p,i)))
-					var pos:=Model.Realtime.Carrier.point(branch,heading,age)+Vector2(16,22)
+					var raw:Vector2=Model.Realtime.Carrier.point(branch,heading,age)
+					var depth_point:=Vector3(raw.x,raw.y,0.0)
+					var pos:Vector2=Model.Entities.Heightfield.project(world,Vector3(raw.x,raw.y,0),Vector2(16,22))
 					var shape:=Model.Realtime.Carrier.current_shape(branch,age)
 					var fusion:Dictionary=attack.get("fusion_seeds",{}).get(str(i),{})
 					if not fusion.is_empty():
 						var st:=Model.Realtime.Program.Delivery.resume_state(fusion,p.carrier,age)
 						var at:Variant=st.point; shape=st.shape
-						pos=Vector2(at.x+16,at.y-(at.z if at is Vector3 else 0.0)+22)
+						depth_point=Vector3(at.x,at.y,at.z if at is Vector3 else 0.0)
+						pos=Model.Entities.Heightfield.project(world,Vector3(at.x,at.y,at.z if at is Vector3 else 0.0),Vector2(16,22))
 						var dir:Variant=st.heading
 						heading=Vector2(dir.x,dir.y-(dir.z if dir is Vector3 else 0.0)).normalized()
 					elif field.has("air_heading"):
 						var h:=Model.Realtime.Motor.unpack3(field.air_heading).rotated(Vector3.BACK,deg_to_rad(Model.Realtime.Program.Delivery.initial_angle(p,i)))
 						var state:=Model.Realtime.AirSkill.state3(branch.program if p.carrier=="compound" else p,0 if p.carrier=="compound" else i,Model.Realtime.Motor.unpack3(attack.origin),h,age,{})
-						var at:Vector3=state.point; pos=Vector2(at.x+16,at.y-at.z+22); shape=state.shape
-					if not effect_visible(pos): continue
+						var at:Vector3=state.point; pos=Model.Entities.Heightfield.project(world,at,Vector2(16,22)); shape=state.shape
+						depth_point=at
+					heading=Model.Entities.Heightfield.plane_project(world,heading).normalized()
+					if not effect_visible(pos,64.0): continue
 					wanted[key]=true
 					if not field_views.has(key):
 						var sprite:=Sprite2D.new(); sprite.z_index=2; actor_layer.add_child(sprite); field_views[key]=sprite
 					var sprite:Sprite2D=field_views[key]
+					sprite.set_meta("depth_point",depth_point)
 					var life:=Model.Realtime.Program.Delivery.policy(p,i)
 					var active_phase:=posmod(age-int(life.start),int(life.interval))<8
 					var span:float=42.0 if shape=="net" else 36.0 if shape=="ball" else 46.0 if shape=="cloud" else 40.0
@@ -904,19 +1570,41 @@ func sync_field_views()->void:
 		for group in world.Realtime.EntityRuntime.Dynamic.current_groups(world):
 			if group[0].region.begins_with("cave:"): continue
 			var at:Vector3=group[0].segment.to
-			if not effect_visible(Vector2(at.x+16,at.y-at.z+22)): continue
+			if not effect_visible(Model.Entities.Heightfield.project(world,at,Vector2(16,22)),64.0): continue
 			CoherentView.sync_group(world,actor_layer,field_views,wanted,animator,group)
+		for id in world.world_fields:
+			var row:Dictionary=world.world_fields[id]
+			if not row.field.has("training_target"):continue
+			var state:=world.WorldFields.visible_state(row)
+			var at:Vector3=state.point
+			var pos:=Model.Entities.Heightfield.project(world,at,Vector2(16,22))
+			if not effect_visible(pos,64.0):continue
+			var key:String="world:"+id;wanted[key]=true
+			if not field_views.has(key):
+				var node:=Sprite2D.new();node.z_index=2;actor_layer.add_child(node);field_views[key]=node
+			var sprite:Sprite2D=field_views[key];var p:Dictionary=row.field.paid.program;var shape:String=state.shape;var age:int=row.next-1
+			sprite.set_meta("depth_point",at)
+			var heading:=Model.Entities.Heightfield.project_heading(world,Vector3(state.heading.x,state.heading.y,state.heading.z)).normalized()
+			var visual:Dictionary=animator.BattleVFX.Semantics.describe(p,shape,"field")
+			animator.skill_atlas.apply_sprite(sprite,visual.art,age,pos,36.0,Vector2(1.5,0.65) if shape=="line" else Vector2.ONE,heading.angle(),1.0)
+			animator.BattleVFX.sync(sprite,animator,p,shape,"field",Vector2.ZERO,36.0,heading,age,1.0)
 		for group in world.WorldFields.entity_groups(world):
 			var id:String=group[0]
 			var f:Dictionary=world.world_fields[id].field; var p:Dictionary=f.paid.program
-			var live_state:=world.WorldFields.visible_state(world.world_fields[id]); var at:Vector3=live_state.point; var shape:String=live_state.shape; var pos:=Vector2(at.x+16,at.y-at.z+22)
-			if not effect_visible(pos): continue
+			var live_state:=world.WorldFields.visible_state(world.world_fields[id]); var at:Vector3=live_state.point; var shape:String=live_state.shape; var pos:=Model.Entities.Heightfield.project(world,at,Vector2(16,22))
+			if live_state.has("construct_points"):
+				sync_construct_segments(id,f,live_state,wanted)
+				continue
+			if ConstructView.sync(world,actor_layer,field_views,wanted,animator,id,world.world_fields[id],live_state):continue
+			if not effect_visible(pos,64.0): continue
 			var key:String="world:"+id; wanted[key]=true
 			if not field_views.has(key):
 				var node:=Sprite2D.new(); node.z_index=2; actor_layer.add_child(node); field_views[key]=node
 			var sprite:Sprite2D=field_views[key]; var age:int=world.WorldFields.frame(world)-int(f.start)+int(p.delivery.start)
+			sprite.set_meta("depth_point",at)
 			var active_phase:=posmod(age-int(p.delivery.start),int(p.delivery.interval))<8
 			var span:float=42.0 if shape=="net" else 36.0 if shape=="ball" else 46.0 if shape=="cloud" else 40.0
+			if p.get("delivery",{}).has("construct"):span=float(p.delivery.construct.width)*2.0
 			var scale:=1.18 if active_phase else 0.88
 			# One sprite per converged physical entity, scaled by the
 			# actual remaining contribution budget, not source count.
@@ -937,16 +1625,36 @@ func sync_field_views()->void:
 				sprite.texture=animator.texture("skill_net"); sprite.position=pos; sprite.rotation=0
 				sprite.scale=Vector2.ONE*span*scale/maxf(sprite.texture.get_width(),sprite.texture.get_height()); sprite.modulate=Model.Realtime.Program.color(p).lerp(Color.WHITE,0.35); sprite.modulate.a=0.95 if active_phase else 0.65; sprite.show()
 			else:
-				var visual:Dictionary=animator.BattleVFX.Semantics.describe(visual_program,shape,"field"); var heading:Vector2=Vector2(live_state.heading.x,live_state.heading.y)
+				var visual:Dictionary=animator.BattleVFX.Semantics.describe(visual_program,shape,"field"); var heading:Vector2=Model.Entities.Heightfield.project_heading(world,Vector3(live_state.heading.x,live_state.heading.y,live_state.heading.z))
 				animator.skill_atlas.apply_sprite(sprite,"VFX_RING" if p.has("formation") else visual.art,age,pos,span*scale,Vector2(1.5,0.65) if shape=="line" else Vector2.ONE,Model.Realtime.Program.Formation.phase(p,age) if p.has("formation") else heading.angle() if shape=="line" else 0.0,0.95 if active_phase else 0.65)
 			animator.sync_formation_core(sprite,p,age)
-			animator.BattleVFX.sync(sprite,animator,visual_program,shape,"field",Vector2.ZERO,span*scale,Vector2(live_state.heading.x,live_state.heading.y),age,1.2)
+			animator.BattleVFX.sync(sprite,animator,visual_program,shape,"field",Vector2.ZERO,span*scale,Model.Entities.Heightfield.project_heading(world,Vector3(live_state.heading.x,live_state.heading.y,live_state.heading.z)),age,1.2)
 	for key in field_views.keys():
 		if wanted.has(key): continue
 		field_views[key].queue_free(); field_views.erase(key)
 
 ## No effect is a new simulation action. Only freshly committed original
 ## receipts trigger one-shot bursts. Reloading a scene starts at its tail.
+func sync_construct_segments(id:String,f:Dictionary,st:Dictionary,wanted:Dictionary)->void:
+	var points:Array=st.construct_points;var p:Dictionary=f.paid.program
+	var width:float=float(p.delivery.construct.width)*2.0
+	var visual:Dictionary={}
+	for i in range(1,points.size()):
+		var a:Vector3=points[i-1];var b:Vector3=points[i]
+		var from:=Model.Entities.Heightfield.project(world,a,Vector2(16,22));var to:=Model.Entities.Heightfield.project(world,b,Vector2(16,22))
+		var middle:Vector2=(from+to)*0.5;var d:=to-from
+		if not camera_pixel_rect().intersects(Rect2(from.min(to)-Vector2.ONE*width,from.max(to)-from.min(to)+Vector2.ONE*width*2)):continue
+		if visual.is_empty():visual=animator.BattleVFX.Semantics.describe(p,"line","field")
+		var key:="world:"+id+":segment:"+str(i);wanted[key]=true
+		if not field_views.has(key):
+			var node:=Sprite2D.new();node.z_index=2;actor_layer.add_child(node);field_views[key]=node
+		var sprite:Sprite2D=field_views[key]
+		sprite.set_meta("depth_point",(a+b)*0.5)
+		var tex:Texture2D=animator.skill_atlas.frame(visual.art,world.WorldFields.frame(world)-int(f.start))
+		if tex==null:continue
+		sprite.texture=tex;sprite.position=middle;sprite.rotation=d.angle()
+		sprite.scale=Vector2(maxf(1.0,d.length()+width*0.5)/maxf(1.0,tex.get_width()),width/maxf(1.0,tex.get_height()));sprite.modulate=Color.WHITE;sprite.show()
+
 func sync_vfx_events()->void:
 	if world.events.is_empty(): return
 	if is_same(vfx_event_cursor,world.events.back()): return
@@ -956,22 +1664,33 @@ func sync_vfx_events()->void:
 	# shown. Old effects must never be replayed after a scene restore.
 	if start<0: start=maxi(-1,world.events.size()-32)
 	vfx_event_cursor=world.events.back()
-	if not animator.particles_enabled: return
 	for i in range(start+1,world.events.size()):
 		var e:Dictionary=world.events[i]; var d:Dictionary=e.data
 		if e.minute!=world.minute: continue
+		if e.kind=="building_alarm":
+			var position:=feet(world.pos(d.cell))
+			if not animator.sounds_enabled or not effect_visible(position,32.0):continue
+			var anchor:=Node2D.new();anchor.name="BuildingAlarmSound";actor_layer.add_child(anchor);anchor.position=position
+			var player:=AudioStreamPlayer2D.new();player.name="ActionSound";player.volume_db=-18.0;player.max_distance=340.0;anchor.add_child(player)
+			player.finished.connect(anchor.queue_free)
+			if animator.play_sound(anchor,"building_alarm",1.0):
+				anchor.set_meta("visual_extent",32.0);visual_transients.append(anchor)
+			else:anchor.queue_free()
+			continue
+		if not animator.particles_enabled:continue
 		var mix:Dictionary={}; var material:Dictionary={}; var actual_form:="ball"; var at:=Vector2.ZERO; var stage:=""; var power:=1.0
 		if e.kind=="battle_action" and d.get("effect")=="space" and d.get("rt",{}).has("space"):
 			for end in ["from","to"]:
-				var position:=Model.Motor.unpack(d.rt.space[end])+Vector2(16,22)
-				if not effect_visible(position): continue
+				var raw:=Model.Motor.unpack(d.rt.space[end]);var position:=Model.Entities.Heightfield.project(world,Vector3(raw.x,raw.y,0),Vector2(16,22))
+				if not effect_visible(position,48.0): continue
 				var portal:=Node2D.new(); portal.name="ReceiptVFX"; portal.set_meta("receipt_vfx",true); actor_layer.add_child(portal); portal.position=position
 				animator.BattleVFX.sync(portal,animator,d.program,"self_space","space",Vector2.ZERO,48.0,Vector2.RIGHT,0,1.3,str(i)+end)
 				if not portal.has_node("BattleVFX"): portal.queue_free()
+				else:portal.set_meta("visual_extent",72.0);visual_transients.append(portal)
 			continue
 		elif e.kind in ["world_field_fused","skill_carrier_collision_fused"]:
 			var center:=Model.Motor.unpack3(d.solution.center)
-			at=Vector2(center.x+16,center.y-center.z+22); stage="fusion"; power=1.65
+			at=Model.Entities.Heightfield.project(world,center,Vector2(16,22)); stage="fusion"; power=1.65
 			for row in d.solution.get("chemistry",{}).get("sources",{}).values():
 				for k in row: material[k]=int(material.get(k,0))+int(row[k])
 			if not material.is_empty():
@@ -983,16 +1702,22 @@ func sync_vfx_events()->void:
 					for k in p.get("mix",{}): mix[k]=int(mix.get(k,0))+int(p.mix[k])
 		elif e.kind=="world_field_pulse":
 			var center:=world.WorldFields.center_at(d.field,int(d.frame),d.get("motion",[]))
-			at=Vector2(center.x+16,center.y-center.z+22); stage="release"; power=0.9
+			at=Model.Entities.Heightfield.project(world,center,Vector2(16,22)); stage="release"; power=0.9
 			mix=d.field.paid.program.mix
 			actual_form=str(d.field.paid.program.get("carrier","ball"))
 		elif e.kind=="skill_material_contact" or (e.kind=="world_field_ended" and d.has("material")):
 			var r:Dictionary=d if e.kind=="skill_material_contact" else d.material
 			at=Model.Motor.unpack(r.at)+Vector2(16,22); stage="impact"; mix={r.element:100}; power=1.15
-		if stage=="" or not effect_visible(at): continue
+		elif e.kind=="skill_target_contact":
+			var point:=Model.Motor.unpack(d.contact)
+			at=Model.Entities.Heightfield.project(world,Vector3(point.x,point.y,0),Vector2(16,22));stage="impact";mix=d.program.mix;actual_form=d.program.carrier
+		elif e.kind in ["surface_phase_change","surface_vent"]:
+			at=feet(world.pos(d.cell));stage="impact";material={"steam":int(d.amount)};mix={"FIRE":50,"WATER":50};actual_form="cloud"
+		if stage=="" or not effect_visible(at,48.0): continue
 		var anchor:=Node2D.new(); anchor.name="ReceiptVFX"; anchor.set_meta("receipt_vfx",true); actor_layer.add_child(anchor); anchor.position=at
 		animator.BattleVFX.sync(anchor,animator,{"mix":mix,"visual_materials":material,"visual_form":actual_form},actual_form,stage,Vector2.ZERO,48.0,Vector2.RIGHT,0,power,str(i))
 		if not anchor.has_node("BattleVFX"): anchor.queue_free()
+		else:anchor.set_meta("visual_extent",72.0);visual_transients.append(anchor)
 
 func sync_body_skill_visual(node:Node2D,a:Dictionary,m:Dictionary)->void:
 	var p:Dictionary=m.get("attack",{}).get("program",{})
@@ -1001,14 +1726,13 @@ func sync_body_skill_visual(node:Node2D,a:Dictionary,m:Dictionary)->void:
 		var age:int=int(m.age)
 		if Model.Realtime.Combo.count(p.base)>0: age=mini(Model.Realtime.BodySkill.ACTIVE,Model.Realtime.Combo.local_age(age))
 		var state:=Model.Realtime.BodySkill.program_state(a,p,origin,world.Motor.unpack(m.heading),age,m.attack.get("body_trace",{}))
-		var offset:=Vector2(state.point)-origin
+		var offset:=Model.Entities.Heightfield.project_delta(world,Vector3(origin.x,origin.y,0),Vector3(state.point.x,state.point.y,0))
 		node.set_meta("rt_visual_part",str(state.get("part","")))
 		if m.has("air_heading"):
 			var at:=world.Motor.point3(world,a)
 			var air_state:=Model.Realtime.BodySkill.program_state(a,p,at,world.Motor.unpack3(m.air_heading),age,m.attack.get("body_trace",{}))
-			var d:=Vector3(air_state.point)-at
 			node.set_meta("rt_visual_part",str(air_state.get("part","")))
-			offset=Vector2(d.x,d.y-d.z)
+			offset=Model.Entities.Heightfield.project_delta(world,at,Vector3(air_state.point))
 		node.set_meta("rt_body_offset",offset)
 	elif node.has_meta("rt_body_offset"): node.remove_meta("rt_body_offset")
 	if not node.has_meta("rt_body_offset") and node.has_meta("rt_visual_part"): node.remove_meta("rt_visual_part")
@@ -1048,7 +1772,7 @@ func finish_leaf_transfer(id:String)->void:
 func animate_leaf_transfers(delta:float)->void:
 	for id in leaf_transfers.keys():
 		var f:Dictionary=leaf_transfers[id]; f.age=float(f.age)+delta
-		if not actors.has(f.target) or not actors.has(f.source) or not world.resources.has(id): finish_leaf_transfer(id); continue
+		if not actor_node_visible(f.target) or not actor_node_visible(f.source) or not world.resources.has(id): finish_leaf_transfer(id); continue
 		var r:Dictionary=world.resources[id]; var target:Node2D=actors[f.target]
 		var mouth:Vector2=target.to_global(animator.body.anchor(target.get_node("Sprite"),world.animals[f.target],"mouth"))
 		var t:=clampf(float(f.age)/0.40,0,1)
@@ -1184,7 +1908,9 @@ func _process(delta:float) -> void:
 		if save_queue.failed: save_blocked=true
 		var pending_now:bool=save_queue.submitted!=save_queue.committed
 		if pending_now!=save_status_pending: save_status_pending=pending_now; update_hud()
-	if simulation_enabled and not paused:
+	var research_ready:bool=true
+	if not embedded:research_ready=pump_research_action(2000)
+	if simulation_enabled and not paused and research_ready:
 		if world.realtime_combat_enabled:
 			var flags:=world.advance_realtime(delta)
 			if flags!=0: sync_actors(); commit()
@@ -1205,43 +1931,52 @@ func embedded_visual_tick(delta:float)->void:
 	if visibility_elapsed>=0.12 or not last_visibility_rect.has_area():
 		last_visibility_rect=current; visibility_elapsed=0.0
 		refresh_sections(); refresh_actor_visibility()
+	sync_waterfall_visibility()
 	var fields_due:=field_elapsed>=1.0/30.0
 	if fields_due: field_elapsed=0.0
 	sync_realtime_actors(fields_due)
 	animate_actors(delta); update_tree_occlusion(delta)
+	if orbit_active():sync_orbit_mesh();orbit_depth_actors()
 
 func update_tree_occlusion(delta:float,focus:Vector2=Vector2.INF) -> void:
 	if focus==Vector2.INF: focus=player.position
+	var area:=camera_pixel_rect()
 	for id in tree_geometry:
 		var geo:Dictionary=tree_geometry[id]; var root_pos:Vector2=geo.root
 		var relative:=focus-root_pos
 		var behind:=relative.y<0 and relative.y>-float(geo.height)*0.92 and absf(relative.x)<float(geo.width)*0.45
 		var s:Sprite2D=plants[id]
+		if not area.intersects(Rect2(root_pos-Vector2(float(geo.width)*0.5,float(geo.height)),Vector2(float(geo.width),float(geo.height)))):
+			if s.modulate.a!=1.0:s.modulate.a=1.0
+			continue
 		s.modulate.a=move_toward(s.modulate.a,0.38 if behind else 1.0,delta*5.0)
 
 func animate_actors(delta:float) -> void:
+	update_local_effects()
+	var area:=camera_pixel_rect()
+	if not is_instance_valid(influence_overlay) and selected!="" and actors.has(selected):
+		influence_overlay=InfluenceOverlay.new();add_child(influence_overlay);move_child(influence_overlay,actor_layer.get_index())
+	if is_instance_valid(influence_overlay):
+		influence_overlay.update_selection(world,selected if actors.has(selected) and actors[selected].visible else "")
 	animation_calls_last=0
 	for uid in actors.keys():
 		if not world.animals.has(uid): release_actor(uid); continue
 		var a:Dictionary=world.animals[uid]
 		var node:Node2D=actors[uid]
 		if not world.visible_body(a): release_actor(uid); continue
-		var distance:float=node.position.distance_to(player.position)
-		var near:bool=distance<660
-		if streaming():
-			var projected:=node.position-Vector2(0,float(node.get_meta("physical_height",0.0)))
-			node.visible=camera_pixel_rect(96.0).has_point(projected)
-			if not node.visible:
-				node.get_node("ActionParticles").emitting=false
-				node.get_node("MaterialHit").emitting=false
-				node.get_node("ActionSound").stop()
-				node.get_node("ImpactSound").stop()
-				continue
-		else:
-			node.visible=distance<950
-			if not node.visible and not world.spatial_motion_enabled: continue
+		var projected:=node.position-Vector2(0,float(node.get_meta("physical_height",0.0)))
+		if not area.intersects(VisualScope.body_rect(world,a,projected)):
+			release_actor(uid);continue
+		node.visible=true
+		var near:=true
 		animation_calls_last+=1
-		animator.update(node,a,delta,1.0,near)
+		var seat:=ConstructView.seat(world,node,a,field_views)
+		if seat!=Vector2.ZERO:node.set_meta("construct_seat",seat)
+		elif node.has_meta("construct_seat"):node.remove_meta("construct_seat")
+		var visual_actor:Dictionary=a
+		if Model.Entities.Heightfield.view_turn(world)!=0:
+			visual_actor=a.duplicate(false);visual_actor.direction=Model.Entities.Heightfield.view_facing(world,int(a.direction))
+		animator.update(node,visual_actor,delta,1.0,near)
 		if node.has_meta("custody_reveal"):
 			var f:=clampf((float(Time.get_ticks_msec()-int(node.get_meta("custody_reveal")))-200.0)/280.0,0.0,1.0)
 			var s:Sprite2D=node.get_node("Sprite")
@@ -1252,11 +1987,21 @@ func animate_actors(delta:float) -> void:
 		if not a.alive:
 			var left:float=clampf(float(a.get("corpse_until",world.minute)-world.minute)/720.0,0,1)
 			node.get_node("Sprite").modulate=Color(0.72,0.73,0.66,0.45+0.55*left)
+		# A moving/fighting body immediately wins over visual suppression.
+		if uid==capture_hidden_uid and projected.distance_to(capture_hidden_at)<48.0 and world.duel_of(uid)=="" and not a.has("rt_walk") and not a.has("rt_space"):
+			node.visible=false
 	for id in resource_reactions.keys():
 		var left:float=maxf(0.0,float(resource_reactions[id])-delta)
 		resource_reactions[id]=left
-		if plants.has(id):
+		if plants.has(id) and world.resources.has(id):
 			var p:Sprite2D=plants[id]
+			if not effect_visible(p.global_position,48.0):
+				var shake:Variant=p.get_meta("visual_shake") if p.has_meta("visual_shake") else null
+				if shake is Tween and shake.is_running():shake.kill()
+				if world.resources[id].kind=="leaf":p.position.y=-5.0
+				p.rotation=0.0
+				if p.material is ShaderMaterial:p.material.set_shader_parameter("bend",0.0)
+				resource_reactions.erase(id);continue
 			if world.resources[id].kind=="tree":
 				p.rotation=0.0
 				var canopy:=p.material as ShaderMaterial
@@ -1320,9 +2065,21 @@ func request_rampage(at:Vector2i,mouse_selected:bool=false)->bool:
 	interaction_notice="%s：%s"%[world.Profiles.name_of(a.species_id),Model.Rampage.status(world,a) if enabled else "狂暴关闭（G 再开启）"]
 	notice_until=world.minute+20; update_hud(); return true
 
+func research_notice(message:String)->void:
+	interaction_notice=message;notice_until=world.minute+20;update_hud()
+func research_access(a:Dictionary,at:Vector2i)->String:
+	if not world.realtime_combat_enabled:return "当前地图未启用技能研发"
+	if a.is_empty() or not a.get("alive",false) or a.get("is_egg",false):return "请选择存活的非蛋宝可梦"
+	# Owned stored partners can be inspected without forcing a release.
+	if world.Trainer.owned(a,world.Trainer.PLAYER) and world.Trainer.contained(a):return ""
+	if world.distance(at,world.pos(a.cell))>4 or not world.visible_body(a) or a.has("underground"):return "请靠近附近可见的宝可梦"
+	return ""
 func request_research_editor(at:Vector2i)->void:
 	var a:Dictionary=world.animals.get(selected,{})
-	if not world.realtime_combat_enabled or a.is_empty() or world.distance(at,world.pos(a.cell))>4 or not world.visible_body(a) or a.has("underground") or not Model.Combat.eligible(world,a): return
+	var reason:=research_access(a,at)
+	if reason!="":
+		if is_instance_valid(skill_editor):skill_editor.hide()
+		research_notice(reason);return
 	if not is_instance_valid(skill_editor):
 		skill_editor=SkillEditor.new(); add_child(skill_editor)
 		skill_editor.recipe_submitted.connect(submit_skill_recipe)
@@ -1330,18 +2087,52 @@ func request_research_editor(at:Vector2i)->void:
 	skill_editor.open_for(world,a)
 
 func submit_skill_recipe(recipe:Dictionary)->void:
-	var a:Dictionary=world.animals.get(selected,{})
-	var at:Vector2i=world.player_obstacle if embedded else player_cell
-	if a.is_empty() or not is_same(a,skill_editor.actor) or world.distance(at,world.pos(a.cell))>4 or not world.visible_body(a) or a.has("underground") or not Model.Combat.eligible(world,a) or Model.Realtime.Traits.curiosity(a)<40: return
-	if Model.Realtime.Program.configure(world,a,recipe):
-		interaction_notice="接受配方研究："+Model.Realtime.Program.describe(recipe); notice_until=world.minute+20; update_hud(); commit(); skill_changed.emit()
+	queue_research_action("recipe",recipe)
 
 func submit_skill_chain(plan:Dictionary)->void:
-	var a:Dictionary=world.animals.get(selected,{})
+	queue_research_action("chain",plan)
+
+func queue_research_action(kind:String,data:Dictionary)->void:
+	if not is_instance_valid(skill_editor) or skill_editor.world!=world:return
+	var a:Dictionary=skill_editor.actor
+	if not world.animals.has(a.get("uid","")) or not is_same(world.animals[a.uid],a):
+		research_notice("原研发对象已离开");return
+	if not research_pending.is_empty():
+		research_notice("已有研发提交正在等待结算");return
+	research_pending={"kind":kind,"data":data.duplicate(true),"uid":a.uid,"world":world.get_instance_id(),"actor":a}
+	if world.biology_pending():research_notice("研发已接收，将在当前生态结算结束后提交")
+	else:pump_research_action(0)
+
+func pump_research_action(budget_usec:int)->bool:
+	if research_pending.is_empty():return true
+	var q:Dictionary=research_pending
+	if q.world!=world.get_instance_id() or not world.animals.has(q.uid) or not is_same(world.animals[q.uid],q.actor):
+		research_pending={};research_notice("研发已取消：对象已离开");return true
+	if save_blocked:
+		research_pending={};research_notice("存档保护中：可查看草稿，暂不提交");return true
+	if world.biology_pending():
+		if budget_usec<=0 or not world.advance_biology(budget_usec):return false
+	research_pending={}
+	if not world.animals.has(q.uid) or not is_same(world.animals[q.uid],q.actor):
+		research_notice("研发已取消：对象在结算中离开");return true
+	var a:Dictionary=world.animals[q.uid]
 	var at:Vector2i=world.player_obstacle if embedded else player_cell
-	if a.is_empty() or not is_same(a,skill_editor.actor) or world.distance(at,world.pos(a.cell))>4 or not world.visible_body(a) or a.has("underground") or not Model.Combat.eligible(world,a): return
-	if Model.Realtime.Program.configure_chain(world,a,plan):
-		interaction_notice="已设置技能链"; notice_until=world.minute+20; update_hud(); commit(); skill_changed.emit()
+	var reason:=research_access(a,at)
+	if reason=="" and world.duel_of(a.uid)!="":reason="战斗结束后才能提交研发"
+	if reason=="" and a.hp<=0:reason="目标失去行动能力，请先治疗"
+	if reason=="" and not world.Trainer.owned(a,world.Trainer.PLAYER) and Model.Realtime.Traits.curiosity(a)<40:reason="目标暂时不愿接受研发建议"
+	if reason!="":research_notice(reason);return true
+	var ok:=false
+	match q.kind:
+		"recipe":ok=Model.Realtime.Program.configure(world,a,q.data)
+		"chain":ok=Model.Realtime.Program.configure_chain(world,a,q.data)
+		"equip":ok=Model.Realtime.Program.equip(world,a,true)
+	if ok:
+		research_notice("接受配方研究："+Model.Realtime.Program.describe(q.data) if q.kind=="recipe" else "已设置技能链" if q.kind=="chain" else "已装备研究招式")
+		commit();skill_changed.emit()
+		if is_instance_valid(skill_editor) and skill_editor.visible and is_same(skill_editor.actor,a):skill_editor.refresh()
+	else:research_notice("未提交：配方不合法、尚未掌握或研发档案已满")
+	return true
 
 func request_research(at:Vector2i,cycle:bool=false)->bool:
 	var changed:=false
@@ -1393,6 +2184,12 @@ func inspect_at(at:Vector2i)->bool:
 		interaction_notice=""; update_hud(); return true
 	# Exact selected habitat takes priority over a nearby cave entrance.
 	var habitat:Dictionary=world.resources.get(world.resource_at(at),{})
+	if Model.Entities.Berries.is_plant(habitat) or habitat.get("kind")=="berry":
+		var berry:Dictionary=Model.Entities.Berries.rows()[Model.Entities.Berries.id_of(habitat)]
+		var stock:int=int(habitat.environment.products.fruit) if Model.Entities.Berries.is_plant(habitat) else int(habitat.stock)
+		if berry.get("apricorn",false):
+			selected="";interaction_notice="%s | %d | 制球材料"%[berry.item.real_name,stock];notice_until=world.minute+20;update_hud();return true
+		selected="";interaction_notice="%s · 果实 %d · 单果营养 %.1f · 水分 %.1f"%[berry.item.real_name,stock,berry.nutrition,berry.hydration];notice_until=world.minute+20;update_hud();return true
 	if habitat.get("kind") in Model.Entities.Next.KINDS and habitat.kind!="hollow":
 		selected=""; interaction_notice="%s · 存量 %d/%d · 状态 %.0f"%[Model.Entities.Next.LABEL[habitat.kind],habitat.stock,habitat.capacity,habitat.environment.health]; notice_until=world.minute+20; update_hud(); return true
 	for c in world.caves.values():

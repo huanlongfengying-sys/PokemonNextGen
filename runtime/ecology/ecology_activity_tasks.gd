@@ -1,4 +1,6 @@
 extends RefCounted
+const Climate=preload("res://runtime/ecology/ecology_climate.gd")
+const NutritionSize=preload("res://runtime/ecology/ecology_size.gd")
 const Vitals=preload("res://runtime/ecology/ecology_vitals.gd")
 ## Physical activity recipes. All phases are in the existing leisure session;
 ## neither the presentation nor the task engine owns a second Pokemon record.
@@ -27,7 +29,7 @@ static func willing_peer(w,a:Dictionary,mode:String)->bool:
 	return false
 static func available(w,a:Dictionary,mode:String,known_shore:Variant=null)->bool:
 	if not supported(a,mode): return false
-	if mode=="dawn_watch" and (w.minute%1440<360 or w.minute%1440>=465): return false
+	if mode=="dawn_watch" and not Climate.dawn_window(w,105): return false
 	if mode=="shore_walk":
 		var shore:Dictionary=known_shore if known_shore is Dictionary else w.nearest(a,"water",true)
 		if shore.is_empty() or bank_chain(w,shore.goal,[shore.goal],3).is_empty(): return false
@@ -209,7 +211,7 @@ static func award(w,s:Dictionary,a:Dictionary,spec:Dictionary,others:Array=[])->
 	var m:Dictionary=s.members[a.uid]; var category:String=spec.category
 	var joy:float=float(spec.joy)*float(Traits.interest(a,category))*maxf(0.12,1.0-float(a.activity_saturation[category])/100.0)
 	a.entertainment=minf(100,float(a.entertainment)+joy); a.activity_saturation[category]=minf(100,float(a.activity_saturation[category])+3.2)
-	a.energy=maxf(0,float(a.energy)-float(spec.energy)); a.hunger=minf(100,float(a.hunger)+0.15)
+	NutritionSize.pay_energy(a,maxf(0,float(a.energy)-float(spec.energy))); a.hunger=minf(100,float(a.hunger)+0.15)
 	m.minutes=int(m.minutes)+5; Traits.practice(a,s.mode,5)
 	w.totals.leisure_modes[s.mode]=int(w.totals.leisure_modes.get(s.mode,0))+5
 	if others.is_empty(): w.totals.solo_minutes=int(w.totals.solo_minutes)+5
@@ -303,7 +305,7 @@ static func tick(w,s:Dictionary,spec:Dictionary)->String:
 			if not w.attach(a,r.id): return "continue" if a.has("rt_space") else "cancel"
 			a.activity="branch_rest"; Vitals.restore_energy(a,1.2)
 		"dawn_watch":
-			if w.minute%1440<360 or w.minute%1440>=480 or not free_cell(w,w.pos(a.cell)): return "cancel"
+			if not Climate.dawn_window(w,120) or not free_cell(w,w.pos(a.cell)): return "cancel"
 			a.activity="dawn_watch"
 		"stretching": a.activity="stretch"
 		"solo_call":

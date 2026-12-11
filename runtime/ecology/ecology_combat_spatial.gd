@@ -7,7 +7,7 @@ static func attack_jump(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->
 	if not Motor.Jump.possible(w,s,a) or Profiles.flies(a) or not w.Realtime.Cognition.visible(w,a,b): return false
 	var p:Dictionary=w.Realtime.Program.selected(w,s,a)
 	if p.is_empty() or (p.carrier!="body_contact" and p.carrier!="part_contact"): return false
-	var at:=Motor.point3(w,a); var target:=Motor.point3(w,b)
+	var at:=Motor.point3(w,a); var target:Vector3=w.Realtime.Cognition.perceived_point(w,a,b)
 	var ext:Vector3=w.SpatialMotion.volume(a)+w.SpatialMotion.volume(b)
 	var height:=Motor.Jump.height(w,a)
 	var reach:float=ext.z+height+(6.0*Profiles.Size.geometry_scale(a) if p.carrier=="part_contact" else 0.0)
@@ -18,7 +18,7 @@ static func attack_jump(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->
 	w.event("combat_attack_takeoff",a.uid,{"session":s.id,"move":p.base,"target":b.uid,"height_limit":height})
 	return true
 static func aim(w,a:Dictionary,b:Dictionary,m:Dictionary)->void:
-	var delta:=Motor.point3(w,b)-Motor.point3(w,a)
+	var delta:Vector3=w.Realtime.Cognition.perceived_point(w,a,b)-Motor.point3(w,a)
 	if delta.length_squared()<0.000001: return
 	var h:=delta.normalized()
 	m.air_heading=Motor.pack3(h)
@@ -29,6 +29,8 @@ static func step_jump(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->vo
 	var rt=w.Realtime
 	var old:=Motor.point3(w,a)
 	var active:bool=s.rt.ending=="" and rt.active_actor(w,s,a) and m.stun<=0 and not rt.StatusSkill.immobile(a) and not rt.Secondary.flinching(s,m)
+	var magnet:bool=a.get("rt_jump",{}).has("magnet")
+	if magnet and (not Motor.Jump.magnetic_live(w,a) or absf(old.z-Motor.Jump.MAGNET_HEIGHT)>0.001):active=false
 	var p:Dictionary=m.attack.get("program",{}) if m.phase=="dash" else rt.Program.selected(w,s,a)
 	var lunge:bool=active and m.phase=="dash" and p.get("carrier")=="body_contact"
 	var shift:=Vector2.ZERO
@@ -39,7 +41,7 @@ static func step_jump(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->vo
 		var v:=Motor.accelerate(a,Motor.unpack(m.velocity),desired)
 		m.velocity=Motor.pack(v); shift=v*Motor.DT
 	elif active and m.phase=="ready" and p.get("carrier") in ["body_contact","part_contact"]:
-		var delta:=Motor.point3(w,b)-old
+		var delta:Vector3=rt.Cognition.perceived_point(w,a,b)-old
 		var flat:=Vector2(delta.x,delta.y)
 		if flat.length()>maxf(w.SpatialMotion.volume(a).x+w.SpatialMotion.volume(b).x,w.SpatialMotion.volume(a).y+w.SpatialMotion.volume(b).y)+8:
 			shift=flat.normalized()*Motor.actor_speed(w,a,2.0)*Motor.DT
@@ -75,6 +77,8 @@ static func step_jump(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->vo
 			if rt.Combo.count(p.base)>0: rt.step_combo(w,s,a,b,m)
 			else: rt.EntityRuntime.step(w,s,a,b,m,true)
 		elif rt.Program.ranged(p.base): rt.EntityRuntime.step(w,s,a,b,m,true)
+		elif rt.Program.boost(p.base):
+			if m.age>=12:rt.resolve(w,s,a,b,m,"boost")
 		else: rt.resolve(w,s,a,b,m,"interrupted")
 		return
 	if m.phase=="recovery":

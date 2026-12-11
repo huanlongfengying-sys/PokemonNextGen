@@ -5,7 +5,7 @@ extends RefCounted
 const Motor=preload("res://runtime/ecology/ecology_motor.gd")
 const Body=preload("res://runtime/ecology/ecology_body.gd")
 const Stamina=preload("res://runtime/ecology/ecology_combat_stamina.gd")
-const BASE={"EARTHQUAKE":{"type":"GROUND","radius":96.0},"DISCHARGE":{"type":"ELECTRIC","radius":80.0}}
+const BASE=preload("res://runtime/ecology/ecology_skill_registry.gd").AREAS
 const SPEED=8.0
 const MAX_AGE=16
 static func radius(recipe:Dictionary)->float:
@@ -24,7 +24,7 @@ static func safe(w,s:Dictionary,a:Dictionary,recipe:Dictionary)->bool:
 static func clear(w,a:Dictionary,b:Dictionary,move:String)->bool:
 	var source:=Motor.point(a); var target:=Motor.point(b)
 	if not w.Habitat.sight_clear(w,Vector3(source.x,source.y,8),Vector3(target.x,target.y,8)): return false
-	if move=="EARTHQUAKE":
+	if BASE[move].type=="GROUND":
 		var n:=maxi(1,ceili(source.distance_to(target)/8.0))
 		for i in range(n+1):
 			var p:=source.lerp(target,float(i)/n)

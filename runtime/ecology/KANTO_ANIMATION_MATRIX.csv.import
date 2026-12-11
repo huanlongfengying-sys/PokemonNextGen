@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://de7lyoito7tix"
+
+[deps]
+
+files=["res://runtime/ecology/KANTO_ANIMATION_MATRIX.action.translation", "res://runtime/ecology/KANTO_ANIMATION_MATRIX.primitive.translation", "res://runtime/ecology/KANTO_ANIMATION_MATRIX.clip.translation", "res://runtime/ecology/KANTO_ANIMATION_MATRIX.recipe.translation", "res://runtime/ecology/KANTO_ANIMATION_MATRIX.natural.translation", "res://runtime/ecology/KANTO_ANIMATION_MATRIX.visual.translation"]
+
+source_file="res://runtime/ecology/KANTO_ANIMATION_MATRIX.csv"
+dest_files=["res://runtime/ecology/KANTO_ANIMATION_MATRIX.action.translation", "res://runtime/ecology/KANTO_ANIMATION_MATRIX.primitive.translation", "res://runtime/ecology/KANTO_ANIMATION_MATRIX.clip.translation", "res://runtime/ecology/KANTO_ANIMATION_MATRIX.recipe.translation", "res://runtime/ecology/KANTO_ANIMATION_MATRIX.natural.translation", "res://runtime/ecology/KANTO_ANIMATION_MATRIX.visual.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

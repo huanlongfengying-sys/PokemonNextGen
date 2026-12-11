@@ -11,28 +11,115 @@ const Vitals=preload("res://runtime/ecology/ecology_vitals.gd")
 const Profiles=preload("res://runtime/ecology/ecology_profiles.gd")
 const PERCEPTION_RANGE:=192.0
 const MEMORY_TICKS:=18
+## One transient sensory transform on the existing duel motor.
+## A transform changes observed information, never real body geometry.
+static func perception(w,a:Dictionary,b:Dictionary)->Dictionary:
+	var s:Dictionary=w.duels.get(w.duel_of(a.uid),{})
+	var p:Dictionary=s.get("rt",{}).get("motors",{}).get(a.uid,{}).get("perception",{})
+	return p if p.get("source","")==b.uid and int(p.get("until",0))>int(s.get("rt",{}).get("ticks",0)) else w.Birds.Life.Perception.grant_for(w,a,b)
+static func perceived_point(w,a:Dictionary,b:Dictionary)->Vector3:
+	var real:=Motor.point3(w,b)
+	var p:=perception(w,a,b)
+	return w.Birds.Life.Perception.distort(w,a,real,p)
+static func perceived_flat(w,a:Dictionary,b:Dictionary)->Vector2:
+	var p:=perceived_point(w,a,b)
+	return Vector2(p.x,p.y)
+static func perception_grant(p:Dictionary,rows:Array,share:int,tick:int,source:String)->Dictionary:
+	var amounts:Dictionary={"turn":0,"mask":0,"identity":0,"mind":0,"imprint":0}
+	for row in rows:
+		if row.kind!="perception":continue
+		var spec:Dictionary=preload("res://runtime/ecology/ecology_skill_operations.gd").INNATE_EFFECTS.get(row.technique,{})
+		var axis:String=spec.get("axis","")
+		if not amounts.has(axis):continue
+		var energy:int=preload("res://runtime/ecology/ecology_skill_operations.gd").effect_energy_share(p.mix,row.technique)
+		amounts[axis]+=floori(float(energy)*share*int(row.share)/10000.0)
+	var total:int=amounts.turn+amounts.mask+amounts.identity+amounts.mind+amounts.imprint
+	if total<=0:return {}
+	var result:Dictionary={"source":source,"until":tick if p.get("sensory",{}).get("duration",-1)==0 else tick+40+2*total,"turn":amounts.turn,"mask":amounts.mask}
+	if amounts.identity>0:result.identity=amounts.identity
+	if amounts.mind>0:result.mind=amounts.mind
+	if amounts.imprint>0:result.imprint=amounts.imprint
+	return result
+## The original dictionaries own each mind and its memories. A reciprocal
+## link only changes which mind drives a body; it cannot clone knowledge,
+## HP, inventory, genes, skills, payment, or physical permissions.
+static func native_mind(w,a:Dictionary)->Dictionary:
+	var owner:String=a.get("projection",{}).get("owner","")
+	if owner!="":
+		var source:Dictionary=w.animals.get(owner,{})
+		if not source.is_empty() and source.alive:return source
+	return a
+static func mind(w,a:Dictionary)->Dictionary:
+	var s:Dictionary=w.duels.get(w.duel_of(a.uid),{})
+	if s.is_empty():return native_mind(w,a)
+	var motors:Dictionary=s.get("rt",{}).get("motors",{})
+	var now:int=s.rt.ticks
+	var links:Array=[]
+	for target in motors:
+		var p:Dictionary=motors[target].get("perception",{})
+		if int(p.get("mind",0))<50 or int(p.get("until",0))<=now:continue
+		var source:String=p.get("source","")
+		if source==target or not w.animals.has(source) or not w.animals.has(target) or not w.animals[source].alive or not w.animals[target].alive or w.animals[source].hp<=0 or w.animals[target].hp<=0:continue
+		links.append({"source":source,"target":target,"until":p.until})
+	if links.is_empty():return native_mind(w,a)
+	links.sort_custom(func(x,y):return x.until>y.until if x.until!=y.until else (x.source+"|"+x.target)<(y.source+"|"+y.target))
+	var used:Dictionary={}
+	for link in links:
+		if used.has(link.source) or used.has(link.target):continue
+		used[link.source]=true;used[link.target]=true
+		if a.uid==link.source:return native_mind(w,w.animals[link.target])
+		if a.uid==link.target:return native_mind(w,w.animals[link.source])
+	return native_mind(w,a)
+## Resolve a false identity using existing live contact candidates. The
+## real actor UID remains the only authority for geometry and settlement.
+static func identity_pair(w,s:Dictionary,a:Dictionary,candidates:Array)->Dictionary:
+	var grant:Dictionary=s.get("rt",{}).get("motors",{}).get(a.uid,{}).get("perception",{})
+	if int(grant.get("identity",0))<50 or int(grant.get("until",0))<=int(s.rt.ticks):return {}
+	var source:String=grant.get("source","")
+	if source not in candidates or not w.Realtime.Group.available_target(w,s,source):return {}
+	var best:=INF;var substitute:=""
+	var ordered:Array=s.ids.duplicate();ordered.sort()
+	for uid in ordered:
+		if uid==source or uid==a.uid or not w.Realtime.Group.available_target(w,s,uid):continue
+		var b:Dictionary=w.animals[uid]
+		if not visible(w,a,b):continue
+		# Prefer a genuinely nonopposing body; ordinary free spars have
+		# no such distinction and fall back to other existing opponents.
+		var dist:=Motor.point3(w,a).distance_to(Motor.point3(w,b))+(1000.0 if uid in candidates else 0.0)
+		if dist<best:best=dist;substitute=uid
+	return {} if substitute=="" else {"source":source,"substitute":substitute}
+static func perceived_identity(w,s:Dictionary,a:Dictionary,b:Dictionary,candidates:Array)->String:
+	var pair:=identity_pair(w,s,a,candidates)
+	if pair.is_empty():return b.uid
+	if b.uid==pair.source:return pair.substitute
+	return pair.source if b.uid==pair.substitute else b.uid
 static func reaction_seconds(w,a:Dictionary)->float:
 	var speed:=clampf(w.individual.speed_stat(a)/Motor.SPEED_REFERENCE,0.0,1.0)
-	return lerpf(0.24,0.08,sqrt(speed))*(1.0+float(a.sleep_pressure)*0.004+Injury.pain(a)*0.005+float(a.stress)*0.002)
+	return lerpf(0.24,0.08,sqrt(speed))*(1.0+float(a.sleep_pressure)*0.004+w.Birds.Life.Perception.perceived_pain(w,a)*0.005+float(a.stress)*0.002)*(1.25-0.005*float(a.get("birth_aptitude",{}).get("reaction",50)))
 static func judgment_seconds(a:Dictionary,move:String)->float:
 	var familiar:=Experience.move_familiarity(a,move)
 	return lerpf(0.18,0.045,clampf(0.50*Traits.contest(a,"smart")+0.50*familiar,0.0,1.0))*(1.0+float(a.stress)*0.003)
 static func visible(w,a:Dictionary,b:Dictionary)->bool:
 	if w.Realtime.SpaceSkill.phased(w,b): return false
+	if int(perception(w,a,b).get("mask",0))>=50:return false
 	if a.has("underground") or b.has("underground"):
 		return w.Caves.combat_visible(w,a,b)
 	var at:=Motor.point3(w,a); var source:=Motor.point3(w,b); var delta:=source-at
-	if at.z<0 or source.z<0: return delta.length()<=PERCEPTION_RANGE and b.alive and b.hp>0 and w.Realtime.AirSkill.Water.open_segment(w,at,source)
-	if delta.length()>PERCEPTION_RANGE or not b.alive or b.hp<=0 or w.Defense.concealed(w,b): return false
+	var range_px:float=w.Birds.Life.Perception.detection_range(w,a) if w.expanded_formal_kanto else PERCEPTION_RANGE
+	if at.z<0 or source.z<0: return delta.length()<=range_px and b.alive and b.hp>0 and w.Realtime.AirSkill.Water.open_segment(w,at,source)
+	if delta.length()>range_px or not b.alive or b.hp<=0 or w.Defense.concealed(w,b): return false
 	var forward:Vector2={2:Vector2.DOWN,4:Vector2.LEFT,6:Vector2.RIGHT,8:Vector2.UP}.get(int(a.direction),Vector2.DOWN)
-	var flat:=Vector2(delta.x,delta.y)
-	if flat.length()>32.0 and forward.dot(flat.normalized())< -0.35: return false
-	return w.Habitat.sight_clear(w,at+Vector3(0,0,8),source+Vector3(0,0,8))
+	var perceived:=perceived_point(w,a,b)-at
+	var flat:=Vector2(perceived.x,perceived.y)
+	var echo:bool=w.expanded_formal_kanto and delta.length()<=w.Birds.Life.Perception.range_px(w,a,"echo")
+	if not echo and flat.length()>32.0 and forward.dot(flat.normalized())< -0.35: return false
+	return w.Birds.Life.Perception.direct(w,a,b) if w.expanded_formal_kanto else w.Habitat.sight_clear(w,at+Vector3(0,0,8),source+Vector3(0,0,8))
 # Paid lunge emits a short positional sound, not an exact move prediction.
 const HEARING_RANGE:=128.0
 const HEARING_OCCLUDED_RANGE:=56.0
 const SOUND_TICKS:=12
 static func heard_bearing(w,s:Dictionary,a:Dictionary,b:Dictionary,foe:Dictionary)->int:
+	if int(perception(w,a,b).get("mask",0))>=50:return 0
 	if foe.get("attack",{}).get("program",{}).get("carrier","body_contact")!="body_contact" or foe.phase!="dash" or not b.alive or b.hp<=0: return 0
 	var attack:Dictionary=foe.get("attack",{})
 	if attack.is_empty() or not Stamina.valid_cost(attack,str(attack.get("program",{}).get("base","TACKLE"))): return 0
@@ -41,9 +128,11 @@ static func heard_bearing(w,s:Dictionary,a:Dictionary,b:Dictionary,foe:Dictionar
 	if a.has("underground") or b.has("underground"):
 		if not w.Caves.combat_visible(w,a,b): return 0
 	var at:=Motor.point3(w,a); var source:=Motor.point3(w,b); var delta:=source-at
-	var flat:=Vector2(delta.x,delta.y)
-	if flat.length()<1.0 or delta.length()>HEARING_RANGE: return 0
-	if not a.has("underground") and not w.Habitat.sight_clear(w,at+Vector3(0,0,8),source+Vector3(0,0,8)) and delta.length()>HEARING_OCCLUDED_RANGE: return 0
+	var perceived:=perceived_point(w,a,b)-at
+	var flat:=Vector2(perceived.x,perceived.y)
+	var hearing:float=w.Birds.Life.Perception.range_px(w,a,"hearing") if w.expanded_formal_kanto else HEARING_RANGE
+	if flat.length()<1.0 or delta.length()>hearing: return 0
+	if not a.has("underground") and not w.Habitat.sight_clear(w,at+Vector3(0,0,8),source+Vector3(0,0,8)) and delta.length()>(hearing*0.4375 if w.expanded_formal_kanto else HEARING_OCCLUDED_RANGE): return 0
 	return (6 if flat.x>0 else 4) if absf(flat.x)>absf(flat.y) else (2 if flat.y>0 else 8)
 static func auditory_orient(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,foe:Dictionary)->void:
 	var now:int=s.rt.ticks
@@ -77,17 +166,18 @@ static func observe(w,s:Dictionary,a:Dictionary,b:Dictionary)->void:
 		return
 	var intent:int=foe.get("intent_tick",maxi(0,now-int(foe.age)))
 	# Notice a visible pose first; identify its attack cue separately.
-	var recognition:=clampf(Traits.contest(a,"smart")*0.7+Experience.move_familiarity(a,move)*0.8,0.0,1.0)
+	var thinker:=mind(w,a)
+	var recognition:=clampf(Traits.contest(thinker,"smart")*0.7+Experience.move_familiarity(thinker,move)*0.8,0.0,1.0)
 	var direction:=Motor.unpack3(foe.air_heading) if s.get("airborne_combat",false) else Vector3(float(foe.heading[0]),float(foe.heading[1]),0)
 	if direction.length()<0.9: return
 	if t.is_empty() or int(t.intent)!=intent:
 		if m.phase=="evade": m.phase="ready"; m.age=0
 		var identify:=now+(ceili(lerpf(8.0,0.0,recognition)) if foe.phase=="windup" else 0)
 		var react:=now+ceili(reaction_seconds(w,a)*Motor.HZ)
-		t={"intent":intent,"first":now,"last":now,"identify":identify,"react":react,"decide":maxi(react,identify)+ceili(judgment_seconds(a,move)*Motor.HZ),"origin":Motor.pack3(Motor.point3(w,b)),"heading":Motor.pack3(direction),"ended":false}
-		t.cautious=float(Traits.traits(a).courage)<0.50+0.20*Traits.contest(a,"smart") or not w.Realtime.Program.native_attack_ready(w,s,a) or Vitals.percent(a)<65.0
+		t={"intent":intent,"first":now,"last":now,"identify":identify,"react":react,"decide":maxi(react,identify)+ceili(judgment_seconds(thinker,move)*Motor.HZ),"origin":Motor.pack3(perceived_point(w,a,b)),"heading":Motor.pack3(direction),"ended":false}
+		t.cautious=float(Traits.traits(thinker).courage)<0.50+0.20*Traits.contest(thinker,"smart") or not w.Realtime.Program.native_attack_ready(w,s,a) or Vitals.percent(a)<65.0
 		m.threat=t
-	t.last=now; t.origin=Motor.pack3(Motor.point3(w,b)); t.heading=Motor.pack3(direction); t.ended=false
+	t.last=now; t.origin=Motor.pack3(perceived_point(w,a,b)); t.heading=Motor.pack3(direction); t.ended=false
 # A known nearby encounter can be searched without seeing through solids.
 # Turn the head/body at the normal reaction cadence; visibility is checked
 # again by the actual directional sensor before an attack may arm.
@@ -122,7 +212,8 @@ static func candidates(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,clo
 	if closing:choices.append_array([(side-axis*0.85).normalized(),(-side-axis*0.85).normalized()])
 	var air:bool=s.get("airborne_combat",false) and Profiles.flies(a)
 	if air: choices.append_array([Vector3.BACK,Vector3.FORWARD,(side+Vector3.BACK*0.6).normalized(),(-side+Vector3.BACK*0.6).normalized()])
-	var insight:=0.5*Traits.contest(a,"smart")+0.5*Experience.move_familiarity(a,"TACKLE")
+	var thinker:=mind(w,a)
+	var insight:=0.5*Traits.contest(thinker,"smart")+0.5*Experience.move_familiarity(thinker,"TACKLE")
 	var range_px:=clampf(speed(w,a,air)*lerpf(0.45,0.8,insight),4.0,72.0)
 	var best:=Vector3.ZERO; var best_score:=-INF
 	var scoped:bool=w.expanded_formal_kanto and w.motion_grid_enabled and w.motion_grid.is_empty() and not a.has("underground")

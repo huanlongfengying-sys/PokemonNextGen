@@ -1,4 +1,5 @@
 extends RefCounted
+const NutritionSize=preload("res://runtime/ecology/ecology_size.gd")
 const Vitals=preload("res://runtime/ecology/ecology_vitals.gd")
 const Profiles=preload("res://runtime/ecology/ecology_profiles.gd")
 const Injury=preload("res://runtime/ecology/ecology_injury.gd")
@@ -55,7 +56,7 @@ static func groom(w,a:Dictionary)->bool:
 	if a.cleanliness>55 and int(a.groom_minutes)==0: return false
 	if a.hunger>=45 or a.thirst>=60 or a.energy<45 or a.sleep_pressure>=75: a.groom_minutes=0; return false
 	# Grooming is a self-directed physical activity, no fictitious water use.
-	a.activity="groom"; a.groom_minutes=int(a.groom_minutes)+5; a.cleanliness=minf(100,float(a.cleanliness)+12.0); a.energy=maxf(0,float(a.energy)-0.6)
+	a.activity="groom"; a.groom_minutes=int(a.groom_minutes)+5; a.cleanliness=minf(100,float(a.cleanliness)+12.0); NutritionSize.pay_energy(a,maxf(0,float(a.energy)-0.6))
 	if a.groom_minutes>=15 or a.cleanliness>=85:
 		w.event("groom_completed",a.uid,{"minutes":a.groom_minutes,"cleanliness":a.cleanliness}); a.groom_minutes=0
 	return true

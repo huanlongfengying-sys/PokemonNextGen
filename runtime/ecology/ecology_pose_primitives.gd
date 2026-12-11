@@ -11,7 +11,7 @@ const GROUPS={
 	"social":["chat","greet","call","answer","dance","happy","game_found","mirror_bow","mirror_twist"],
 	"care":["groom","bathe","play_water","splash","shake","stretch","wake","hide","hop","roll"],
 	"reaction":["startle","flinch","pupa_react","hurt","game_ready","guard","knockdown","dead","corpse"],
-	"attack":["lunge","bite","slash","fatal_hit","gust"],
+	"attack":["lunge","bite","slash","fatal_hit","gust","throw"],
 	"lifecycle":["hatch","emerge"],
 	"rodent_detail":["burrow_dig","rodent_sniff","rodent_nibble","rodent_carry"],
 	"bird_detail":["bank_turn","preen","dust_bath","beak_rub","chick_beg","alarm_call","nest_guard"]
@@ -188,7 +188,10 @@ static func pose(action:String,age:float,duration:float,a:Dictionary)->Dictionar
 		"attack":
 			var load:=pulse(t,0,0.25); var release:=pulse(t,0.22,0.84)
 			settle(p,0.10*load-0.04*release); head(p,-0.08*load+0.12*release)
-			if action=="gust": wing(p,t,4.0,0.08*facing.x*release)
+			if action=="throw":
+				p.frame=0 if age<0.06 else 1 if age<0.18 else 2 if age<0.32 else 3
+				p.position=facing*(2.0*release-load);p.rotation=facing.x*(0.08*release-0.06*load)
+			elif action=="gust": wing(p,t,4.0,0.08*facing.x*release)
 			elif action=="slash": p.rotation=0.18*facing.x*release; p.position=facing*3*release
 			else: p.position=facing*4*release-facing*1.5*load
 		"lifecycle":

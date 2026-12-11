@@ -1,0 +1,25 @@
+﻿{
+    "operation":  "unaltered local source files; native RPGXP quarter selection; redistribution rights unverified",
+    "assets":  [
+                   {
+                       "source":  "D:\\PKSA-final\\宝可梦重生原版\\Audio\\BGS\\Weather- Wind.ogg",
+                       "sha256":  "78DB1E30014CA697B11802C14ED28E57938A02F37CAEA00C3A072B2A7A48CF02",
+                       "file":  "wind.ogg"
+                   },
+                   {
+                       "source":  "D:\\PKSA-final\\bugfix_native_qa_20261204_195408\\Graphics\\Autotiles\\NH_Snow.png",
+                       "sha256":  "5EBEE51EFF3C35D84178DB444DC4583A38BB46AA4A72797D62D0E80BD2AE5805",
+                       "file":  "snow_ground.png"
+                   },
+                   {
+                       "source":  "D:\\PKSA-final\\宝可梦重生原版\\Audio\\BGS\\Weather- Rain.ogg",
+                       "sha256":  "6C4D69D0096B3E5DFB73E198C4E0ECF3A42FB97337C470D164613BA82D067F0B",
+                       "file":  "rain.ogg"
+                   },
+                   {
+                       "source":  "D:\\PKSA-final\\宝可梦重生原版\\Audio\\BGS\\Weather- Storm.ogg",
+                       "sha256":  "CDA4B2AFC424393F0E832F369575A643581B31727957FE60E1E65DA0D2074C4A",
+                       "file":  "storm.ogg"
+                   }
+               ]
+}

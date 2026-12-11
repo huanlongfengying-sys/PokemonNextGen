@@ -72,6 +72,15 @@ static func burst(parent:Node2D,at:Vector2,tint:Color,return_to:Variant=null)->N
 	tween.chain().tween_callback(fx.queue_free)
 	return fx
 
+static func body_snapshot(parent:Node2D,s:Sprite2D)->Dictionary:
+	if not is_instance_valid(s) or s.texture==null:return {}
+	return {"texture":s.texture,"hframes":s.hframes,"vframes":s.vframes,"frame":s.frame,"offset":s.offset,"position":parent.to_local(s.global_position),"scale":s.scale,"rotation":s.rotation}
+static func ghost(parent:Node2D,body:Dictionary,tint:Color)->Sprite2D:
+	if body.is_empty() or body.get("texture")==null:return null
+	var s:=Sprite2D.new();s.name="CustodyBody";s.texture=body.texture;s.hframes=body.hframes;s.vframes=body.vframes;s.frame=body.frame
+	s.offset=body.offset;s.position=body.position;s.scale=body.scale;s.rotation=body.rotation;s.modulate=tint;s.z_index=20
+	s.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST;parent.add_child(s)
+	return s
 # The ball sprite uses the actual closed/open Essentials frames; the
 # ghost is only a snapshot of the real actor sprite at the recall receipt.
 static func custody(parent:Node2D,spot:Vector2,hand:Vector2,recall:bool,closed:Texture2D,opened:Texture2D,body:Dictionary={})->Node2D:
@@ -91,11 +100,9 @@ static func custody(parent:Node2D,spot:Vector2,hand:Vector2,recall:bool,closed:T
 		var tw:=fx.create_tween().set_parallel(true)
 		tw.tween_property(ray,"scale:x",0.03,0.36);tw.tween_property(ray,"modulate:a",0.0,0.36)
 		if not body.is_empty() and body.get("texture")!=null:
-			var ghost:=Sprite2D.new();ghost.name="RecallBody";ghost.texture=body.texture;ghost.hframes=body.hframes;ghost.vframes=body.vframes;ghost.frame=body.frame
-			ghost.offset=body.offset;ghost.position=body.position;ghost.scale=body.scale;ghost.rotation=body.rotation;ghost.modulate=Color("ffb4ba");ghost.z_index=20
-			ghost.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST;fx.add_child(ghost)
-			tw.tween_property(ghost,"scale",body.scale*0.07,0.30).set_trans(Tween.TRANS_QUAD)
-			tw.tween_property(ghost,"position",spot,0.30);tw.tween_property(ghost,"modulate:a",0.0,0.26).set_delay(0.04)
+			var echo:=ghost(fx,body,Color("ffb4ba"))
+			tw.tween_property(echo,"scale",body.scale*0.07,0.30).set_trans(Tween.TRANS_QUAD)
+			tw.tween_property(echo,"position",spot,0.30);tw.tween_property(echo,"modulate:a",0.0,0.26).set_delay(0.04)
 		tw.chain().tween_callback(func():
 			if is_instance_valid(ball):ball.texture=closed;ball.hframes=frame_count;ball.frame=0
 		)
@@ -140,6 +147,33 @@ static func type_icon(id:String)->Texture2D:
 		var atlas:=AtlasTexture.new();atlas.atlas=base;atlas.region=Rect2(0,index*28,64,28);textures[key]=atlas
 	return textures[key]
 static func item_icon(id:String)->Texture2D:
+	var gear_rows:Dictionary=preload("res://runtime/ecology/ecology_player_equipment.gd").GOODS
+	if gear_rows.has(id):
+		if not textures.has(id):
+			var im:=Image.load_from_file(ProjectSettings.globalize_path(str(gear_rows[id].get("asset","res://runtime/pokemon_art/items/"+str(gear_rows[id].icon)+".png"))))
+			if im!=null and not im.is_empty():
+				if id=="ECO_PLANK":
+					# Preserve the original plank pixel shapes; only correct the donor's neon-green palette.
+					for y in range(im.get_height()):
+						for x in range(im.get_width()):
+							var c:=im.get_pixel(x,y)
+							if c.a>0 and c.g>c.r*1.2 and c.g>c.b*1.2:im.set_pixel(x,y,Color.from_hsv(0.09,0.57,c.v*0.82,c.a))
+				textures[id]=ImageTexture.create_from_image(im)
+		return textures.get(id)
+	var mineral_icon:=preload("res://runtime/ecology/ecology_mineral_catalog.gd").icon(id)
+	var raw:Dictionary={"ECO_RAW_METAL":"mineral_iron","ECO_RAW_STONE":"env3_rock","ECO_RAW_SLUDGE":"env17_mud","ECO_WOOD":"env9_log","ECO_STONE":"env3_rock","ECO_SHELL":"env17_shell"}
+	if mineral_icon!="":raw[id]=mineral_icon
+	if raw.has(id):
+		if not textures.has(id):
+			var im:=Image.load_from_file(ProjectSettings.globalize_path("res://runtime/ecology/data/"+str(raw[id])+".png"))
+			if im!=null and not im.is_empty():textures[id]=ImageTexture.create_from_image(im)
+		return textures.get(id)
+	var local:="res://runtime/pokemon_art/items/"+id+".png"
+	if FileAccess.file_exists(local):
+		if not textures.has(id):
+			var im:=Image.load_from_file(ProjectSettings.globalize_path(local))
+			if im!=null and not im.is_empty():textures[id]=ImageTexture.create_from_image(im)
+		if textures.has(id):return textures[id]
 	var base:=texture("items/"+id)
 	return base if base!=null else texture("ball_icon")
 static func stamina_texture()->Texture2D:
@@ -151,3 +185,13 @@ static func stamina_texture()->Texture2D:
 				im.set_pixel(x,y,Color.from_hsv(0.53,c.s,c.v,c.a))
 		textures["stamina_tinted"]=ImageTexture.create_from_image(im)
 	return textures["stamina_tinted"]
+static func status_texture(hue:float)->Texture2D:
+	var key:="player_status:"+str(hue)
+	if not textures.has(key):
+		var im:=texture("hp").get_image().get_region(Rect2i(0,0,96,6))
+		for y in range(im.get_height()):
+			for x in range(im.get_width()):
+				var c:=im.get_pixel(x,y)
+				im.set_pixel(x,y,Color.from_hsv(maxf(0.0,hue),0.12 if hue<0 else c.s*0.8,c.v*0.38 if hue<0 else c.v,c.a))
+		textures[key]=ImageTexture.create_from_image(im)
+	return textures[key]

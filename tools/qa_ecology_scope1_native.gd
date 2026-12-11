@@ -13,7 +13,7 @@ func actor(w:Model,id:String,p:Vector2i)->Dictionary:
 	a.moves=[]; a.size_value=0.5; a.energy=98.0; a.hunger=5.0; a.thirst=5.0; a.activity="rest"; a.stress=0.0; a.sleep_pressure=0.0; a.entertainment=25.0; a.social=25.0; a.nature="JOLLY"
 	return a
 func actors(w:Model,id:String)->Array:
-	w.minute=420
+	w.minute=1260 if id=="RATTATA" else 420
 	var p:=point(w)
 	var a:=actor(w,id,p); var b:=actor(w,id,p+Vector2i.RIGHT)
 	if a.is_empty() or b.is_empty(): return []
@@ -48,7 +48,7 @@ func actual(id:String,recipe:Dictionary,expected:Array)->void:
 		check(copy!=null and norm(copy.snapshot())==norm(w.snapshot()) and clone(w)!=null,id+" exact replay and result reload")
 	else: print("RESULTS ",results(w))
 func selfcare(id:String)->void:
-	var w:=fresh(); w.minute=15
+	var w:=fresh(); w.minute=720 if id=="EXEGGCUTE" else 15
 	var a:Dictionary={}
 	if id in ["METAPOD","KAKUNA"]:
 		for r in w.resources.values():

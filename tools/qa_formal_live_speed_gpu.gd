@@ -43,7 +43,11 @@ func run()->void:
 	var measured:float=(fixed(w)-beginning)/60.0/seconds
 	var p95:=percentile(frame_times,0.95)
 	var min_rate:float=rates.min() if not rates.is_empty() else 0.0
-	var out={"seconds":seconds,"frames":frame_times.size(),"fps":frame_times.size()/seconds,"p50_ms":percentile(frame_times,0.5),"p95_ms":p95,"p99_ms":percentile(frame_times,0.99),"requested":10.0,"actual":measured,"min_two_second_rate":min_rate,"debt_seconds":w.rt_fraction,"max_visible_actors":max_actors,"minute":w.minute}
+	var slow:=0;var severe:=0
+	for ms in frame_times:
+		if ms>100.0:slow+=1
+		if ms>500.0:severe+=1
+	var out={"max_ms":frame_times.back(),"over100":slow,"over500":severe,"seconds":seconds,"frames":frame_times.size(),"fps":frame_times.size()/seconds,"p50_ms":percentile(frame_times,0.5),"p95_ms":p95,"p99_ms":percentile(frame_times,0.99),"requested":10.0,"actual":measured,"min_two_second_rate":min_rate,"debt_seconds":w.rt_fraction,"max_visible_actors":max_actors,"minute":w.minute}
 	print("LIVE_GPU_RESULT ",JSON.stringify(out))
 	root.remove_child(game);game.free()
 	quit(0 if measured>=9.8 and min_rate>=9.5 and p95<=33.3 and max_actors>0 else 1)

@@ -2,18 +2,19 @@ extends RefCounted
 const Atlas=preload("res://runtime/ecology/ecology_kanto_region_atlas.gd")
 const Gen=preload("res://runtime/ecology/ecology_kanto_region_generation.gd")
 const W=preload("res://runtime/ecology/caterpie_world.gd")
-const REMOTE_BATCH_STEPS:=3840
+const SnapshotCohorts=preload("res://runtime/ecology/ecology_snapshot_cohorts.gd")
+const REMOTE_BATCH_STEPS:=480*24
 static func remote_goal(base:int,now:int)->int:
  return mini(now,base+REMOTE_BATCH_STEPS)
 ## The regional envelope contains only inactive native snapshots. The
 ## currently visible native model is still the single active authority.
-static func model(id:String)->W:
+static func model(id:String,modern:bool=true)->W:
  var w:=W.new();w.configure_kanto_test_profile(true)
  w.set_meta("region_id",id);w.set_meta("regional_migration_enabled",true)
  w.formal_predation_enabled=true;w.spatial_motion_enabled=true;w.size_variation_enabled=true;w.realtime_combat_enabled=true;w.continuous_ground_enabled=true;w.continuous_space_enabled=true
  w.bird_family_enabled=true;w.caves_enabled=true;w.environment_enabled=true;w.rodent_family_enabled=true
  var size:=Atlas.dimensions(id);w.map_width=size.x;w.map_height=size.y
- if id!=Atlas.ANCHOR:w.set_meta("regional_climate",Atlas.tile(id))
+ if id!=Atlas.ANCHOR:w.set_meta("regional_climate",Atlas.tile(id,Atlas.SEED,modern))
  return w
 static func clock(w)->int:return int(w.minute/5)*int(w.realtime_clock_steps())+int(w.rt_subtick)
 static func snapshot_clock(s:Dictionary)->int:
@@ -26,15 +27,24 @@ static func create(id:String,minute:int,subtick:int)->W:
  w.minute=minute;w.rt_subtick=subtick
  w.next_uid=Atlas.initial_uid(id)
  if not Gen.founders(w,spec):return null
- return w
+ return upgrade_rivers(w)
 static func restore_native(id:String,s:Variant,known:Dictionary={})->W:
  if not s is Dictionary or s.get("test_profile","")!="kanto_large_v3" or not Atlas.valid_namespace(id,s) or not s.get("totals",{}).get("kanto_founders_installed",false):return null
- var w:=model(id);w.set_meta("regional_known_ids",known)
+ var w:=model(id,s.get("totals",{}).get(Atlas.GEOGRAPHY,false));w.set_meta("regional_known_ids",known)
  if not w.restore(s):return null
  return w
+static func upgrade_rivers(w:W,player:Vector2i=Vector2i(-100,-100))->W:
+ var id:String=w.get_meta("region_id","")
+ var migrated:Dictionary=preload("res://runtime/ecology/ecology_river_migration.gd").candidate(w,player)
+ if migrated.is_empty():return w
+ var replacement:=restore_native(id,migrated,w.get_meta("regional_known_ids",{}))
+ if replacement==null:
+  push_warning("Conservative river migration rejected by native restore; original retained: "+id)
+  return w
+ return replacement
 static func validate_native(id:String,s:Variant,known:Dictionary)->bool:
  if not s is Dictionary or s.get("test_profile","")!="kanto_large_v3" or not Atlas.valid_namespace(id,s) or not s.get("totals",{}).get("kanto_founders_installed",false):return false
- var w:=model(id);w.set_meta("regional_known_ids",known)
+ var w:=model(id,s.get("totals",{}).get(Atlas.GEOGRAPHY,false));w.set_meta("regional_known_ids",known)
  return w.restore(s,false)
 static func validate_envelope(meta:Variant,active:Dictionary,derived:Variant=null,materialize_dormant:bool=false,stream_mode:int=-1)->bool:
  if not meta is Dictionary or not W.Combat.integral(meta.get("version")) or int(meta.version) not in [1,2,3] or meta.get("seed")!=Atlas.SEED or not Atlas.valid_id(meta.get("active")) or not meta.get("dormant") is Dictionary:return false
@@ -88,7 +98,7 @@ static func validate_envelope(meta:Variant,active:Dictionary,derived:Variant=nul
     identities[uid]=true
     var actor:Dictionary=saved.animals[uid]
     var j:Dictionary=actor.get("region_journey",{})
-    if departure.is_empty() and not j.is_empty() and actor.cell==j.goal and not actor.has("rt_walk") and not actor.has("rt_space") and not actor.has("rt_air") and j.until>=saved.minute:
+    if departure.is_empty() and not j.is_empty() and actor.cell==j.goal and not actor.has("rt_walk") and not actor.has("rt_space") and not actor.has("rt_air"):
      departure={"uid":uid,"target":j.to}
    for trainer in saved.get("trainers",{}):identities[trainer]=true
    for uid in saved.get("population_retired",{}):identities[uid]=true
@@ -202,22 +212,76 @@ static func next_remote(active:String,dormant:Dictionary,epoch:int,now:int,cache
   var score:=float(when)+minf(0.999,float(here.distance_squared_to(Atlas.point(id)))/1000.0)
   if score<best:best=score;chosen=id
  return chosen
+
+# Rare regional jobs accumulate real clock debt, then catch up to a fixed
+# horizon in bounded native transactions. No clock is credited at admission.
+static func remote_due_steps(active:String,id:String)->int:
+ var d:Vector2i=(Atlas.point(active)-Atlas.point(id)).abs()
+ var distance:int=maxi(d.x,d.y)
+ return 480*12 if distance<=1 else 480*24 if distance<=3 else 480*48
+
+static func next_remote_due(active:String,dormant:Dictionary,epoch:int,now:int,cache:Dictionary,horizons:Dictionary)->String:
+ for id in horizons.keys():
+  if id==active or not dormant.has(id) or int(horizons[id])>now or int(cache.get(id,epoch))>=int(horizons[id]):horizons.erase(id)
+ var chosen:="";var best:=INF;var here:=Atlas.point(active)
+ var ids:=dormant.keys();ids.sort()
+ for id in ids:
+  if id==active or not Atlas.valid_id(id):continue
+  if not cache.has(id):
+   var state:Variant=decode(dormant[id])
+   if not state is Dictionary:continue
+   cache[id]=snapshot_clock(state)
+  var base:int=int(cache[id])
+  if base>=now:continue
+  if not horizons.has(id) and now-base<remote_due_steps(active,id):continue
+  var score:=float(base)+minf(0.999,float(here.distance_squared_to(Atlas.point(id)))/1000.0)
+  if score<best:best=score;chosen=id
+ if chosen!="" and not horizons.has(chosen):horizons[chosen]=now
+ return chosen
 static func advance_toward(w,goal:int,budget:int)->bool:
+ w.set_meta("remote_cohort_enabled",false)
+ return advance_native_toward(w,goal,budget)
+
+static func resume_local(w)->void:
+ w.set_meta("habitat_owner_enabled",false)
+ w.cohort_focus_changed()
+ w.set_meta("remote_cohort_enabled",false)
+ w.set_meta("remote_event_span",0)
+ w.set_meta("lod_event_queue",false)
+ w.set_meta("lod_motion_stride",1)
+ w.set_meta("lod_motion_focus",Vector2i(-1,-1))
+static func advance_native_toward(w,goal:int,budget:int)->bool:
  var remain:=goal-clock(w)
  if remain<0:return false
  if remain==0 and w.biology_pending():w.advance_biology(budget)
  elif remain>0:w.advance_realtime(maxf(0.000000001,float(remain)*w.Motor.DT-w.rt_fraction),budget,remain)
  return clock(w)==goal and not w.biology_pending()
 
-# Only dormant region jobs use this tier. Active, migration and entry
-# transactions retain the original fixed-step path.
+# Every distinct dormant map is outside the player's detailed world.
+# Distance still prioritizes scheduling, not the demographic rules.
 static func remote_tier(active:String,id:String)->int:
- var d:Vector2i=(Atlas.point(active)-Atlas.point(id)).abs()
- var distance:int=maxi(d.x,d.y)
- return 0 if distance<=1 else 1 if distance<=3 else 2
+ return 0 if active==id else 2
+# One authoritative habitat clock for both off-camera and detached maps.
+# Only ordinary records archive; sensitive actions retain native ownership.
+static func configure_remote_habitat(w)->void:
+ w.set_meta("remote_event_span",0)
+ w.set_meta("lod_motion_stride",6)
+ w.set_meta("lod_motion_focus",Vector2i(-1,-1))
+ w.set_meta("lod_cave_focus","")
+ for k in ["habitat_owner_enabled","local_cohort_policy","remote_cohort_enabled","lod_event_queue","mixed_motion_deadlines","persistent_motion_deadlines","local_rare_motion","cohort_travel_enabled","cohort_scoped_admission","cohort_supply_routes","local_cohort_allocation","cohort_group_supply_enabled","cohort_conflicts_enabled","sparse_local_route_mask"]:w.set_meta(k,true)
+ for k in ["live_archive_enabled","cohort_clock_enabled","remote_macro_enabled"]:w.set_meta(k,false)
+ w.cohort_focus_changed()
+
 static func advance_remote_toward(w,goal:int,budget:int,tier:int)->bool:
- w.set_meta("remote_event_span",0 if tier<=0 else 4 if tier==1 else 8)
- return advance_toward(w,goal,budget)
+ if tier>=2:
+  configure_remote_habitat(w)
+  return advance_native_toward(w,goal,budget)
+ w.set_meta("remote_event_span",0)
+ w.set_meta("lod_motion_stride",6)
+ w.set_meta("lod_motion_focus",Vector2i(-1,-1))
+ w.set_meta("lod_event_queue",true)
+ w.set_meta("remote_cohort_enabled",tier>=2)
+ return advance_native_toward(w,goal,budget)
 
 ## One-time household migration of the existing native envelope. No file I/O.
 static func pair_population(value:Dictionary)->Dictionary:

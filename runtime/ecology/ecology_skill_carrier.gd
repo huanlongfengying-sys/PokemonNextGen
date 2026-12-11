@@ -54,16 +54,7 @@ static func live_fraction(w,b:Dictionary,from:Vector2,to:Vector2,target:Vector2,
 	if Motor.Jump.active(b) and absf(Motor.point3(w,b).z)>Body.collision_volume(b).z+float(spec(shape).width): return -1.0
 	return fraction(b,from,to,target,shape)
 static func swept_box(from:Vector2,to:Vector2,target:Vector2,extent:Vector2)->float:
-	var d:=to-from; var low:=0.0; var high:=1.0
-	for axis in range(2):
-		if absf(d[axis])<0.000001:
-			if absf(from[axis]-target[axis])>extent[axis]: return -1.0
-			continue
-		var x:float=(target[axis]-extent[axis]-from[axis])/d[axis]
-		var y:float=(target[axis]+extent[axis]-from[axis])/d[axis]
-		low=maxf(low,minf(x,y)); high=minf(high,maxf(x,y))
-		if low>high: return -1.0
-	return low if low<=1.0 and high>=0.0 else -1.0
+	return Body.sweep_fraction(from,to,target,extent)
 static func sweep_one(w,a:Dictionary,b:Dictionary,m:Dictionary,enabled:bool=true,ignored:Array=[],bi:int=0,spent:int=0)->Dictionary:
 	var heading:=Motor.unpack(m.heading)
 	var age:=clampi(int(m.age),1,Delivery.max_age(m.attack.program))
@@ -488,6 +479,7 @@ static func branch_matches(p:Dictionary,recipe:Dictionary)->bool:
 	var heading:=Motor.unpack(p.base_heading)
 	return p.share==Delivery.proof_weight(recipe,index,p) and p.delay==recipe.get("delay",0) and absf(heading.length()-1)<0.001 and heading.rotated(deg_to_rad(Delivery.initial_angle(recipe,index))).distance_to(Motor.unpack(p.heading))<0.001
 static func visual_points(m:Dictionary,w=null)->Array:
+	if w!=null:m=w.Realtime.Combo.display_motor(m)
 	var out:Array=[]
 	if not m.has("attack") or not m.attack.has("program"): return out
 	var p:Dictionary=m.attack.program; var age:=int(m.age)-int(p.get("delay",0))
@@ -504,6 +496,7 @@ static func visual_points(m:Dictionary,w=null)->Array:
 	return out
 
 static func visual_headings(m:Dictionary,w=null)->Array:
+	if w!=null:m=w.Realtime.Combo.display_motor(m)
 	var out:Array=[]
 	if not m.get("attack",{}).has("program"): return out
 	var p:Dictionary=m.attack.program; var age:=int(m.age)-int(p.get("delay",0))
@@ -522,6 +515,7 @@ static func visual_headings(m:Dictionary,w=null)->Array:
 	return out
 
 static func visual_shapes(m:Dictionary,w=null)->Array:
+	if w!=null:m=w.Realtime.Combo.display_motor(m)
 	var out:Array=[]
 	if not m.get("attack",{}).has("program"): return out
 	var p:Dictionary=m.attack.program; var age:=int(m.age)-int(p.get("delay",0))

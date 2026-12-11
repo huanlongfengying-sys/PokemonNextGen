@@ -1,5 +1,5 @@
 shader_type canvas_item;
-render_mode unshaded;
+// Standard canvas lighting: world darkness and local lamps affect this sprite.
 // Local atlas sampling preserves the original pixel art while bending different
 // body segments rather than rotating only the whole sprite.
 uniform vec4 frame_uv = vec4(0.0,0.0,0.25,0.25);

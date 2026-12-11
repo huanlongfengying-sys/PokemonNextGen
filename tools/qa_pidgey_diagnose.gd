@@ -44,7 +44,7 @@ func natural()->void:
 		var pack:Dictionary=a.get("bird_carry",{})
 		if pack.get("kind")=="seed": carried_seed+=int(pack.amount)
 		if pack.get("kind")=="water": carried_water+=int(pack.amount)
-	check(stock(w,"seed")+carried_seed==seed+int(w.totals.get("seed_growth",0))-int(w.totals.get("seed_eaten",0))-int(w.totals.get("bird_seed_lost",0)),"seed stock conserved with carrying and losses")
+	check(stock(w,"seed")+carried_seed==seed+int(w.totals.get("seed_growth",0))-int(w.totals.get("seed_eaten",0))-int(w.totals.get("bird_seed_lost",0))-int(w.totals.get("seed_germinated",0)),"seed stock conserved with carrying and losses")
 	check(stock(w,"water")+carried_water==water+int(w.totals.get("water_growth",0))-int(w.totals.water_drunk)-int(w.totals.get("bird_water_lost",0)),"water conserved with carrying and losses")
 	check(species_food.size()==3,"three native forms independently find and eat seeds")
 	check(bad==0 and severe==0,"natural world no invalid fractional position or severe deprivation")

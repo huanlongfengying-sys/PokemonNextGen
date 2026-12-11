@@ -11,6 +11,7 @@ const Stamina=preload("res://runtime/ecology/ecology_combat_stamina.gd")
 const Vitals=preload("res://runtime/ecology/ecology_vitals.gd")
 const SkillProgram=preload("res://runtime/ecology/ecology_skill_program.gd")
 const BattleVFX=preload("res://runtime/ecology/ecology_battle_vfx.gd")
+const ConstructView=preload("res://runtime/ecology/ecology_construct_view.gd")
 const PlayerUI=preload("res://runtime/ecology/ecology_player_ui.gd")
 var body:=Body.new()
 var skill_atlas:=preload("res://runtime/ecology/ecology_skill_atlas.gd").new()
@@ -22,6 +23,7 @@ var audio_last:Dictionary={}
 var particle_textures:Dictionary={}
 var shell_textures:Dictionary={}
 var prey_textures:Dictionary={}
+var shape_part_textures:Dictionary={}
 func prey_texture(id:String)->Texture2D:
 	if id=="": return null
 	if prey_textures.has(id): return prey_textures[id]
@@ -125,15 +127,16 @@ func reset_deform(s:Sprite2D)->void:
 	material.set_shader_parameter("head_pitch",0.0)
 	material.set_shader_parameter("hit_flash",0.0)
 func reset(node:Node2D,a:Dictionary)->void:
+	ConstructView.clear_parts(node)
 	# A pooled node is only presentation. Clear all previous UID state and FX.
 	for k in node.get_meta_list(): node.remove_meta(k)
-	node.get_node("TribeLeaderMarker").hide()
+	node.get_node("TribeLeaderMarker").update_role(false,"",false);node.get_node("TribeLeaderMarker").hide()
 	for name in ["NativeHP","NativeHPTrail","NativeSP"]:
 		var strip:Node2D=node.get_node_or_null(name)
 		if strip!=null:strip.hide()
 	node.name=str(a.uid).replace(":","_")
 	node.set_meta("activity",""); node.set_meta("action_age",0.0); node.set_meta("burst_cycle",-1); node.set_meta("phase","prepare"); node.set_meta("interruptions",0)
-	var s:Sprite2D=node.get_node("Sprite"); s.texture=texture("egg" if a.is_egg else Profiles.asset(a)); s.frame=0; s.position=Vector2.ZERO; s.rotation=0; s.scale=Vector2.ONE; s.offset=Vector2(0,-20); s.modulate=Color.WHITE
+	var s:Sprite2D=node.get_node("Sprite"); s.texture=texture("egg" if a.is_egg else Profiles.asset(a)); s.frame=0; s.position=Vector2.ZERO; s.rotation=0; s.scale=Vector2.ONE; s.offset=Vector2(0,-20); s.modulate=Color.WHITE;s.z_index=0
 	reset_deform(s)
 	node.get_node("ActionParticles").emitting=false; node.get_node("MaterialHit").emitting=false; node.get_node("ActionSound").stop()
 	node.get_node("ImpactSound").stop()
@@ -181,7 +184,11 @@ const DAMAGE_COLORS={"NORMAL":"fff4de","FIGHTING":"ff8f73","FIRE":"ff8c50","WATE
 func floating_damage(node:Node2D,a:Dictionary,amount:int,element:String)->void:
 	if amount<=0 or not node.is_inside_tree() or not is_instance_valid(node.get_parent()): return
 	var sprite:Sprite2D=node.get_node("Sprite")
-	var label:=Label.new(); label.name="DamageNumber"; label.text=str(amount)
+	var start:=node.to_global(body.anchor(sprite,a,"hit"))+Vector2(float(posmod(int(node.get_meta("hit_visual_serial",0)),3)-1)*6,-8)
+	floating_damage_at(node.get_parent(),start,amount,element)
+func floating_damage_at(parent:Node2D,start:Vector2,amount:float,element:String)->void:
+	if amount<=0 or not is_instance_valid(parent) or not parent.is_inside_tree():return
+	var label:=Label.new(); label.name="DamageNumber"; label.text=str(int(amount)) if is_equal_approx(amount,roundf(amount)) else "%.1f"%amount
 	label.mouse_filter=Control.MOUSE_FILTER_IGNORE; label.z_index=20
 	label.set_meta("damage_amount",amount);label.set_meta("damage_element",element)
 	label.add_theme_font_size_override("font_size",12)
@@ -189,8 +196,7 @@ func floating_damage(node:Node2D,a:Dictionary,amount:int,element:String)->void:
 	label.add_theme_color_override("font_outline_color",Color("24202b")); label.add_theme_constant_override("outline_size",3)
 	# Independent world-space label: survives containment, actor pooling and
 	# movement. Every real hit gets exactly one label.
-	var parent:=node.get_parent(); parent.add_child(label)
-	var start:=node.to_global(body.anchor(sprite,a,"hit"))+Vector2(float(posmod(int(node.get_meta("hit_visual_serial",0)),3)-1)*6,-8)
+	parent.add_child(label)
 	label.global_position=start-Vector2(label.get_minimum_size().x*0.5,8)
 	label.pivot_offset=label.get_minimum_size()*0.5
 	label.scale=Vector2.ONE*0.72
@@ -239,7 +245,7 @@ func damage_feedback(node:Node2D,a:Dictionary,from:Vector2,amount:int,fatal:bool
 	node.set_meta("hit_remaining",0.22 if contact_hit else 0.38); node.set_meta("hit_pose_remaining",0.6); arc.show()
 	play_sound(node,"impact",1.0,"ImpactSound")
 func cue_attack(node:Node2D,action:String,target:Vector2,move:String,effect:String)->void:
-	node.set_meta("battle_pose",action); node.set_meta("battle_remaining",0.80)
+	node.set_meta("battle_pose",action); node.set_meta("battle_remaining",0.42 if action=="throw" else 0.80)
 	node.set_meta("battle_target",target); node.set_meta("battle_move",move); node.set_meta("battle_effect",effect)
 	node.set_meta("desired",""); node.set_meta("activity","")
 func cue_hit(node:Node2D,data:Dictionary,source:Vector2,delay:float=0.30)->void:
@@ -466,6 +472,11 @@ func update(node:Node2D,a:Dictionary,delta:float,speed:float=1.0,near:bool=true)
 		node.remove_meta("transition"); change(node,a,false,near)
 		action=str(node.get_meta("activity")); age=0.0
 	var s:Sprite2D=node.get_node("Sprite"); var p:=Actions.pose(action,age,a); var profile:Dictionary=Profiles.get_profile(a); var factor:float=Profiles.FAMILY.get(a.get("battle_transform",{}).get("species",a.species_id),profile).scale*Profiles.Size.geometry_scale(a)
+	if action=="throw" and Profiles.asset(a)=="player":
+		var native_throw:=texture("player_throw")
+		if native_throw!=null:s.texture=native_throw;node.set_meta("throw_atlas",true)
+	elif node.get_meta("throw_atlas",false):
+		s.texture=texture("egg" if a.is_egg else Profiles.asset(a));node.remove_meta("throw_atlas")
 	var exercise:Dictionary=a.get("rt_space",{})
 	if exercise.get("action","") in ["hop","roll"]:
 		# Show the real excursion. A roll unwinds on the return path, and
@@ -589,6 +600,12 @@ func update(node:Node2D,a:Dictionary,delta:float,speed:float=1.0,near:bool=true)
 	# sprite's local offset rotated the entire height vector with every body
 	# tilt, causing high flyers to swing sideways into neighbouring lanes.
 	s.frame_coords=Vector2i(int(p.frame),int(p.row)); s.rotation=p.rotation; s.position=Vector2(p.position)+Vector2(0,float(p.height)+20.0); s.scale=Vector2(p.scale)*factor
+	if a.get("body_shape",{}).has("axes"):
+		var axes:Vector3=Profiles.Size.geometry_axes(a)/Profiles.Size.geometry_scale(a)
+		s.scale*=Vector2(axes.x if int(p.row) in [1,2] else axes.y,axes.z)
+	if node.has_meta("construct_seat"):
+		s.position=node.get_meta("construct_seat");s.z_index=2
+	else:s.z_index=0
 	s.modulate.a=0.55 if action=="hide" and a.alive else 1.0
 	if float(node.get_meta("physical_height",0.0))<0.0:
 		s.modulate=Color(0.65,0.85,0.96,0.62)
@@ -625,6 +642,7 @@ func update(node:Node2D,a:Dictionary,delta:float,speed:float=1.0,near:bool=true)
 	elif s.frame_coords.y==0: pitch*=0.65
 	material.set_shader_parameter("head_pitch",pitch)
 	material.set_shader_parameter("wing_flex",0.0 if a.is_egg else Body.wing_flex(str(profile.body),action,float(p.t)))
+	ConstructView.sync_parts(self,node,s,a,age,near)
 	var hit_arc:Line2D=node.get_node("HitArc")
 	var remaining:float=maxf(0.0,float(node.get_meta("hit_remaining",0.0))-delta)
 	node.set_meta("hit_remaining",remaining); hit_arc.visible=near and remaining>0; hit_arc.modulate.a=minf(1.0,remaining*4.0)
@@ -757,7 +775,7 @@ func update(node:Node2D,a:Dictionary,delta:float,speed:float=1.0,near:bool=true)
 	var shield:Sprite2D=node.get_node("SkillShield")
 	shield.texture=skill_atlas.frame("HEAL",tick)
 	var guard_radius:int=int(node.get_meta("rt_guard_radius",0))
-	shield.visible=near and a.alive and (guard_radius>0 or (node.get_meta("rt_phase","")=="dash" and skill.get("base")=="PROTECT")) and shield.texture!=null
+	shield.visible=near and a.alive and (guard_radius>0 or (node.get_meta("rt_phase","")=="dash" and SkillProgram.barrier(str(skill.get("base",""))))) and shield.texture!=null
 	if shield.visible:
 		shield.position=center; shield.scale=Vector2.ONE*(2.0*guard_radius if guard_radius>0 else clampf(maxf(dims.x,dims.y)+20.0,28.0,80.0))/maxf(shield.texture.get_width(),shield.texture.get_height())
 		shield.modulate=Color("b6f9ff") if guard_radius>0 else SkillProgram.color(skill).lerp(Color("b6f9ff"),0.6); shield.modulate.a=0.72
@@ -766,8 +784,9 @@ func update(node:Node2D,a:Dictionary,delta:float,speed:float=1.0,near:bool=true)
 	BattleVFX.sync(node.get_node("StatusVFXAnchor"),self,{"mix":{status_element:100}} if status_element!="" else {},"ball","status" if near and a.alive and status_element!="" else "",center,24.0,Vector2.RIGHT,int(age*60),0.7)
 	var crown:Node2D=node.get_node("TribeLeaderMarker")
 	var leader:bool=bool(node.get_meta("tribe_leader",false)); var duty:String=node.get_meta("tribe_mission","")
-	crown.update_role(leader,duty)
-	crown.visible=near and a.alive and not a.is_egg and (leader or duty!="")
+	var alpha:bool=bool(node.get_meta("regional_alpha",false)) and a.hp>0
+	crown.update_role(leader,duty,alpha)
+	crown.visible=near and a.alive and not a.is_egg and (leader or alpha or duty!="")
 	if crown.visible:
 		var outline:Rect2=s.transform*Rect2(body.bounds(s.texture,s.frame).position+s.offset,body.bounds(s.texture,s.frame).size)
 		crown.position=Vector2(outline.get_center().x,outline.position.y-7.0)

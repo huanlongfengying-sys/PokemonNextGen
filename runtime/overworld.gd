@@ -21,6 +21,8 @@ const ROAD_GATE := Vector2i(15,27)
 const FOREST_GATE := Vector2i(1,24)
 const HELP_TEXT := "方向键 / WASD 移动 · Z / Enter 交互 · 自动实时存档"
 var world: Dictionary = {}
+var cohort_travel_mode_enabled:=false
+var habitat_owner_mode_enabled:=true
 var map_id := 0
 var cell := Vector2i.ZERO
 var direction := 2
@@ -42,6 +44,7 @@ var last_message := ""
 var last_event := -1
 var step_duration := 0.15
 var loaded_maps: Dictionary = {}
+var observation_mode := false
 var autosave_enabled := true
 var autosave_path := SAVE_PATH
 var autosave_store: RefCounted
@@ -113,7 +116,7 @@ var world_ui:CanvasLayer
 var gate_marker:Label
 
 func is_ecology_map(id:int)->bool: return id==FOREST_ID or id==POND_ID
-func is_cave_map(id:int)->bool: return id==Caves.MOUNTAIN_MAP
+func is_cave_map(id:int)->bool: return Caves.map_cave(id)!=""
 
 func _ready() -> void:
 	# Legacy/candidate scenes cannot load or write the official journal.
@@ -197,8 +200,8 @@ func ecology_region_rect(id:int)->Rect2i:
 
 func get_map_data(id: int) -> Dictionary:
 	if is_cave_map(id):
-		if ecology==null or not ecology.caves.has(Caves.MOUNTAIN_ID): return {}
-		var c:Dictionary=ecology.caves[Caves.MOUNTAIN_ID]
+		if ecology==null or not ecology.caves.has(Caves.map_cave(id)): return {}
+		var c:Dictionary=ecology.caves[Caves.map_cave(id)]
 		return {"map":{"id":id,"name":"常磐林缘 · 天然山洞","width":int(c.size[0]),"height":int(c.size[1]),"events":[]},"spec":{},"tiles":PackedByteArray()}
 	if is_ecology_map(id):
 		var region:=ecology_region_rect(id)
@@ -220,6 +223,7 @@ func get_map_data(id: int) -> Dictionary:
 
 func in_bounds(p: Vector2i, m: Dictionary) -> bool:
 	if is_ecology_map(int(m.id)): return ecology_region_rect(int(m.id)).has_point(p)
+	if is_cave_map(int(m.id)):return ecology!=null and ecology.caves.has(Caves.map_cave(int(m.id))) and Caves.inside(ecology.caves[Caves.map_cave(int(m.id))],p)
 	return p.x >= 0 and p.y >= 0 and p.x < int(m.width) and p.y < int(m.height)
 
 func events_at(p: Vector2i, m: Dictionary) -> Array:
@@ -259,7 +263,9 @@ func directional_pass(record: Dictionary, p: Vector2i, d: int) -> bool:
 	if record.is_empty() or not STEPS.has(d) or not in_bounds(p, record.map):
 		return false
 	if is_ecology_map(int(record.map.id)): return ecology!=null and ecology.walkable(p)
-	if is_cave_map(int(record.map.id)): return Caves.fits(ecology.caves[Caves.MOUNTAIN_ID],p,32.0)
+	if is_cave_map(int(record.map.id)):
+		var c:Dictionary=ecology.caves[Caves.map_cave(int(record.map.id))]
+		return Caves.fits(c,p,32.0) and int(c.get("river",{}).get("cells",{}).get(Caves.key(p),0))<2
 	var bit := 1 << (floori(float(d) / 2) - 1)
 	for e in events_at(p, record.map):
 		var id: int = int(e.graphic.get("tile_id", 0))
@@ -272,7 +278,7 @@ func directional_pass(record: Dictionary, p: Vector2i, d: int) -> bool:
 	return true
 
 func occupied(record: Dictionary, p: Vector2i) -> bool:
-	if is_cave_map(int(record.map.id)): return Caves.occupied(ecology,Caves.MOUNTAIN_ID,p,"",false)
+	if is_cave_map(int(record.map.id)): return Caves.occupied(ecology,Caves.map_cave(int(record.map.id)),p,str(ecology.get_meta("native_player_uid","")),false)
 	if is_ecology_map(int(record.map.id)):
 		for a in ecology.animals.values():
 			if ecology.visible_body(a) and a.attached=="" and not Ecology.Profiles.airborne(a) and ecology.pos(a.cell)==p: return true
@@ -307,7 +313,7 @@ func find_spawn(record: Dictionary, preferred: Vector2i) -> Vector2i:
 	return Vector2i(-1,-1)
 
 func load_map(id: int, target: Vector2i, facing: int = 0, allow_door_arrival: bool = false) -> bool:
-	if is_cave_map(id): return enter_mountain(target,facing)
+	if is_cave_map(id): return enter_mountain(target,facing,id)
 	if is_ecology_map(id): return enter_forest(id,target,facing)
 	var r := get_map_data(id)
 	if r.is_empty() or not in_bounds(target, r.map): return false
@@ -361,8 +367,12 @@ func add_gate_marker(parent:Node2D,at:Vector2i,label:String)->void:
 
 func enter_forest(id:int,target:Vector2i,facing:int)->bool:
 	var region:=ecology_region_rect(id)
-	if ecology==null or not ecology.initialized or not ecology.walkable(target) or not region.has_point(target): return false
-	if not ecology.SpatialMotion.player_clear(ecology,target,target): return false
+	if ecology==null or not ecology.initialized or not region.has_point(target): return false
+	# A loaded native body already passed the authoritative world validator.
+	# Camera attachment does not insert another legacy collision body.
+	var native:Dictionary=ecology.animals.get(ecology.get_meta("native_player_uid",""),{})
+	if not ecology.walkable(target) and (native.is_empty() or not ecology.Entities.surface_passable(ecology,native,target)):return false
+	if not (native.get("player_avatar",false) and not native.has("underground") and ecology.pos(native.cell)==target) and not ecology.SpatialMotion.player_clear(ecology,target,target): return false
 	var view:=EcologyView.instantiate() as Node2D
 	view.world=ecology; view.embedded=true; view.save_enabled=false; view.simulation_enabled=false; view.player_cell=target; view.render_region=region
 	view.region_name=get_map_data(id).map.name
@@ -386,24 +396,26 @@ func enter_forest(id:int,target:Vector2i,facing:int)->bool:
 	view.player.position=player.position; view.update_hud(); location_changed.emit(map_id,cell)
 	return true
 
-func enter_mountain(target:Vector2i,facing:int)->bool:
-	if ecology==null or not ecology.caves_enabled or not ecology.caves.has(Caves.MOUNTAIN_ID): return false
-	var r:=get_map_data(Caves.MOUNTAIN_MAP)
+func enter_mountain(target:Vector2i,facing:int,id:int=Caves.MOUNTAIN_MAP)->bool:
+	var cave_id:=Caves.map_cave(id)
+	if ecology==null or not ecology.caves_enabled or not ecology.caves.has(cave_id): return false
+	var r:=get_map_data(id)
 	if not standable(r,target): return false
 	var view:=CaveView.new()
-	if not view.configure(ecology,Caves.MOUNTAIN_ID): view.free(); return false
+	if not view.configure(ecology,cave_id): view.free(); return false
 	if movement and movement.is_running(): movement.kill()
 	busy=false
 	if player.get_parent(): player.get_parent().remove_child(player)
 	if is_instance_valid(map_node): remove_child(map_node); map_node.free()
 	map_node=view; cave_view=view; ecology_view=null; gate_marker=null
 	add_child(view); actor_layer=view.actor_layer; actor_layer.add_child(player)
-	map_id=Caves.MOUNTAIN_MAP; current=r.map; spec={}; tiles=PackedByteArray(); cell=target
+	map_id=id; current=r.map; spec={}; tiles=PackedByteArray(); cell=target
 	ecology.player_obstacle=Vector2i(-1,-1); ecology.player_previous=Vector2i(-1,-1)
-	ecology.cave_player={"cave":Caves.MOUNTAIN_ID,"cell":ecology.xy(cell)}
+	ecology.cave_player={"cave":cave_id,"cell":ecology.xy(cell)}
 	if STEPS.has(facing): direction=facing
 	player.position=feet(cell); _update_sprite(0)
-	camera.limit_left=0; camera.limit_top=0; camera.limit_right=int(current.width)*TILE; camera.limit_bottom=int(current.height)*TILE
+	var bounds:=Caves.bounds(ecology.caves[cave_id])
+	camera.limit_left=bounds.position.x*TILE; camera.limit_top=bounds.position.y*TILE; camera.limit_right=bounds.end.x*TILE; camera.limit_bottom=bounds.end.y*TILE
 	camera.enabled=true; camera.make_current(); world_ui.show()
 	location_label.text=current.name
 	message_label.text="方向键 / WASD 行走 · Z 查看洞室 / 出口 · 地洞入口受体型限制"
@@ -413,9 +425,9 @@ func enter_mountain(target:Vector2i,facing:int)->bool:
 func mountain_portal()->bool:
 	if ecology==null or not ecology.caves_enabled: return false
 	if is_cave_map(map_id):
-		var c:Dictionary=ecology.caves[Caves.MOUNTAIN_ID]
+		var c:Dictionary=ecology.caves[Caves.map_cave(map_id)]
 		for e in c.portals:
-			if not e.open or cell!=ecology.pos(e.inside): continue
+			if e.get("aquatic",false) or not e.open or cell!=ecology.pos(e.inside): continue
 			var p:Vector2i=ecology.pos(e.surface)
 			if not load_map(Ecology.region_id(p),p,2): return false
 			_commit_autosave(); return true
@@ -426,7 +438,7 @@ func mountain_portal()->bool:
 	var portal:=Caves.portal_at(ecology,cell,true)
 	if portal.is_empty(): return false
 	var e:Dictionary=ecology.caves[portal.cave].portals[portal.index]
-	if not load_map(Caves.MOUNTAIN_MAP,ecology.pos(e.inside),8): return false
+	if not load_map(Caves.cave_map(portal.cave),ecology.pos(e.inside),8): return false
 	_commit_autosave(); return true
 
 func ecology_portal()->bool:
@@ -664,7 +676,9 @@ func _resume_autosave() -> bool:
 		if not EcologyRelease.can_open(candidate.state,ecology_spatial_enabled,ecology_size_enabled,ecology_realtime_enabled,ecology_continuous_ground_enabled,ecology_continuous_space_enabled):
 			ecology_release_notice="存档空域版本与当前运行模式不兼容，已禁止自动回退旧进度或覆盖存档。"
 			return false
-		if not apply_snapshot(candidate.state): continue
+		if not apply_snapshot(candidate.state):
+			if autosave_suspended:return false
+			continue
 		autosave_store.adopt(candidate)
 		autosave_last = snapshot()
 		if candidate.revision==0 or int(candidate.state.schema)==1:
@@ -711,8 +725,42 @@ func _process(delta: float) -> void:
 	# One clock for both the visible forest and the off-screen forest.
 	if ecology_clock_enabled and not autosave_suspended and ecology!=null and ecology.initialized:
 		if ecology.realtime_combat_enabled:
-			ecology.player_obstacle=cell if is_ecology_map(map_id) else Vector2i(-1,-1)
+			ecology.player_obstacle=cell if not observation_mode and is_ecology_map(map_id) else Vector2i(-1,-1)
 			var live:bool=ecology.expanded_formal_kanto
+			if live:
+				ecology.set_meta("lod_motion_stride",6)
+				var focus:=Vector2i(-1,-1)
+				var radius:=32
+				if is_ecology_map(map_id):
+					focus=cell
+					if is_instance_valid(camera):
+						var view_size:=get_viewport_rect().size/camera.zoom
+						radius=maxi(radius,ceili(maxf(view_size.x,view_size.y)/64.0)+12)
+				ecology.set_meta("lod_motion_focus",focus)
+				ecology.set_meta("lod_motion_radius",radius)
+				ecology.set_meta("lod_cave_focus",Caves.map_cave(map_id) if is_cave_map(map_id) else "")
+				ecology.set_meta("habitat_owner_enabled",habitat_owner_mode_enabled)
+				ecology.cohort_focus_changed()
+				# Local off-camera population shares the existing cohort decision
+				# owner; the camera margin and player/cave gates retain native detail.
+				ecology.set_meta("local_cohort_policy",true)
+				ecology.set_meta("remote_cohort_enabled",true)
+				# Off-camera ordinary jobs use independent one-second deadlines.
+				# Visible/sensitive jobs and combat retain the fixed-step owner.
+				ecology.set_meta("lod_event_queue",true)
+				ecology.set_meta("mixed_motion_deadlines",true)
+				ecology.set_meta("persistent_motion_deadlines",true)
+				ecology.set_meta("local_rare_motion",true)
+				ecology.set_meta("cohort_travel_enabled",cohort_travel_mode_enabled)
+				ecology.set_meta("cohort_scoped_admission",true)
+				ecology.set_meta("cohort_supply_routes",true)
+				ecology.set_meta("local_cohort_allocation",true)
+				ecology.set_meta("live_archive_enabled",not habitat_owner_mode_enabled)
+				ecology.set_meta("cohort_clock_enabled",not habitat_owner_mode_enabled)
+				ecology.set_meta("cohort_group_supply_enabled",true)
+				ecology.set_meta("cohort_conflicts_enabled",true)
+				ecology.set_meta("sparse_local_route_mask",true)
+				ecology.set_meta("remote_macro_enabled",false)
 			var now:=Time.get_ticks_usec()
 			var wall_delta:float=float(now-live_clock_wall_usec)/1000000.0 if live_clock_wall_usec>0 else delta
 			live_clock_wall_usec=now
@@ -745,7 +793,7 @@ func _process(delta: float) -> void:
 			ecology_elapsed+=delta*ecology_time_multiplier
 			if ecology_elapsed>=0.8:
 				ecology_elapsed-=0.8
-				ecology.player_obstacle=cell if is_ecology_map(map_id) else Vector2i(-1,-1)
+				ecology.player_obstacle=cell if not observation_mode and is_ecology_map(map_id) else Vector2i(-1,-1)
 				ecology.tick()
 				if is_instance_valid(ecology_view): ecology_view.sync_actors()
 				_commit_autosave()
@@ -755,7 +803,14 @@ func _process(delta: float) -> void:
 	if is_instance_valid(ecology_view):
 		ecology_view.player.position=player.position; ecology_view.player_cell=cell
 		ecology_view.embedded_visual_tick(delta)
-	if is_instance_valid(cave_view): cave_view.sync(delta)
+	if is_instance_valid(cave_view):
+		if is_cave_map(map_id) and ecology!=null:
+			var c:Dictionary=ecology.caves.get(Caves.map_cave(map_id),{})
+			if not c.is_empty() and (int(current.width)!=int(c.size[0]) or int(current.height)!=int(c.size[1])):
+				current.width=int(c.size[0]);current.height=int(c.size[1])
+				var bounds:=Caves.bounds(c)
+				camera.limit_left=bounds.position.x*TILE;camera.limit_top=bounds.position.y*TILE;camera.limit_right=bounds.end.x*TILE;camera.limit_bottom=bounds.end.y*TILE
+		cave_view.sync(delta)
 	profile_frame_stage("presentation",profile_start)
 	if autosave_dirty and not busy:
 		autosave_retry-=delta
@@ -763,7 +818,7 @@ func _process(delta: float) -> void:
 
 func _notification(what: int) -> void:
 	# If closed mid-step, retain the last completed position, not the tween target.
-	if what==NOTIFICATION_WM_CLOSE_REQUEST and not busy:
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and not busy and not observation_mode:
 		if ecology!=null and ecology.biology_pending(): ecology.advance_biology()
 		_commit_autosave()
 

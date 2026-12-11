@@ -9,6 +9,9 @@ func run()->void:
 	if not Dense.prepare(game):quit(1);return
 	game.set_process(false)
 	var w=game.ecology
+	# This explicit pressure fixture must admit >=100 real movements.
+	# Disable the production admission budget only for this in-memory QA.
+	w.set_meta("work_limits_enabled",false)
 	var requests:Array=[]
 	for actor in w.animals.values():
 		if not w.Profiles.mobile(actor) or not w.visible_body(actor) or actor.attached!="" or w.Profiles.aquatic_resident(actor):continue
@@ -24,6 +27,7 @@ func run()->void:
 	var b:=S.restore_native(id,state.duplicate(true))
 	state.clear()
 	if a==null or b==null:print("WALK_RESTORE_FAIL");quit(1);return
+	a.set_meta("work_limits_enabled",false);b.set_meta("work_limits_enabled",false)
 	a.set_meta("exact_walk_publish",false);b.set_meta("exact_walk_publish",true)
 	a.set_meta("exact_tactical_context",false);b.set_meta("exact_tactical_context",true)
 	var old_us:=0;var new_us:=0;var peak_duels:=0

@@ -5,6 +5,8 @@ const WIDTH:=8
 const HEIGHT:=6
 const ANCHOR:="3,3"
 const SEED:=20261203
+const GEOGRAPHY="world_geography_v3"
+const SEA_LEVEL:=0.43
 const UID_BLOCK:=1000000
 const LOCAL_WIDTH:=192
 const LOCAL_HEIGHT:=144
@@ -21,6 +23,16 @@ const BIOMES={
  "wetland":{"name":"湿地水泽","trees":22,"flowers":32,"grass":24,"rocks":3,"ponds":95,"water_size":1.55,"population":56},
  "highland":{"name":"丘陵山地","trees":16,"flowers":22,"grass":18,"rocks":36,"ponds":48,"water_size":0.85,"population":36},
  "lowland":{"name":"低地疏林","trees":24,"flowers":38,"grass":32,"rocks":10,"ponds":58,"water_size":1.05,"population":48}
+}
+const EXTRA_BIOMES={
+ "rainforest":{"name":"热带雨林","trees":105,"flowers":45,"grass":22,"rocks":5,"ponds":85,"water_size":1.3,"population":72},
+ "savanna":{"name":"稀树草原","trees":9,"flowers":28,"grass":105,"rocks":6,"ponds":24,"water_size":0.7,"population":48},
+ "desert":{"name":"荒漠","trees":2,"flowers":5,"grass":8,"rocks":12,"ponds":8,"water_size":0.5,"population":24},
+ "taiga":{"name":"寒带森林","trees":55,"flowers":12,"grass":30,"rocks":10,"ponds":45,"water_size":0.85,"population":48},
+ "tundra":{"name":"苔原","trees":0,"flowers":8,"grass":26,"rocks":12,"ponds":35,"water_size":0.75,"population":28},
+ "snow":{"name":"冰雪原","trees":0,"flowers":0,"grass":5,"rocks":14,"ponds":20,"water_size":0.65,"population":18},
+ "ocean":{"name":"远洋","trees":0,"flowers":0,"grass":0,"rocks":0,"ponds":0,"water_size":0.0,"population":64},
+ "volcanic":{"name":"火山地带","trees":5,"flowers":8,"grass":12,"rocks":42,"ponds":25,"water_size":0.65,"population":30}
 }
 static func key(p:Vector2i)->String:return "%d,%d"%[p.x,p.y]
 static func point(id:String)->Vector2i:return Vector2i(int(id.get_slice(",",0)),int(id.get_slice(",",1)))
@@ -45,7 +57,7 @@ static func ordinal(id:String)->int:
 static func noise(seed_value:int,frequency:float)->FastNoiseLite:
  var n:=FastNoiseLite.new();n.seed=seed_value;n.frequency=frequency;n.noise_type=FastNoiseLite.TYPE_SIMPLEX_SMOOTH;n.fractal_octaves=3
  return n
-static func tile(id:String,seed_value:int=SEED)->Dictionary:
+static func legacy_tile(id:String,seed_value:int=SEED)->Dictionary:
  if not valid_id(id):return {}
  var q:=point(id)
  var e:=noise(seed_value,0.19);var rain:=noise(seed_value+703,0.23)
@@ -65,6 +77,51 @@ static func tile(id:String,seed_value:int=SEED)->Dictionary:
  var out:Dictionary=BIOMES[biome].duplicate()
  var local_seed:int=seed_value+ordinal(id)*7919 if legacy_id(id) else posmod(seed_value+q.x*1619+q.y*31337+coordinate_slot(id)*7919,2147483647)
  out.merge({"id":id,"biome":biome,"seed":local_seed,"elevation":snappedf(elevation,0.001),"moisture":snappedf(moisture,0.001),"temperature":snappedf(23.0-8.0*elevation+3.0*latitude,0.1),"rain":clampi(roundi(24+moisture*52),20,75),"fertility":clampi(roundi(38+moisture*48-elevation*12),30,83)})
+ return out
+## Shared world-coordinate climate, continent and relief fields. Instantiate
+## once per generation pass (thread-local); no mutable global noise cache.
+static func fields(seed_value:int=SEED)->Array:
+ return [noise(seed_value+831,0.085),noise(seed_value+1483,0.23),noise(seed_value+2271,0.065),noise(seed_value+3569,0.11),noise(seed_value+4093,0.19)]
+static func continent(p:Vector2,f:Array)->float:
+ var land:=0.5+0.75*float(f[0].get_noise_2dv(p))+0.12*float(f[1].get_noise_2dv(p))
+ # Keep the original starting region on the same continent, not an
+ # artificial ocean surrounding the legacy map.
+ return clampf(maxf(land,0.65-p.distance_to(Vector2(point(ANCHOR)))*0.07),0.0,1.0)
+static func relief(p:Vector2,f:Array)->float:
+ return clampf(0.48+0.88*float(f[1].get_noise_2dv(p)),0.0,1.0)
+static func world_point(id:String,p:Vector2i,size:Vector2i)->Vector2:
+ return Vector2(point(id))+Vector2(float(p.x)/maxi(1,size.x-1)-0.5,float(p.y)/maxi(1,size.y-1)-0.5)
+static func tile(id:String,seed_value:int=SEED,modern:bool=true)->Dictionary:
+ var old:=legacy_tile(id,seed_value)
+ if old.is_empty() or not modern or id==ANCHOR:return old
+ var f:=fields(seed_value);var q:=Vector2(point(id))
+ var land:=continent(q,f);var hills:=relief(q,f)
+ var elevation:=clampf((land-SEA_LEVEL)/0.57,0.0,1.0)
+ var heat:=clampf(0.5+0.48*sin(q.y*0.095)+0.32*float(f[2].get_noise_2dv(q)),0.0,1.0)
+ var temperature:=lerpf(-18.0,34.0,heat)-elevation*7.0
+ var rain_shadow:=maxf(0.0,continent(q-Vector2(2,0),f)-land)*0.65
+ var moisture:=clampf(0.52+0.72*float(f[3].get_noise_2dv(q))+0.14*(1.0-elevation)-rain_shadow,0.04,0.98)
+ var marine:=0
+ for y in range(5):
+  for x in range(5):
+   if continent(q+Vector2(x/4.0-0.5,y/4.0-0.5),f)<SEA_LEVEL:marine+=1
+ var geothermal:=clampf(0.5+float(f[4].get_noise_2dv(q)),0.0,1.0)
+ var biome:="lowland"
+ if marine>=23:biome="ocean"
+ elif marine>0:biome="coast"
+ elif geothermal>0.79 and hills>0.65:biome="volcanic"
+ elif temperature< -7:biome="snow"
+ elif temperature<3:biome="tundra"
+ elif temperature<12 and moisture>=0.42:biome="taiga"
+ elif moisture<0.25:biome="desert"
+ elif temperature>=22 and moisture>=0.68:biome="rainforest"
+ elif temperature>=20 and moisture<0.48:biome="savanna"
+ elif moisture>0.72 and hills<0.48:biome="wetland"
+ elif hills>0.76:biome="highland"
+ elif moisture>=0.5:biome="forest"
+ elif moisture<0.47:biome="grassland"
+ var out:Dictionary=EXTRA_BIOMES.get(biome,BIOMES.get(biome,BIOMES.lowland)).duplicate()
+ out.merge({"id":id,"biome":biome,"seed":old.seed,"geography":true,"elevation":elevation,"relief":hills,"moisture":moisture,"temperature":temperature,"marine_fraction":marine/25.0,"geothermal":geothermal,"rain":roundi(8+moisture*75),"rain_chance":clampf(moisture*0.92,0.04,0.93),"fertility":clampi(roundi(18+moisture*72-elevation*16),8,90)},true)
  return out
 static func neighbor(id:String,delta:Vector2i)->String:
  if not valid_id(id) or absi(delta.x)+absi(delta.y)!=1:return ""

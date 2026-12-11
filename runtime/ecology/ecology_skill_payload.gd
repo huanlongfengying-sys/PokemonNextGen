@@ -240,6 +240,8 @@ static func execute_rows(state:Dictionary,rows:Array,metadata:Dictionary)->bool:
 			steps.append(func():
 				state.row=row
 				handler.call(state))
+	if rows.any(func(r):return r.kind=="perception"):
+		steps.append(func():effect_perception(state,rows))
 	var okay:bool=state.w.Realtime.Program.Framework.execute_effects(metadata,steps)
 	if not okay: push_error("GAS paid effect execution did not complete")
 	return okay
@@ -275,7 +277,7 @@ static func binding_duration(p:Dictionary,c:Dictionary,row:Dictionary,share:int)
 static func effect_bind(x:Dictionary)->void:
 	var w=x.w; var s:Dictionary=x.s; var a:Dictionary=x.a; var b:Dictionary=x.b; var m:Dictionary=x.m; var proof:Dictionary=x.proof; var contact_share:int=x.share
 	var bind_row:Dictionary=x.row
-	if b.hp>0 and not bind_row.is_empty():
+	if b.hp>0 and not bind_row.is_empty() and s.get("rt",{}).get("motors",{}).has(b.uid):
 		var motor:Dictionary=s.rt.motors[b.uid]
 		var duration:=binding_duration(x.p,x.carrier,bind_row,contact_share)
 		if duration>0:
@@ -319,10 +321,14 @@ static func effect_status(x:Dictionary)->void:
 		var chance:=floori(float(spec.chance)*share*contact_share*int(status_row.share)/1000000.0)
 		var ability:String=w.Realtime.TransformSkill.ability(b); var types:Array=w.Realtime.TransformSkill.types(w,b)
 		var blocked:bool=Status.immune(spec.status,status_row.technique,types,ability,b.held_item) or (spec.status=="PARALYSIS" and spec.type=="ELECTRIC" and "GROUND" in types)
+		var guard:Dictionary=w.Realtime.Program.EnvironmentSkill.status_guard(w,b,spec.status)
+		blocked=blocked or not guard.is_empty()
 		var roll:int=w.rng.randi_range(1,100); var before:String=b.status
 		var applied:bool=not blocked and before=="NONE" and roll<=chance
 		if applied: b.status=spec.status; b.status_turns=spec.duration
 		proof.payload_status={"technique":status_row.technique,"status":spec.status,"share":share,"chance":chance,"roll":roll,"immune":blocked,"before":before,"applied":applied,"duration":spec.duration,"ability":ability,"item":b.held_item}
+		if not guard.is_empty():proof.payload_status.field_guard=guard
+		if b.has("battle_trait"):proof.payload_status.trait_types=types.duplicate()
 		if applied and x.effect=="immune": x.effect="status"
 static func execute_status_group(x:Dictionary,group:Array)->void:
 	var proof:Dictionary=x.proof
@@ -426,11 +432,23 @@ static func effect_guard(x:Dictionary)->void:
 		if not field.is_empty():
 			m.guard_field=field.duplicate(true); proof.payload_guard=field
 			if x.effect=="immune": x.effect="defense"
+static func effect_perception(x:Dictionary,rows:Array)->void:
+	if x.b.hp<=0 or not x.s.get("rt",{}).get("motors",{}).has(x.b.uid):return
+	var grant:Dictionary=x.w.Realtime.Cognition.perception_grant(x.p,rows,x.share,int(x.s.rt.ticks),x.a.uid)
+	if grant.is_empty():return
+	var motor:Dictionary=x.s.rt.motors[x.b.uid]
+	motor.perception=grant.duplicate(true)
+	var imprint:Dictionary=x.w.Birds.Life.Perception.make_imprint(grant,x.w.minute,x.s.id,x.proof,x.p)
+	if not imprint.is_empty():x.b.sensory_imprint=imprint
+	for k in ["threat","auditory","tactical_plan","tactical_memory","tactical_retry"]:motor.erase(k)
+	if motor.phase=="evade":motor.phase="ready";motor.age=0
+	x.proof.payload_perception=grant
+	if x.effect=="immune":x.effect="status"
 static func valid(w,d:Dictionary,types:Array,damage_hit:bool,a:Dictionary={})->bool:
 	var p:Dictionary=d.get("program",{}); var r:Dictionary=d.rt
 	var custom:bool=w.Realtime.Program.has_payload(p)
-	if not custom or r.reason!="contact": return not r.has("payload_sensors") and not r.has("payload_budget") and not r.has("payload_bind") and not r.has("payload_bind_parts") and not r.has("payload_status") and not r.has("payload_status_attempts") and not r.has("payload_heal") and not r.has("payload_heal_parts") and not r.has("payload_fortify") and not r.has("payload_guard")
-	var contact:Variant=r.get("carrier",r.get("air_contact",r.get("body")))
+	if not custom or r.reason not in ["contact","observe"]: return not r.has("payload_sensors") and not r.has("payload_budget") and not r.has("payload_bind") and not r.has("payload_bind_parts") and not r.has("payload_status") and not r.has("payload_status_attempts") and not r.has("payload_heal") and not r.has("payload_heal_parts") and not r.has("payload_fortify") and not r.has("payload_guard") and not r.has("payload_perception")
+	var contact:Variant={} if r.reason=="observe" else r.get("carrier",r.get("air_contact",r.get("body")))
 	if not r.get("payload_budget") is Dictionary or not contact is Dictionary: return false
 	var budget:Dictionary=r.payload_budget; var branch:=int(contact.get("branch",0)); var share:=Delivery.share(p,contact)
 	var declared:=rows_for(p,branch)
@@ -449,7 +467,7 @@ static func valid(w,d:Dictionary,types:Array,damage_hit:bool,a:Dictionary={})->b
 		if budget.size()!=4 or not Stamina.integer(budget.get("potential")) or budget.potential<0 or budget.potential>100000: return false
 		if int(d.get("damage",d.get("amount",0)))>floori(float(budget.potential)*share*int(damage.share)/10000.0): return false
 	# The canonical hit receipt is recorded before secondary effects.
-	if d.has("attacker"): return damage_hit and not r.has("payload_bind") and not r.has("payload_bind_parts") and not r.has("payload_status") and not r.has("payload_status_attempts") and not r.has("payload_heal") and not r.has("payload_heal_parts") and not r.has("payload_fortify") and not r.has("payload_guard")
+	if d.has("attacker"): return damage_hit and not r.has("payload_bind") and not r.has("payload_bind_parts") and not r.has("payload_status") and not r.has("payload_status_attempts") and not r.has("payload_heal") and not r.has("payload_heal_parts") and not r.has("payload_fortify") and not r.has("payload_guard") and not r.has("payload_perception")
 	var alive:bool=d.get("hp_after",0)>0
 	if not valid_bind_group(r,p,contact,rows,share,alive): return false
 	if not valid_status_group(w,r,Chemistry.damage_recipe(p,contact),rows,share,types,alive): return false
@@ -458,13 +476,22 @@ static func valid(w,d:Dictionary,types:Array,damage_hit:bool,a:Dictionary={})->b
 	var expected_guard:=Guard.grant(p,contact,guard_row,int(d.get("stamina_cost",0)),int(r.tick),int(r.attack)) if not guard_row.is_empty() else {}
 	if r.has("payload_guard")!=not expected_guard.is_empty(): return false
 	if r.has("payload_guard") and (not Guard.valid_state(r.payload_guard) or not Guard.same(r.payload_guard,expected_guard)): return false
-	return d.get("effect")==("damage" if damage_hit else "speed" if r.has("payload_bind") else "status" if r.get("payload_status",{}).get("applied",false) else "heal" if r.has("payload_heal") else "defense" if r.has("payload_fortify") or r.has("payload_guard") else "immune")
+	var perception:Dictionary=w.Realtime.Cognition.perception_grant(p,rows,share,int(r.tick),str(a.get("uid",""))) if alive else {}
+	if r.has("payload_perception")!=not perception.is_empty():return false
+	if r.has("payload_perception") and not same_data(r.payload_perception,perception):return false
+	return d.get("effect")==("damage" if damage_hit else "speed" if r.has("payload_bind") else "status" if r.get("payload_status",{}).get("applied",false) else "heal" if r.has("payload_heal") else "defense" if r.has("payload_fortify") or r.has("payload_guard") else "status" if r.has("payload_perception") else "immune")
 
 static func valid_status_row(w,x:Variant,p:Dictionary,status:Dictionary,share:int,types:Array)->bool:
-	if not x is Dictionary or x.size()!=11 or x.technique!=status.technique or not x.get("applied") is bool or not x.get("immune") is bool or not x.get("before") is String or not x.get("ability") is String or not x.get("item") is String or not Stamina.integer(x.get("roll")) or x.roll<1 or x.roll>100: return false
+	if not x is Dictionary or x.size()!=11+int(x.has("field_guard"))+int(x.has("trait_types")) or x.technique!=status.technique or not x.get("applied") is bool or not x.get("immune") is bool or not x.get("before") is String or not x.get("ability") is String or not x.get("item") is String or not Stamina.integer(x.get("roll")) or x.roll<1 or x.roll>100: return false
 	var spec:=Status.spec(w,status.technique)
 	if spec.is_empty() or x.status!=spec.status or x.share!=p.mix.get(spec.type,0) or x.chance!=floori(float(spec.chance)*x.share*share*int(status.share)/1000000.0) or x.duration!=spec.duration: return false
+	if x.has("trait_types"):
+		if not w.Realtime.TransformSkill.valid_types(x.trait_types):return false
+		types=x.trait_types
 	var blocked:bool=Status.immune(x.status,x.technique,types,x.ability,x.item) or (x.status=="PARALYSIS" and spec.type=="ELECTRIC" and "GROUND" in types)
+	if x.has("field_guard"):
+		if not w.Realtime.Program.EnvironmentSkill.valid_guard(x.field_guard,x.status):return false
+		blocked=true
 	return x.immune==blocked and x.applied==(not blocked and x.before=="NONE" and x.roll<=x.chance)
 
 static func same_data(a:Variant,b:Variant)->bool:

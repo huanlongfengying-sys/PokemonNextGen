@@ -36,5 +36,10 @@ static func validate(a:Dictionary,all_ids:Dictionary,now:int,trainers:Dictionary
 			if not (v is int or v is float) or not is_finite(float(v)) or v!=floor(float(v)): return false
 		if r.affinity<0 or r.affinity>100 or r.trust<0 or r.trust>100 or r.contact_minutes<0 or r.last_contact< -1 or r.last_contact>now: return false
 	for m in a.memories:
-		if not m is Dictionary or not m.get("kind") is String or not m.get("data") is Dictionary or not (m.get("minute") is int or m.get("minute") is float) or m.minute<0 or m.minute>now: return false
+		if not m is Dictionary or not m.get("kind") is String or not m.get("data") is Dictionary or not (m.get("minute") is int or m.get("minute") is float) or not is_finite(float(m.minute)) or m.minute!=floor(float(m.minute)) or m.minute<0 or m.minute>now: return false
+		if m.kind=="predator_sighted":
+			var cell:Variant=m.data.get("cell")
+			if not m.data.get("other") is String or not m.data.get("region") is String or not cell is Array or cell.size()!=2:return false
+			for v in cell:
+				if not (v is int or v is float) or not is_finite(float(v)) or v!=floor(float(v)):return false
 	return true

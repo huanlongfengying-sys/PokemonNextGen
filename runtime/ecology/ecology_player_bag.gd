@@ -1,11 +1,14 @@
 extends Control
 const UI=preload("res://runtime/ecology/ecology_player_ui.gd")
 const Training=preload("res://runtime/ecology/ecology_trainer.gd")
+const Equipment=preload("res://runtime/ecology/ecology_player_equipment.gd")
 const LABELS=["道具","回复","精灵球","招式学习器","树果","材料","战斗道具","重要道具","Mega石"]
 var world
 var pocket:=3
 var selected:=""
 var displayed_counts:Dictionary={}
+var equipment_state:Dictionary={}
+var displayed_equipment:Dictionary={}
 var displayed_pocket:=-1
 var elapsed:=0.0
 var frame:Control
@@ -16,10 +19,16 @@ var list:ItemList
 var detail:Label
 var item_art:TextureRect
 var action:Button
+var plant_action:Button
+var eat_action:Button
 var close_button:Button
 var tabs:Array[Button]=[]
 signal closed
 signal ball_selected(id:String)
+signal eat_selected(id:String)
+signal equip_selected(id:String)
+signal build_selected(id:String)
+signal sow_selected(id:String)
 func put(n:Control,p:Vector2,s:Vector2)->void:
 	frame.add_child(n);n.position=p;n.size=s
 func art(p:Vector2,s:Vector2)->TextureRect:
@@ -69,19 +78,35 @@ func _ready()->void:
 	action=button(Vector2(353,348),Vector2(145,27),"设为投掷球",func():
 		var b=Training.bag(world,Training.PLAYER)
 		if b!=null and b.quantity(selected)>0 and selected in Training.Capture.BALLS:ball_selected.emit(selected)
+		elif selected=="CROSSSEED":
+			if world.Entities.Berries.convert_crossseed(world,Training.PLAYER):refresh(true)
+		elif Equipment.gear(selected):equip_selected.emit(selected)
+		elif selected.begins_with("ECO_BUILD_"):build_selected.emit(selected)
+		elif world.Entities.Berries.known(selected) and not world.Entities.Berries.apricorn(selected):
+			for uid in Training.team(world,Training.PLAYER):
+				if world.Entities.Berries.feed_from_bag(world,selected,uid,Training.PLAYER):refresh(true);break
 	)
+	plant_action=button(Vector2(191,348),Vector2(155,27),"选择土地种植",func():sow_selected.emit(selected))
+	plant_action.hide()
+	eat_action=button(Vector2(9,348),Vector2(175,27),"训练家食用",func():eat_selected.emit(selected))
+	eat_action.hide()
 	resized.connect(layout);layout();hide();set_process(false)
 func layout()->void:
 	var s:=minf(size.x/512.0,size.y/384.0)*0.94
 	frame.scale=Vector2.ONE*maxf(0.1,s);frame.position=(size-frame.size*frame.scale)*0.5
-func open_with(w)->void:
+func open_with(w,equipment:Dictionary={})->void:
 	world=w;displayed_counts.clear();displayed_pocket=-1;elapsed=0.0
+	equipment_state=equipment;displayed_equipment={}
 	show();layout();refresh(true);list.grab_focus();set_process(true)
 func close()->void:
-	set_process(false);hide();world=null;displayed_counts.clear();displayed_pocket=-1
+	set_process(false);hide();world=null;displayed_counts.clear();displayed_pocket=-1;equipment_state={};displayed_equipment={}
 func set_pocket(id:int)->void:
 	pocket=wrapi(id,1,10);selected="";refresh(true)
 func icon(id:String)->Texture2D:
+	if Equipment.GOODS.has(id):return UI.item_icon(id)
+	if id in ["ECO_WOOD","ECO_STONE","ECO_RAW_STONE","ECO_RAW_METAL","ECO_RAW_SLUDGE"] or preload("res://runtime/ecology/ecology_mineral_catalog.gd").icon(id)!="":return UI.item_icon(id)
+	if world!=null and id in ["CROSSSEED","SACREDAQUA","CROSSROSE"]:return world.Entities.Berries.texture({"kind":"berry","berry_id":id})
+	if world!=null and world.Entities.Berries.known(id):return world.Entities.Berries.texture({"kind":"berry","berry_id":id})
 	var key:="bagitem:"+id
 	if not UI.textures.has(key):
 		var local:String=UI.ROOT+"items/"+id+".png"
@@ -96,9 +121,10 @@ func refresh(force:bool=false)->void:
 	if world==null:return
 	# Read the authority first; unchanged frames need no bag restore, sort or texture work.
 	var counts:Dictionary=world.trainers.get(Training.PLAYER,{}).get("bag",{})
-	if not force and displayed_pocket==pocket and displayed_counts==counts:return
+	if not force and displayed_pocket==pocket and displayed_counts==counts and displayed_equipment==equipment_state:return
 	var b=Training.bag(world,Training.PLAYER)
 	displayed_counts=counts.duplicate()
+	displayed_equipment=equipment_state.duplicate(true)
 	displayed_pocket=pocket
 	var skin:=mini(pocket,8)
 	background.texture=UI.texture("bag/bg_"+str(skin));bag_art.texture=UI.texture("bag/bag_"+str(skin))
@@ -119,11 +145,32 @@ func show_detail()->void:
 	var b=Training.bag(world,Training.PLAYER)
 	item_art.texture=icon(selected) if selected!="" else null
 	action.visible=b!=null and selected in Training.Capture.BALLS and b.quantity(selected)>0
+	var crop:bool=world.Entities.Berries.known(selected) and b!=null and b.quantity(selected)>0
+	var berry:bool=crop and not world.Entities.Berries.apricorn(selected)
+	plant_action.visible=crop and world.Entities.Berries.plantable(selected)
+	eat_action.visible=berry or (Equipment.usable(selected) and b!=null and b.quantity(selected)>0)
+	eat_action.text="训练家使用" if Equipment.usable(selected) else "训练家食用"
+	if berry:action.visible=true;action.text="喂食可食用队员"
+	elif selected=="CROSSSEED" and b!=null and b.quantity(selected)>0:
+		action.visible=true;action.text="圣水转化"
+	elif Equipment.gear(selected) and b!=null and b.quantity(selected)>0:
+		action.visible=true;action.text="卸下装备" if selected in equipment_state.get("slots",{}).values() else "装备到"+str(Equipment.SLOT_NAMES[Equipment.GOODS[selected].slot])
+	elif selected.begins_with("ECO_BUILD_") and b!=null and b.quantity(selected)>0:
+		action.visible=true;action.text="放置建筑"
+	else:action.text="设为投掷球"
 	if selected=="":
 		detail.text="这个分类没有道具。"
 		return
 	var item:Dictionary=world.individual.catalog.get_record("items",selected)
 	detail.text=str(item.get("real_description",""))
+	if Equipment.gear(selected) and equipment_state.get("wear",{}).has(selected):
+		detail.text+="\n耐久 %d/%d%s"%[equipment_state.wear[selected],Equipment.GOODS[selected].durability," · 已装备" if selected in equipment_state.slots.values() else ""]
+	if selected=="CROSSSEED":detail.text+="\n不可食用；1种子 + 1圣水 → 1十字玫瑰"
+	if crop and world.Entities.Berries.apricorn(selected):
+		detail.text+="\n制球材料 · 可种植 · 不可直接食用"
+	elif berry:
+		var d:Dictionary=world.Entities.Berries.rows()[selected]
+		detail.text+="\n%s\n营养 %.1f · 水分 %.1f · 果肉约 %.1fg"%[world.Entities.Berries.taste_text(selected),d.nutrition,d.hydration,d.edible_mass_g]
 	if detail.text.is_empty():detail.text=str(item.get("real_name",selected))
 func _process(delta:float)->void:
 	if not visible or world==null:return

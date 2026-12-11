@@ -72,6 +72,15 @@ func execute_sample(entry:Dictionary,ticks:int)->void:
 	if w==null: check(false,"runtime fixture "+label); return
 	var ab:=pair_from(w); var a:Dictionary=ab[0]; var b:Dictionary=ab[1]
 	print("RANDOM_CASE ",label," ",JSON.stringify(p))
+	if p.get("condition")=="bound":
+		var row:Dictionary=w.individual.species(a)
+		var prep:Array=row.tutor_moves.filter(func(x):return RT.Secondary.rule(x).get("effect")=="trap")
+		prep.sort()
+		check(not prep.is_empty(),"legal real setup for conditional sample "+label)
+		if not prep.is_empty():
+			var u=w.individual.unit(a)
+			check(u.learn_move(prep[0]),"actual learned prerequisite "+label)
+			a.merge(u.state,true)
 	var roots:=Cap.candidates(b).filter(func(x):return x.carrier in Cap.FORMS)
 	if roots.is_empty(): check(false,"no legal opponent "+label); return
 	var hold:Dictionary=roots[0].duplicate(true); hold.vm=[{"op":"anchor"},{"op":"wait","ticks":50},{"op":"resume"}]

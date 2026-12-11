@@ -4,8 +4,41 @@ const Size=preload("res://runtime/ecology/ecology_size.gd")
 ## species must supply an explicit profile instead of inheriting type guesses.
 const Registry=preload("res://runtime/ecology/ecology_species_registry.gd")
 const FAMILY:Dictionary=Registry.PROFILES
+const HumanSpecies=preload("res://runtime/ecology/ecology_human_species.gd")
+static func supports_species(id:String)->bool:
+	return id==HumanSpecies.ID or FAMILY.has(id)
+static func declaration(id:String)->Dictionary:
+	return HumanSpecies.PROFILE if id==HumanSpecies.ID else FAMILY.get(id,{})
 static func get_profile(a:Dictionary)->Dictionary:
-	return FAMILY.get(a.get("species_id",""),{})
+	if preload("res://runtime/ecology/ecology_human_skill.gd").is_actor(a):return preload("res://runtime/ecology/ecology_human_skill.gd").profile(a)
+	if a.get("species_id","")=="HUMAN":
+		var p:Dictionary=HumanSpecies.PROFILE.duplicate()
+		p.techniques=["part_contact"]
+		p.innate_energy=["NORMAL","FIGHTING"]
+		p.surface_swim=true
+		return p
+	var original:=declaration(a.get("species_id",""))
+	var parts:Dictionary=a.get("body_shape",{}).get("parts",{})
+	if parts.is_empty():return original
+	var p:=original.duplicate()
+	p.parts=p.get("parts",[]).duplicate()
+	p.part_counts={}
+	for part in parts:
+		if part not in p.parts:p.parts.append(part)
+		p.part_counts[part]=int(parts[part][0])
+	if shape_lift(a,original):p.fly=true
+	return p
+## Lift is derived from a paid body's supporting area versus its mass.
+## Merely declaring a wing does not grant an unrestricted flight flag.
+static func shape_lift(a:Dictionary,profile:Dictionary)->bool:
+	var wing:Array=a.get("body_shape",{}).get("parts",{}).get("wing",[])
+	if wing.size()!=2 or int(wing[0])<2 or not profile.get("mobile",false):return false
+	var load:=maxf(0.1,float(profile.get("native_weight_hg",60))/10.0)*Size.mass_ratio(a,profile)
+	return Size.support_capacity(a,"wing",3.0)>=load
+static func temporary_lift(a:Dictionary)->bool:
+	if not a.has("body_shape"):return false
+	var p:=declaration(a.get("species_id",""))
+	return not p.get("fly",false) and shape_lift(a,p)
 static func bird(a:Dictionary)->bool:
 	return get_profile(a).get("body","")=="bird"
 static func rodent(a:Dictionary)->bool:
@@ -45,6 +78,7 @@ static func mobile(a:Dictionary)->bool:
 static func biological_mobile(a:Dictionary)->bool:
 	return not a.has("containment") and bool(get_profile(a).get("mobile",false)) and not a.is_egg and a.alive and int(a.hp)>0
 static func asset(a:Dictionary)->String:
+	if a.get("battle_transform",{}).get("species",a.species_id)==HumanSpecies.ID:return "player"
 	return str(a.get("battle_transform",{}).get("species",a.species_id))+("_shiny" if a.get("battle_transform",{}).get("shiny",a.shiny) else "")
 static func clearance(a:Dictionary)->float:
 	return (0.30 if a.is_egg else float(get_profile(a).get("clearance",0.0)))*Size.scale(a)
@@ -52,8 +86,19 @@ static func adult_lifespan_minutes(a:Dictionary)->int:
 	var span:Array=get_profile(a).get("lifespan",[180,121])
 	return (int(span[0])+posmod(int(a.personal_id),int(span[1])))*1440
 static func has_part(a:Dictionary,part:String)->bool:
-	return part in FAMILY.get(a.get("battle_transform",{}).get("species",a.get("species_id","")),{}).get("parts",[])
+	if preload("res://runtime/ecology/ecology_human_skill.gd").is_actor(a):return part in get_profile(a).parts
+	return a.get("body_shape",{}).get("parts",{}).has(part) or part in declaration(a.get("battle_transform",{}).get("species",a.get("species_id",""))).get("parts",[])
+# Low-energy soft vegetation/root fallback; berries remain universal.
+# These families are modeled as flexible plant/omnivore feeders, not
+# every Pokemon or every carnivore. Root/leaf reserves are real grass stock.
+const SOFT_PLANT_FAMILIES=["diglett","rattata","sandshrew","eevee","clefairy","jigglypuff","mankey","lickitung","paras","bulbasaur","squirtle","tangela","oddish","bellsprout","exeggcute"]
+static func grass_nutrition(a:Dictionary)->float:
+	var p:=get_profile(a)
+	if p.get("body","")=="aquatic" or p.get("meat_diet","")=="carnivore":return 0.0
+	if p.get("diet","")=="grass" or p.get("diet","")=="tree" and p.get("grazes",false):return 3.0
+	return 2.0 if p.get("tribe_family","") in SOFT_PLANT_FAMILIES and p.get("diet","") in ["tree","seed","fruit","root_light"] else 0.0
 static func capability(a:Dictionary,key:String)->bool:
+	if key=="grazes":return grass_nutrition(a)>0.0
 	if key=="dig": return bool(get_profile(a).get("dig",false)) or bool(get_profile(a).get("dig_capable",false))
 	return bool(get_profile(a).get(key,false))
 static func stage(a:Dictionary,kind:String)->bool:
@@ -61,21 +106,42 @@ static func stage(a:Dictionary,kind:String)->bool:
 static func larva_ready(a:Dictionary)->bool:
 	var p:=get_profile(a)
 	return stage(a,"larva") and a.level>=p.evolution_level and a.reserve>=p.reserve_requirement and a.leaf_eaten>=ceili(float(p.leaf_requirement)*Size.demand(a,p))
+static var localized_names:Dictionary={}
 static func name_of(id:String)->String:
-	return str(FAMILY.get(id,{}).get("name",id))
+	if id==HumanSpecies.ID:return "人类"
+	if localized_names.is_empty():
+		var raw:Variant=JSON.parse_string(FileAccess.get_file_as_string("res://runtime/ecology/data/kanto_catalog.json"))
+		if raw is Dictionary:
+			for key in raw.get("tables",{}).get("species",{}):
+				var row:Dictionary=raw.tables.species[key]
+				localized_names[key]=str(row.get("real_name",key))
+	return str(localized_names.get(id,localized_names.get(id.trim_suffix("_shiny"),declaration(id).get("name",id))))
 static func asset_group(id:String)->String:
 	return str(FAMILY.get(id.trim_suffix("_shiny"),{}).get("asset_group",""))
 
+# Physical composition, not elemental type. Unlisted living bodies keep
+# their original organic yield; later species can declare body_material.
+const BODY_MATERIAL={"MAGNEMITE":"metal","MAGNETON":"metal","MAGNEZONE":"metal","VOLTORB":"metal","ELECTRODE":"metal","GEODUDE":"stone","GRAVELER":"stone","GOLEM":"stone","ONIX":"stone","STEELIX":"metal","GRIMER":"sludge","MUK":"sludge","GASTLY":"none","HAUNTER":"none","GENGAR":"none","PORYGON":"none"}
+static func body_material(a:Dictionary)->String:
+	if a.has("projection"):return "none"
+	return str(get_profile(a).get("body_material",BODY_MATERIAL.get(a.get("species_id",""),"organic")))
+
+static func egg_food(predator:Dictionary,prey:Dictionary)->bool:
+	return prey.get("is_egg",false) and not predator.get("is_egg",false) and predator.get("uid","")!=prey.get("uid","") and not predator.has("containment") and not prey.has("containment") and body_material(prey)=="organic" and (get_profile(predator).get("meat_diet","") in ["carnivore","omnivore"] or not get_profile(predator).get("hunt_tags",[]).is_empty())
 static func prey_for(predator:Dictionary,prey:Dictionary,threat:bool=false)->bool:
-	if predator.has("containment") or prey.has("containment"): return false
+	if predator.has("containment") or prey.has("containment") or (not threat and body_material(prey)!="organic"): return false
+	if predator.get("uid","")!="" and predator.get("uid")==prey.get("uid",""):return false
+	if not threat and prey.get("is_egg",false):return egg_food(predator,prey)
 	var tag:String=get_profile(prey).get("prey_tag","")
 	var profile:Dictionary=get_profile(predator)
-	if same_family(predator,prey) or predator.get("species_id","")==prey.get("species_id",""): return false
+	if threat and (same_family(predator,prey) or predator.get("species_id","")==prey.get("species_id","")): return false
 	if tag!="" and tag in profile.get("threat_tags" if threat else "hunt_tags",[]): return true
 	if threat or profile.get("meat_diet","")!="carnivore": return false
 	var food:Dictionary=get_profile(prey)
-	if not bool(food.get("mobile",false)): return false
 	if aquatic_resident(predator)!=aquatic_resident(prey): return false
-	return int(food.get("native_weight_hg",0))>0 and int(food.native_weight_hg)*2<=int(profile.get("native_weight_hg",0)) and str(food.get("life_stage","")) not in ["pupa","egg"]
+	var prey_mass:=float(food.get("native_weight_hg",0))*Size.mass_ratio(prey,food)
+	var hunter_mass:=float(profile.get("native_weight_hg",0))*Size.mass_ratio(predator,profile)
+	# Physical size and combat utility decide, not species identity or mobility.
+	return prey_mass>0 and prey_mass<=hunter_mass*0.5
 static func hunts(a:Dictionary)->bool:
 	return not get_profile(a).get("hunt_tags",[]).is_empty() or get_profile(a).get("meat_diet","")=="carnivore"

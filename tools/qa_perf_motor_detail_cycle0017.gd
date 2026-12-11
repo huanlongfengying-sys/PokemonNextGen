@@ -51,3 +51,4 @@ func run()->void:
 	var required:float=9.8 if target==10.0 else 4.95 if target==5.0 else 2.95 if target==3.0 else 0.98
 	print("REQUESTED_SPEED_GATE target=",target," required=",required," met=",actual>=required)
 	quit(0 if actual>=required and severe==0 and p95<=(33.3 if target==10.0 else 50.0) and (not stress or max_busy>=100) else 1)
+

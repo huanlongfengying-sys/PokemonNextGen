@@ -7,12 +7,91 @@ const Body=preload("res://runtime/ecology/ecology_body.gd")
 const Motor=preload("res://runtime/ecology/ecology_motor.gd")
 const Stamina=preload("res://runtime/ecology/ecology_combat_stamina.gd")
 const STATS=["ATTACK","DEFENSE","SPECIAL_ATTACK","SPECIAL_DEFENSE","SPEED"]
+const ENERGY_TYPES=["NORMAL","FIRE","WATER","ELECTRIC","GRASS","ICE","FIGHTING","POISON","GROUND","FLYING","PSYCHIC","BUG","ROCK","GHOST","DRAGON","DARK","STEEL","FAIRY"]
+const IMMUTABLE=["MULTITYPE","STANCECHANGE","SCHOOLING","COMATOSE","SHIELDSDOWN","DISGUISE","RKSYSTEM","BATTLEBOND","POWERCONSTRUCT","GULPMISSILE","ICEFACE","ASONE","ZERO TO HERO","TERASHIFT"]
+static func valid_types(value:Variant)->bool:
+	return value is Array and value.size() in [0,1,2] and value.all(func(t):return t in ENERGY_TYPES) and (value.size()<2 or value[0]!=value[1])
+static func trait_state(w,a:Dictionary)->Dictionary:
+	return {"types":types(w,a).duplicate(),"ability":ability(a)}
+static func valid_trait_value(p:Variant)->bool:
+	return p is Dictionary and p.size()==2 and valid_types(p.get("types")) and p.get("ability") is String and not p.ability.is_empty()
+static func trait_next(spec:Dictionary,prior:Dictionary,other:Dictionary)->Dictionary:
+	var out:=prior.duplicate(true)
+	match str(spec.get("mode","")):
+		"type_set":out.types=[spec.value]
+		"type_copy":out.types=other.types.duplicate()
+		"type_remove":out.types.erase(spec.value)
+		"ability_set":
+			if prior.ability not in IMMUTABLE:out.ability=spec.value
+		"ability_copy","ability_swap":
+			if prior.ability not in IMMUTABLE and other.ability not in IMMUTABLE and other.ability!="NONE" and (spec.mode!="ability_swap" or prior.ability!="NONE"):out.ability=other.ability
+	return out
+static func trait_permits(s:Dictionary,a:Dictionary,b:Dictionary)->bool:
+	return not s.get("group",false) and not s.has("cave") and not a.has("battle_transform") and not b.has("battle_transform")
+static func trait_apply(w,s:Dictionary,a:Dictionary,b:Dictionary,spec:Dictionary,move:String,attack:int)->Dictionary:
+	var recipient:Dictionary=a if spec.recipient=="self" else b
+	var counterpart:Dictionary=b if spec.recipient=="self" else a
+	var before:=trait_state(w,recipient);var other:=trait_state(w,counterpart)
+	var after:=trait_next(spec,before,other) if trait_permits(s,a,b) else before.duplicate(true)
+	var changed:=after!=before
+	var swap:bool=spec.mode=="ability_swap"
+	var other_after:=trait_next(spec,other,before) if swap and changed else other.duplicate(true)
+	var other_wake:bool=swap and other_after!=other and other_after.ability=="INSOMNIA" and counterpart.status=="SLEEP"
+	if swap and other_after!=other:
+		counterpart.battle_trait={"session":s.id,"move":move,"attack":attack,"types":other_after.types.duplicate(),"ability":other_after.ability}
+		if other_wake:counterpart.status="NONE";counterpart.status_turns=0
+	var wake:bool=changed and after.ability=="INSOMNIA" and recipient.status=="SLEEP"
+	if changed:
+		recipient.battle_trait={"session":s.id,"move":move,"attack":attack,"types":after.types.duplicate(),"ability":after.ability}
+		if wake:recipient.status="NONE";recipient.status_turns=0
+	var receipt:Dictionary={"before":before,"other":other,"after":after,"changed":changed,"woke":wake}
+	if swap:receipt.merge({"other_after":other_after,"other_woke":other_wake})
+	return receipt
+static func valid_trait_receipt(p:Dictionary,spec:Dictionary)->bool:
+	if p.size()!=(7 if spec.mode=="ability_swap" else 5) or not p.get("changed") is bool or not p.get("woke") is bool:return false
+	for k in ["before","other","after"]:
+		if not valid_trait_value(p.get(k)):return false
+	if spec.mode=="ability_swap" and (not valid_trait_value(p.get("other_after")) or p.other_after!=trait_next(spec,p.other,p.before) or not p.get("other_woke") is bool or p.other_woke and p.other_after.ability!="INSOMNIA"):return false
+	return p.after==trait_next(spec,p.before,p.other) and p.changed==(p.after!=p.before) and (not p.woke or p.changed and p.after.ability=="INSOMNIA")
+
+static func conversion_source(w,s:Dictionary,a:Dictionary,b:Dictionary,move:String)->Dictionary:
+	if not trait_permits(s,a,b):return {}
+	if move=="CAMOUFLAGE":
+		var k:String=w.Realtime.Program.EnvironmentSkill.active(s,"terrain").get("kind","")
+		var type:String={"grass":"GRASS","electric":"ELECTRIC","misty":"FAIRY","psychic":"PSYCHIC"}.get(k,"NORMAL")
+		if k=="" and w.environment_enabled and w.Entities.liquid_at(w,w.pos(a.cell)):type="WATER"
+		if type in types(w,a) and types(w,a).size()==1:return {}
+		return {"move":"CAMOUFLAGE","element":type,"serial":0,"type":type}
+	if move=="CONVERSION":
+		for slot in a.moves:
+			var r:Dictionary=w.individual.catalog.get_record("moves",str(slot.id))
+			var element:String=r.get("type","")
+			if element in ENERGY_TYPES and element not in types(w,a):return {"move":slot.id,"element":element,"serial":0,"type":element}
+		return {}
+	for i in range(w.events.size()-1,-1,-1):
+		var e:Dictionary=w.events[i];var d:Dictionary=e.data
+		if e.kind!="battle_action" or e.uid!=b.uid or d.get("session")!=s.id or d.get("target")!=a.uid or d.get("damage",0)<=0:continue
+		var element:String=w.individual.catalog.get_record("moves",str(d.move)).get("type","")
+		if d.get("program",{}).get("mix",{}).size()!=1 or d.program.mix.get(element,0)!=100:return {}
+		for t in ENERGY_TYPES:
+			if t not in types(w,a) and w.Combat.effectiveness_types([t],element)<1.0:return {"move":d.move,"element":element,"serial":int(d.serial),"type":t}
+		return {}
+	return {}
+static func conversion(w,s:Dictionary,a:Dictionary,b:Dictionary,move:String,attack:int)->Dictionary:
+	var source:=conversion_source(w,s,a,b,move)
+	if source.is_empty():return {}
+	var spec:Dictionary={"recipient":"self","mode":"type_set","value":source.type}
+	return {"uid":a.uid,"source":source,"trait":trait_apply(w,s,a,b,spec,move,attack)}
+static func valid_conversion_shape(row:Dictionary,move:String)->bool:
+	var source:Variant=row.get("source")
+	if row.size()!=3 or not source is Dictionary or source.size()!=4 or not source.get("move") is String or source.get("element") not in ENERGY_TYPES or source.get("type") not in ENERGY_TYPES or not Stamina.integer(source.get("serial")) or (source.serial!=0 if move in ["CONVERSION","CAMOUFLAGE"] else source.serial<1):return false
+	return row.get("trait") is Dictionary and row.trait.get("changed",false) and not row.trait.get("woke",true) and valid_trait_receipt(row.trait,{"mode":"type_set","value":source.type}) and (source.type==source.element if move in ["CONVERSION","CAMOUFLAGE"] else true)
 static func shape(a:Dictionary)->String:
 	return str(a.get("battle_transform",{}).get("species",a.species_id))
 static func types(w,a:Dictionary)->Array:
-	return w.individual.catalog.get_record("species",shape(a)).get("types",[])
+	return a.get("battle_trait",{}).get("types",w.individual.catalog.get_record("species",shape(a)).get("types",[]))
 static func ability(a:Dictionary)->String:
-	return str(a.get("battle_transform",{}).get("ability",a.ability))
+	return str(a.get("battle_trait",{}).get("ability",a.get("battle_transform",{}).get("ability",a.ability)))
 static func stat(a:Dictionary,key:String,base:float)->float:
 	return float(a.get("battle_transform",{}).get("stats",{}).get(key,base))
 static func recipes(w,s:Dictionary,a:Dictionary,b:Dictionary)->Array:
@@ -22,11 +101,11 @@ static func recipes(w,s:Dictionary,a:Dictionary,b:Dictionary)->Array:
 		if not p.is_empty() and w.Realtime.CopySkill.usable(w,s,a,{"recipe":p}) and not out.has(p): out.append(p)
 	return out
 static func offer(w,s:Dictionary,a:Dictionary)->Dictionary:
-	if s.get("group",false) or s.has("cave") or s.has("predator") or s.has("defender") or s.has("bird_conflict") or a.has("body_shape") or a.has("battle_transform"): return {}
+	if s.get("group",false) or s.has("cave") or s.has("predator") or s.has("defender") or s.has("bird_conflict") or a.has("body_shape") or a.has("battle_transform") or a.has("battle_trait"): return {}
 	if not w.spatial_motion_enabled or not w.size_variation_enabled: return {}
 	var uid:String=w.Realtime.Group.opponent(s,a.uid)
 	var b:Dictionary=w.animals[uid]
-	if not b.alive or b.hp<=0 or b.has("body_shape") or b.has("battle_transform") or Profiles.get_profile(a).body!=Profiles.get_profile(b).body: return {}
+	if not b.alive or b.hp<=0 or b.has("body_shape") or b.has("battle_transform") or b.has("battle_trait") or Profiles.get_profile(a).body!=Profiles.get_profile(b).body: return {}
 	if not w.Realtime.Cognition.visible(w,a,b): return {}
 	var moves:=recipes(w,s,a,b)
 	if moves.is_empty(): return {}
@@ -77,7 +156,75 @@ static func valid(w,p:Variant)->bool:
 		if not r is Dictionary or not w.Realtime.Program.same_recipe(r,w.Realtime.CopySkill.native_recipe(w,str(r.get("base","")))) or seen.has(r.base): return false
 		seen[r.base]=true
 	return true
+## Replay trait projections from the existing battle action history, never
+## modify inherited species/ability or accept a detached trait on restore.
+static func valid_traits(w,duels:Dictionary,actors:Dictionary,events:Array)->bool:
+	var grants:Dictionary={};var prior_actions:Dictionary={}
+	for e in events:
+		var d:Dictionary=e.data
+		if e.kind=="battle_action" and d.get("rt",{}).get("field_condition",{}).get("kind")=="conversion":
+			var f:Dictionary=d.rt.field_condition
+			if not preload("res://runtime/ecology/ecology_skill_environment.gd").valid_receipt(f,d) or not actors.has(e.uid):return false
+			var row:Dictionary=f.support[0];var source:Dictionary=row.source
+			var k:String=d.session+"|"+e.uid
+			var before:Dictionary=row.trait.before
+			if grants.has(k):
+				if before.types!=grants[k].types or before.ability!=grants[k].ability:return false
+			else:
+				var species:Dictionary=w.individual.catalog.get_record("species",d.body_species)
+				if species.is_empty() or before.types!=species.types or before.ability not in species.abilities+species.hidden_abilities:return false
+			if d.move!="CAMOUFLAGE" and source.element!=w.individual.catalog.get_record("moves",source.move).get("type"):return false
+			if d.move=="CAMOUFLAGE":
+				if source.move!="CAMOUFLAGE" or source.type not in ["NORMAL","GRASS","ELECTRIC","FAIRY","PSYCHIC","WATER"]:return false
+			elif d.move=="CONVERSION":
+				if not actors[e.uid].moves.any(func(slot):return slot.id==source.move):return false
+			else:
+				var prior:Dictionary=prior_actions.get(int(source.serial),{})
+				if prior.is_empty() or prior.uid!=d.target or prior.data.target!=e.uid or prior.data.session!=d.session or prior.data.move!=source.move or prior.data.damage<=0 or w.Combat.effectiveness_types([source.type],source.element)>=1.0:return false
+			grants[k]={"session":d.session,"move":d.move,"attack":d.rt.attack,"types":row.trait.after.types,"ability":row.trait.after.ability}
+		if e.kind=="battle_action" and d.has("serial"):prior_actions[int(d.serial)]=e
+		if e.kind in ["battle_action","skill_area_contact"] and d.get("rt",{}).get("secondary",{}).get("kind")=="trait":
+			var p:Dictionary=d.rt.secondary
+			if not w.Realtime.Secondary.valid_action(d):return false
+			if not p.has("trait"):continue
+			var spec:Dictionary=w.Realtime.Secondary.rule(d.move)
+			var self_target:bool=spec.recipient=="self"
+			var uid:String=e.uid if self_target else d.target
+			var oid:String=d.target if self_target else e.uid
+			if not actors.has(uid) or not actors.has(oid):return false
+			var before:Dictionary=p.trait.before;var other:Dictionary=p.trait.other
+			for pair in [[uid,before,d.body_species if self_target else d.get("target_body_species",d.body_species)],[oid,other,d.get("target_body_species",d.body_species) if self_target else d.body_species]]:
+				var k:String=d.session+"|"+pair[0]
+				if grants.has(k):
+					if pair[1].types!=grants[k].types or pair[1].ability!=grants[k].ability:return false
+				else:
+					var species:Dictionary=w.individual.catalog.get_record("species",pair[2])
+					if species.is_empty() or pair[1].types!=species.types or pair[1].ability not in species.abilities+species.hidden_abilities:return false
+			if p.applied:
+				grants[d.session+"|"+uid]={"session":d.session,"move":d.move,"attack":d.rt.attack,"types":p.trait.after.types,"ability":p.trait.after.ability}
+				if spec.mode=="ability_swap":grants[d.session+"|"+oid]={"session":d.session,"move":d.move,"attack":d.rt.attack,"types":p.trait.other_after.types,"ability":p.trait.other_after.ability}
+		if e.kind in ["battle_action","skill_area_contact","skill_paralysis","skill_combo_status"]:
+			var r:Dictionary=d.get("rt",{})
+			var status_rows:Array=r.get("payload_status_attempts",[])
+			if status_rows.is_empty() and r.has("payload_status"):status_rows=[r.payload_status]
+			for row in status_rows+[r.get("status_effect",{}),d if e.kind=="skill_paralysis" else {}]:
+				if row.is_empty():continue
+				var uid:String=e.uid if e.kind=="skill_paralysis" or r.has("magic_coat") else d.target
+				var prior:Dictionary=grants.get(d.session+"|"+uid,{})
+				if row.has("trait_types") and (prior.is_empty() or row.trait_types!=prior.types):return false
+				if not prior.is_empty() and (row.get("trait_types",[])!=prior.types or row.get("ability")!=prior.ability):return false
+	for uid in actors:
+		var a:Dictionary=actors[uid]
+		if not a.has("battle_trait"):continue
+		var p:Variant=a.battle_trait
+		if not p is Dictionary or p.size()!=5 or not duels.has(p.get("session")) or uid not in duels[p.session].ids or a.has("battle_transform") or not valid_types(p.get("types")) or not Stamina.integer(p.get("attack")) or grants.get(p.session+"|"+uid,{})!=p:return false
+	for s in duels.values():
+		if s.phase!="realtime":continue
+		for uid in s.ids:
+			if actors[uid].get("battle_trait",{})!=grants.get(s.id+"|"+uid,{}):return false
+	return true
 static func valid_history(w,duels:Dictionary,actors:Dictionary,events:Array)->bool:
+	if not valid_traits(w,duels,actors,events):return false
 	var grants:Dictionary={}; var releases:Dictionary={}; var floor_serial:=0
 	for e in events:
 		if e.kind=="battle_action": floor_serial=int(e.data.serial); break

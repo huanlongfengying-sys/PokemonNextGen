@@ -37,6 +37,8 @@ static func apply(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->Dictio
 	var receiver:Dictionary=s.rt.motors[b.uid]
 	var age:int=m.age; var clear_path:=clear(w,a,b); var d:=distance(w,a,b)
 	if not can_hear(w,a,b) or active(s,receiver) or age<1 or age>MAX_AGE or d>minf(float(age)*SPEED,RANGE if clear_path else OCCLUDED) or not Stamina.valid_cost(m.attack,m.attack.program.base): return {}
+	var shield:Dictionary=w.Realtime.Program.EnvironmentSkill.side_witness(w,s,b.uid,"mist")
+	if not shield.is_empty():return {}
 	var record:Dictionary={"move":m.attack.program.base,"mix":m.attack.program.mix.duplicate(),"stages":distribution(m.attack.program,clear_path),"until":int(s.rt.ticks)+DURATION,"clear":clear_path,"age":age}
 	receiver.sound_debuff=record.duplicate(true)
 	return record
@@ -60,7 +62,9 @@ static func valid_active(duels:Dictionary,events:Array)->bool:
 			var m:Dictionary=s.rt.motors[uid]; var expected:Dictionary={}
 			for e in events:
 				var d:Dictionary=e.data
-				if e.kind=="battle_action" and d.get("session")==s.id and d.get("target")==uid and d.get("rt",{}).has("sound"): expected=d.rt.sound
+				if e.kind not in ["battle_action","skill_area_contact"] or d.get("session")!=s.id:continue
+				if preload("res://runtime/ecology/ecology_skill_secondary.gd").resets(d,uid):expected={}
+				if d.get("target")==uid and d.get("rt",{}).has("sound"):expected=d.rt.sound
 			var p:Dictionary=m.get("sound_debuff",{})
 			if int(expected.get("until",0))>int(s.rt.ticks) and expected!=p: return false
 			if active(s,m) and p!=expected: return false

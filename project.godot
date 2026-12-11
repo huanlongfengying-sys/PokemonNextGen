@@ -11,16 +11,16 @@ config_version=5
 [application]
 
 config/name="Pokemon Next Generation"
-run/main_scene="res://runtime/formal_ecology.tscn"
+run/main_scene="res://runtime/presentation/ecology_title.tscn"
 config/features=PackedStringArray("4.7")
 
 [autoload]
 
-GameplayAbilitySystem="*res://addons/godot_ability_system/scripts/singletons/gameplay_ability_system.gd"
-DamageCalculator="*res://addons/godot_ability_system/scripts/singletons/damage_calculator.gd"
-TagManager="*res://addons/godot_ability_system/scripts/singletons/gameplay_tag_manager.gd"
-AbilityEventBus="*res://addons/godot_ability_system/scripts/singletons/ability_event_bus.gd"
-GameplayCueManager="*res://addons/godot_ability_system/scripts/singletons/gameplay_cue_manager.gd"
+GameplayAbilitySystem="*uid://u2lf4qtnkmft"
+DamageCalculator="*uid://b2jxgcjagrkdx"
+TagManager="*uid://crdi6238nttlg"
+AbilityEventBus="*uid://dly4cms3ynkwf"
+GameplayCueManager="*uid://b4t83autfu2j7"
 
 [display]
 

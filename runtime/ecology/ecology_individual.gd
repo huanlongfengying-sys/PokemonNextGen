@@ -1,4 +1,5 @@
 extends RefCounted
+const Reproduction=preload("res://runtime/ecology/ecology_reproduction.gd")
 const Vitals=preload("res://runtime/ecology/ecology_vitals.gd")
 ## One flat canonical PokemonIndividual state, extended by ecology fields.
 ## No second battle-stat ledger. Shared formulas and validation are authoritative.
@@ -45,6 +46,15 @@ func load_kanto()->bool:
 		if not Profiles.FAMILY.has(id) or data.tables.species[id].get("species")!=id or int(data.tables.species[id].get("form",-1))!=0: return false
 	for table in ["species","moves","abilities","items"]:
 		catalog.tables[table].merge(data.tables.get(table,{}).duplicate(true),true)
+	var berries:Variant=source_data("res://runtime/ecology/data/berry_catalog.json")
+	if berries is Dictionary:
+		for id in berries.get("rows",{}):catalog.tables.items[id]=berries.rows[id].item.duplicate(true)
+		for id in berries.get("apricorns",{}):catalog.tables.items[id]=berries.apricorns[id].item.duplicate(true)
+		for id in berries.get("special_items",{}):catalog.tables.items[id]=berries.special_items[id].item.duplicate(true)
+	catalog.tables.items.merge(preload("res://runtime/ecology/ecology_meat.gd").material_items(),true)
+	catalog.tables.items.merge(preload("res://runtime/ecology/ecology_player_survival.gd").item_rows(),true)
+	catalog.tables.items.merge(preload("res://runtime/ecology/ecology_player_equipment.gd").item_rows(),true)
+	if not Profiles.HumanSpecies.install(catalog):return false
 	Vitals.species_table.merge(catalog.tables.species,true)
 	kanto_ready=true
 	return true
@@ -119,13 +129,19 @@ func species(a:Dictionary)->Dictionary:
 func migrate(a:Dictionary,legacy:bool,fresh:bool=false)->Dictionary:
 	if not load_family(): return {}
 	var old:=a.duplicate(true)
-	if not Size.valid(old): return {}
+	if not Size.valid(old) or not Reproduction.valid(old) or not valid_aptitude(old): return {}
 	if not legacy:
 		if old.has("species") or old.has("egg") or not Individual.new(catalog).validate(old): return {}
 		if old.get("custody") not in ["wild","trainer"]: return {}
+		if old.has("inherited_moves"):
+			var spec:=species(old)
+			for id in old.inherited_moves:
+				if not catalog.has_record("moves",id) or (id not in spec.get("egg_moves",[]) and not spec.get("moves",[]).any(func(m):return m[1]==id)):return {}
 		if old.custody=="wild" and (old.ball!="" or old.original_trainer!=""): return {}
 		if old.custody=="trainer" and (old.ball=="" or old.original_trainer==""): return {}
 		if old.has("health") and not Vitals.migrate(old): return {}
+		if not old.has("native_move_repertoire"):
+			remember_level_moves(old)
 		return old
 	if old.has("species_id") or old.has("is_egg"): return {}
 	var exact:String=old.get("species",""); var egg:bool=old.get("egg",false)
@@ -140,14 +156,25 @@ func migrate(a:Dictionary,legacy:bool,fresh:bool=false)->Dictionary:
 	out.custody="wild"; out.ball=""; out.personal_id=int(old.personal_id)
 	out.is_egg=egg; out.egg_steps=remaining_egg_steps(out) if egg else 0
 	if egg: out.moves=[]
+	remember_level_moves(out)
 	if not out.alive: out.hp=0
 	if not p.validate(out) or not Vitals.migrate(out,fresh): return {}
 	return out
 
+# One canonical move array: level learning is knowledge acquisition, not
+# replacing a move in a turn-based four-slot loadout.
+func remember_level_moves(a:Dictionary)->void:
+	a.native_move_repertoire=true
+	if a.is_egg or a.species_id=="HUMAN":return
+	var p:=unit(a)
+	for row in species(a).get("moves",[]):
+		if int(row[0])<=int(a.level):
+			p.learn_move(str(row[1]))
+
 func remaining_egg_steps(a:Dictionary)->int:
 	# Imported step count is projected from the existing ecology incubation clock;
 	# wild incubation is not a separate walking-step timer.
-	var duration:float=Profiles.get_profile(a).get("birth_minutes",1440)
+	var duration:float=Reproduction.incubation(a)
 	return maxi(1,ceili(int(species(a).hatch_steps)*maxf(0.0,duration-float(a.stage_age))/duration))
 
 func update_level(a:Dictionary,level:int)->bool:
@@ -157,9 +184,7 @@ func update_level(a:Dictionary,level:int)->bool:
 	var target:int=Individual.exp_at(level,str(species(a).growth_rate))
 	if target<0: return false
 	var learned:Array=p.gain_experience(target-int(p.state.exp))
-	for m in learned:
-		if p.state.moves.size()<4: p.learn_move(m)
-		else: p.learn_move(m,0)
+	for m in learned:p.learn_move(m)
 	if int(p.state.level)!=level or not p.validate(p.state): return false
 	a.clear(); a.merge(p.state,true); return true
 
@@ -169,14 +194,7 @@ func add_experience(a:Dictionary,amount:int)->bool:
 	if not p.restore(a): return false
 	var old_level:int=p.state.level
 	var learned:Array=p.gain_experience(amount)
-	for m in learned:
-		if p.state.moves.size()<4: p.learn_move(m)
-		else:
-			var slot:=0
-			# Preserve the only currently implemented real-time attack until
-			# the other learned moves have actual combat adapters.
-			if p.state.moves[0].id=="TACKLE" and m!="TACKLE": slot=1
-			p.learn_move(m,slot)
+	for m in learned:p.learn_move(m)
 	for i in range(int(p.state.level)-old_level): p.change_happiness("levelup")
 	if not p.validate(p.state): return false
 	# Do not replace active ecology session/route dictionaries during a
@@ -190,10 +208,7 @@ func evolve(a:Dictionary,target:String,level:int)->bool:
 	if not p.restore(original): return false
 	var candidate:=p.state
 	if not update_level(candidate,level) or not p.change_species(target): return false
-	for row in species(p.state).moves:
-		if int(row[0])==0:
-			if p.state.moves.size()<4: p.learn_move(str(row[1]))
-			else: p.learn_move(str(row[1]),0)
+	remember_level_moves(p.state)
 	if not p.validate(p.state): return false
 	a.clear(); a.merge(p.state,true); return true
 
@@ -201,22 +216,72 @@ func hatch(a:Dictionary)->bool:
 	var p:=Individual.new(catalog)
 	if not p.restore(a): return false
 	p.state.is_egg=false; p.state.egg_steps=0
-	for row in species(p.state).moves:
-		if int(row[0])<=1 and p.state.moves.size()<4: p.learn_move(str(row[1]))
+	remember_level_moves(p.state)
+	for id in p.state.get("inherited_moves",[]):
+		if p.state.moves.any(func(m):return m.id==id):continue
+		p.learn_move(id)
+	p.state.erase("inherited_moves")
 	if not p.validate(p.state): return false
 	a.clear(); a.merge(p.state,true); return true
 
+const APTITUDES=["learning","energy","reaction","fertility"]
+static func aptitude(a:Dictionary,k:String)->float:
+	return float(a.get("birth_aptitude",{}).get(k,50))
+static func valid_aptitude(a:Dictionary)->bool:
+	if a.has("birth_aptitude"):
+		var v:Variant=a.birth_aptitude
+		if not v is Dictionary or v.size()!=APTITUDES.size():return false
+		for key in APTITUDES:
+			var x:Variant=v.get(key)
+			if not (x is int or x is float) or not is_finite(float(x)) or x!=floorf(float(x)) or x<0 or x>100:return false
+	if a.has("inherited_moves"):
+		if not a.get("is_egg",false) or not a.inherited_moves is Array or a.inherited_moves.size()>4:return false
+		var seen:Dictionary={}
+		for id in a.inherited_moves:
+			if not id is String or id=="" or seen.has(id):return false
+			seen[id]=true
+	return true
 func inherit(a:Dictionary,parents:Array)->bool:
-	if not a.is_egg or parents.size()!=2: return false
+	if not a.is_egg or parents.size()!=2:return false
 	var candidate:=a.duplicate(true)
-	var r:=RandomNumberGenerator.new(); r.seed=hash(str(a.uid)+":inherit:"+str(a.personal_id))
+	var r:=RandomNumberGenerator.new();r.seed=hash(str(a.uid)+":inherit:"+str(a.personal_id))
 	var pool:Array=Individual.STATS.duplicate()
 	for i in range(3):
-		var index:=r.randi_range(0,pool.size()-1); var stat:String=pool[index]; pool.remove_at(index)
+		var index:=r.randi_range(0,pool.size()-1);var stat:String=pool[index];pool.remove_at(index)
 		candidate.iv[stat]=parents[r.randi_range(0,1)].iv[stat]
-	var p:=unit(candidate); candidate.hp=p.stats().HP
-	if not p.validate(candidate): return false
-	a.clear(); a.merge(candidate,true); return true
+	# The remaining IVs are fresh native draws. Rare mutations affect
+	# aptitude, not accumulated battle records.
+	candidate.birth_aptitude={}
+	for k in APTITUDES:
+		var v:float=(aptitude(parents[0],k)+aptitude(parents[1],k))*0.5+r.randfn(0.0,12.0)
+		if r.randf()<0.04:v=r.randf_range(0,100)
+		candidate.birth_aptitude[k]=clampi(roundi(v),0,100)
+	var mother:Dictionary=parents[0] if parents[0].gender=="FEMALE" else parents[1]
+	var row:=species(candidate)
+	var normal:Array=row.get("abilities",[]);var hidden:Array=row.get("hidden_abilities",[])
+	# Reuse the native ability-slot inheritance policy across evolution
+	# stages, where the same slot can have a different ability name.
+	var maternal:=species(mother)
+	var hidden_slot:int=maternal.get("hidden_abilities",[]).find(mother.ability)
+	var normal_slot:int=maternal.get("abilities",[]).find(mother.ability)
+	if hidden_slot>=0 and normal_slot<0 and hidden_slot<hidden.size() and r.randf()<0.60:candidate.ability=hidden[hidden_slot]
+	elif normal_slot>=0 and not normal.is_empty() and r.randf()<0.80:candidate.ability=normal[mini(normal_slot,normal.size()-1)]
+	elif not normal.is_empty():candidate.ability=normal[r.randi_range(0,normal.size()-1)]
+	if not hidden.is_empty() and r.randf()<0.03:candidate.ability=hidden[r.randi_range(0,hidden.size()-1)]
+	if r.randf()<0.45:
+		candidate.nature=parents[r.randi_range(0,1)].nature;candidate.stat_nature=candidate.nature
+	var known:Array=[]
+	for parent in parents:known.append(parent.moves.map(func(m):return m.id))
+	var latent:Array=[]
+	# Reuse native egg-move and shared level-up legality, as in pokemon_eggs.gd.
+	for id in row.get("egg_moves",[]):
+		if (id in known[0] or id in known[1]) and catalog.has_record("moves",id) and id not in latent:latent.append(id)
+	for m in row.get("moves",[]):
+		if int(m[0])>1 and m[1] in known[0] and m[1] in known[1] and m[1] not in latent and catalog.has_record("moves",m[1]):latent.append(m[1])
+	if not latent.is_empty():candidate.inherited_moves=latent.slice(0,4)
+	var p:=unit(candidate);candidate.hp=p.stats().HP
+	if not p.validate(candidate) or not valid_aptitude(candidate):return false
+	a.clear();a.merge(candidate,true);return true
 
 func damage(a:Dictionary,amount:int)->bool:
 	if amount<=0 or a.is_egg or not a.alive or int(a.hp)<=0: return false

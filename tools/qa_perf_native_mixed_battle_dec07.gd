@@ -107,3 +107,4 @@ func run()->void:
 			exact=false;break
 	check(exact and int(native_world.get_meta("native_ground_run_actors",0))>=100,"480 mixed-combat fixed steps and 16 exact snapshots with native walkers")
 	game.queue_free();await process_frame;result()
+

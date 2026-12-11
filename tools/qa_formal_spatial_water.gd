@@ -13,9 +13,10 @@ func run()->void:
 	game.autosave_enabled=false; game.ecology_clock_enabled=false
 	root.add_child(game); await process_frame
 	var w=game.ecology
-	check(Trainer.register(w,Trainer.PLAYER,10),"native trainer")
+	check(w.trainers.has(Trainer.PLAYER) and Trainer.bag(w,Trainer.PLAYER)!=null and not Trainer.register(w,Trainer.PLAYER,10),"native trainer")
 	var leap:bool="leap" in OS.get_cmdline_user_args()
 	var p:=Vector2i(-1,-1); var q:=Vector2i(-1,-1); var bank:=Vector2i(-1,-1)
+	var path:Array[Vector2i]=[]
 	for value in w.water_cells.values():
 		var t:Vector2i=w.pos(value)
 		if w.Entities.water_depth(w,t)<2: continue
@@ -27,14 +28,32 @@ func run()->void:
 					var k:=t+Vector2i(dx,dy)
 					if not w.inside(k) or not w.walkable(k) or w.region_id(k)!=w.region_id(t) or w.distance(k,t)>7 or w.distance(k,n)>7 or not w.SpatialMotion.player_clear(w,k,k): continue
 					if not [t,n].all(func(z):return w.Habitat.sight_clear(w,Vector3(k.x*32.0,k.y*32.0,16),Vector3(z.x*32.0,z.y*32.0,0.1))): continue
-					p=t; q=n; bank=k; break
+					if w.region_id(k)!=game.map_id:continue
+					var route:Array[Vector2i]=game.player_nav_route(k)
+					if route.is_empty() and k!=game.cell:continue
+					p=t; q=n; bank=k;path=route; break
 				if bank.x>=0: break
 			if bank.x>=0: break
 		if bank.x>=0: break
 	check(p.x>=0,"legal shore")
 	if p.x<0: quit(1); return
+	var human:Dictionary=game.native_avatar.body(game)
+	for cell in path:
+		if not game.native_avatar.step_input(game,cell-game.cell):break
+		for tick in range(600):
+			if not human.has("rt_walk") and not human.has("rt_space"):break
+			if human.has("rt_walk"):w.Motor.advance_walk(w,human)
+			elif human.has("rt_space"):w.Motor.advance_space(w,human)
+		game.native_avatar.sync_view(game)
+		if game.cell!=cell:break
+	check(game.cell==bank and game.native_avatar.at_view(game,human,game.map_id,bank),"native trainer actually walks to shore")
+	if game.cell!=bank:quit(1);return
 	var aid:String=w.spawn("HORSEA",p,"FEMALE",false,[],true)
-	var bid:String=w.spawn("PIDGEY",bank,"MALE",false,[],true)
+	var launch_cell:=Vector2i(-1,-1)
+	for d in w.DIRS:
+		var k:Vector2i=bank+d
+		if w.walkable(k) and w.SpatialMotion.player_clear(w,k,k):launch_cell=k;break
+	var bid:String=w.spawn("PIDGEY",launch_cell,"MALE",false,[],true)
 	check(aid!="" and bid!="","native actors")
 	if aid=="" or bid=="": quit(1); return
 	var a:Dictionary=w.animals[aid]; var b:Dictionary=w.animals[bid]
@@ -58,7 +77,7 @@ func run()->void:
 		if not w.Motor.move_air(w,b,at.move_toward(overhead,2.0)): break
 	var flight_point:Vector3=w.Motor.point3(w,b)
 	check(flight_point.z>=30 and w.Entities.liquid_at(w,w.pos(b.cell)) and Vector2(flight_point.x,flight_point.y).distance_to(Vector2(bank)*32)>16,"bird actually flies from shore above liquid")
-	check(game.load_map(w.region_id(bank),bank,2),"formal shore map")
+	check(game.map_id==w.region_id(bank) and game.cell==bank and game.native_avatar.at_view(game,human,game.map_id,bank),"formal shore map")
 	if leap:
 		# A realistic attack needs room for the initial vertical arc.
 		# Move the opponent sideways via native movement; no pose injection.

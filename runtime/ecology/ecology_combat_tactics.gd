@@ -105,7 +105,7 @@ static func crowd_penalty(c:Dictionary,p:Vector3)->float:
 	return cost
 static func context(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->Dictionary:
 	var rt=w.Realtime
-	var f:=M.point3(w,a); var t:=M.point3(w,b)
+	var f:=M.point3(w,a); var t:Vector3=rt.Cognition.perceived_point(w,a,b)
 	var optimized:bool=w.get_meta("exact_tactical_context",true)
 	var own:Dictionary={} if optimized else option(w,s,a,b)
 	var selected:Dictionary=rt.Program.selected(w,s,a)
@@ -188,7 +188,7 @@ static func plan(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,normal:St
 				var p:Dictionary={"target":b.uid,"action":"move","goal":M.pack3(q),"seen":memory.point.duplicate(),"born":now,"until":now+30}
 				m.tactical_plan=p; return p
 		m.erase("tactical_plan"); m.tactical_retry=now+6; return {}
-	var target:=M.point3(w,b)
+	var target:Vector3=rt.Cognition.perceived_point(w,a,b)
 	if not old.is_empty() and old.target==b.uid and now<old.until and (old.action=="hold" or at.distance_to(M.unpack3(old.goal))>2.0) and target.distance_to(M.unpack3(old.seen))<maxf(12.0,at.distance_to(target)*0.25):
 		var foe:Dictionary=s.rt.motors[b.uid]
 		# A recovery opportunity can interrupt a movement commitment once
@@ -260,7 +260,7 @@ static func plan(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,normal:St
 		var duration:=clampi(ceili(at.distance_to(best)/maxf(1.0,float(c.speed))*M.HZ)+6,MIN_PLAN_TICKS,MAX_PLAN_TICKS)
 		var p:Dictionary={"target":b.uid,"action":"move","goal":M.pack3(best),"seen":M.pack3(target),"born":now,"until":now+duration}
 		m.tactical_plan=p
-		w.event("combat_tactical_plan",a.uid,{"session":s.id,"tick":now,"target":b.uid,"from":M.pack3(at),"goal":p.goal.duplicate(),"until":p.until,"range":c.range,"ideal":c.ideal,"gain":gain})
+		w.event("combat_tactical_plan",a.uid,{"session":s.id,"tick":now,"target":b.uid,"from":M.pack3(at),"goal":p.goal.duplicate(),"until":p.until,"range":snappedf(float(c.range),0.000001),"ideal":snappedf(float(c.ideal),0.000001),"gain":snappedf(gain,0.000001)})
 		return p
 	if not ranged and c.ready and not in_range and dist<=float(c.range)+12.0 and at.distance_to(c.predicted)<float(c.range) and c.threat.is_empty():
 		# Let an approaching opponent enter the strike envelope rather than
@@ -271,7 +271,7 @@ static func plan(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,normal:St
 		return p
 	m.erase("tactical_plan"); m.tactical_retry=now+12
 	return {}
-static func velocity(w,s:Dictionary,a:Dictionary,p:Dictionary)->Vector3:
+static func velocity(w,s:Dictionary,a:Dictionary,p:Dictionary,elapsed:float=M.DT)->Vector3:
 	if p.action=="hold": return Vector3.ZERO
 	var at:=M.point3(w,a)
 	var delta:=M.unpack3(p.goal)-at
@@ -284,21 +284,21 @@ static func velocity(w,s:Dictionary,a:Dictionary,p:Dictionary)->Vector3:
 			multiplier=2.0
 	var speed:=M.actor_speed(w,a,multiplier)
 	if s.get("airborne_combat",false) and Profiles.flies(a): speed=minf(M.COMBAT_MAX_PX,M.locomotion_speed(w,a,"flight_escape"))
-	return delta.limit_length(speed*M.DT)/M.DT
+	return delta.limit_length(speed*elapsed)/elapsed
 
 # Only the existing motor may change physical position. This step consumes
 # the ordinary motion-energy path, applies inertia and never grants evasion.
-static func drive_ground(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,p:Dictionary)->bool:
+static func drive_ground(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,p:Dictionary,elapsed:float=M.DT)->bool:
 	if p.is_empty(): return false
 	var rt=w.Realtime
-	var v3:=velocity(w,s,a,p)
+	var v3:=velocity(w,s,a,p,elapsed)
 	var desired:Vector2=Vector2(v3.x,v3.y)*rt.slow(s,m)*rt.speed_boost(s,m)
 	var before:=M.point(a)
 	var was_visible:bool=rt.Cognition.visible(w,a,b)
-	var v:=M.accelerate(a,M.unpack(m.velocity),desired)
+	var v:=M.accelerate(a,M.unpack(m.velocity),desired,elapsed)
 	var remaining:=M.unpack3(p.goal)-M.point3(w,a)
-	if p.action=="move": v=v.limit_length(remaining.length()/M.DT)
-	if v.length()>0.01 and not M.move(w,a,before+v*M.DT):
+	if p.action=="move": v=v.limit_length(remaining.length()/elapsed)
+	if v.length()>0.01 and not M.move(w,a,before+v*elapsed,false,true,-1.0,[],elapsed):
 		m.velocity=[0.0,0.0]; m.erase("tactical_plan"); m.tactical_retry=s.rt.ticks+6
 		return false
 	m.velocity=M.pack(v)

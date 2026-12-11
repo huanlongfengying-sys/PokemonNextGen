@@ -4,6 +4,17 @@ extends RefCounted
 ## the movement budget of its existing clock.
 const Size=preload("res://runtime/ecology/ecology_size.gd")
 const SPEED_REFERENCE:=548.0
+## Normalized force/travel budget, shared by bodies and mechanisms.
+## Ratio trades travel for force; efficiency dissipates work, never creates it.
+## See retained MIT Box2D 2.4.1 gear/pulley joint constraints (ratio-coupled
+## displacement). This hourly approximation is not a continuous joint solver.
+static func force_sufficient(force:float,resistance:float)->bool:
+	return is_finite(force) and is_finite(resistance) and force>=resistance and resistance>=0.0
+static func within_span(a:Vector3,b:Vector3,length:float)->bool:
+	return length>=0.0 and a.distance_squared_to(b)<=length*length
+static func work_required(force:float,travel:float,source_force:float,ratio:float=1.0,efficiency:float=1.0)->int:
+	if not force_sufficient(source_force*ratio,force) or travel<=0.0 or ratio<=0.0 or efficiency<=0.0 or efficiency>1.0:return -1
+	return maxi(1,ceili(force*travel/efficiency))
 static func speed_fraction(speed:float)->float:
 	return clampf(speed/SPEED_REFERENCE,0.0,1.0)
 static func segment_fraction(elapsed:float,duration:float,hold:float=0.0)->float:

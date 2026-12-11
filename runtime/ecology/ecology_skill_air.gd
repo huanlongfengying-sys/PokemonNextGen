@@ -10,16 +10,7 @@ const Size=preload("res://runtime/ecology/ecology_size.gd")
 const Water=preload("res://runtime/ecology/ecology_skill_water.gd")
 const Guard=preload("res://runtime/ecology/ecology_skill_guard_field.gd")
 static func fraction(from:Vector3,to:Vector3,target:Vector3,extent:Vector3)->float:
-	var delta:=to-from; var low:=0.0; var high:=1.0
-	for i in range(3):
-		if absf(delta[i])<0.000001:
-			if absf(from[i]-target[i])>extent[i]: return -1.0
-			continue
-		var l:float=(target[i]-extent[i]-from[i])/delta[i]
-		var h:float=(target[i]+extent[i]-from[i])/delta[i]
-		low=maxf(low,minf(l,h)); high=minf(high,maxf(l,h))
-		if low>high: return -1.0
-	return low
+	return Body.sweep_fraction(from,to,target,extent)
 static func point(a:Dictionary,move:String,shape:String,origin:Vector3,heading:Vector3,age:int)->Vector3:
 	if shape!="part_contact":
 		return origin+heading*float(Carrier.spec(shape).speed)*Motor.DT*clampi(age,0,Carrier.MAX_AGE)
@@ -27,7 +18,7 @@ static func point(a:Dictionary,move:String,shape:String,origin:Vector3,heading:V
 	var vol:=Body.collision_volume(a); var f:=clampf(float(age)/Part.ACTIVE,0,1)
 	var d:=heading.rotated(Vector3.BACK,lerpf(-0.65,0.65,f)) if part in ["wing","tail","claw","talon"] else heading
 	var edge:=1.0/maxf(absf(d.z)/maxf(vol.z,0.01),maxf(absf(d.x)/maxf(vol.x,0.01),absf(d.y)/maxf(vol.y,0.01)))
-	var extension:float=(10.0 if part in ["wing","tail"] else 6.0)*Size.geometry_scale(a)
+	var extension:float=(10.0 if part in ["wing","tail"] else 6.0)*Size.part_scale(a,part)
 	return origin+d*(edge+extension*sin(f*PI))
 static func extent(b:Dictionary,shape:String)->Vector3:
 	return Body.collision_volume(b)+Vector3.ONE*float(Carrier.spec("line" if shape=="part_contact" else shape).width)
@@ -165,6 +156,7 @@ static func valid(a:Dictionary,b:Dictionary,move:String,source:Vector3,target:Ve
 	var t:=fraction(from,to,target,extent(b,Part.Formation.shape(recipe) if local else shape))
 	return t>=0 and from.distance_to(Motor.unpack3(p.from))<0.003 and from.lerp(to,t).distance_to(Motor.unpack3(p.to))<0.003
 static func visual_points(a:Dictionary,m:Dictionary,w=null)->Array:
+	if w!=null:m=w.Realtime.Combo.display_motor(m)
 	var p:Dictionary=m.attack.program; var shape:String=p.carrier; var local:=shape=="part_contact"
 	var children:Array=[{"angle":0,"share":100}] if local else Carrier.children(p)
 	var age:int=int(m.age)-int(p.get("delay",0))
@@ -390,12 +382,14 @@ static func visual_state(a:Dictionary,m:Dictionary,bi:int,w=null)->Dictionary:
 	if not restart.is_empty(): return Delivery.resume_state(restart,p.carrier,age)
 	return state3(p,bi,origin,h,age,m.attack.get("air_traces",{}).get(str(bi),{}))
 static func visual_shapes(a:Dictionary,m:Dictionary,w=null)->Array:
+	if w!=null:m=w.Realtime.Combo.display_motor(m)
 	var out:Array=[]
 	if int(m.age)<int(m.attack.program.get("delay",0)): return out
 	for i in Delivery.visible_indices(m.attack.program,int(m.age)-int(m.attack.program.get("delay",0)),int(m.attack.get("spent_children",0))):
 		if not int(m.attack.get("spent_children",0))&(1<<i): out.append(visual_state(a,m,i,w).shape)
 	return out
 static func visual_headings(a:Dictionary,m:Dictionary,w=null)->Array:
+	if w!=null:m=w.Realtime.Combo.display_motor(m)
 	var out:Array=[]
 	if int(m.age)<int(m.attack.program.get("delay",0)): return out
 	for i in Delivery.visible_indices(m.attack.program,int(m.age)-int(m.attack.program.get("delay",0)),int(m.attack.get("spent_children",0))):

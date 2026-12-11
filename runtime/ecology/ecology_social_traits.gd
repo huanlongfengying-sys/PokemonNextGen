@@ -34,7 +34,7 @@ static func valid(a:Dictionary)->bool:
 static func practice(a:Dictionary,mode:String,minutes:int)->void:
 	if minutes>0: a.practice_minutes[mode]=int(a.practice_minutes.get(mode,0))+minutes
 static func skill(a:Dictionary,mode:String)->float:
-	return 1.0-exp(-float(a.practice_minutes.get(mode,0))*(1.0+0.65*contest(a,"smart"))/240.0)
+	return 1.0-exp(-float(a.practice_minutes.get(mode,0))*(1.0+0.65*contest(a,"smart"))*(0.65+0.007*float(a.get("birth_aptitude",{}).get("learning",50)))/240.0)
 static func contest(a:Dictionary,key:String)->float:
 	return clampf(float(a.contest.get(key,0))/255.0,0,1)
 static func preferences(observer:Dictionary,context:String)->Dictionary:

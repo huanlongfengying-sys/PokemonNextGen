@@ -1,5 +1,5 @@
 shader_type canvas_item;
-render_mode unshaded;
+// Standard canvas lighting: world darkness and local lamps affect this sprite.
 // Original first 64px tree frame. Only the crown near a real interaction
 // bends. Trunk, roots and the alpha of the original sprite remain intact.
 uniform float bend = 0.0;

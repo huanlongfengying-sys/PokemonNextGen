@@ -15,3 +15,15 @@ __pycache__/
 *.a
 *.b
 .env*
+imported/
+native_input/
+generated/
+/.attribute-migration/
+/.plan-history/
+/.godotmaker/resume-*/
+/.godotmaker/*.pre-*.txt
+/quarantine/
+/qa_reports/*
+!/qa_reports/bug100_ledger_dec10.md
+/imported_database_v2/opaque/
+/runtime/ecology/data/camp_assets/lamps.zip

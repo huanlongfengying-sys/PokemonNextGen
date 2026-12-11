@@ -29,7 +29,7 @@ func run()->void:
 	check(not game.trainer_action("throw",uid).get("ok",false),"reject overlapping throw")
 	check(flight.sprite.texture!=null and flight.sprite.texture.get_width()>0 and flight.sprite.hframes==8,"original eight-frame ball sprite loaded as one ball")
 	var begin:Vector2=flight.point
-	game.tick_trainer_ball(0.04)
+	game.tick_trainer_ball(0.18);game.tick_trainer_ball(0.04)
 	check(flight.point.distance_to(begin)>0.1 and flight.result.is_empty(),"actual finite-speed travel before settlement")
 	if DisplayServer.get_name()!="headless":
 		game.ecology_view.hud_canvas.visible=false

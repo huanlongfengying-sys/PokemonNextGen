@@ -62,11 +62,24 @@ func show_actor(w,a:Dictionary,name_zh:String,action_zh:String)->void:
 		meta.text+="\n种族基准：%.2fm / %.2fkg"%[float(species.height)/10.0,float(species.weight)/10.0]
 		if Profiles.mobile(a): meta.text+="\n食水需求 %.2f倍 · 搬运上限 %.2fkg"%[Profiles.Size.demand(a,Profiles.get_profile(a)),Profiles.Size.carry_capacity(w,a)]
 	if not str(a.target).is_empty(): meta.text+=" · "+str(a.target)
+	if a.has("human_mind"):
+		var mind:Dictionary=a.human_mind
+		var aim:String=mind.aim
+		meta.text+="\n自主目标："+(w.individual.catalog.display_name("items",aim) if aim!="" else "观察环境")
+		var job:Dictionary=a.human_job
+		if not job.is_empty():meta.text+="\n制作：%s · 剩余 %d 分钟"%[w.individual.catalog.display_name("items",w.HumanNPC.E.RECIPES[job.recipe].out),maxi(0,int(job.due)-w.minute)]
+		meta.text+="\n已完成行动：%d"%int(mind.completed)
 	var tribe_id:String=w.Tribes.group_of(w,a.uid)
 	if tribe_id!="":
 		var g:Dictionary=w.tribes[tribe_id]
-		meta.text+="\n族群 #%s · %d/%d只 · %s"%[tribe_id.get_slice(":",1),g.members.size(),w.Tribes.CAPACITY,"首领" if g.leader==a.uid else "成员"]
-		if Profiles.bird(a) and g.leader==a.uid: meta.text+=" · "+w.Birds.Life.rank(w,a)
+		meta.text+="\n%s #%s · %d/%d%s · %s"%["聚落" if g.family=="human" else "族群",tribe_id.get_slice(":",1),g.members.size(),w.Tribes.CAPACITY,"人" if g.family=="human" else "只","首领" if g.leader==a.uid else "成员"]
+		var work:Dictionary=g.get("human_work",{})
+		if not work.is_empty():
+			meta.text+="\n共同建设："+w.individual.catalog.display_name("items",work.goal)
+			meta.text+=" · "+("负责施工" if work.worker==a.uid else "协作成员")
+			if work.has("progress"):meta.text+="\n累计工时：%d/%d 分钟"%[int(work.progress),int(work.duration)]
+		if g.leader==a.uid and not g.get("strategy",{}).is_empty():
+			meta.text+="\n族群战略："+{"recover":"休养","gather":"凝聚族群","migration":"迁徙","patrol":"探索资源","border_watch":"守卫边界","nursery_watch":"保护幼体"}.get(g.strategy.goal,g.strategy.goal)
 		if g.leader!="" and g.leader!=a.uid: meta.text+=" · 首领#"+g.leader.get_slice(":",2)
 		if g.leader=="": meta.text+=" · 暂无首领"
 		var mission:Dictionary=g.get("mission",{})
@@ -75,6 +88,11 @@ func show_actor(w,a:Dictionary,name_zh:String,action_zh:String)->void:
 			meta.text+="\n族群任务：%s · %s"%[name_zh_duty,"正在参与" if mission.slots.has(a.uid) else "未参与"]
 		if g.has("territory"): meta.text+="\n活动范围中心：%d, %d"%[int(g.territory[0]),int(g.territory[1])]
 	else: meta.text+="\n独立个体 · 无族群"
+	var influence:Dictionary=w.Tribes.Strategy.influence(w,a)
+	if influence.active:meta.text+="\n地区身份：霸主"
+	var strategic_goal:String=w.Tribes.Strategy.region_goal(w,a)
+	if strategic_goal!="":
+		meta.text+="\n地区意图：%s · 自信 %.0f%%"%[{"recover":"休养","avoid":"避开强敌","expand":"扩大影响","defend":"守卫领地","explore":"探索"}.get(strategic_goal,strategic_goal),float(influence.confidence)*100.0]
 	if not a.alive: meta.text+="\n已死亡 · 尸体剩余 %d 分钟"%maxi(0,int(a.get("corpse_until",w.minute))-w.minute)
 	elif a.hp==0: meta.text+="\n昏厥 · 至少休养 %d 分钟"%maxi(0,int(a.get("ko_recover_at",w.minute))-w.minute)
 	elif w.duel_of(a.uid)!="": meta.text+="\n切磋："+w.duel_of(a.uid)
@@ -88,6 +106,11 @@ func show_actor(w,a:Dictionary,name_zh:String,action_zh:String)->void:
 		battle.text="孵化剩余：%d分钟"%maxi(0,1440-int(a.stage_age)); moves.text=""
 	else:
 		battle.text="物攻 %d    物防 %d    速度 %d\n特攻 %d    特防 %d    经验 %d\n特性：%s"%[stats.ATTACK,stats.DEFENSE,stats.SPEED,stats.SPECIAL_ATTACK,stats.SPECIAL_DEFENSE,a.exp,w.individual.catalog.display_name("abilities",a.ability)]
+		var genes:Dictionary=a.get("birth_aptitude",{})
+		battle.text+="\n先天资质  学习 %d  能量 %d  反应 %d  繁殖 %d"%[genes.get("learning",50),genes.get("energy",50),genes.get("reaction",50),genes.get("fertility",50)]
+		var iv_sum:=0
+		for v in a.iv.values():iv_sum+=int(v)
+		battle.text+="\n个体值总和 %d/186"%iv_sum
 		var lo:int=w.Identity.Individual.exp_at(int(a.level),str(species.growth_rate))
 		var hi:int=w.Identity.Individual.exp_at(mini(100,int(a.level)+1),str(species.growth_rate))
 		battle.text+="\n%s · %s"%[w.Experience.strength_band(int(a.level)),"经验已满" if a.level>=100 else "本级经验 %d / %d"%[int(a.exp)-lo,hi-lo]]

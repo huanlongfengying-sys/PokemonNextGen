@@ -40,7 +40,23 @@ static func scale(a:Dictionary)->float:
 static func geometry_scale(a:Dictionary)->float:
 	var p:Variant=a.get("body_shape",{})
 	var v:Variant=p.get("factor",100) if p is Dictionary else 100
-	return scale(a)*clampf(float(v),70.0,100.0)/100.0 if (v is int or v is float) and is_finite(float(v)) else scale(a)
+	return scale(a)*clampf(float(v),70.0,180.0)/100.0 if (v is int or v is float) and is_finite(float(v)) else scale(a)
+static func geometry_axes(a:Dictionary)->Vector3:
+	var s:=geometry_scale(a)
+	var axes:Variant=a.get("body_shape",{}).get("axes",[])
+	if axes is Array and axes.size()==3:
+		return Vector3(clampf(float(axes[0]),70,180),clampf(float(axes[1]),70,180),clampf(float(axes[2]),70,180))*s/100.0
+	return Vector3.ONE*s
+static func part_scale(a:Dictionary,part:String)->float:
+	var row:Array=a.get("body_shape",{}).get("parts",{}).get(part,[1,100])
+	return geometry_scale(a)*float(row[1])/100.0
+## Load-bearing area of an added actuator. No separate energy/body state.
+## The coefficient is an explicit gameplay calibration in kg per nominal
+## actuator area, not a claim of real-world aerodynamics.
+static func support_capacity(a:Dictionary,part:String,kg_per_area:float)->float:
+	var row:Array=a.get("body_shape",{}).get("parts",{}).get(part,[])
+	if row.size()!=2:return 0.0
+	return float(row[0])*pow(part_scale(a,part),2.0)*kg_per_area
 static func label(a:Dictionary)->String: return LABELS[tier(a)]
 static func mass_ratio(a:Dictionary,profile:Dictionary={}) -> float:
 	return pow(scale(a),float(profile.get("mass_exponent",3.0)))*float(profile.get("density_ratio",1.0))
@@ -52,6 +68,43 @@ static func meal(a:Dictionary,nominal:int,profile:Dictionary={}) -> int:
 	return maxi(1,roundi(nominal*demand(a,profile)))
 static func satiation(a:Dictionary,amount:int,per_unit:float,profile:Dictionary={}) -> float:
 	return amount*per_unit/demand(a,profile)
+# Food units are nutritional units, not a literal whole berry or kilogram.
+# 6 kg reference animal, 25 seed units per 40 hunger at nominal size.
+const DAILY_MEALS:=2.5
+const MEAL_HUNGER:=40.0
+const FOOD_UNIT_FACTOR:=0.20
+const EXERTION_HUNGER:=0.35
+static func post_hatch_age(a:Dictionary)->int:
+	return maxi(0,int(a.get("age",0))-int(a.get("incubation_minutes",0))) if not a.get("parents",[]).is_empty() else maxi(0,int(a.get("age",0)))
+static func food_demand(a:Dictionary,profile:Dictionary={}) -> float:
+	var kg:=maxf(0.1,float(profile.get("native_weight_hg",60))/10.0)
+	var appetite:=1.75 if a.get("species_id","")=="SNORLAX" else 1.0
+	# The inherited size percentile describes adult potential. Species with
+	# no distinct juvenile form still hatch with a smaller metabolic load.
+	# Existing age and incubation clocks determine maturation; no new state,
+	# independent feeding multiplier or grant of food to newborns.
+	var maturity:=1.0
+	if profile.get("life_stage","")=="adult" and not a.get("parents",[]).is_empty() and a.has("incubation_minutes"):
+		var incubation:=maxi(1,int(a.incubation_minutes))
+		var elapsed:=post_hatch_age(a)
+		maturity=lerpf(0.12,1.0,clampf(float(elapsed)/float(incubation*2),0.0,1.0))
+	return pow(kg*maturity/6.0,0.75)*demand(a,profile)*appetite
+static func food_satiation(a:Dictionary,amount:float,per_unit:float,profile:Dictionary={}) -> float:
+	return amount*per_unit*FOOD_UNIT_FACTOR/food_demand(a,profile)
+static func food_meal(a:Dictionary,per_unit:float,profile:Dictionary={}) -> int:
+	return maxi(1,ceili(minf(MEAL_HUNGER,float(a.get("hunger",MEAL_HUNGER)))*food_demand(a,profile)/maxf(0.01,per_unit*FOOD_UNIT_FACTOR)))
+static func daily_food(a:Dictionary,profile:Dictionary,per_unit:float)->float:
+	return DAILY_MEALS*MEAL_HUNGER*food_demand(a,profile)/maxf(0.01,per_unit*FOOD_UNIT_FACTOR)
+static func hunger_step(profile:Dictionary)->float:
+	return DAILY_MEALS*MEAL_HUNGER/288.0 if float(profile.get("hunger_rate",0))>0 else 0.0
+static func pay_energy(a:Dictionary,next:float)->void:
+	# Canonical precision prevents a JSON roundtrip from changing the next
+	# fixed-step metabolism result by binary floating-point roundoff.
+	var canonical_next:=float(roundi(next*1000000000.0))/1000000000.0
+	var spent:=maxf(0.0,float(a.energy)-canonical_next)
+	a.energy=canonical_next
+	if a.has("hunger") and not a.get("is_egg",false):
+		a.hunger=float(roundi(minf(100.0,float(a.hunger)+spent*EXERTION_HUNGER)*1000000000.0))/1000000000.0
 static func inertia(a:Dictionary,profile:Dictionary={}) -> float:
 	return mass_ratio(a,profile)/maxf(0.01,scale(a)*scale(a))
 static func impulse_response(a:Dictionary,impulse:float,profile:Dictionary={}) -> float:
