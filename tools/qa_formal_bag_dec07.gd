@@ -20,7 +20,7 @@ func run()->void:
 	var v=game.player_bag_view
 	ck(T.bag(w,T.PLAYER).quantity("POKEBALL")==10,"one native starter inventory")
 	ck(v.list.item_count==1 and v.list.get_item_metadata(0)=="POKEBALL","actual native ball entry")
-	ck(v.background.texture!=null and v.bag_art.texture!=null and v.list.get_item_icon(0)!=null,"original background, bag sprite and item texture")
+	ck(v.background.texture==game.PlayerUI.texture("bag/bg_3") and v.bag_art.texture!=null and v.list.get_item_icon(0)!=null,"original background, bag sprite and item texture")
 	var b=T.bag(w,T.PLAYER)
 	for id in ["ORANBERRY","POKEBALL","FIRESTONE"]:ck(b.add(id,2),"controlled inventory fixture "+id)
 	w.trainers[T.PLAYER].bag=b.snapshot()

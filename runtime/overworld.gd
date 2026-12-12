@@ -56,6 +56,8 @@ var save_queue:RefCounted
 var ecology:RefCounted
 var ecology_view:Node2D
 var ecology_clock_enabled:=true
+# Internal transaction barrier is not a player-requested pause.
+var live_clock_deferred:=false
 # Scale only the authoritative ecological clock, not player input or UI.
 var ecology_time_multiplier:=1.0
 var live_view_elapsed:=0.0
@@ -67,6 +69,7 @@ var live_clock_wall_usec:=0
 var live_speed_window:=0.0
 var live_speed_steps:=0
 var live_actual_speed:=0.0
+var live_rebased_seconds:=0.0
 # Real-time performance target, not a clamp on requested simulation time.
 const LIVE_SIM_BUDGET_USEC:=8000
 const LIVE_SIM_CATCHUP_BUDGET_USEC:=10000
@@ -725,10 +728,9 @@ func _process(delta: float) -> void:
 	# One clock for both the visible forest and the off-screen forest.
 	if ecology_clock_enabled and not autosave_suspended and ecology!=null and ecology.initialized:
 		if ecology.realtime_combat_enabled:
-			ecology.player_obstacle=cell if not observation_mode and is_ecology_map(map_id) else Vector2i(-1,-1)
+			if not live_clock_deferred:ecology.player_obstacle=cell if not observation_mode and is_ecology_map(map_id) else Vector2i(-1,-1)
 			var live:bool=ecology.expanded_formal_kanto
-			if live:
-				ecology.set_meta("lod_motion_stride",6)
+			if live and not live_clock_deferred:
 				var focus:=Vector2i(-1,-1)
 				var radius:=32
 				if is_ecology_map(map_id):
@@ -736,31 +738,7 @@ func _process(delta: float) -> void:
 					if is_instance_valid(camera):
 						var view_size:=get_viewport_rect().size/camera.zoom
 						radius=maxi(radius,ceili(maxf(view_size.x,view_size.y)/64.0)+12)
-				ecology.set_meta("lod_motion_focus",focus)
-				ecology.set_meta("lod_motion_radius",radius)
-				ecology.set_meta("lod_cave_focus",Caves.map_cave(map_id) if is_cave_map(map_id) else "")
-				ecology.set_meta("habitat_owner_enabled",habitat_owner_mode_enabled)
-				ecology.cohort_focus_changed()
-				# Local off-camera population shares the existing cohort decision
-				# owner; the camera margin and player/cave gates retain native detail.
-				ecology.set_meta("local_cohort_policy",true)
-				ecology.set_meta("remote_cohort_enabled",true)
-				# Off-camera ordinary jobs use independent one-second deadlines.
-				# Visible/sensitive jobs and combat retain the fixed-step owner.
-				ecology.set_meta("lod_event_queue",true)
-				ecology.set_meta("mixed_motion_deadlines",true)
-				ecology.set_meta("persistent_motion_deadlines",true)
-				ecology.set_meta("local_rare_motion",true)
-				ecology.set_meta("cohort_travel_enabled",cohort_travel_mode_enabled)
-				ecology.set_meta("cohort_scoped_admission",true)
-				ecology.set_meta("cohort_supply_routes",true)
-				ecology.set_meta("local_cohort_allocation",true)
-				ecology.set_meta("live_archive_enabled",not habitat_owner_mode_enabled)
-				ecology.set_meta("cohort_clock_enabled",not habitat_owner_mode_enabled)
-				ecology.set_meta("cohort_group_supply_enabled",true)
-				ecology.set_meta("cohort_conflicts_enabled",true)
-				ecology.set_meta("sparse_local_route_mask",true)
-				ecology.set_meta("remote_macro_enabled",false)
+				ecology.configure_cohort_policy(focus,radius,Caves.map_cave(map_id) if is_cave_map(map_id) else "",habitat_owner_mode_enabled,cohort_travel_mode_enabled)
 			var now:=Time.get_ticks_usec()
 			var wall_delta:float=float(now-live_clock_wall_usec)/1000000.0 if live_clock_wall_usec>0 else delta
 			live_clock_wall_usec=now
@@ -770,10 +748,13 @@ func _process(delta: float) -> void:
 			var before:int=fixed_clock_position() if live else 0
 			profile_start=Time.get_ticks_usec() if frame_profile_enabled else 0
 			live_last_sim_budget_usec=live_simulation_budget() if live else 0
-			var flags:int=ecology.advance_realtime(seconds,live_last_sim_budget_usec)
+			var flags:=0
+			if live_clock_deferred:
+				if live:ecology.rt_fraction+=seconds
+			else:flags=ecology.advance_realtime(seconds,live_last_sim_budget_usec)
 			profile_frame_stage("simulation",profile_start)
-			if live: sample_live_speed(wall_delta,fixed_clock_position()-before)
-			if live:
+			if live:sample_live_speed(wall_delta,fixed_clock_position()-before)
+			if live and not live_clock_deferred:
 				live_view_elapsed+=delta; live_save_elapsed+=delta
 				live_view_dirty=live_view_dirty or flags!=0; live_save_dirty=live_save_dirty or flags!=0
 				if live_view_dirty and live_view_elapsed>=0.20:
@@ -789,7 +770,7 @@ func _process(delta: float) -> void:
 			elif flags!=0:
 				if is_instance_valid(ecology_view): ecology_view.sync_actors()
 				_commit_autosave()
-		else:
+		elif not live_clock_deferred:
 			ecology_elapsed+=delta*ecology_time_multiplier
 			if ecology_elapsed>=0.8:
 				ecology_elapsed-=0.8
@@ -853,6 +834,18 @@ func refresh_ecology_speed_label()->void:
 
 func set_ecology_speed(value:float)->void:
 	if value not in [1.0,3.0,5.0,10.0]: return
+	if value!=ecology_time_multiplier:
+		# A rate change supersedes old unexecuted wall-time requests.
+		# Never rewind a physical step or abandon a pending biology commit.
+		if ecology!=null and ecology.realtime_combat_enabled and value<ecology_time_multiplier:
+			var dt:float=ecology.Motor.DT
+			var pending:float=maxf(0.0,ecology.rt_fraction)
+			ecology.rt_fraction=fposmod(pending,dt)
+			live_rebased_seconds+=pending-ecology.rt_fraction
+		live_clock_wall_usec=0;live_speed_window=0.0;live_speed_steps=0;live_actual_speed=0.0
+		if is_instance_valid(ecology_view):
+			ecology_view.embedded_actual_speed=0.0
+			ecology_view.embedded_clock_debt=ecology.rt_fraction if ecology!=null else 0.0
 	ecology_time_multiplier=value
 	refresh_ecology_speed_label()
 	if is_instance_valid(ecology_view):

@@ -29,13 +29,13 @@ static func predicted_egg(w,a:Dictionary,b:Dictionary)->Dictionary:
 	rng.randi_range(0,1)
 	var egg:Dictionary={"uid":"wild:caterpie:%06d"%w.next_uid,"personal_id":rng.randi()}
 	egg.size_value=inherit(egg,[a,b]); return egg
-static func tier(a:Dictionary)->int:
-	var q:=percentile(a)
+static func tier(a:Dictionary)->int:return tier_at(percentile(a))
+static func tier_at(q:float)->int:
 	for i in range(7):
 		if q<QUANTILES[i+1]: return i
 	return 6
 static func scale(a:Dictionary)->float:
-	var q:=percentile(a); var i:=tier(a)
+	var q:=percentile(a);var i:=tier_at(q)
 	return lerpf(SCALES[i],SCALES[i+1],(q-QUANTILES[i])/(QUANTILES[i+1]-QUANTILES[i]))
 static func geometry_scale(a:Dictionary)->float:
 	var p:Variant=a.get("body_shape",{})
@@ -58,8 +58,9 @@ static func support_capacity(a:Dictionary,part:String,kg_per_area:float)->float:
 	if row.size()!=2:return 0.0
 	return float(row[0])*pow(part_scale(a,part),2.0)*kg_per_area
 static func label(a:Dictionary)->String: return LABELS[tier(a)]
-static func mass_ratio(a:Dictionary,profile:Dictionary={}) -> float:
-	return pow(scale(a),float(profile.get("mass_exponent",3.0)))*float(profile.get("density_ratio",1.0))
+static func mass_ratio(a:Dictionary,profile:Dictionary={},factor:float=NAN) -> float:
+	if is_nan(factor):factor=scale(a)
+	return pow(factor,float(profile.get("mass_exponent",3.0)))*float(profile.get("density_ratio",1.0))
 static func demand(a:Dictionary,profile:Dictionary={}) -> float:
 	# Normalized hunger/thirst are fractions of a body-dependent intake budget.
 	# The 3/4 mass exponent is an ecological tuning model, not a dex statistic.
@@ -89,10 +90,16 @@ static func food_demand(a:Dictionary,profile:Dictionary={}) -> float:
 		var elapsed:=post_hatch_age(a)
 		maturity=lerpf(0.12,1.0,clampf(float(elapsed)/float(incubation*2),0.0,1.0))
 	return pow(kg*maturity/6.0,0.75)*demand(a,profile)*appetite
-static func food_satiation(a:Dictionary,amount:float,per_unit:float,profile:Dictionary={}) -> float:
-	return amount*per_unit*FOOD_UNIT_FACTOR/food_demand(a,profile)
-static func food_meal(a:Dictionary,per_unit:float,profile:Dictionary={}) -> int:
-	return maxi(1,ceili(minf(MEAL_HUNGER,float(a.get("hunger",MEAL_HUNGER)))*food_demand(a,profile)/maxf(0.01,per_unit*FOOD_UNIT_FACTOR)))
+static func food_satiation(a:Dictionary,amount:float,per_unit:float,profile:Dictionary={},budget:float=NAN) -> float:
+	if is_nan(budget):budget=food_demand(a,profile)
+	return amount*per_unit*FOOD_UNIT_FACTOR/budget
+static func food_meal(a:Dictionary,per_unit:float,profile:Dictionary={},budget:float=NAN) -> int:
+	if is_nan(budget):budget=food_demand(a,profile)
+	return maxi(1,ceili(minf(MEAL_HUNGER,float(a.get("hunger",MEAL_HUNGER)))*budget/maxf(0.01,per_unit*FOOD_UNIT_FACTOR)))
+# Ranking and actual intake share the exact same meal/satiation primitives.
+static func food_gain(a:Dictionary,stock:int,per_unit:float,profile:Dictionary={},budget:float=NAN)->float:
+	if is_nan(budget):budget=food_demand(a,profile)
+	return food_satiation(a,mini(stock,food_meal(a,per_unit,profile,budget)),per_unit,profile,budget)
 static func daily_food(a:Dictionary,profile:Dictionary,per_unit:float)->float:
 	return DAILY_MEALS*MEAL_HUNGER*food_demand(a,profile)/maxf(0.01,per_unit*FOOD_UNIT_FACTOR)
 static func hunger_step(profile:Dictionary)->float:
@@ -106,7 +113,8 @@ static func pay_energy(a:Dictionary,next:float)->void:
 	if a.has("hunger") and not a.get("is_egg",false):
 		a.hunger=float(roundi(minf(100.0,float(a.hunger)+spent*EXERTION_HUNGER)*1000000000.0))/1000000000.0
 static func inertia(a:Dictionary,profile:Dictionary={}) -> float:
-	return mass_ratio(a,profile)/maxf(0.01,scale(a)*scale(a))
+	var factor:=scale(a)
+	return mass_ratio(a,profile,factor)/maxf(0.01,factor*factor)
 static func impulse_response(a:Dictionary,impulse:float,profile:Dictionary={}) -> float:
 	return impulse/maxf(0.01,mass_ratio(a,profile))
 static func mass_kg(w,a:Dictionary)->float:

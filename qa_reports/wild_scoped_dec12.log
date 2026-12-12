@@ -1,0 +1,22 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 617.14 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 5060 Laptop GPU
+
+FORMAL_COMBAT_BRIDGE_STARTUP_US 123232
+REGION_TERRAIN_PREVIEW_US 3,2 101856
+REGION_TERRAIN_PREVIEW_US 2,3 135408
+REGION_TERRAIN_PREVIEW_US 2,2 115284
+PASS real native migrant at lawful physical border
+REFERENCE_TRANSACTION_MS 2788.611
+PASS detached reference transaction admitted
+WILD_TRANSACTION_MS 1054.965
+PASS committed actual unique migration
+PASS same actual world owner, no reload
+ACTOR_DIFF [] missing []
+PASS same migrated individual as full original transaction
+PASS identical historical departure witness
+PASS same map, terrain, no regenerated cells
+PASS native player controller reattached
+PASS player inventory unchanged
+PASS GPU depth owner retained
+PASS full regional ownership validation
+WILD_REBIND_RESULT 11 failures=[]

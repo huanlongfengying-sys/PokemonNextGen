@@ -1,0 +1,12 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 617.14 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 5060 Laptop GPU
+
+FORMAL_COMBAT_BRIDGE_STARTUP_US 121024
+REGION_TERRAIN_PREVIEW_US 3,2 103265
+REGION_TERRAIN_PREVIEW_US 2,3 119976
+REGION_TERRAIN_PREVIEW_US 2,2 109161
+TERRAIN_RESIDENCY {"pairs":20,"pixel_delta":0.0,"reference":{"creations":2,"ms":15.11585,"proxies":174,"reentries":0},"resident":{"creations":0,"ms":14.14595,"proxies":174,"reentries":2},"visible_mismatch":0}
+PASS same visible geometry and GPU pixels
+PASS presentation leaves actual simulation unchanged
+PASS static terrain returns using existing GPU owner
+TERRAIN_RESIDENT_RESULT 3 failures=[]

@@ -25,18 +25,30 @@ static func material_stock(a:Dictionary)->int:
 
 # Pickup is the original trainer bag transaction. Source and bag commit
 # together; no new inventory or item count outside the bag.
-static func collect_material(w,a:Dictionary,at:Vector2i,cave:String,trainer:String)->int:
-	if not w.animals.has(a.uid) or not is_same(w.animals[a.uid],a) or a.alive or a.has("corpse_height") or a.attached!="" or material_stock(a)<=0:return 0
+static func body_collectable(w,a:Dictionary,at:Vector2i,cave:String,trainer:String)->bool:
+	if w.biology_pending() or not w.animals.has(a.uid) or not is_same(w.animals[a.uid],a) or a.alive or a.has("corpse_height") or a.attached!="" or a.has("containment"):return false
 	var loc:=location(a)
-	if loc.cave!=cave or w.distance(at,w.pos(loc.cell))>1:return 0
+	if loc.cave!=cave or w.distance(at,w.pos(loc.cell))>1:return false
 	if cave=="":
-		if not w.inside(at) or not w.Habitat.sight_clear(w,Vector3(at.x*32.0,at.y*32.0,8),Vector3(float(loc.point[0]),float(loc.point[1]),8)):return 0
+		if not w.inside(at) or not w.Habitat.sight_clear(w,Vector3(at.x*32.0,at.y*32.0,8),Vector3(float(loc.point[0]),float(loc.point[1]),8)):return false
 	else:
 		var player:Dictionary=w.Entities.Buildings.owner_body(w,trainer)
 		if not player.is_empty():
 			var u:Dictionary=player.get("underground",{})
-			if not player.alive or player.hp<=0 or u.get("cave","")!=cave or w.pos(u.cell)!=at or u.has("motion") or u.has("point_goal"):return 0
-		elif w.cave_player.get("cave","")!=cave or w.pos(w.cave_player.cell)!=at:return 0
+			if not player.alive or player.hp<=0 or u.get("cave","")!=cave or w.pos(u.cell)!=at or u.has("motion") or u.has("point_goal"):return false
+		elif w.cave_player.get("cave","")!=cave or w.pos(w.cave_player.cell)!=at:return false
+	return true
+static func collect_held(w,a:Dictionary,at:Vector2i,cave:String,trainer:String)->bool:
+	if trainer!=w.Trainer.PLAYER or a.held_item=="" or a.custody!="wild" or not body_collectable(w,a,at,cave,trainer):return false
+	if int(a.get("corpse_until",-1))<=w.minute and material_stock(a)<=0:return false
+	var bag=w.Trainer.bag(w,trainer)
+	var id:String=a.held_item
+	if bag==null or not bag.add(id):return false
+	a.held_item="";w.trainers[trainer].bag=bag.snapshot()
+	w.event("body_item_collected",a.uid,{"item":id,"trainer":trainer})
+	return true
+static func collect_material(w,a:Dictionary,at:Vector2i,cave:String,trainer:String)->int:
+	if material_stock(a)<=0 or not body_collectable(w,a,at,cave,trainer):return 0
 	if not w.Trainer.PLAYER==trainer:return 0
 	if not w.trainers.has(trainer) and not w.Trainer.register(w,trainer,w.Trainer.STARTER_BALLS):return 0
 	var bag=w.Trainer.bag(w,trainer)

@@ -121,6 +121,7 @@ static func install_founders(w)->bool:
 			if placed!="": break
 		if placed=="":
 			push_error("Founder admission failed: "+str(row.species)); return false
+		w.Realtime.Items.initialize_wild_item(w,w.animals[placed])
 		roots[row.species]=index+1
 		if w.Profiles.bird(w.animals[placed]) or w.Profiles.rodent(w.animals[placed]): w.Birds.remember_tackle(w,w.animals[placed])
 		if index>=4: return false
@@ -252,6 +253,7 @@ static func install_expanded_founders(w,rows:Array)->bool:
 			push_error("Expanded founder admission failed: "+str(row.species)); return false
 		var a:Dictionary=w.animals[placed]
 		w.Reproduction.initialize_founder(a)
+		w.Realtime.Items.initialize_wild_item(w,a)
 		if w.Profiles.bird(a) or w.Profiles.rodent(a): w.Birds.remember_tackle(w,a)
 		site.count=int(site.count)+1
 		families[row.species]=int(families.get(row.species,0))+1

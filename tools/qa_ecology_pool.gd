@@ -27,9 +27,9 @@ func run()->void:
 	check(node.get_meta("activity")=="rest","wake completes without changing model action")
 	var before:int=scene.pool_created; var old_pos:Vector2=scene.player.position
 	var uid:String="wild:caterpie:000001"; var old_node:Node2D=scene.actors[uid]
-	scene.player.position=Vector2(1950,1450); scene.refresh_actor_visibility()
+	scene.player.position=Vector2(1950,1450); scene.camera.force_update_scroll(); scene.refresh_actor_visibility()
 	check(not scene.actors.has(uid) and scene.actor_pool.has(old_node) and not old_node.visible,"out-of-range node returned to pool")
-	scene.player.position=old_pos; scene.refresh_actor_visibility(); scene.animate_actors(0.2)
+	scene.player.position=old_pos; scene.camera.force_update_scroll(); scene.refresh_actor_visibility(); scene.animate_actors(0.2)
 	check(scene.actors.has(uid) and scene.pool_reused>0 and scene.pool_created==before,"return to view reuses allocated nodes")
 	var all_correct:=true
 	for actor_id in scene.actors:

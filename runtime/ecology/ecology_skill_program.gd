@@ -649,8 +649,9 @@ static func inherit_recipes(w,a:Dictionary,parents:Array)->void:
 	if not a.is_egg or parents.size()!=2:return
 	var offered:Dictionary={}
 	for parent in parents:
-		for key in records(parent):
-			var record:Dictionary=records(parent)[key]
+		var library:=records(parent)
+		for key in library:
+			var record:Dictionary=library[key]
 			if record.hits<MASTERY_HITS or not valid_record(record,int(w.totals.get("battle_serial",0))):continue
 			var recipe:Dictionary=compile(record.recipe)
 			if recipe.is_empty():continue
@@ -1194,18 +1195,28 @@ static func resolved_mix(w,a:Dictionary,recipe:Dictionary)->Dictionary:
 	if mix.has("NORMAL") and not EnvironmentSkill.active(s,"ion").is_empty():
 		mix=mix.duplicate();mix.ELECTRIC=int(mix.get("ELECTRIC",0))+int(mix.NORMAL);mix.erase("NORMAL")
 	return mix
-static func weighted_multiplier(w,a:Dictionary,b:Dictionary,recipe:Dictionary)->float:
-	var total:=0.0
+# The same resolved damage elements and effectiveness serve every
+# modifier, including mixed-element charged items.
+static func damage_mix(w,a:Dictionary,recipe:Dictionary)->Dictionary:
 	var mix:Dictionary=resolved_mix(w,a,recipe)
 	if Registry.POWER_RULES.get(recipe.base)=="second_type":
 		var types:Array=w.individual.catalog.get_record("species",w.Realtime.TransformSkill.shape(a)).get("types",[])
 		if types.size()>1:mix={types[1]:100}
+	return mix
+static func damage_effectiveness(w,a:Dictionary,b:Dictionary,recipe:Dictionary,t:String)->float:
+	var rule:String=Registry.POWER_RULES.get(recipe.get("base",""),"")
+	var effectiveness:float=w.Combat.effectiveness_types(w.Realtime.TransformSkill.types(w,b),t,w.Realtime.TransformSkill.ability(a),rule) if rule=="water_weakness" else w.Combat.effectiveness(w,a,b,t)
+	if rule=="flying_press":effectiveness*=w.Combat.effectiveness(w,a,b,"FLYING")
+	return effectiveness
+static func weighted_multiplier(w,a:Dictionary,b:Dictionary,recipe:Dictionary,element_factors:Dictionary={})->float:
+	var total:=0.0
+	var mix:=damage_mix(w,a,recipe)
+	var types:Array=w.Realtime.TransformSkill.types(w,a)
 	for t in mix:
-		var stab:=1.5 if t in w.Realtime.TransformSkill.types(w,a) else 1.0
-		var rule:String=Registry.POWER_RULES.get(recipe.base,"")
-		var effectiveness:float=w.Combat.effectiveness_types(w.Realtime.TransformSkill.types(w,b),t,w.Realtime.TransformSkill.ability(a),rule) if rule=="water_weakness" else w.Combat.effectiveness(w,a,b,t)
-		if rule=="flying_press":effectiveness*=w.Combat.effectiveness(w,a,b,"FLYING")
-		total+=float(mix[t])/100.0*stab*effectiveness*w.Realtime.Items.type_factor(a,t,w)*EnvironmentSkill.element_factor(w,a,b,t,recipe.base)
+		var stab:=1.5 if t in types else 1.0
+		var effectiveness:=damage_effectiveness(w,a,b,recipe,t)
+		var part:float=float(mix[t])/100.0*stab*effectiveness*w.Realtime.Items.type_factor(a,t,w)*w.Realtime.Items.effectiveness_factor(w,a,b,effectiveness)*EnvironmentSkill.element_factor(w,a,b,t,recipe.base)
+		total+=part*float(element_factors.get(t,1.0))
 	return total
 static func valid_terminal(w,s:Dictionary,a:Dictionary,attack:Dictionary,receipt:Dictionary)->bool:
 	if not w.Realtime.Stamina.valid_cost(attack,str(receipt.move)): return false

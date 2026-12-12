@@ -135,6 +135,7 @@ static func face(a:Dictionary,d:Vector2)->void:
 	if d.length_squared()<0.0001: return
 	a.direction=(6 if d.x>0 else 4) if absf(d.x)>absf(d.y) else (2 if d.y>0 else 8)
 static func native_action_allowed(w,s:Dictionary,a:Dictionary,move:String)->bool:
+	if not Items.move_allowed(w,s,a,move):return false
 	var rule:String=Program.Registry.ACTION_RULES.get(move,"")
 	if move in ["SPLASH","HIGHJUMPKICK","AXEKICK","FLY","BOUNCE","MAGNETRISE"] and Program.EnvironmentSkill.gravity(s):return false
 	if move in SpaceSkill.MEDIUM_MOVES:return not SpaceSkill.medium_offer(w,s,a,move).is_empty()
@@ -177,6 +178,7 @@ static func native_action_allowed(w,s:Dictionary,a:Dictionary,move:String)->bool
 		if e.uid!=a.uid or e.data.get("session")!=s.id:continue
 		if e.kind=="rt_move_released":used[e.data.move]=true
 		elif e.kind=="skill_item_consumed":ate=ate or Items.berry(str(e.data.get("item","")))
+		elif e.kind=="skill_item_damage":ate=ate or Items.berry(str(e.data.get("rule",{}).get("item","")))
 		elif rule=="unhurt_windup" and m.get("phase")=="windup" and e.kind=="hit" and int(e.data.get("rt",{}).get("tick",-1))>=int(m.get("intent_tick",0)):return false
 	match rule:
 		"first":return used.is_empty()
@@ -202,7 +204,7 @@ static func arm(w,s:Dictionary,a:Dictionary,b:Dictionary)->bool:
 	var program:=Program.selected(w,s,a)
 	if program.is_empty() and (Command.move_pending(s,a) or Program.chain_active(s,a) or pp_entry(a,"TACKLE").is_empty()): return false
 	var move:String=program.get("base","TACKLE")
-	if not Program.stage_ready(w,a,program) or not Secondary.allows(w,s,a,move):return false
+	if not Program.stage_ready(w,a,program) or not Secondary.allows(w,s,a,move) or not Items.move_allowed(w,s,a,move):return false
 	if s.get("group",false) and not Group.opposing(s,a.uid,b.uid) and (not Group.redirect_live(s,a.uid,m) or not Group.redirect_recipe(w,program)):return false
 	if not program.has("observe") and not Cognition.visible(w,a,b) and (not Program.sound(move) or not Sound.can_hear(w,a,b)): return false
 	if not Stamina.available(a,move,Program.Energy.discount(w,a,program),program) or not w.admit_carrier(a,program): return false
@@ -271,10 +273,10 @@ static func launch(w,s:Dictionary,a:Dictionary,m:Dictionary)->bool:
 	m.attack.origin=Motor.pack3(Motor.point3(w,a))
 	if not program.is_empty(): m.attack.program=program
 	if move=="NATURALGIFT":
-		m.attack.natural_gift=Items.gift_info(a.held_item);a.held_item=""
+		m.attack.natural_gift=Items.gift_info(a.held_item);Items.write_held(w,a,"")
 	if Program.Registry.ACTION_RULES.get(move)=="fling":
 		m.attack.fling={"item":a.held_item,"power":Items.fling_power(w,a.held_item)}
-		a.held_item=""
+		Items.write_held(w,a,"")
 	var grants:=Program.EnvironmentSkill.take_cast(s,a,program,Program.attack_power(w,program)>0.0 if not program.is_empty() else true,Group.opponent(s,a.uid))
 	if not grants.is_empty():
 		m.attack.field_grants=grants
@@ -302,6 +304,8 @@ static func launch(w,s:Dictionary,a:Dictionary,m:Dictionary)->bool:
 	if Program.area(move): a.activity="guard"
 	if Program.spatial_shift(move): a.activity="guard"
 	var receipt:Dictionary={"session":s.id,"move":move,"attack":m.attack.id,"tick":s.rt.ticks}; receipt.merge(payment)
+	var choice:=Items.lock_release(w,s,a,move,int(m.attack.id))
+	if not choice.is_empty():receipt.item_choice=choice
 	if not medium_route.is_empty():
 		SpaceSkill.medium_begin(w,s,a,m,medium_route);receipt.medium=m.attack.medium.duplicate(true)
 	if m.attack.has("redirect"):receipt.redirect=m.attack.redirect.duplicate(true)
@@ -511,12 +515,13 @@ static func valid_ohko(d:Dictionary)->bool:
 	if p.level<1 or p.level>100 or p.target_level<1 or p.target_level>100 or p.roll<1 or p.roll>100 or p.chance!=ohko_chance(int(p.level),int(p.target_level),rule=="ohko_ice",p.source_ice,p.target_ice,p.ability,p.immune) or p.applied!=(p.roll<=p.chance):return false
 	var amount:int=d.get("amount",d.get("damage",0))
 	return amount==0 if not p.applied else amount==d.hp_before or amount==d.hp_before-1 and d.hp_after==1
-static func damage(w,a:Dictionary,b:Dictionary,program:Dictionary={},power_override:float=-1.0,formation_age:int=0)->int:
+static func damage(w,a:Dictionary,b:Dictionary,program:Dictionary={},power_override:float=-1.0,formation_age:int=0,proof:Dictionary={})->int:
 	var move:Dictionary=Program.Capability.damage_record(program) if Program.Capability.internal(str(program.get("base",""))) else w.individual.catalog.get_record("moves",program.get("base","TACKLE"))
 	var tool:=BodySkill.tool_for(a,program)
 	if tool!="" and power_override<0.0:power_override=float(move.base_damage)*float(BodySkill.Equipment.GOODS[tool].attack)
 	var aa:Dictionary=w.individual.stats(a); var bb:Dictionary=w.individual.stats(b)
-	var mult:float=w.Combat.effectiveness(w,a,b,str(move.type))*Items.type_factor(a,str(move.type),w)
+	var type_effect:float=w.Combat.effectiveness(w,a,b,str(move.type))
+	var mult:float=type_effect*Items.type_factor(a,str(move.type),w)*Items.effectiveness_factor(w,a,b,type_effect)
 	if not program.is_empty(): mult=Program.weighted_multiplier(w,a,b,program)*Program.Energy.factor(w,a,program)*float(Stamina.output_percent(program))/100.0*Program.Formation.power_factor(program,formation_age)
 	if mult<=0: return 0
 	var special:bool=int(move.category)==1
@@ -545,10 +550,33 @@ static func damage(w,a:Dictionary,b:Dictionary,program:Dictionary={},power_overr
 		var s:Dictionary=Program.EnvironmentSkill.current(w,b)
 		var native_stat:String=Program.EnvironmentSkill.stat_name(s,ds)
 		defense=Items.passive(w,b,native_stat,Secondary.base_stat(w,b,native_stat,TransformSkill.stat(b,native_stat,float(w.individual.stats(b)[native_stat]))))*Program.EnvironmentSkill.stat_factor(w,b,s,ds)
-	var base:=damage_base(float(a.level),native_power(w,a,b,move,rule) if power_override<0 else power_override,atk,defense)
+	var power:float=native_power(w,a,b,move,rule) if power_override<0 else power_override
+	power*=Items.damage_factor(a,1 if special else 0,program.get("mix",{}),w,"power")
+	var charges:Array=[]
+	# Only the actual contact path supplies its proof; prediction is pure.
+	if proof.has("attack") and proof.get("reason")=="contact" and power>0:
+		var paid:Dictionary=w.duels.get(w.duel_of(a.uid),{}).get("rt",{}).get("motors",{}).get(a.uid,{}).get("attack",{})
+		if paid.get("id",-1)==proof.attack:
+			charges=Items.damage_offer(w,a,b,program,move,paid)
+			if not charges.is_empty():proof.item_damage=charges
+	var base:=damage_base(float(a.level),power,atk,defense)
+	var target_factor:=1.0
+	if not charges.is_empty():
+		# Pure attacks preserve the donor's base-power/final-damage split.
+		# Mixed attacks weight actual elemental damage components, not
+		# the raw energy share, avoiding a cross-term on unrelated types.
+		if program.is_empty() or Program.damage_mix(w,a,program).size()==1:
+			base=damage_base(float(a.level),power*Items.charge_factor(charges,"source"),atk,defense)
+			target_factor=Items.charge_factor(charges,"target")
+		else:
+			var factors:Dictionary={}
+			for row in charges:
+				var factor:float=damage_base(float(a.level),power*float(row.factor),atk,defense)/base if row.role=="source" else float(row.factor)
+				factors[row.type]=float(factors.get(row.type,1.0))*factor
+			mult=Program.weighted_multiplier(w,a,b,program,factors)*Program.Energy.factor(w,a,program)*float(Stamina.output_percent(program))/100.0*Program.Formation.power_factor(program,formation_age)
 	var stab:=1.0 if not program.is_empty() else 1.5 if move.type in TransformSkill.types(w,a) else 1.0
 	var condition:=1.0 if special else 1.5 if TransformSkill.ability(a)=="GUTS" and a.status!="NONE" else 0.5 if a.status=="BURN" and rule!="facade" else 1.0
-	var amount:=maxi(1,floori(base*stab*mult*condition*Items.damage_factor(a,1 if special else 0,program.get("mix",{}),w)*(1.0 if critical else Program.EnvironmentSkill.screen(w,a,b,special))*float(w.rng.randi_range(85,100))/100.0*(1.5 if critical else 1.0)))
+	var amount:=maxi(1,floori(base*stab*mult*condition*target_factor*Items.damage_factor(a,1 if special else 0,program.get("mix",{}),w)*(1.0 if critical else Program.EnvironmentSkill.screen(w,a,b,special))*float(w.rng.randi_range(85,100))/100.0*(1.5 if critical else 1.0)))
 	return mini(amount,maxi(0,int(b.hp)-1)) if rule=="nonlethal" else amount
 static func evidence(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,reason:String)->Dictionary:
 	var proof:Dictionary={"tick":int(s.rt.ticks),"attack":int(m.attack.id),"reason":reason,"source":Motor.pack(Motor.point(a)),"target":Motor.pack(Motor.point(b))}
@@ -727,7 +755,7 @@ static func _resolve(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,reaso
 				if shield_active(foe):resolve(w,s,b,a,foe,"interrupted")
 				proof.protections_broken=Program.EnvironmentSkill.break_protections(w,s,b)
 			if move=="RAGINGBULL" or move=="BRICKBREAK" and m.attack.program.mix=={"FIGHTING":100}:proof.screens_broken=Program.EnvironmentSkill.break_screens(w,s,b)
-			amount=Counter.damage(w,a,b,m.attack.program,m.attack.counter) if Counter.RULES.has(move) else damage(w,a,b,Program.Payload.Chemistry.damage_recipe(m.attack.get("program",{}),carrier),-1.0,int(carrier.get("age",0)))
+			amount=Counter.damage(w,a,b,m.attack.program,m.attack.counter) if Counter.RULES.has(move) else damage(w,a,b,Program.Payload.Chemistry.damage_recipe(m.attack.get("program",{}),carrier),-1.0,int(carrier.get("age",0)),proof)
 		if not proof.has("payload_budget") and carrier.has("share"): amount=floori(float(amount)*float(carrier.share)/100.0)
 		if not proof.has("payload_budget") and amount>0:
 			if Program.melee(move):
@@ -1414,6 +1442,7 @@ static func valid(w,s:Dictionary,actors:Dictionary)->bool:
 		if s.get("group",false):
 			if m.get("opponent") not in s.ids or (not Group.opposing(s,uid,m.opponent) and (not Group.redirect_shape(s,uid,m.get("redirect")) or m.redirect.target!=m.opponent or m.redirect.tick>r.ticks)): return false
 		elif m.has("opponent"): return false
+		if m.has("item_choice") and (not Items.valid_lock(w,m.item_choice,int(r.launched)) or m.item_choice.item!=a.held_item):return false
 		if not Command.valid(w,s,a,m) or not Cognition.valid_threat(m,int(r.ticks)) or not Tactics.valid(s,m): return false
 		if not Secondary.valid_motor(s,m): return false
 		if m.has("intent_program"):
@@ -1435,6 +1464,9 @@ static func valid(w,s:Dictionary,actors:Dictionary)->bool:
 		if m.stun>18 or (m.phase in ["windup","dash"] and absf(Motor.unpack(m.heading).length()-1.0)>0.001): return false
 		if m.phase=="dash":
 			var p:Dictionary=m.attack
+			if p.has("item_gem"):
+				var gem:Variant=p.item_gem
+				if not gem is Dictionary or gem.size()!=2 or not gem.get("item") is String or Items.Use.held_rule(gem.item).get("damage_charge",{}).get("role")!="source" or not Stamina.integer(gem.get("hit")) or gem.hit<1:return false
 			for n in [p.get("id"),p.get("start")]:
 				if not w.Combat.integral(n) or n<0: return false
 			if p.has("detached") or p.id<1 or p.id>r.launched or used.has(p.id) or p.start>r.ticks or not Stamina.valid_cost(p,str(p.get("program",{}).get("base","TACKLE"))) or not Stamina.proof_control(a,p) or Stamina.units(a)>int(p.stamina_after): return false
@@ -1679,7 +1711,7 @@ static func step_combo(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->v
 		if not Program.EnvironmentSkill.active(s,Program.EnvironmentSkill.key("self","curl",a.uid)).is_empty():power*=2.0
 	elif move=="TRIPLEAXEL":power*=index+1
 	elif not Combo.repeated(move):power*=n*float(proof.combo_strike.share)/100.0
-	var amount:=damage(w,a,b,m.attack.program,power)
+	var amount:=damage(w,a,b,m.attack.program,power,0,proof)
 	if amount<=0: return
 	var old:int=b.hp
 	s.rt.contact={"attacker":a.uid,"target":b.uid,"attack":m.attack.id,"turn":s.turn,"proof":proof}

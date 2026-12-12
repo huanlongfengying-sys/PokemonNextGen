@@ -189,18 +189,26 @@ static func recognition(a:Dictionary)->float:
 	var learning:=clampf(float(a.get("birth_aptitude",{}).get("learning",50))/100.0,0.0,1.0)
 	return clampf(0.35+0.35*smart+0.20*practice+0.10*learning,0.0,1.0)
 static func eye(w,a:Dictionary)->Vector3:
-	var p:Vector3=w.Motor.point3(w,a)
-	if not Profiles.aquatic_resident(a):p.z+=w.SpatialMotion.volume(a).z*1.4
+	return eye_at(w,a,w.Motor.point3(w,a),Profiles.aquatic_resident(a))
+static func eye_at(w,a:Dictionary,p:Vector3,wet:bool)->Vector3:
+	if not wet:p.z+=w.SpatialMotion.volume(a).z*1.4
 	return p
+static func vision_base(w,a:Dictionary,base:float,at:Vector3,wet:bool)->float:
+	if not wet:
+		base+=clampf(maxf(0.0,at.z-10.0)/8.0,0.0,48.0)
+		base*=Climate.vision_factor(w,a)
+	return base
+static func scaled_range(base:float,quality:float)->float:
+	return minf(96.0,base*quality)*32.0
 static func range_px(w,a:Dictionary,channel:String="vision")->float:
 	var p:Dictionary=channels(a);var base:float=p.get(channel,0.0)
 	if base<=0.0:return 0.0
-	if channel=="vision" and not Profiles.aquatic_resident(a):
-		base+=clampf(maxf(0.0,eye(w,a).z-10.0)/8.0,0.0,48.0)
-		base*=Climate.vision_factor(w,a)
-	return minf(96.0,base*acuity(a))*32.0
+	if channel=="vision" and not Profiles.aquatic_resident(a):base=vision_base(w,a,base,eye(w,a),false)
+	return scaled_range(base,acuity(a))
 static func detection_range(w,a:Dictionary)->float:
-	return maxf(range_px(w,a),maxf(range_px(w,a,"echo"),maxf(range_px(w,a,"psychic"),range_px(w,a,"thermal"))))
+	var wet:=Profiles.aquatic_resident(a);var p:=channels(a)
+	var base:=vision_base(w,a,p.vision,eye(w,a) if not wet else Vector3.ZERO,wet)
+	return scaled_range(maxf(base,maxf(p.echo,maxf(p.psychic,p.thermal))),acuity(a))
 ## An echo/heat signal may pass low vegetation, but never solid rock or
 ## trunks. This is a bounded physical ray, not omniscient target access.
 static func signal_clear(w,from:Vector3,to:Vector3)->bool:
@@ -219,8 +227,13 @@ static func direct(w,a:Dictionary,b:Dictionary,limit:float=-1.0)->bool:
 	if int(grant_for(w,a,b).get("mask",0))>=50:return false
 	var p:Vector3=w.Motor.point3(w,a);var q:Vector3=w.Motor.point3(w,b);var d:=p.distance_to(q)
 	if limit>=0.0 and d>limit:return false
-	if d>detection_range(w,a):return false
-	if Profiles.aquatic_resident(a):
+	# Query-local inputs: no stale cache across movement, climate or injury.
+	var wet:=Profiles.aquatic_resident(a);var senses:=channels(a);var quality:=acuity(a)
+	var from:=eye_at(w,a,p,wet)
+	var vision:=scaled_range(vision_base(w,a,senses.vision,from,wet),quality)
+	var echo:=scaled_range(senses.echo,quality);var psychic:=scaled_range(senses.psychic,quality);var thermal:=scaled_range(senses.thermal,quality)
+	if d>maxf(vision,maxf(echo,maxf(psychic,thermal))):return false
+	if wet:
 		if not Profiles.aquatic_resident(b) or w.Entities.Basins.id_at(w,w.pos(a.cell))!=w.Entities.Basins.id_at(w,w.pos(b.cell)):return false
 		var n:=maxi(1,ceili(d/16.0))
 		for i in range(n+1):
@@ -228,19 +241,33 @@ static func direct(w,a:Dictionary,b:Dictionary,limit:float=-1.0)->bool:
 			if not w.Entities.liquid_at(w,Vector2i(roundi(at.x/32.0),roundi(at.y/32.0))):return false
 		return true
 	if not w.Defense.detectable(w,w.pos(a.cell),b):return false
-	var from:=eye(w,a);var to:=eye(w,b)
-	if d<=range_px(w,a) and w.Habitat.sight_clear(w,from,to):return true
-	if d<=range_px(w,a,"echo") and signal_clear(w,from,to):return true
-	if d<=range_px(w,a,"thermal") and absf(float(b.get("body_temperature",w.Entities.Thermal.optimum(b)))-w.Entities.Thermal.ambient(w,b))>=2.0 and signal_clear(w,from,to):return true
+	var to:=eye_at(w,b,q,Profiles.aquatic_resident(b))
+	if d<=vision and w.Habitat.sight_clear(w,from,to):return true
+	if d<=echo and signal_clear(w,from,to):return true
+	if d>echo and d<=thermal and absf(float(b.get("body_temperature",w.Entities.Thermal.optimum(b)))-w.Entities.Thermal.ambient(w,b))>=2.0 and signal_clear(w,from,to):return true
 	# Psychic awareness is deliberately local and occluded; a separate
 	# paid psychic sensing program would be required to cross solid barriers.
-	return d<=range_px(w,a,"psychic") and w.Habitat.sight_clear(w,from,to)
+	return d>vision and d<=psychic and w.Habitat.sight_clear(w,from,to)
 static func candidates(w,a:Dictionary,radius:float)->Array:
 	var p:Vector3=w.Motor.point3(w,a);var grid:Dictionary=w.motion_grid
 	if not grid.is_empty() and grid.has("physical") and grid.has("rows"):
 		var ids:Dictionary={};var out:Array=[]
-		for k in w.SpatialMotion.grid_keys(Rect2(Vector2(p.x-radius,p.y-radius),Vector2(radius*2.0,radius*2.0))):
-			ids.merge(grid.physical.get(k,{}),true)
+		var bins:Dictionary=grid.physical
+		var area:=Rect2(Vector2(p.x-radius,p.y-radius),Vector2(radius*2.0,radius*2.0))
+		var size:float=w.SpatialMotion.GRID_PX
+		var lo:=Vector2i(floori(area.position.x/size),floori(area.position.y/size))
+		var hi:=Vector2i(floori(area.end.x/size),floori(area.end.y/size))
+		if (hi.x-lo.x+1)*(hi.y-lo.y+1)>bins.size()*2:
+			# Sparse broad phase: visit only occupied bins, retaining the old
+			# row-major order and therefore candidate tie-breaking order.
+			var occupied:Array=[]
+			for k:Vector2i in bins:
+				if k.x>=lo.x and k.x<=hi.x and k.y>=lo.y and k.y<=hi.y:occupied.append(k)
+			occupied.sort_custom(func(x:Vector2i,y:Vector2i):return x.y<y.y if x.y!=y.y else x.x<y.x)
+			for k in occupied:ids.merge(bins[k],true)
+		else:
+			for k in w.SpatialMotion.grid_keys(area):
+				if bins.has(k):ids.merge(bins[k],true)
 		for uid in ids:
 			if w.animals.has(uid):out.append(w.animals[uid])
 		return out

@@ -52,7 +52,7 @@ static func surface_owner_at(w,s:Dictionary,owner:String,at:Vector2i)->bool:
 	if body.is_empty():return true
 	return body.alive and body.hp>0 and not body.has("underground") and body.attached=="" and w.pos(body.cell)==at
 static func eat(w,s:Dictionary,id:String,owner:String="trainer:player")->bool:
-	if w.biology_pending() or not needs_owner(w,s,owner) or s.hp<=0 or not w.Entities.Berries.known(id) or w.Entities.Berries.apricorn(id):return false
+	if w.biology_pending() or not needs_owner(w,s,owner) or s.hp<=0 or not w.Entities.Berries.wild_food(id):return false
 	var b=bag(w,owner)
 	if b==null or b.quantity(id)<1:return false
 	var row:Dictionary=w.Entities.Berries.rows().get(id,{})

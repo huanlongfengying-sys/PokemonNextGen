@@ -1,0 +1,7 @@
+﻿# Building timing and brake repair / 2026-12-10
+Formal scene only; autosave disabled before adding scene. No official save change.
+- Shared claim_work uses optional persisted work_at for scheduled pump, irrigation, belt, and periodic producer. New installations are stamped at placement; legacy records with no optional stamp remain valid. Repeated facility calls at the same minute cannot consume prepaid electricity, pass another conveyor hop, or irrigate again. Direct manually paid mechanical/manual water actions remain independent; existing pure hydraulic solver can still be stepped as a controlled fixture.
+- Rigid connected mechanical graph: engaged reachable brake is checked before any work output, absorbs budget, isolated brake behind disengaged clutch cannot halt independent shaft. Not a differential/friction simulation.
+- Two historical logistics fixture scripts now advance the controlled clock before each scheduled interval; old tests previously stepped at fixed timestamps. No acceptance weakened.
+- Actual native QA 27/27 (building_timing_dec10.log); facility 57/57, composition 107/107, power 54/54, components24 130/130, bugfix 30/30 (timing_regression_*.log), all exit0 and clean scripts. Total 405 assertions across overlapping suites. Includes real paid spring water, canonical restore, duplicate prevention in native and dormant ledger, mirrored logistics.
+- No new UI/art, GPU run, sustained high-speed performance, Git publication. Signal topology was inspected but not changed; no confirmed new defect in scope.

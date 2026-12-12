@@ -3,6 +3,7 @@ extends Node2D
 ## texel; the heightfield supplies every vertex elevation. One shader
 ## projects textured tops and vertical faces for arbitrary yaw/pitch.
 const H=preload("res://runtime/ecology/ecology_heightfield.gd")
+const Terrain=preload("res://runtime/ecology/ecology_terrain.gd")
 const DEPTH_BASE:=-300
 const DEPTH_STEP:=20
 const DIRS=[Vector2i.UP,Vector2i.RIGHT,Vector2i.DOWN,Vector2i.LEFT]
@@ -14,8 +15,9 @@ uniform vec2 animation_step=vec2(0.0);
 uniform float animation_frames=1.0;
 uniform float animation_duration=0.18;
 uniform float opacity=1.0;
+uniform float height_scale=1.0;
 void vertex(){
-    float elevation=COLOR.a*176.0;
+    float elevation=COLOR.a*height_scale;
     vec2 v=VERTEX-vec2(16.0);
     VERTEX=vec2(v.x*basis.x-v.y*basis.y,(v.x*basis.y+v.y*basis.x)*pitch)+vec2(16.0)-vec2(0.0,elevation);
     COLOR.a=opacity;
@@ -23,7 +25,9 @@ void vertex(){
 }
 """
 var shader:Shader
+static var common_shader:Shader
 var materials:Dictionary={}
+var tile_materials:Dictionary={}
 var chunks:Dictionary={}
 var dirty:Dictionary={}
 var faces:Array[MeshInstance2D]=[]
@@ -33,9 +37,15 @@ var last_yaw:=0.0
 var last_pitch:=1.0
 var map_scale:=Vector2.ONE
 var map_offset:=Vector2.ZERO
+var native_batches:=false
+func batch_depth(z:int)->int:
+	# Native depth stores real elevation per vertex; only the layer bias
+	# distinguishes coplanar snow, rock, water and ground.
+	return DEPTH_BASE+posmod(z-DEPTH_BASE,DEPTH_STEP) if native_batches else z
 func _ready()->void:
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
-	shader=Shader.new();shader.code=SHADER_CODE
+	if common_shader==null:common_shader=Shader.new();common_shader.code=SHADER_CODE
+	shader=common_shader
 static func depth(h:float,bias:int=0)->int:
 	return DEPTH_BASE+clampi(floori(h/8.0),0,20)*DEPTH_STEP+bias
 func material_for(step:Vector2,frames:int,duration:float,opacity:float)->ShaderMaterial:
@@ -44,17 +54,25 @@ func material_for(step:Vector2,frames:int,duration:float,opacity:float)->ShaderM
 		var m:=ShaderMaterial.new();m.shader=shader
 		m.set_shader_parameter("animation_step",step);m.set_shader_parameter("animation_frames",float(frames));m.set_shader_parameter("animation_duration",duration);m.set_shader_parameter("opacity",opacity)
 		m.set_shader_parameter("basis",Vector2(cos(last_yaw),sin(last_yaw)));m.set_shader_parameter("pitch",last_pitch)
+		m.set_shader_parameter("height_scale",float(H.MAX_DISPLAY_HEIGHT))
 		materials[key]=m
 	return materials[key]
 func set_pose(yaw:float,pitch:float)->void:
+	if yaw==last_yaw and pitch==last_pitch:return
+	var old_basis:=Vector2(cos(last_yaw),sin(last_yaw))
 	last_yaw=yaw;last_pitch=pitch
 	var basis:=Vector2(cos(yaw),sin(yaw))
 	for m:ShaderMaterial in materials.values():
 		m.set_shader_parameter("basis",basis);m.set_shader_parameter("pitch",pitch)
-	for node in faces:
-		if not is_instance_valid(node):continue
-		var d:Vector2=node.get_meta("face_direction")
-		node.visible=d.dot(Vector2(basis.y,basis.x))>0.0001
+	# All cliff normals are cardinal. Their visibility changes only at a
+	# facing boundary, not at every incremental yaw update.
+	var old_facing:=Vector2(old_basis.y,old_basis.x)
+	var facing:=Vector2(basis.y,basis.x)
+	if DIRS.any(func(d):return (Vector2(d).dot(old_facing)>0.0001)!=(Vector2(d).dot(facing)>0.0001)):
+		for node in faces:
+			if not is_instance_valid(node):continue
+			var d:Vector2=node.get_meta("face_direction")
+			node.visible=d.dot(facing)>0.0001
 func mark(k:Vector2i)->void:dirty[k]=true
 func mark_cell(p:Vector2i,size:int)->void:mark(Vector2i(floori(float(p.x)/size),floori(float(p.y)/size)))
 func remove_chunk(k:Vector2i)->void:
@@ -69,51 +87,69 @@ func sync(view)->void:
 		if not view.loaded_sections.has(k):remove_chunk(k)
 	for k in view.loaded_sections:
 		if not chunks.has(k):dirty[k]=true
+	var direct:bool=view.has_method("direct_terrain_active") and view.direct_terrain_active()
+	var atlas:TileSet=view.get_node("Terrain").tile_set if direct else null
 	for k:Vector2i in dirty.keys():
-		if view.loaded_sections.has(k):build_chunk(view,k)
+		if view.loaded_sections.has(k):build_chunk(view,k,direct,atlas)
 	dirty.clear()
 func quad(rows:Dictionary,tex:Texture2D,z:int,d:Vector2i,step:Vector2,frames:int,duration:float,opacity:float,points:PackedVector2Array,elev:Array,rect:Rect2,tint:Color)->void:
 	if tex==null or rect.size.x<=0.0 or rect.size.y<=0.0:return
+	z=batch_depth(z)
 	var key:=[tex.get_instance_id(),z,d,step,frames,duration,opacity]
 	if not rows.has(key):rows[key]={"texture":tex,"depth":z,"direction":d,"material":material_for(step,frames,duration,opacity),"vertices":[],"uv":[],"colors":[]}
 	var row:Dictionary=rows[key]
 	var uv:=[rect.position,Vector2(rect.end.x,rect.position.y),rect.end,Vector2(rect.position.x,rect.end.y)]
+	var size:=Vector2(tex.get_size())
 	# Six vertices per quad. Elevation is a vertex attribute, not a node.
 	for i in [0,1,2,0,2,3]:
-		row.vertices.append(points[i]);row.uv.append(Vector2(uv[i])/tex.get_size())
-		row.colors.append(Color(tint.r,tint.g,tint.b,float(elev[i])/176.0))
+		row.vertices.append(points[i]);row.uv.append(Vector2(uv[i])/size)
+		row.colors.append(Color(tint.r,tint.g,tint.b,float(elev[i])/H.MAX_DISPLAY_HEIGHT))
 func top(rows:Dictionary,layer:TileMapLayer,p:Vector2i,profile:PackedFloat32Array,overlay:bool=false)->void:
 	if not is_instance_valid(layer):return
 	var id:=layer.get_cell_source_id(p)
 	if id<0:return
-	var atlas:=layer.tile_set.get_source(id) as TileSetAtlasSource
-	if atlas==null:return
-	var tile:=layer.get_cell_atlas_coords(p);var data:=atlas.get_tile_data(tile,layer.get_cell_alternative_tile(p))
-	if data==null:return
-	var tex:=atlas.texture;var region:=Rect2(atlas.get_tile_texture_region(tile,0));var frames:=atlas.get_tile_animation_frames_count(tile)
-	var step:=Vector2.ZERO
-	if frames>1:step=(Vector2(atlas.get_tile_texture_region(tile,1).position)-region.position)/tex.get_size()
+	top_spec(rows,layer.tile_set,id,layer.get_cell_atlas_coords(p),layer.get_cell_alternative_tile(p),p,profile,overlay)
+func top_spec(rows:Dictionary,tileset:TileSet,id:int,tile:Vector2i,alt:int,p:Vector2i,profile:PackedFloat32Array,overlay:bool=false)->void:
+	var key:=[tileset.get_instance_id(),id,tile,alt]
+	if not tile_materials.has(key):
+		var atlas:=tileset.get_source(id) as TileSetAtlasSource
+		if atlas==null:return
+		var data:=atlas.get_tile_data(tile,alt)
+		if data==null:return
+		var tex:=atlas.texture;var region:=Rect2(atlas.get_tile_texture_region(tile,0));var frames:=atlas.get_tile_animation_frames_count(tile)
+		var step:=Vector2.ZERO
+		if frames>1:step=(Vector2(atlas.get_tile_texture_region(tile,1).position)-region.position)/tex.get_size()
+		tile_materials[key]={"tex":tex,"region":region,"frames":frames,"step":step,"tint":data.modulate,"size":Vector2(tex.get_size())}
+	var desc:Dictionary=tile_materials[key]
+	var tex:Texture2D=desc.tex;var region:Rect2=desc.region;var frames:int=desc.frames;var step:Vector2=desc.step;var tint:Color=desc.tint;var size:Vector2=desc.size
 	var pos:=Vector2(p)*32.0;var h:=profile[0];var lift:=H.display_elevation(h)
 	var flat:=true
 	for z in profile:
 		if not is_equal_approx(z,h):flat=false;break
-	var z_index:=depth(h,4 if overlay else 2)
-	if flat:
-		quad(rows,tex,z_index,Vector2i.ZERO,step,frames,0.18,data.modulate.a,PackedVector2Array([pos,pos+Vector2(32,0),pos+Vector2(32,32),pos+Vector2(0,32)]),[lift,lift,lift,lift],region,data.modulate);return
-	var key:=[tex.get_instance_id(),z_index,Vector2i.ZERO,step,frames,0.18,data.modulate.a]
-	if not rows.has(key):rows[key]={"texture":tex,"depth":z_index,"direction":Vector2i.ZERO,"material":material_for(step,frames,0.18,data.modulate.a),"vertices":[],"uv":[],"colors":[]}
-	var row:Dictionary=rows[key]
+	var z_index:=batch_depth(depth(h,4 if overlay else 2))
+	# Atlas previews may map a half-resolution region to the same geographic
+	# extent. Repeat the donor ground texels rather than enlarging them.
+	# Water/snow autotiles keep their actual shore masks.
+	var resample:=map_scale!=Vector2.ONE and not overlay and (id!=0 or tile.x<2)
+	if flat and not resample:
+		quad(rows,tex,z_index,Vector2i.ZERO,step,frames,0.18,tint.a,PackedVector2Array([pos,pos+Vector2(32,0),pos+Vector2(32,32),pos+Vector2(0,32)]),[lift,lift,lift,lift],region,tint);return
+	var batch_key:=[tex.get_instance_id(),z_index,Vector2i.ZERO,step,frames,0.18,tint.a]
+	if not rows.has(batch_key):rows[batch_key]={"texture":tex,"depth":z_index,"direction":Vector2i.ZERO,"material":material_for(step,frames,0.18,tint.a),"vertices":[],"uv":[],"colors":[]}
+	var row:Dictionary=rows[batch_key]
 	for i in range(1,9):
+		var midpoint:Vector2=(H.SURFACE_POINTS[i]+H.SURFACE_POINTS[i%8+1])/3.0+Vector2(16,16)
+		var origin:=Vector2(floorf(midpoint.x/16.0)*16.0 if map_scale.x>1.0 else 0.0,floorf(midpoint.y/16.0)*16.0 if map_scale.y>1.0 else 0.0)
 		for j in [0,i,i%8+1]:
 			var offset:Vector2=H.SURFACE_POINTS[j]+Vector2(16,16)
-			row.vertices.append(pos+offset);row.uv.append((region.position+offset/32.0*region.size)/tex.get_size())
-			row.colors.append(Color(data.modulate.r,data.modulate.g,data.modulate.b,H.display_elevation(profile[j])/176.0))
+			var uv_offset:Vector2=(offset-origin)*map_scale if resample else offset
+			row.vertices.append(pos+offset);row.uv.append((region.position+uv_offset/32.0*region.size)/size)
+			row.colors.append(Color(tint.r,tint.g,tint.b,H.display_elevation(profile[j])/H.MAX_DISPLAY_HEIGHT))
 func wall(rows:Dictionary,view,p:Vector2i,d:Vector2i,upper_profile:PackedFloat32Array,lower_profile:PackedFloat32Array,waterfall:bool)->void:
 	var center:=Vector2(p)*32.0+Vector2(16,16);var edge:=H.face_indices(d);var other:=H.face_indices(-d)
 	var high:=int(upper_profile[0]);var low:=int(lower_profile[0]);var bands:=maxi(1,(high-low)/8)
 	var tex:Texture2D=view.texture("height_face_rock")
 	if tex==null:return
-	var variant:=posmod(hash(p+d),maxi(1,tex.get_width()/32))*32
+	var variants:=maxi(1,tex.get_width()/32)
 	var shade:=Color(0.77,0.73,0.70) if d.x==0 else Color(0.64,0.61,0.59)
 	for i in range(2):
 		var ia:int=edge[i];var ib:int=edge[i+1]
@@ -125,49 +161,97 @@ func wall(rows:Dictionary,view,p:Vector2i,d:Vector2i,upper_profile:PackedFloat32
 			var f0:=float(band)/bands;var f1:=float(band+1)/bands;var h:=low+8*(band+1)
 			var elev:=[lerpf(bottom_a,top_a,f1),lerpf(bottom_b,top_b,f1),lerpf(bottom_b,top_b,f0),lerpf(bottom_a,top_a,f0)]
 			var rise:=maxf(1.0,(elev[0]+elev[1]-elev[2]-elev[3])*0.5)
-			var uv:=Rect2(variant+i*16,0,16,minf(float(tex.get_height()),rise))
-			quad(rows,tex,depth(h,0),d,Vector2.ZERO,1,0.18,1.0,points,elev,uv,shade)
-			if waterfall:
-				var water:Texture2D=view.texture("height_waterfall")
-				if water!=null:quad(rows,water,depth(h,1),d,Vector2(32.0/water.get_width(),0),4,0.12,1.0,points,elev,Rect2(i*16,0,16,minf(float(water.get_height()),rise)),Color.WHITE)
-func build_chunk(view,k:Vector2i)->void:
+			# Repeat native rock courses rather than stretch the original art
+			# over the enlarged cliff. Water uses the same vertical segments.
+			var courses:=maxi(1,ceili(rise/32.0))
+			for course in range(courses):
+				var t0:=float(course)/courses;var t1:=float(course+1)/courses
+				var z:=[lerpf(elev[3],elev[0],t1),lerpf(elev[2],elev[1],t1),lerpf(elev[2],elev[1],t0),lerpf(elev[3],elev[0],t0)]
+				# Coherent geological courses, with irregular boundaries instead
+				# of a repeated peak silhouette on every half-tile.
+				var stratum:=floori((z[0]+z[1])*0.5/48.0)
+				var lateral:=p.x if d.y!=0 else p.y
+				var patch:=floori(float(lateral+posmod(hash(Vector2i(stratum,p.x*d.x+p.y*d.y)),3))/3.0)
+				var course_variant:=posmod(hash(Vector3i(patch,stratum,p.x*d.x+p.y*d.y)),variants)*32
+				var uv:=Rect2(course_variant+i*16,0,16,minf(float(tex.get_height()),rise/courses))
+				quad(rows,tex,depth(h,0),d,Vector2.ZERO,1,0.18,1.0,points,z,uv,shade)
+				if waterfall:
+					var water:Texture2D=view.texture("height_waterfall")
+					if water!=null:quad(rows,water,depth(h,1),d,Vector2(32.0/water.get_width(),0),4,0.12,1.0,points,z,Rect2(i*16,0,16,minf(float(water.get_height()),rise/courses)),Color.WHITE)
+func build_chunk(view,k:Vector2i,packed:bool=false,active_atlas:TileSet=null)->void:
 	remove_chunk(k)
-	var layer:TileMapLayer=view.get_node("Terrain");var w=view.world
+	var layer:TileMapLayer=null if packed else view.get_node("Terrain")
+	var tileset:TileSet=active_atlas if active_atlas!=null else view.tileset if packed else layer.tile_set
+	var w=view.world
 	var area:=Rect2i(k*view.SECTION_SIZE,Vector2i(view.SECTION_SIZE,view.SECTION_SIZE)).intersection(view.render_region)
 	var rows:Dictionary={};var profiles:Dictionary={}
+	var base:=H.base_grid(w) if H.enabled(w) else PackedByteArray();var edits:Dictionary=w.totals.get("surface_height_edits",{})
 	for y in range(area.position.y,area.end.y):
 		for x in range(area.position.x,area.end.x):
 			var p:=Vector2i(x,y)
-			if layer.get_cell_source_id(p)<0:continue
-			if not profiles.has(p):profiles[p]=H.visual_profile(w,p)
+			if not packed and layer.get_cell_source_id(p)<0:continue
+			if not profiles.has(p):profiles[p]=H.visual_profile(w,p,base,edits)
 			var profile:PackedFloat32Array=profiles[p];var h:=int(profile[0])
-			top(rows,layer,p,profile)
-			top(rows,view.snow_layer,p,profile,true)
+			var fall:=Vector2i.ZERO
+			if packed:
+				var spec:Array=view.spec_at(p)
+				if spec[0]<0:continue
+				if active_atlas==null:Terrain.apply_material(tileset,spec)
+				top_spec(rows,tileset,spec[0],Vector2i(spec[1],0),spec[2],p,profile)
+				if active_atlas!=null and view.snow_drawn.has(p) and is_instance_valid(view.snow_layer):
+					var snow:Vector2i=view.snow_drawn[p]
+					top_spec(rows,view.snow_layer.tile_set,0,Vector2i(snow.x,0),snow.y,p,profile,true)
+				if spec[4]>0:fall=DIRS[spec[4]-1]
+			else:
+				top(rows,layer,p,profile)
+				top(rows,view.snow_layer,p,profile,true)
+				fall=view.waterfall_candidates.get(p,Vector2i.ZERO)
 			if h<=0:continue
-			var fall:Vector2i=view.waterfall_candidates.get(p,Vector2i.ZERO)
 			for d:Vector2i in DIRS:
 				if not w.inside(p+d):continue # atlas seam, not a cliff into the void
-				var low:=H.height(w,p+d)
+				var low:=H.read_height(w,p+d,base,edits)
 				if h-low>H.MAX_WALK_RISE:
-					if not profiles.has(p+d):profiles[p+d]=H.visual_profile(w,p+d)
+					if not profiles.has(p+d):profiles[p+d]=H.visual_profile(w,p+d,base,edits)
 					wall(rows,view,p,d,profile,profiles[p+d],fall==d)
 	chunks[k]=upload_rows(rows,area);rebuild_count+=1
 func upload_rows(rows:Dictionary,area:Rect2i)->Array[MeshInstance2D]:
 	var nodes:Array[MeshInstance2D]=[]
+	var transformed:=map_scale!=Vector2.ONE or map_offset!=Vector2.ZERO
+	var lo:=Vector2(area.position*32)*map_scale+map_offset
+	var hi:=Vector2(area.end*32)*map_scale+map_offset
+	var a:=lo-Vector2(16,16);var b:=hi-Vector2(16,16)
+	var bounds:=AABB(Vector3(a.x,a.y,0.0),Vector3(b.x-a.x,b.y-a.y,H.MAX_DISPLAY_HEIGHT))
+	var radius:=maxf(lo.length(),hi.length())+H.MAX_DISPLAY_HEIGHT+64.0
 	for row in rows.values():
 		var arrays:Array=[];arrays.resize(Mesh.ARRAY_MAX)
-		var vertices:=PackedVector2Array(row.vertices)
-		if map_scale!=Vector2.ONE or map_offset!=Vector2.ZERO:
-			for i in range(vertices.size()):vertices[i]=vertices[i]*map_scale+map_offset
-		arrays[Mesh.ARRAY_VERTEX]=vertices
 		arrays[Mesh.ARRAY_TEX_UV]=PackedVector2Array(row.uv)
 		arrays[Mesh.ARRAY_COLOR]=PackedColorArray(row.colors)
+		if native_batches:
+			# Native vertices are emitted once from the common geometry.
+			# No intermediate packed 2D array or second transform pass.
+			var physical:=PackedVector3Array();physical.resize(row.vertices.size())
+			var colors:PackedColorArray=arrays[Mesh.ARRAY_COLOR]
+			for i in range(row.vertices.size()):
+				var p:Vector2=row.vertices[i]
+				if transformed:p=p*map_scale+map_offset
+				physical[i]=Vector3(p.x,p.y,colors[i].a*H.MAX_DISPLAY_HEIGHT)
+			arrays[Mesh.ARRAY_VERTEX]=physical
+		else:
+			var vertices:=PackedVector2Array(row.vertices)
+			if transformed:
+				for i in range(vertices.size()):vertices[i]=vertices[i]*map_scale+map_offset
+			arrays[Mesh.ARRAY_VERTEX]=vertices
 		var mesh:=ArrayMesh.new();mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 		var node:=MeshInstance2D.new();node.mesh=mesh;node.texture=row.texture;node.material=row.material;node.z_index=row.depth
+		# The depth bridge consumes the exact CPU upload arrays. Reading them
+		# back from RenderingServer for every new batch stalls the GPU queue.
+		node.set_meta("orbit_mesh_arrays",arrays)
+		node.set_meta("orbit_mesh_revision",mesh.get_instance_id())
+		# One conservative world-space section bound for both camera and light.
+		node.set_meta("orbit_world_bounds",bounds)
 		add_child(node)
 		# Shader displacement is not reflected in the original planar AABB.
 		# Use a bounded enclosing rect for any orbit of this chunk.
-		var radius:=maxf((Vector2(area.end*32)*map_scale+map_offset).length(),(Vector2(area.position*32)*map_scale+map_offset).length())+H.MAX_DISPLAY_HEIGHT+64.0
 		RenderingServer.canvas_item_set_custom_rect(node.get_canvas_item(),true,Rect2(-radius,-radius,radius*2.0,radius*2.0))
 		if row.direction!=Vector2i.ZERO:
 			node.set_meta("face_direction",Vector2(row.direction));faces.append(node)

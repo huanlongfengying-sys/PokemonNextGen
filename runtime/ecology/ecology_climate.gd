@@ -231,6 +231,20 @@ static func fertility_factor(w,a:Dictionary,b:Dictionary)->float:
 		var deviation:=absf(temp-float(t.optimum))*float(t.ambient_weight)
 		factor=minf(factor,clampf(1.0-maxf(0.0,deviation-float(t.tolerance)*0.75)*0.035,0.45,1.0))
 	return factor
+## Visual astronomy uses the existing climate calendar, never a second
+## simulation clock. +X is east, +Y is south, +Z is up.
+static func celestial(w)->Dictionary:
+	var row:=daily(w);var minute:=int(w.minute);var t:=posmod(minute,DAY)
+	var phase:=fposmod(float(minute)/DAY/29.53059,1.0)
+	var illuminated:float=0.5+0.5*cos(TAU*phase)
+	var moon_t:=posmod(t+DAY/2-roundi(phase*DAY),DAY)
+	var sunlight:=sun(row,t);var moonlight:=sun(row,moon_t)*illuminated
+	var lunar:=sunlight<=0.0
+	var local_t:=moon_t if lunar else t
+	var angle:=PI*clampf(float(local_t-int(row.dawn))/float(int(row.dusk)-int(row.dawn)),0.0,1.0)
+	var altitude:=sin(angle);var direction:=Vector3(cos(angle),0.32*altitude,maxf(0.035,altitude)).normalized()
+	var strength:=float(row.cloud)*(0.82*smoothstep(0.0,0.16,sunlight) if not lunar else 0.56*smoothstep(0.0,0.16,moonlight)*illuminated)
+	return {"direction":direction,"strength":strength,"moon":lunar,"phase":phase,"illuminated":illuminated,"moonlight":moonlight*float(row.cloud),"sunlight":sunlight*float(row.cloud),"color":Color(0.70,0.82,1.0) if lunar else Color(1.0,0.68,0.40).lerp(Color.WHITE,smoothstep(0.0,0.70,sunlight)),"weather":row.weather}
 static func tint(w)->Color:
 	var row:=daily(w);var t:=posmod(int(w.minute),DAY)
 	var edge:=minf(float(t-int(row.dawn)),float(int(row.dusk)-t))
@@ -239,6 +253,8 @@ static func tint(w)->Color:
 	var blend:=smoothstep(-12.0,85.0,edge)
 	var warm:=maxf(0.0,1.0-absf(edge-38.0)/55.0)*blend
 	var base:=Color(0.035,0.045,0.075).lerp(Color(1,1,1),blend)
+	var sky:=celestial(w)
+	base+=Color(0.24,0.30,0.44,0.0)*float(sky.moonlight)*(1.0-blend)
 	base=base.lerp(Color(0.98,0.73,0.50),warm*0.24)
 	var cloud:=0.64 if row.weather in ["storm","blizzard"] else 0.80 if row.weather in ["rain","snow"] else 0.91 if row.weather=="cloud" else 1.0
 	return Color(base.r*cloud,base.g*cloud,base.b*cloud,1.0)

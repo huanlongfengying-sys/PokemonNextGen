@@ -147,7 +147,7 @@ static func geometry(w,r:Dictionary,tex:Texture2D,profile:PackedFloat32Array=Pac
 				var p:Vector3=row.points[i]
 				if is_zero_approx(p.z):p.z=profile_lift(profile,Vector2(p.x,p.y));row.points[i]=p
 	return out
-static func sync(w,r:Dictionary,s:Sprite2D,node:Node2D)->bool:
+static func sync(w,r:Dictionary,s:Sprite2D,node:Node2D,native:bool=false)->bool:
 	var typ:=kind(r);var group:Node2D=node.get_node_or_null("BuildingVolume")
 	if not H.continuous_view(w) or typ=="" or s.texture==null:
 		if group!=null:group.hide()
@@ -165,13 +165,20 @@ static func sync(w,r:Dictionary,s:Sprite2D,node:Node2D)->bool:
 		var rows:=geometry(w,r,s.texture,profile)
 		for row in rows:
 			var poly:=Polygon2D.new();poly.texture=row.texture;poly.uv=row.uv
-			poly.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST;poly.set_meta("world_face",row.points);poly.set_meta("normal",row.normal);poly.set_meta("shade",row.shade);group.add_child(poly)
+			poly.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST;poly.color=Color(row.shade,row.shade,row.shade,1.0);poly.set_meta("world_face",row.points);poly.set_meta("normal",row.normal);poly.set_meta("shade",row.shade);group.add_child(poly)
 		group.set_meta("geometry_key",key)
 		group.set_meta("projected_pose",Vector2(INF,INF))
 	var alpha:=s.self_modulate.a if typ=="roof" else 1.0
 	group.modulate=Color(s.modulate.r,s.modulate.g,s.modulate.b,alpha)
+	group.set_meta("native_faces",native)
+	if not native:project_faces(w,group)
+	return true
+
+# Compatibility polygon projection is only needed for flat rendering
+# and legacy on-demand picking. Native depth consumes world_face directly.
+static func project_faces(w,group:Node2D)->void:
 	var pose:=Vector2(H.view_yaw(w),H.view_pitch(w))
-	if group.get_meta("projected_pose",Vector2(INF,INF))==pose:return true
+	if group.get_meta("projected_pose",Vector2(INF,INF))==pose:return
 	group.set_meta("projected_pose",pose)
 	var order:Array=[]
 	for poly:Polygon2D in group.get_children():
@@ -180,10 +187,9 @@ static func sync(w,r:Dictionary,s:Sprite2D,node:Node2D)->bool:
 		var points:=PackedVector2Array();var depth:=0.0
 		for p:Vector3 in poly.get_meta("world_face"):
 			# Building support is the center cell's actual level, not a new terrain owner.
-			var q:=H.plane_project(w,Vector2(p.x,p.y));points.append(q-Vector2(0,p.z+16.0));depth+=q.y
+			var q:=H.plane_project(w,Vector2(p.x,p.y));points.append(q-Vector2(0,p.z+H.foot_offset(w)));depth+=q.y
 		poly.polygon=points;var shade:float=poly.get_meta("shade");poly.color=Color(shade,shade,shade,1.0)
 		order.append([poly,depth/float(points.size())])
 	# Back-to-front faces within each volume; the existing world y-sort owns actors.
 	order.sort_custom(func(a,b):return a[1]<b[1])
 	for i in range(order.size()):group.move_child(order[i][0],i)
-	return true

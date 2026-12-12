@@ -564,9 +564,9 @@ static func step_area(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->vo
 		if move in w.Realtime.StatusSkill.CONTACT or w.Realtime.Secondary.DEBUFFS.has(move):
 			record_effect(w,s,a,target,m,swept,old,0,secondary,status)
 			continue
-		var amount:int=w.Realtime.damage(w,a,target,m.attack.program)
-		if amount<=0: continue
 		var proof:Dictionary=w.Realtime.evidence(w,s,a,target,m,"contact"); proof.area=swept.proof; proof.area_strike=true
+		var amount:int=w.Realtime.damage(w,a,target,m.attack.program,-1.0,0,proof)
+		if amount<=0: continue
 		s.rt.contact={"attacker":a.uid,"target":uid,"attack":m.attack.id,"turn":s.turn,"proof":proof}
 		var applied:bool=w.hit(a,target,amount,false,{"session":s.id,"turn":s.turn,"move":move,"hp_before":old,"rt":proof})
 		s.rt.erase("contact")

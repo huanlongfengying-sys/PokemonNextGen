@@ -25,7 +25,7 @@ func run()->void:
 			var n:=volume(g,r)
 			if n==null:ok=false;continue
 			var submitted:=n.get_children().filter(func(f):return depth.proxies.has(f.get_instance_id()))
-			ok=ok and submitted.size()>0 and submitted.all(func(f):return f.texture!=null and f.polygon.size()>=3)
+			ok=ok and submitted.size()>0 and submitted.all(func(f):return f.texture!=null and depth.proxies[f.get_instance_id()].vertices.size()>=3)
 		check(ok,"shared geometry for six real furnishings at angle "+str(i))
 		await shot("shared_props_dec10_"+str(i))
 	check(w.snapshot()==before,"visual geometry does not mutate native building state")

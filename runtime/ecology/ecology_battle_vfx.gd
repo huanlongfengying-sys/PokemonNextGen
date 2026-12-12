@@ -183,7 +183,7 @@ func configure(animator,program:Dictionary,shape:String,stage:String,point:Vecto
 		p.local_coords=charge
 		p.radial_accel_min=-95.0 if charge else 0.0; p.radial_accel_max=-60.0 if charge else 0.0
 		p.tangential_accel_min=15.0 if charge else 0.0; p.tangential_accel_max=35.0 if charge else 0.0
-		p.restart(); p.emitting=true
+		preload("res://runtime/ecology/ecology_orbit_particles.gd").pulse(p); p.emitting=true
 func configure_gas(visual:Dictionary,stage:String,tick:int,changed:bool)->void:
 	# Dark smoke uses ordinary alpha blending, never additive glow.
 	# Reuse donor cloud cells and bounded world-space particles.
@@ -214,7 +214,7 @@ func configure_gas(visual:Dictionary,stage:String,tick:int,changed:bool)->void:
 		p.gravity=Vector2(0,-maxf(2.0,float(values.buoyancy)*0.2));p.scale_amount_min=extent*0.22/tex_size;p.scale_amount_max=extent*0.46/tex_size
 		p.color=color;p.emission_shape=CPUParticles2D.EMISSION_SHAPE_SPHERE;p.emission_sphere_radius=extent*0.20
 		p.local_coords=false;p.radial_accel_min=0;p.radial_accel_max=0;p.tangential_accel_min=0;p.tangential_accel_max=0
-		p.restart();p.emitting=true
+		preload("res://runtime/ecology/ecology_orbit_particles.gd").pulse(p);p.emitting=true
 func configure_contact(program:Dictionary,primary:String,stage:String,tick:int,changed:bool)->void:
 	# Actual contact is a local flash/scratch, not an expanding energy ball.
 	# Body movement and victim recoil remain the main readable animation.
@@ -239,7 +239,7 @@ func configure_contact(program:Dictionary,primary:String,stage:String,tick:int,c
 		p.gravity=Vector2.ZERO;p.scale_amount_min=1.5/tex_size;p.scale_amount_max=3.0/tex_size
 		p.color=Color("fff4d3") if Semantics.neutral(program) else tint.lerp(Color.WHITE,0.4);p.emission_shape=CPUParticles2D.EMISSION_SHAPE_POINT;p.local_coords=false
 		p.radial_accel_min=0;p.radial_accel_max=0;p.tangential_accel_min=0;p.tangential_accel_max=0
-		p.restart();p.emitting=true
+		preload("res://runtime/ecology/ecology_orbit_particles.gd").pulse(p);p.emitting=true
 func _process(delta:float)->void:
 	if not active: return
 	if not VisualScope.intersects(self,global_position,Vector2.ONE*span*strength*1.5):

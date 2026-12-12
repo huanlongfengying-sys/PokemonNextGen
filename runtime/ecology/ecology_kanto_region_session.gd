@@ -265,12 +265,7 @@ static func remote_tier(active:String,id:String)->int:
 # Only ordinary records archive; sensitive actions retain native ownership.
 static func configure_remote_habitat(w)->void:
  w.set_meta("remote_event_span",0)
- w.set_meta("lod_motion_stride",6)
- w.set_meta("lod_motion_focus",Vector2i(-1,-1))
- w.set_meta("lod_cave_focus","")
- for k in ["habitat_owner_enabled","local_cohort_policy","remote_cohort_enabled","lod_event_queue","mixed_motion_deadlines","persistent_motion_deadlines","local_rare_motion","cohort_travel_enabled","cohort_scoped_admission","cohort_supply_routes","local_cohort_allocation","cohort_group_supply_enabled","cohort_conflicts_enabled","sparse_local_route_mask"]:w.set_meta(k,true)
- for k in ["live_archive_enabled","cohort_clock_enabled","remote_macro_enabled"]:w.set_meta(k,false)
- w.cohort_focus_changed()
+ w.configure_cohort_policy(Vector2i(-1,-1),32,"")
 
 static func advance_remote_toward(w,goal:int,budget:int,tier:int)->bool:
  if tier>=2:

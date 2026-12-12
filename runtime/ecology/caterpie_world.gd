@@ -13,6 +13,11 @@ var habitat_groups:Dictionary={}
 var habitat_member_keys:Dictionary={}
 var habitat_pending_wake:Dictionary={}
 var habitat_phase:Dictionary={}
+# Derived dispatch index. Never serialized; canonical deadlines live in groups.
+var habitat_deadline_floor:=2147483647
+var habitat_dispatch_enabled:=true
+var habitat_dispatch_skips:=0
+var habitat_dispatch_scans:=0
 var habitat_focus_token:Array=[]
 var habitat_admissions:=0
 var habitat_wakes:=0
@@ -32,8 +37,24 @@ func wake_cohort_actor(uid:String)->bool:
 	if habitat_member_keys.has(uid):HabitatOwner.wake_group(self,habitat_member_keys[uid]);return true
 	if animals.has(uid):animals[uid].get("rt_walk",{}).erase("cohort_departure")
 	return CohortClock.wake(self,uid)
+# Active and detached regions share the same policy. Only the real camera
+# focus and explicit reference-test options differ.
+func configure_cohort_policy(focus:Vector2i,radius:int,cave:String,habitat:bool=true,travel:bool=true)->void:
+	set_meta("lod_motion_stride",6)
+	set_meta("lod_motion_focus",focus)
+	set_meta("lod_motion_radius",radius)
+	set_meta("lod_cave_focus",cave)
+	for key in ["local_cohort_policy","remote_cohort_enabled","lod_event_queue","mixed_motion_deadlines","persistent_motion_deadlines","local_rare_motion","cohort_scoped_admission","cohort_supply_routes","local_cohort_allocation","cohort_group_supply_enabled","cohort_conflicts_enabled","sparse_local_route_mask"]:
+		set_meta(key,true)
+	set_meta("habitat_owner_enabled",habitat)
+	set_meta("cohort_travel_enabled",travel)
+	set_meta("live_archive_enabled",not habitat)
+	set_meta("cohort_clock_enabled",not habitat)
+	set_meta("remote_macro_enabled",false)
+	cohort_focus_changed()
 func cohort_focus_changed()->void:
-	CohortClock.focus(self)
+	if cohort_clock_groups.is_empty():cohort_clock_focus.clear()
+	else:CohortClock.focus(self)
 	if not biology_pending():HabitatOwner.focus(self)
 var live_archive_state:Dictionary={}
 var live_archive_records:=0
@@ -219,13 +240,22 @@ func register_growth_bucket(r:Dictionary)->void:
 	var slot:=0 if r.kind=="water" else posmod(hash(str(r.id)),12)
 	growth_buckets[slot][r.id]=true
 func skill_clock_active(a:Dictionary)->bool:
-	if Trainer.contained(a) or not a.alive or a.is_egg or not a.has("skill_clock"): return false
+	if not a.has("skill_clock") or not a.alive or a.is_egg or Trainer.contained(a):return false
 	return int(a.skill_clock.delay)>0 or not a.skill_clock.cooldowns.is_empty()
 func active_skill_clocks()->Array:
 	var out:Array=[]
 	for a in animals.values():
 		if skill_clock_active(a): out.append(a.uid)
 	return out
+# Exactly the same cooldown debit for every empty fixed-step span.
+func advance_skill_clock_span(queue:Array,steps:int)->Array:
+	var active:Array=[]
+	for uid in queue:
+		if not animals.has(uid):continue
+		var a:Dictionary=animals[uid]
+		if not Trainer.contained(a):Realtime.Stamina.advance_clock(a,steps)
+		if skill_clock_active(a):active.append(uid)
+	return active
 var motion_index_cache:Dictionary={}
 var persistent_path_enabled:=true
 var regional_resource_enabled:=true
@@ -1416,10 +1446,20 @@ func _perf_impl_shelter(a:Dictionary,activity:String)->void:
 		a.space_rejected_tree=t.id; a.space_tree_retry=minute+30
 		a.activity="fly" if SpatialMotion.airborne(a) else "search_failed"
 
-func evolve(a:Dictionary,target:String,level:int) -> bool:
+func evolve(a:Dictionary,target:String,level:int,item:String="") -> bool:
 	if a.has("rt_walk") or a.has("rt_space") or a.has("rt_air") or a.has("body_shape"): return false
 	var before:String=a.species_id
-	if kanto_test_profile:
+	var debit:RefCounted=null
+	var owner:String=""
+	if item!="":
+		# Item transitions and the actual bag debit have one owner.
+		owner=str(a.get("trainer_id",""))
+		if not Trainer.owned(a,owner) or not a.alive or a.is_egg or a.hp<=0 or biology_pending() or duel_of(a.uid)!="" or level!=int(a.level):return false
+		if Trainer.item_evolution_target(self,a,item)!=target:return false
+		debit=Trainer.bag(self,owner)
+		if debit==null or debit.quantity(item)<1:return false
+		if individual.catalog.get_record("items",item).get("consumable",false) and not debit.remove(item):return false
+	elif kanto_test_profile:
 		var legal:=false
 		for edge in kanto_catalog.get("native_evolution_edges",[]):
 			if edge[0]==before and edge[1]==target and edge[2]=="Level" and int(a.level)>=int(edge[3]) and level>=int(edge[3]) and level<=int(a.level):
@@ -1436,7 +1476,11 @@ func evolve(a:Dictionary,target:String,level:int) -> bool:
 	Leisure.remove(self,a)
 	Courtship.cancel(self,a)
 	a.stage_age=0; totals.evolutions+=1
-	event("evolution",a.uid,{"from":before,"to":target,"level":level})
+	var receipt:Dictionary={"from":before,"to":target,"level":level}
+	if debit!=null:
+		trainers[owner].bag=debit.snapshot()
+		receipt.item=item
+	event("evolution",a.uid,receipt)
 	return true
 
 # Exhausted grounded birds can walk to actual food/water instead of
@@ -1978,7 +2022,7 @@ func hit(attacker:Dictionary,target:Dictionary,amount:int,lethal:bool=false,cont
 	var physical:bool=field or bool(duels.get(context.get("session",""),{}).get("physical_spacing",false))
 	if not field and not context.has("rt") and not Combat.legal_spacing(attacker,target,pos(target.cell)-pos(attacker.cell),physical): return false
 	if context.has("rt") and (not context.has("session") or duels[context.session].phase!="realtime"): return false
-	
+
 	if (context.get("rt",{}).get("water_combat",false) or (context.get("rt",{}).get("spatial_bout",false) and Realtime.AirSkill.Water.submerged(target))) and amount>=int(target.hp):
 		duels[context.session].rt.ending="interrupted"; return false
 	var old:int=target.hp
@@ -1996,7 +2040,7 @@ func hit(attacker:Dictionary,target:Dictionary,amount:int,lethal:bool=false,cont
 	if sash: amount=old-1
 	if not combat_damage_target(target,mini(old,amount),context): return false
 	# A paid hit can cancel multi-actor activities or settle another duel.
-	if sash: target.held_item=""
+	if sash: Realtime.Items.write_held(self,target,"")
 	if not field and context.has("session") and not context.get("rt",{}).has("combo_strike") and not context.get("rt",{}).get("area_strike",false) and not context.get("rt",{}).get("branch_partial",false): duels[context.session].hit_turn=int(context.turn)
 	for p in [attacker,target]:
 		Motor.cancel_walk(p)
@@ -2025,6 +2069,9 @@ func hit(attacker:Dictionary,target:Dictionary,amount:int,lethal:bool=false,cont
 		var paid:Dictionary=duels[context.session].rt.motors[attacker.uid].attack.get("program",{})
 		if not paid.is_empty() and (Realtime.Program.Capability.internal(paid.base) or paid.carrier!=Realtime.Program.FORMS[paid.base] or Realtime.Program.has_vm(paid) or Realtime.Program.has_payload(paid)): receipt.program=paid.duplicate(true)
 	event("hit",target.uid,receipt)
+	if context.has("rt") and context.rt.has("item_damage"):
+		var paid:Dictionary=duels[context.session].rt.motors[attacker.uid].attack
+		Realtime.Items.commit_damage_charge(self,attacker,target,paid,context.rt.item_damage,context.session,serial)
 	if bridge and target.hp>0: Realtime.Group.request(self,attacker,target,{"source":attacker.uid,"target":target.uid,"hit":serial})
 	if sash:
 		event("skill_item_sash",target.uid,{"owner":target.uid,"item":"FOCUSSASH","reason":"survive","hit":serial,"session":context.get("session",""),"before":old,"after":target.hp,"cap":Vitals.maximum(target)})
@@ -2320,7 +2367,7 @@ func advance_biology(budget_usec:int=0)->bool:
 			13:
 				if not HabitatOwner.advance(self):
 					perf_add("habitat_event",stamp);continue
-				CohortClock.advance(self)
+				if not cohort_clock_groups.is_empty():CohortClock.advance(self)
 				remote_cohort_state=RemoteCohorts.prepare(self) if get_meta("remote_cohort_enabled",false) else {}
 				live_archive_state=LiveArchive.prepare(self,remote_cohort_state) if get_meta("live_archive_enabled",false) and get_meta("local_cohort_policy",false) else {}
 				bio_sort_actors(); bio_cursor=0
@@ -2472,17 +2519,21 @@ func work_priority(a:Dictionary)->bool:
 	return a.get("trainer_id","")!="" or Defense.active(a) or rampage_ids.has(a.uid) or float(a.hunger)>=75.0 or float(a.thirst)>=78.0 or a.has("rt_air") or SpatialMotion.airborne(a)
 func work_near(a:Dictionary)->bool:
 	return player_obstacle.x>=0 and distance(pos(a.cell),player_obstacle)<=12
-func work_motion_counts()->Vector2i:
+func work_motion_counts(stop:Vector2i=Vector2i(2147483647,2147483647))->Vector2i:
 	var count:=Vector2i.ZERO
 	for a in animals.values():
-		if (a.has("rt_walk") and not a.rt_walk.has("cohort_departure")) or a.has("rt_space"):count.x+=1
-		if a.has("rt_space"):count.y+=1
+		if a.has("rt_space"):count.x+=1;count.y+=1
+		elif a.has("rt_walk") and not a.rt_walk.has("cohort_departure"):count.x+=1
+		# Admission only needs the exact threshold proof. The diagnostic
+		# caller still obtains the full counts with the default bounds.
+		if count.x>=stop.x or count.y>=stop.y:break
 	return count
 func admit_motion(a:Dictionary,spatial:bool)->bool:
 	if not work_limits_enabled() or work_priority(a):return true
-	var n:=work_motion_counts()
 	var reserve:=0 if work_near(a) else 8
-	if n.x>=WORK_MOTION_LIMIT-reserve or (spatial and n.y>=WORK_SPACE_LIMIT-reserve):
+	var stop:=Vector2i(WORK_MOTION_LIMIT-reserve,WORK_SPACE_LIMIT-reserve if spatial else 2147483647)
+	var n:=work_motion_counts(stop)
+	if n.x>=stop.x or n.y>=stop.y:
 		work_motion_deferred+=1
 		return false
 	return true
@@ -2533,10 +2584,18 @@ func cohort_travel_reconcile()->void:
 	for a in animals.values():
 		if a.get("rt_walk",{}).has("cohort_departure") and not Motor.cohort_travel_eligible(self,a,a.rt_walk):a.rt_walk.erase("cohort_departure")
 func motor_active(a:Dictionary)->bool:
-	return (a.has("underground") if not exact_inactive_cave_skip_enabled else cave_motion_active(a)) or (a.has("rt_walk") and not a.rt_walk.has("cohort_departure")) or (continuous_space_enabled and (a.has("rt_air") or a.has("rt_space") or a.has("corpse_height")))
+	return (a.has("underground") and (not exact_inactive_cave_skip_enabled or cave_motion_active(a))) or (a.has("rt_walk") and not a.rt_walk.has("cohort_departure")) or (continuous_space_enabled and (a.has("rt_air") or a.has("rt_space") or a.has("corpse_height")))
+# The same sorted native motor selection for each span and fixed-step fallback.
+func active_motor_ids(excluded:Dictionary={},candidates:Variant=null)->Array:
+	var ids:Array=[]
+	for uid in (animals if candidates==null else candidates):
+		if not excluded.has(uid) and animals.has(uid) and motor_active(animals[uid]):ids.append(uid)
+	ids.sort()
+	return ids
+func motion_barrier()->bool:
+	return not world_fields.is_empty() or not field_runners.is_empty() or not rampage_ids.is_empty() or not field_requests.is_empty() or not coherent_queue.is_empty()
 func isolated_motion_queue()->bool:
-	if not expanded_formal_kanto or not exact_activity_queue_enabled or not incremental_motion_enabled or not exact_grid_reuse_enabled:return false
-	if not world_fields.is_empty() or not field_runners.is_empty() or not rampage_ids.is_empty() or not field_requests.is_empty() or not coherent_queue.is_empty():return false
+	if not expanded_formal_kanto or not exact_activity_queue_enabled or not incremental_motion_enabled or not exact_grid_reuse_enabled or motion_barrier():return false
 	for s in duels.values():
 		if s.get("group",false) or not s.get("rt",{}).get("fields",{}).is_empty():return false
 	return true
@@ -2544,7 +2603,7 @@ func add_combat_motion_candidates(out:Dictionary)->void:
 	for s in duels.values():
 		for uid in s.ids:out[uid]=true
 func idle_fixed_span()->bool:
-	if not expanded_formal_kanto or not exact_idle_batch_enabled or not duels.is_empty() or not world_fields.is_empty() or not field_runners.is_empty() or not rampage_ids.is_empty() or not field_requests.is_empty() or not coherent_queue.is_empty(): return false
+	if not expanded_formal_kanto or not exact_idle_batch_enabled or not duels.is_empty() or motion_barrier():return false
 	for a in animals.values():
 		if motor_active(a): return false
 		var clock:Dictionary=a.get("skill_clock",{})
@@ -2586,11 +2645,12 @@ func mixed_tick()->int:return int(minute/5)*realtime_clock_steps()+rt_subtick
 func mixed_reconcile(through:int)->void:
 	# External commands can replace a job or bring it into the camera tier
 	# between process calls. A stale queue entry cannot move that body.
+	var isolated:=persistent_parked.is_empty() or isolated_motion_queue()
 	for uid in persistent_parked.keys():
 		var row:Dictionary=persistent_parked[uid];var a:Dictionary=animals.get(uid,{})
 		var job:Dictionary=a.get("rt_space" if row.space else "rt_walk",{})
 		if a.is_empty() or not is_same(job,row.job):persistent_parked.erase(uid);continue
-		if not isolated_motion_queue() or (not Motor.lod_eligible(self,a,job,row.space) and (row.space or not Motor.arrival_eligible(self,a,job))) or int(row.due)<=through:
+		if not isolated or (not Motor.lod_eligible(self,a,job,row.space) and (row.space or not Motor.arrival_eligible(self,a,job))) or int(row.due)<=through:
 			mixed_release(uid,through,persistent_parked)
 	for due in persistent_buckets.keys():
 		if int(due)<=through:persistent_buckets.erase(due)
@@ -2615,8 +2675,10 @@ func mixed_park(a:Dictionary,at:int,parked:Dictionary,buckets:Dictionary)->bool:
 	if a.has("underground") or a.has("rt_air") or a.has("corpse_height") or a.has("trainer_id") or a.has("quest_id") or str(a.get("nickname",""))!="":return false
 	var space:bool=not a.has("rt_walk") and a.has("rt_space")
 	var job:Dictionary=a.get("rt_space" if space else "rt_walk",{})
-	if job.is_empty() or (not Motor.lod_eligible(self,a,job,space) and (space or not Motor.arrival_eligible(self,a,job))):return false
-	var cadence:=Motor.job_cadence(self,a,job,space);var waited:int=job.get("lod_wait",0)
+	if job.is_empty():return false
+	var cadence:=Motor.job_cadence(self,a,job,space)
+	if cadence==0:return false
+	var waited:int=job.get("lod_wait",0)
 	if waited+1>=cadence:return false
 	var due:=at+cadence-waited-1
 	parked[a.uid]={"job":job,"space":space,"since":at-1,"wait":waited,"due":due}
@@ -2787,18 +2849,15 @@ func advance_realtime(seconds:float,budget_usec:int=0,max_steps:int=240)->int:
 	if persistent:
 		mixed_reconcile(mixed_tick())
 		if isolated_motion_queue():
-			for a in animals.values():
-				if not parked.has(a.uid) and motor_active(a):active_motors.append(a.uid)
-			active_motors.sort();active_motors_valid=true
+			if not can_batch:active_motors=active_motor_ids(parked)
+			active_motors_valid=true
 	while i<count:
 		if budget_usec>0 and i>0 and Time.get_ticks_usec()-started>=budget_usec: break
 		if persistent and active_motors_valid and active_motors.is_empty():
 			var span:=mixed_empty_span(parked,buckets,mini(count-i,realtime_clock_steps()-rt_subtick-1))
 			if span>0:
 				if not clock_queue_valid:clock_queue=active_skill_clocks();clock_queue_valid=true
-				for uid in clock_queue:
-					if animals.has(uid) and not Trainer.contained(animals[uid]):Realtime.Stamina.advance_clock(animals[uid],span)
-				clock_queue=clock_queue.filter(func(uid):return animals.has(uid) and skill_clock_active(animals[uid]))
+				clock_queue=advance_skill_clock_span(clock_queue,span)
 				rt_fraction=maxf(0.0,rt_fraction-Motor.DT*span);i+=span;rt_subtick+=span
 				persistent_deadline_spans+=1;persistent_deadline_ticks+=span
 				continue
@@ -2807,10 +2866,8 @@ func advance_realtime(seconds:float,budget_usec:int=0,max_steps:int=240)->int:
 			if exact_timer_batch_enabled:
 				if not clock_queue_valid:clock_queue=active_skill_clocks();clock_queue_valid=true
 				if not clock_queue.is_empty():
-					for uid in clock_queue:
-						if animals.has(uid) and not Trainer.contained(animals[uid]):Realtime.Stamina.advance_clock(animals[uid],span)
+					clock_queue=advance_skill_clock_span(clock_queue,span)
 					timer_steps_batched+=span
-					clock_queue=clock_queue.filter(func(uid):return animals.has(uid) and skill_clock_active(animals[uid]))
 			rt_fraction=maxf(0.0,rt_fraction-Motor.DT*span)
 			i+=span; rt_subtick+=span; idle_steps_batched+=span
 			if rt_subtick>=realtime_clock_steps():
@@ -2826,8 +2883,7 @@ func advance_realtime(seconds:float,budget_usec:int=0,max_steps:int=240)->int:
 		if not macro.is_empty():
 			var elapsed:int=macro.span
 			if not clock_queue_valid:clock_queue=active_skill_clocks();clock_queue_valid=true
-			for uid in clock_queue:
-				if animals.has(uid) and not Trainer.contained(animals[uid]):Realtime.Stamina.advance_clock(animals[uid],elapsed)
+			clock_queue=advance_skill_clock_span(clock_queue,elapsed)
 			rt_fraction=maxf(0.0,rt_fraction-Motor.DT*elapsed)
 			rt_subtick+=elapsed-1
 			remote_macro_commit(macro)
@@ -2840,9 +2896,7 @@ func advance_realtime(seconds:float,budget_usec:int=0,max_steps:int=240)->int:
 		if not event_plan.is_empty():
 			var elapsed:int=event_plan.span
 			if not clock_queue_valid:clock_queue=active_skill_clocks();clock_queue_valid=true
-			for uid in clock_queue:
-				if animals.has(uid) and not Trainer.contained(animals[uid]):Realtime.Stamina.advance_clock(animals[uid],elapsed)
-			clock_queue=clock_queue.filter(func(uid):return animals.has(uid) and skill_clock_active(animals[uid]))
+			clock_queue=advance_skill_clock_span(clock_queue,elapsed)
 			rt_fraction=maxf(0.0,rt_fraction-Motor.DT*elapsed)
 			rt_subtick+=elapsed-1
 			var event_stamp:=Time.get_ticks_usec() if perf_collect else 0
@@ -2858,9 +2912,7 @@ func advance_realtime(seconds:float,budget_usec:int=0,max_steps:int=240)->int:
 			var processed:=Motor.advance_remote_span(self,maximum)
 			if processed>0:
 				if not clock_queue_valid:clock_queue=active_skill_clocks();clock_queue_valid=true
-				for uid in clock_queue:
-					if animals.has(uid) and not Trainer.contained(animals[uid]):Realtime.Stamina.advance_clock(animals[uid],processed)
-				clock_queue=clock_queue.filter(func(uid):return animals.has(uid) and skill_clock_active(animals[uid]))
+				clock_queue=advance_skill_clock_span(clock_queue,processed)
 				for j in range(processed):rt_fraction=maxf(0.0,rt_fraction-Motor.DT)
 				i+=processed;rt_subtick+=processed
 				active_motors_valid=false;phase_grid={};quiet_grid={};motion_grid={}
@@ -2870,17 +2922,12 @@ func advance_realtime(seconds:float,budget_usec:int=0,max_steps:int=240)->int:
 		if native_ground_span_enabled and int(get_meta("lod_motion_stride",1))==1 and i>=next_span_attempt and continuous_ground_enabled and duels.is_empty() and isolated_motion_queue():
 			var span_ids:Array=[]
 			if active_motors_valid:span_ids=active_motors
-			else:
-				for a in animals.values():
-					if motor_active(a):span_ids.append(a.uid)
-				span_ids.sort()
+			else:span_ids=active_motor_ids()
 			var maximum:=mini(16,mini(count-i,realtime_clock_steps()-rt_subtick-1))
 			var processed:=Motor.advance_ground_span(self,span_ids,maximum)
 			if processed>0:
 				if not clock_queue_valid:clock_queue=active_skill_clocks();clock_queue_valid=true
-				for uid in clock_queue:
-					if animals.has(uid) and not Trainer.contained(animals[uid]):Realtime.Stamina.advance_clock(animals[uid],processed)
-				clock_queue=clock_queue.filter(func(uid):return animals.has(uid) and skill_clock_active(animals[uid]))
+				clock_queue=advance_skill_clock_span(clock_queue,processed)
 				for j in range(processed):rt_fraction=maxf(0.0,rt_fraction-Motor.DT)
 				i+=processed;rt_subtick+=processed
 				active_motors=span_ids;active_motors_valid=true
@@ -2961,25 +3008,23 @@ func advance_realtime(seconds:float,budget_usec:int=0,max_steps:int=240)->int:
 					var members:Dictionary={}
 					for uid in moving:members[uid]=true
 					members.merge(combat_candidates,true)
-					moving=[]
-					for uid in members:
-						if animals.has(uid) and motor_active(animals[uid]):moving.append(uid)
-					moving.sort();activity_queue_battle_merges+=1
+					moving=active_motor_ids({},members);activity_queue_battle_merges+=1
 			else:
 				activity_queue_scans+=1
-				for a in animals.values():
-					if motor_active(a):moving.append(a.uid)
-				moving.sort()
+				moving=active_motor_ids()
 			if mixed:
-				var selected:Dictionary={}
-				for uid in moving:selected[uid]=true
-				selected.merge(due_ids,true)
-				moving=[]
-				for uid in selected:
+				# The native queue is already unique and sorted. Merge only
+				# when a deadline/interaction actually adds a candidate.
+				if not due_ids.is_empty():
+					var selected:Dictionary={}
+					for uid in moving:selected[uid]=true
+					selected.merge(due_ids,true);moving=selected.keys();moving.sort()
+				var admitted:Array=[]
+				for uid in moving:
 					if parked.has(uid) or not animals.has(uid) or not motor_active(animals[uid]):continue
 					if isolated_queue and not due_ids.has(uid) and mixed_park(animals[uid],step_at,parked,buckets):continue
-					moving.append(uid)
-				moving.sort()
+					admitted.append(uid)
+				moving=admitted
 			active_motors_valid=false
 			var reuse:bool=expanded_formal_kanto and exact_grid_reuse_enabled and duels.is_empty() and world_fields.is_empty() and field_runners.is_empty() and rampage_ids.is_empty()
 			if reuse:
@@ -3004,8 +3049,9 @@ func advance_realtime(seconds:float,budget_usec:int=0,max_steps:int=240)->int:
 			perf_add("motor_index",stamp)
 			stamp=Time.get_ticks_usec() if perf_collect else 0
 			var motor_cursor:=0
+			var fixed_native:bool=int(get_meta("lod_motion_stride",1))==1
 			while motor_cursor<moving.size():
-				if int(get_meta("lod_motion_stride",1))==1 and get_meta("native_ground_run",false) and native_index_enabled and native_collision_enabled and (isolated_queue or scoped_grid) and space_segments.is_empty() and not motion_grid.is_empty():
+				if fixed_native and get_meta("native_ground_run",false) and native_index_enabled and native_collision_enabled and (isolated_queue or scoped_grid) and space_segments.is_empty() and not motion_grid.is_empty():
 					var run_count:int=Motor.advance_ground_run(self,moving,motor_cursor)
 					if run_count!=0:
 						var consumed:=absi(run_count)
@@ -3017,7 +3063,7 @@ func advance_realtime(seconds:float,budget_usec:int=0,max_steps:int=240)->int:
 						# event barrier. Execute that exact actor through fallback
 						# instead of repacking the same suffix again.
 						if run_count>0 or motor_cursor>=moving.size():continue
-				if int(get_meta("lod_motion_stride",1))==1 and native_batch_enabled and native_index_enabled and native_collision_enabled and retain_queue and duels.is_empty() and world_fields.is_empty() and field_runners.is_empty() and rampage_ids.is_empty() and space_segments.is_empty():
+				if fixed_native and native_batch_enabled and native_index_enabled and native_collision_enabled and retain_queue and duels.is_empty() and world_fields.is_empty() and field_runners.is_empty() and rampage_ids.is_empty() and space_segments.is_empty():
 					var count_batched:int=Motor.advance_walk_batch(self,moving,motor_cursor)
 					if count_batched>0:
 						for k in range(motor_cursor,motor_cursor+count_batched):
@@ -3387,7 +3433,7 @@ func restore(s:Variant,materialize:bool=true) -> bool:
 	if not Birds.Life.Perception.valid_history(self,history_actors,s.events,int(s.minute)):return false
 	if not Realtime.StatusSkill.valid_history(self,history_actors,s.events,int(s.minute)): return false
 	if not Realtime.StatusSkill.valid_new_history(self,history_actors,s.events,int(s.minute)): return false
-	if not Realtime.Items.valid_history(self,history_actors,s.events): return false
+	if not Realtime.Items.valid_history(self,history_actors,s.events) or not Realtime.Items.valid_active(self,restored_duels,s.events): return false
 	if not Realtime.Group.valid_history(restored_duels,s.events) or not Realtime.Group.valid_requests(s.get("field_requests",[]),migrated,s.events,int(s.minute),s.get("trainers",{})): return false
 	if not Realtime.CopySkill.valid_history(self,restored_duels,s.events,history_actors): return false
 	if not Realtime.TransformSkill.valid_history(self,restored_duels,history_actors,s.events): return false
@@ -3430,7 +3476,7 @@ func restore(s:Variant,materialize:bool=true) -> bool:
 	duels=restored_duels.duplicate(true); duel_members_valid=false; next_duel=int(duel_counter); field_requests=s.get("field_requests",[]).duplicate(true)
 	activities=sessions; next_activity=activity_counter
 	cohort_clock_members.clear();cohort_clock_groups.clear();cohort_clock_focus.clear()
-	habitat_records.clear();habitat_groups.clear();habitat_member_keys.clear();habitat_focus_token.clear();habitat_pending_wake.clear();habitat_phase.clear()
+	habitat_records.clear();habitat_groups.clear();habitat_member_keys.clear();habitat_focus_token.clear();habitat_pending_wake.clear();habitat_phase.clear();habitat_deadline_floor=2147483647
 	cohort_travel_reconcile_token.clear();cohort_travel_ids.clear();cohort_travel_cursor=0
 	persistent_parked.clear();persistent_buckets.clear()
 	minute=int(s.minute); next_uid=int(s.next_uid); resources=s.resources.duplicate(true); animals=migrated; water_cells=s.water_cells.duplicate(true); Entities.Basins.rebuild(self); events=s.events.duplicate(true); totals=s.totals.duplicate(true); rng.seed=int(s.rng_seed); rng.state=int(s.rng_state); initialized=true

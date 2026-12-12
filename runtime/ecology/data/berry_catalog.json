@@ -6996,5 +6996,395 @@
       "growth_source": "PKSA:48-hour seed-to-fruit,24-hour mature regrowth; HGSS one apricorn per daily harvest",
       "art_note": "Original local Apriplum plant stage sprites with original matching Apricorn item icon; exact color tree sheets unavailable as plaintext."
     }
+  },
+  "medicinal_crops": {
+    "APRIPLUM": {
+      "item": {
+        "$class": "GameData::Item",
+        "id": "APRIPLUM",
+        "real_name": "球果",
+        "real_name_plural": "球果",
+        "pocket": 2,
+        "price": 500,
+        "sell_price": 250,
+        "real_description": "恢复20点HP。成功使用后获得一枚种子。",
+        "field_use": 1,
+        "battle_use": 1,
+        "flags": [
+          "NineOriginal"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null
+      },
+      "seed": "APRIPLUM_SEED",
+      "medicinal_crop": true,
+      "wild_food": false,
+      "nutrition": 0,
+      "hydration": 0,
+      "edible_mass_g": 0,
+      "fruit_mass_g": 100,
+      "stage_hours": 12,
+      "legacy_stage_hours": 12,
+      "yield_min": 2,
+      "yield_max": 5,
+      "tree": {
+        "path": "runtime/ecology/data/berries/tree_APRIPLUM.png",
+        "source": "D:\\PKSA-final\\mkxp-z\\Graphics\\Characters\\NH_Apriplum_Tree_Normal.png",
+        "sha256": "417224d98358796466161cf5d02061312c867c63a791a565b154bd4b6cb159bf"
+      },
+      "icon": {
+        "path": "runtime/ecology/data/berries/fruit_APRIPLUM.png",
+        "source": "D:\\PKSA-final\\PokemonNextGen\\runtime\\pokemon_art\\items\\APRIPLUM.png",
+        "sha256": "fe34c5322d9ec595982247cc29bed954d9b3b9f8d8e462ae108ea1ba3d7bcf4c"
+      },
+      "shared_tree_art": false,
+      "growth_source": "Nine original yield; ecology 48/64/120 hour adaptation",
+      "mix": {
+        "": 50,
+        "APRIPLUM_YELLOW": 25,
+        "APRIPLUM_BLUE": 25
+      },
+      "mix_art": {
+        "APRIPLUM_YELLOW": {
+          "path": "runtime/ecology/data/berries/tree_APRIPLUM_plus_APRIPLUM_YELLOW.png",
+          "source": "D:\\PKSA-final\\mkxp-z\\Graphics\\Characters\\NH_Apriplum_Tree_Normal_Plus_Yellow.png",
+          "sha256": "8e486ae0bd97a64ab5a98418c335dd4492402c716f475ea2cd700c3d12059803"
+        },
+        "APRIPLUM_BLUE": {
+          "path": "runtime/ecology/data/berries/tree_APRIPLUM_plus_APRIPLUM_BLUE.png",
+          "source": "D:\\PKSA-final\\mkxp-z\\Graphics\\Characters\\NH_Apriplum_Tree_Normal_Plus_Blue.png",
+          "sha256": "86a911214559d351d25c8c07279c74a18f4dcdc1928b4e6c7024719fbf75b7d7"
+        }
+      }
+    },
+    "APRIPLUM_BLUE": {
+      "item": {
+        "$class": "GameData::Item",
+        "id": "APRIPLUM_BLUE",
+        "real_name": "蓝球果",
+        "real_name_plural": "蓝球果",
+        "pocket": 2,
+        "price": 6000,
+        "sell_price": 3000,
+        "real_description": "恢复20点HP。成功使用后获得一枚种子。",
+        "field_use": 1,
+        "battle_use": 1,
+        "flags": [
+          "NineOriginal"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null
+      },
+      "seed": "APRIPLUM_BLUE_SEED",
+      "medicinal_crop": true,
+      "wild_food": false,
+      "nutrition": 0,
+      "hydration": 0,
+      "edible_mass_g": 0,
+      "fruit_mass_g": 100,
+      "stage_hours": 12,
+      "legacy_stage_hours": 12,
+      "yield_min": 2,
+      "yield_max": 5,
+      "tree": {
+        "path": "runtime/ecology/data/berries/tree_APRIPLUM_BLUE.png",
+        "source": "D:\\PKSA-final\\mkxp-z\\Graphics\\Characters\\NH_Apriplum_Tree_Blue.png",
+        "sha256": "5858b39aa067bb21ee9370b62bfea1389ac0a94793cd60a75f9affc2247c0b12"
+      },
+      "icon": {
+        "path": "runtime/ecology/data/berries/fruit_APRIPLUM_BLUE.png",
+        "source": "D:\\PKSA-final\\PokemonNextGen\\runtime\\pokemon_art\\items\\APRIPLUM_BLUE.png",
+        "sha256": "30fb2e143a7d7b1b719603524778159f8ec94347a9ee37e1d6e7cb47dad20533"
+      },
+      "shared_tree_art": false,
+      "growth_source": "Nine original yield; ecology 48/64/120 hour adaptation",
+      "mix": {
+        "": 60,
+        "APRIPLUM_CRIMSON": 20,
+        "APRIPLUM_ROYAL": 10,
+        "APRIPLUM_DREAM": 10
+      },
+      "mix_art": {
+        "APRIPLUM_CRIMSON": {
+          "path": "runtime/ecology/data/berries/tree_APRIPLUM_BLUE_plus_APRIPLUM_CRIMSON.png",
+          "source": "D:\\PKSA-final\\mkxp-z\\Graphics\\Characters\\NH_Apriplum_Tree_Blue_Plus_Crimson.png",
+          "sha256": "0080ae72a7eb3192025dce6cabcf97b195f6967299f3994721b650abea9e2f82"
+        },
+        "APRIPLUM_ROYAL": {
+          "path": "runtime/ecology/data/berries/tree_APRIPLUM_BLUE_plus_APRIPLUM_ROYAL.png",
+          "source": "D:\\PKSA-final\\mkxp-z\\Graphics\\Characters\\NH_Apriplum_Tree_Blue_Plus_Royal.png",
+          "sha256": "b88bca08c0706b8005161b6a37835249e071af286e2e9ea565dc2ff939131ccf"
+        },
+        "APRIPLUM_DREAM": {
+          "path": "runtime/ecology/data/berries/tree_APRIPLUM_BLUE_plus_APRIPLUM_DREAM.png",
+          "source": "D:\\PKSA-final\\mkxp-z\\Graphics\\Characters\\NH_Apriplum_Tree_Blue_Plus_Dream.png",
+          "sha256": "6edcb365450f6925ba39b0ba4041e1e3877d242e8a328e2e34e08cd82b35359a"
+        }
+      }
+    },
+    "APRIPLUM_YELLOW": {
+      "item": {
+        "$class": "GameData::Item",
+        "id": "APRIPLUM_YELLOW",
+        "real_name": "黄球果",
+        "real_name_plural": "黄球果",
+        "pocket": 2,
+        "price": 10000,
+        "sell_price": 5000,
+        "real_description": "恢复30点HP。成功使用后获得一枚种子。",
+        "field_use": 1,
+        "battle_use": 1,
+        "flags": [
+          "NineOriginal"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null
+      },
+      "seed": "APRIPLUM_YELLOW_SEED",
+      "medicinal_crop": true,
+      "wild_food": false,
+      "nutrition": 0,
+      "hydration": 0,
+      "edible_mass_g": 0,
+      "fruit_mass_g": 100,
+      "stage_hours": 12,
+      "legacy_stage_hours": 12,
+      "yield_min": 2,
+      "yield_max": 5,
+      "tree": {
+        "path": "runtime/ecology/data/berries/tree_APRIPLUM_YELLOW.png",
+        "source": "D:\\PKSA-final\\mkxp-z\\Graphics\\Characters\\NH_Apriplum_Tree_Yellow.png",
+        "sha256": "941b9eddea3fa5534d2685a2850eb813193e511a3df66ae4f6b5922a0263d28e"
+      },
+      "icon": {
+        "path": "runtime/ecology/data/berries/fruit_APRIPLUM_YELLOW.png",
+        "source": "D:\\PKSA-final\\PokemonNextGen\\runtime\\pokemon_art\\items\\APRIPLUM_YELLOW.png",
+        "sha256": "d15799e6e1f5b5f2a44df67c975ceb8feb113bd688c0b4d1fcab4535a394689d"
+      },
+      "shared_tree_art": false,
+      "growth_source": "Nine original yield; ecology 48/64/120 hour adaptation"
+    },
+    "APRIPLUM_ROYAL": {
+      "item": {
+        "$class": "GameData::Item",
+        "id": "APRIPLUM_ROYAL",
+        "real_name": "皇家球果",
+        "real_name_plural": "皇家球果",
+        "pocket": 2,
+        "price": 60000,
+        "sell_price": 30000,
+        "real_description": "恢复100点HP。成功使用后获得一枚种子。",
+        "field_use": 1,
+        "battle_use": 1,
+        "flags": [
+          "NineOriginal"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null
+      },
+      "seed": "APRIPLUM_ROYAL_SEED",
+      "medicinal_crop": true,
+      "wild_food": false,
+      "nutrition": 0,
+      "hydration": 0,
+      "edible_mass_g": 0,
+      "fruit_mass_g": 100,
+      "stage_hours": 16,
+      "legacy_stage_hours": 16,
+      "yield_min": 1,
+      "yield_max": 4,
+      "tree": {
+        "path": "runtime/ecology/data/berries/tree_APRIPLUM_ROYAL.png",
+        "source": "D:\\PKSA-final\\mkxp-z\\Graphics\\Characters\\NH_Apriplum_Tree_Royal.png",
+        "sha256": "cc28e11434b5153e5f7921e8859088be34e709c56d892dd45d26d70c67051b71"
+      },
+      "icon": {
+        "path": "runtime/ecology/data/berries/fruit_APRIPLUM_ROYAL.png",
+        "source": "D:\\PKSA-final\\PokemonNextGen\\runtime\\pokemon_art\\items\\APRIPLUM_ROYAL.png",
+        "sha256": "44140ca80895fd43e280a4f85459729150754167cc86dd9ceeb11d8d04524b59"
+      },
+      "shared_tree_art": false,
+      "growth_source": "Nine original yield; ecology 48/64/120 hour adaptation",
+      "mix": {
+        "": 90,
+        "APRIPLUM_AMIDA": 10
+      },
+      "mix_art": {
+        "APRIPLUM_AMIDA": {
+          "path": "runtime/ecology/data/berries/tree_APRIPLUM_ROYAL_plus_APRIPLUM_AMIDA.png",
+          "source": "D:\\PKSA-final\\mkxp-z\\Graphics\\Characters\\NH_Apriplum_Tree_Royal_Plus_Amida.png",
+          "sha256": "19b01be5cdba44a4156074ac28d0a7f7bb2fbe9fa50d6997b026bf23559acacc"
+        }
+      }
+    },
+    "APRIPLUM_CRIMSON": {
+      "item": {
+        "$class": "GameData::Item",
+        "id": "APRIPLUM_CRIMSON",
+        "real_name": "绯红球果",
+        "real_name_plural": "绯红球果",
+        "pocket": 2,
+        "price": 40000,
+        "sell_price": 20000,
+        "real_description": "恢复150点HP。成功使用后获得一枚种子。",
+        "field_use": 1,
+        "battle_use": 1,
+        "flags": [
+          "NineOriginal"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null
+      },
+      "seed": "APRIPLUM_CRIMSON_SEED",
+      "medicinal_crop": true,
+      "wild_food": false,
+      "nutrition": 0,
+      "hydration": 0,
+      "edible_mass_g": 0,
+      "fruit_mass_g": 100,
+      "stage_hours": 12,
+      "legacy_stage_hours": 12,
+      "yield_min": 2,
+      "yield_max": 4,
+      "tree": {
+        "path": "runtime/ecology/data/berries/tree_APRIPLUM_CRIMSON.png",
+        "source": "D:\\PKSA-final\\mkxp-z\\Graphics\\Characters\\NH_Apriplum_Tree_Crimson.png",
+        "sha256": "b51ff536cbc2a9b01e833d3594a6c1e00aa09245f0a0ffea458ddc3e554f64ae"
+      },
+      "icon": {
+        "path": "runtime/ecology/data/berries/fruit_APRIPLUM_CRIMSON.png",
+        "source": "D:\\PKSA-final\\PokemonNextGen\\runtime\\pokemon_art\\items\\APRIPLUM_CRIMSON.png",
+        "sha256": "6df1ad75f7d9c295411ce9fa38d45e7c832b62cf117324d9be7851d44cd60c93"
+      },
+      "shared_tree_art": false,
+      "growth_source": "Nine original yield; ecology 48/64/120 hour adaptation"
+    },
+    "APRIPLUM_AMIDA": {
+      "item": {
+        "$class": "GameData::Item",
+        "id": "APRIPLUM_AMIDA",
+        "real_name": "阿弥陀球果",
+        "real_name_plural": "阿弥陀球果",
+        "pocket": 2,
+        "price": 100000,
+        "sell_price": 50000,
+        "real_description": "恢复300点HP。成功使用后获得一枚种子。",
+        "field_use": 1,
+        "battle_use": 1,
+        "flags": [
+          "NineOriginal"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null
+      },
+      "seed": "APRIPLUM_AMIDA_SEED",
+      "medicinal_crop": true,
+      "wild_food": false,
+      "nutrition": 0,
+      "hydration": 0,
+      "edible_mass_g": 0,
+      "fruit_mass_g": 100,
+      "stage_hours": 30,
+      "legacy_stage_hours": 30,
+      "yield_min": 2,
+      "yield_max": 3,
+      "tree": {
+        "path": "runtime/ecology/data/berries/tree_APRIPLUM_AMIDA.png",
+        "source": "D:\\PKSA-final\\mkxp-z\\Graphics\\Characters\\NH_Apriplum_Tree_Amida.png",
+        "sha256": "200904dd0ceb0f461feb182a992fe7af79ff73c44b1aaea97244f9b6a52070f3"
+      },
+      "icon": {
+        "path": "runtime/ecology/data/berries/fruit_APRIPLUM_AMIDA.png",
+        "source": "D:\\PKSA-final\\PokemonNextGen\\runtime\\pokemon_art\\items\\APRIPLUM_AMIDA.png",
+        "sha256": "b8ec19be1b95cf493b174e887c9b0136585d5d65510802e463bfd7dfa39f5da3"
+      },
+      "shared_tree_art": false,
+      "growth_source": "Nine original yield; ecology 48/64/120 hour adaptation"
+    },
+    "APRIPLUM_DREAM": {
+      "item": {
+        "$class": "GameData::Item",
+        "id": "APRIPLUM_DREAM",
+        "real_name": "梦境球果",
+        "real_name_plural": "梦境球果",
+        "pocket": 2,
+        "price": 6000,
+        "sell_price": 3000,
+        "real_description": "恢复50点HP。成功使用后获得一枚种子。同时治愈异常状态。",
+        "field_use": 1,
+        "battle_use": 1,
+        "flags": [
+          "NineOriginal"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null
+      },
+      "seed": "APRIPLUM_DREAM_SEED",
+      "medicinal_crop": true,
+      "wild_food": false,
+      "nutrition": 0,
+      "hydration": 0,
+      "edible_mass_g": 0,
+      "fruit_mass_g": 100,
+      "stage_hours": 12,
+      "legacy_stage_hours": 12,
+      "yield_min": 2,
+      "yield_max": 4,
+      "tree": {
+        "path": "runtime/ecology/data/berries/tree_APRIPLUM_DREAM.png",
+        "source": "D:\\PKSA-final\\mkxp-z\\Graphics\\Characters\\NH_Apriplum_Tree_Dream.png",
+        "sha256": "4f7855e7c172524b6eb30f2f6f04a088ababf5512314fcaafbd58ac58f9b5224"
+      },
+      "icon": {
+        "path": "runtime/ecology/data/berries/fruit_APRIPLUM_DREAM.png",
+        "source": "D:\\PKSA-final\\PokemonNextGen\\runtime\\pokemon_art\\items\\APRIPLUM_DREAM.png",
+        "sha256": "88f6ef75ceadef28f9b49ca1d7a6f23e4def0f99dbd46486789f7b58033b4de8"
+      },
+      "shared_tree_art": false,
+      "growth_source": "Nine original yield; ecology 48/64/120 hour adaptation"
+    }
+  },
+  "medicinal_residue": {
+    "WITHERED_APRIPLUM": {
+      "item": {
+        "$class": "GameData::Item",
+        "id": "WITHERED_APRIPLUM",
+        "real_name": "枯萎球果",
+        "real_name_plural": "枯萎球果",
+        "pocket": 2,
+        "price": 200,
+        "sell_price": 100,
+        "real_description": "可以制成肥料。",
+        "field_use": 0,
+        "battle_use": 0,
+        "flags": [
+          "NineOriginal"
+        ],
+        "consumable": true,
+        "move": null,
+        "real_held_description": null
+      },
+      "wild_food": false,
+      "nutrition": 0,
+      "hydration": 0,
+      "edible_mass_g": 0,
+      "icon": {
+        "path": "runtime/ecology/data/berries/fruit_WITHERED_APRIPLUM.png",
+        "source": "D:\\PKSA-final\\PokemonNextGen\\runtime\\pokemon_art\\items\\WITHERED_APRIPLUM.png",
+        "sha256": "eb257c4b3ea8660b32751e5dc34872f01c7586f5e6ef929b33efc4f1e3eee599"
+      },
+      "tree": {
+        "path": "runtime/ecology/data/berries/apriplum_withered.png",
+        "source": "D:\\PKSA-final\\mkxp-z\\Graphics\\Characters\\NH_Apriplum_Withered.png",
+        "sha256": "a6010dbb82d93646611dc30d3240847b99afa1cb8b69d9ae9630206507923dd3"
+      }
+    }
   }
 }

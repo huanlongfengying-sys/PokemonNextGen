@@ -10,17 +10,18 @@ const MineralCatalog=preload("res://runtime/ecology/ecology_mineral_catalog.gd")
 const MINERALS={"limestone":{"nutrition":65.0,"hardness":3.0},"basalt":{"nutrition":80.0,"hardness":6.0},"quartz":{"nutrition":90.0,"hardness":7.0},"iron_ore":{"nutrition":110.0,"hardness":5.5},"clay":{"nutrition":45.0,"hardness":2.0}}
 ## Common intake policy and authoritative finite-stock transaction.
 ## Contact/route and time budget are proved by the calling execution tier.
-static func ordinary_value(a:Dictionary,kind:String)->float:
-	var p:=Profiles.get_profile(a)
+static func ordinary_value(a:Dictionary,kind:String,p:Dictionary={})->float:
+	if p.is_empty():p=Profiles.get_profile(a)
 	match kind:
-		"grass":return Profiles.grass_nutrition(a)
-		"tree":return 3.0 if p.diet=="tree" and not Profiles.aquatic_resident(a) else 0.0
-		"seed","flower":return 8.0 if p.diet==kind and not Profiles.aquatic_resident(a) else 0.0
+		"grass":return Profiles.grass_nutrition(a,p)
+		"tree":return 3.0 if p.diet=="tree" and not Profiles.aquatic_resident(a,p) else 0.0
+		"seed","flower":return 8.0 if p.diet==kind and not Profiles.aquatic_resident(a,p) else 0.0
 		"fruit":return 10.0 if p.diet=="seed" else 16.0
 		"aquatic":return 4.0
 	return 0.0
 static func ordinary_debit(w,a:Dictionary,r:Dictionary,kind:String,limit:int=2147483647)->int:
-	var value:=ordinary_value(a,kind)
+	var p:=Profiles.get_profile(a)
+	var value:=ordinary_value(a,kind,p)
 	if kind=="aquatic" and r.get("kind","")=="aquatic":
 		if not w.Entities.More.water_food_compatible(w,a,r):return 0
 		value=w.Entities.More.water_food_value(w.Entities.More.water_food_kind(w,r))
@@ -31,7 +32,6 @@ static func ordinary_debit(w,a:Dictionary,r:Dictionary,kind:String,limit:int=214
 		if r.kind not in ["tree","shrub"] or w.Entities.Berries.is_plant(r):return 0
 	elif r.kind!=kind:return 0
 	var stock:int=e.get("products",{}).get("fruit",0) if kind=="fruit" else r.stock
-	var p:=Profiles.get_profile(a)
 	var n:=mini(limit,mini(stock,Profiles.Size.food_meal(a,value,p)))
 	if n<=0:return 0
 	if kind=="seed":

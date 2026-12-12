@@ -1,13 +1,15 @@
 extends Node2D
 ## Presentation only. Every rain streak has one sampled world-space landing
-## coordinate and a timed impact. Native atlas textures, fixed batched pools;
+## coordinate. A bounded sample creates decorative impacts, not every drop.
+## Native atlas textures, fixed batched pools;
 ## no actor/physics nodes per drop, no ecology RNG or water-stock mutations.
 const WEATHER_ROOT="res://runtime/ecology/data/weather/"
 const ATLAS="res://runtime/ecology/data/skill_atlas/WATER.png"
 const ACTION="res://runtime/ecology/data/overworld_action_fx.png"
 const MAX_DROPS:=420
-const MAX_HITS:=480
-const MAX_SPRAY:=1440
+const MAX_HITS:=96
+const MAX_SPRAY:=192
+const IMPACT_STRIDE:=4
 var world:RefCounted
 var camera:Camera2D
 var region:=Rect2i()
@@ -22,6 +24,7 @@ var ripple_mesh:MultiMeshInstance2D
 var spray_mesh:MultiMeshInstance2D
 var mist_mesh:MultiMeshInstance2D
 var spawn_debt:=0.0
+var landed:=0
 var ground_hits:=0
 var water_hits:=0
 var roof_hits:=0
@@ -96,6 +99,9 @@ func new_drop(view:Rect2,initial:bool=false)->void:
 	var drift:=Vector2(clampf(wind,-0.8,0.8)*height*(1.2 if weather=="storm" else 0.7),height)
 	drops.append({"at":target,"cell":cell,"raw":raw,"lift":lift,"age":rng.randf_range(0,duration) if initial else 0.0,"life":duration,"drift":drift,"depth":depth})
 func land(d:Dictionary)->void:
+	landed+=1
+	# Cosmetic sampling is independent of the ecology RNG and precipitation.
+	if landed%IMPACT_STRIDE!=0:return
 	if impacts.size()>=MAX_HITS:return
 	var cell:Vector2i=d.cell
 	if not world.inside(cell) or not region.has_point(cell):return
@@ -149,13 +155,13 @@ func _process(delta:float)->void:
 		else:
 			var width:float=(8.0+10.0*progress)*depth
 			put(splash_mesh,g,at-Vector2(0,1),Vector2(width,width*0.65),Color(0.84,0.96,1.0,0.95*(1.0-progress)));g+=1
-		if h.age<0.22:
+		if not h.water and h.age<0.22:
 			var t:float=float(h.age)/0.22
-			for k in range(3 if weather=="rain" else 4):
-				var heading:float=h.phase+float(k)*TAU/3.0
+			for k in range(1 if weather=="rain" else 2):
+				var heading:float=h.phase+float(k)*PI
 				var offset:=Vector2(cos(heading)*t*13.0,sin(heading)*t*5.0-sin(t*PI)*10.0)*depth
 				put(spray_mesh,spray,at+offset,Vector2.ONE*(2.5+depth*1.8),Color(0.80,0.94,1.0,0.96*(1.0-t)));spray+=1
-		if not h.water and weather=="storm":
+		if not h.water and weather=="storm" and h.phase<TAU*0.25:
 			put(mist_mesh,mist,at,Vector2(10+14*progress,4+6*progress),Color(0.69,0.80,0.86,0.22*(1.0-progress)));mist+=1
 	last_ground=g;last_water=r;last_spray=spray
 	splash_mesh.multimesh.visible_instance_count=g;ripple_mesh.multimesh.visible_instance_count=r;spray_mesh.multimesh.visible_instance_count=mini(spray,MAX_SPRAY);mist_mesh.multimesh.visible_instance_count=mist

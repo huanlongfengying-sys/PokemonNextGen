@@ -1,0 +1,52 @@
+﻿extends SceneTree
+const S=preload("res://runtime/ecology/ecology_kanto_region_session.gd")
+const O=preload("res://runtime/ecology/ecology_habitat_owner.gd")
+const R=preload("res://runtime/ecology/ecology_local_reach.gd")
+const Ref=preload("res://tools/qa_reach_reference_dec11.gd")
+func _initialize():call_deferred("run")
+func run():
+ var w:=S.create_at_epoch("7,5",360*96)
+ if w==null:quit(2);return
+ var l:=O.Macro.Ledger.new(O.ledger_state(w),"7,5",w)
+ var snap:Dictionary=w.snapshot()
+ var rng:=RandomNumberGenerator.new();rng.seed=1211
+ var land:Array=[];var wet:Array=[]
+ for p in w.banks:
+  if w.walkable(p):land.append(p)
+ for p in w.water_cells.values():
+  var q:Vector2i=w.pos(p)
+  if w.Entities.liquid_at(w,q):wet.append(q)
+ if land.is_empty() or wet.is_empty():quit(2);return
+ var old_us:=0;var new_us:=0;var full_bad:=0;var path_bad:=0;var goals_checked:=0;var old_cells:=0;var new_cells:=0;var nonempty:=0
+ for world in [w,l]:
+  for i in range(48):
+   var is_wet:=i%4==0
+   var origins:=wet if is_wet else land
+   var origin:Vector2i=origins[rng.randi_range(0,origins.size()-1)]
+   var radius:=48
+   var actor:Dictionary={}
+   if is_wet and i%8==0:
+    for a in w.animals.values():
+     if w.Profiles.aquatic_resident(a):actor=a;break
+   var start:=Time.get_ticks_usec();var expected:=Ref.search(world,origin,radius,{},is_wet,actor);old_us+=Time.get_ticks_usec()-start
+   var full:=R.search(world,origin,radius,{},is_wet,actor)
+   if full!=expected or full.keys()!=expected.keys():full_bad+=1
+   var goals:Array=[]
+   # Actual committed goals, candidate boundary fan, and impossible goals.
+   if i%3==0:
+    var ids:=expected.keys();goals.append(ids[mini(ids.size()-1,maxi(0,ids.size()/10))])
+   elif i%3==1:
+    for j in range(-3,4):goals.append(origin+Vector2i(4,j))
+   else:
+    for j in range(8):goals.append(origin+Vector2i(80,j))
+   start=Time.get_ticks_usec();var result:=R.routes_to(world,origin,goals,radius,is_wet,actor);new_us+=Time.get_ticks_usec()-start
+   old_cells+=expected.size();new_cells+=result.size()
+   for goal in goals:
+    var a:=O.Macro.route_to(expected,origin,goal,is_wet);var b:=O.Macro.route_to(result,origin,goal,is_wet)
+    if expected.has(goal)!=result.has(goal) or a!=b:path_bad+=1
+    if not a.is_empty():nonempty+=1
+    goals_checked+=1
+ var same:bool=snap==w.snapshot()
+ print("TARGET_REACH_RESULT ",JSON.stringify({"full_queries":96,"full_bad":full_bad,"path_bad":path_bad,"goals":goals_checked,"nonempty":nonempty,"old_us":old_us,"new_us":new_us,"old_cells":old_cells,"new_cells":new_cells,"snapshot_same":same}))
+ quit(0 if full_bad==0 and path_bad==0 and nonempty>0 and same else 1)
+

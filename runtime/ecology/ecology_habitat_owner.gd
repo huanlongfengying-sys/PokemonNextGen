@@ -91,11 +91,65 @@ static func eligible(w,a:Dictionary,protected:Dictionary)->bool:
 	if a.has("rt_walk") and a.rt_walk.activity not in ["crawl","seek_play","game_search","play_crawl","fly","hover","shore_step","obstacle_step","swim"]:return false
 	return true
 
-static func admit(w)->void:
-	if not w.get_meta("habitat_owner_enabled",false) or not w.expanded_formal_kanto or not w.world_fields.is_empty() or not w.field_runners.is_empty() or not w.rampage_ids.is_empty():return
+# Preserve exact contact ownership around paid native interactions. Unknown
+# moving world carriers keep the old barrier until they expose swept bounds.
+static func reserve_neighborhood(w,scope:Dictionary,p:Vector2i,radius:int)->void:
+	if not w.inside(p):return
+	var lo:=Macro.sector(Vector2i(maxi(0,p.x-radius),maxi(0,p.y-radius)))
+	var hi:=Macro.sector(Vector2i(mini(w.map_width-1,p.x+radius),mini(w.map_height-1,p.y+radius)))
+	for y in range(lo.y,hi.y+1):
+		for x in range(lo.x,hi.x+1):scope.sectors[Vector2i(x,y)]=true
+
+static func reserve_actor(w,scope:Dictionary,uid:String,radius:int)->void:
+	if uid=="":return
+	scope.ids[uid]=true
+	var a:Dictionary=w.animals.get(uid,w.habitat_records.get(uid,{}))
+	if a.is_empty():return
+	var cave:String=a.get("underground",{}).get("cave","")
+	if cave!="":scope.caves[cave]=true
+	else:reserve_neighborhood(w,scope,w.pos(a.cell),radius)
+
+static func interaction_scope(w)->Dictionary:
+	var scope:Dictionary={"global":not w.rampage_ids.is_empty(),"ids":{},"sectors":{},"caves":{}}
+	if scope.global:return scope
+	if w.world_fields.is_empty() and w.field_runners.is_empty():return scope
+	# Worst-case 240 fixed steps between presentation calls, plus 180
+	# carrier steps and one sector of clearance. All units are grid cells.
+	var carrier_speed:float=0.0
+	for spec in w.Realtime.Carrier.SPECS.values():carrier_speed=maxf(carrier_speed,float(spec.speed))
+	var radius:=ceili((240.0*w.Motor.TEST_MAX_PX+180.0*carrier_speed)*w.Motor.DT/32.0)+Macro.SECTOR
+	for id in w.world_fields:
+		var f:Dictionary=w.world_fields[id].get("field",{})
+		if f.is_empty() or f.has("training_target") or w.WorldFields.drifting(f):
+			scope.global=true;return scope
+		reserve_actor(w,scope,str(f.owner),radius)
+		for uid in f.targets:reserve_actor(w,scope,str(uid),radius)
+		var c:Vector3=w.Motor.unpack3(f.center)
+		reserve_neighborhood(w,scope,Vector2i(roundi(c.x/32.0),roundi(c.y/32.0)),Macro.SECTOR)
+	if not w.field_runners.is_empty():
+		var known:Dictionary=w.Realtime.EntityRuntime.live_keys(w)
+		for id in w.field_runners:
+			if not known.has(id):scope.global=true;return scope
+		for session in w.duels.values():
+			for uid in session.ids:reserve_actor(w,scope,str(uid),radius)
+			var rt:Dictionary=session.get("rt",{})
+			for source in rt.get("motors",{}).values()+rt.get("fields",{}).values():
+				var attack:Dictionary=source.get("attack",{})
+				if attack.has("origin"):
+					var origin:Array=attack.origin
+					reserve_neighborhood(w,scope,Vector2i(roundi(float(origin[0])/32.0),roundi(float(origin[1])/32.0)),radius)
+	return scope
+
+static func interaction_reserved(w,a:Dictionary,scope:Dictionary)->bool:
+	return scope.global or scope.ids.has(a.uid) or scope.caves.has(a.get("underground",{}).get("cave","")) or scope.sectors.has(Macro.sector(w.pos(a.cell)))
+
+static func admit(w,scope:Dictionary={})->void:
+	if not w.get_meta("habitat_owner_enabled",false) or not w.expanded_formal_kanto:return
+	if scope.is_empty():scope=interaction_scope(w)
+	if scope.global:return
 	var protected:=protected_ids(w);var ids:Array=[]
 	for a in w.animals.values():
-		if not eligible(w,a,protected):continue
+		if interaction_reserved(w,a,scope) or not eligible(w,a,protected):continue
 		var key:=sector_key(w,a)
 		if w.habitat_groups.has(key) and int(w.habitat_groups[key].base)!=w.minute:continue
 		ids.append(a.uid)
@@ -170,9 +224,9 @@ static func admit(w)->void:
 		var cadence:int=BIRD_INTERVAL if nursery_members.has(uid) else interval(w,a)
 		if not w.habitat_groups.has(key):w.habitat_groups[key]={"ids":{},"base":w.minute,"due":w.minute+cadence,"anchor":Macro.sector(w.pos(a.cell)),"species":a.species_id,"interval":cadence}
 		elif cadence>int(w.habitat_groups[key].get("interval",INTERVAL)):
-			w.habitat_groups[key].interval=cadence;w.habitat_groups[key].due=w.minute+cadence
+			w.habitat_groups[key].interval=cadence;arm_deadline(w,w.habitat_groups[key],w.minute+cadence)
 		w.habitat_groups[key].ids[uid]=true;w.habitat_member_keys[uid]=key
-		w.habitat_groups[key].erase("quiet_until");w.habitat_groups[key].erase("population");w.habitat_groups[key].due=w.minute+int(w.habitat_groups[key].get("interval",INTERVAL))
+		w.habitat_groups[key].erase("quiet_until");w.habitat_groups[key].erase("population");arm_deadline(w,w.habitat_groups[key],w.minute+int(w.habitat_groups[key].get("interval",INTERVAL)))
 		w.habitat_admissions+=1
 	if not ids.is_empty():w.motion_index_cache.clear();w.biological_admission_rows.clear()
 
@@ -212,7 +266,18 @@ static func event_index(w,s:Dictionary)->Dictionary:
 			cached={"owner":owner,"layout":Macro.water_layout(s)}
 			w.set_meta("habitat_water_layout",cached)
 		layout=cached.layout
-	var idx:=Macro.index(s,false,layout)
+	# The same authoritative resource topology owns the immutable ID pools.
+	# Stocks and food quality are never cached. A native add/rebuild or
+	# replacement water topology invalidates membership before the next event.
+	var pool_index:Variant=null
+	if not layout.is_empty() and w.get_meta("habitat_shared_pools",true):
+		var cached:Dictionary=w.get_meta("habitat_pool_index",{})
+		var epoch:int=w.native_ground_static_epoch
+		if cached.is_empty() or cached.epoch!=epoch or cached.count!=s.resources.size() or not is_same(cached.owner,s.resources) or not is_same(cached.water,owner):
+			cached={"epoch":epoch,"count":s.resources.size(),"owner":s.resources,"water":owner,"pools":Macro.resource_pools(s,layout.water)}
+			w.set_meta("habitat_pool_index",cached)
+		pool_index=cached.pools
+	var idx:=Macro.index(s,false,layout,pool_index)
 	for key in w.habitat_groups:
 		var g:Dictionary=w.habitat_groups[key]
 		var h:=Macro.key(g.anchor)
@@ -227,6 +292,9 @@ static func event_index(w,s:Dictionary)->Dictionary:
 # A fully healthy ordinary cohort with no pending native event can stay
 # represented by its immutable UID checkpoints and a single deadline.
 # No breeding, injury, growth, residue, or special diet is skipped.
+static func arm_deadline(w,g:Dictionary,at:int)->void:
+	g.due=at
+	w.habitat_deadline_floor=mini(w.habitat_deadline_floor,at)
 static func next_quiet(w,g:Dictionary,rate:Dictionary)->void:
 	g.erase("quiet_until");g.erase("population")
 	var cadence:int=g.get("interval",INTERVAL)
@@ -263,7 +331,7 @@ static func next_quiet(w,g:Dictionary,rate:Dictionary)->void:
 		span=mini(span,maxi(cadence,ceili(float(pair_at-w.minute)/cadence)*cadence))
 	if span<=cadence:return
 	g.population={"count":count,"hunger":sum_h,"thirst":sum_t,"hunger_rate":float(rate.hunger)*count,"thirst_rate":float(rate.thirst)*count}
-	g.quiet_until=w.minute+span;g.due=g.quiet_until
+	g.quiet_until=w.minute+span;arm_deadline(w,g,int(g.quiet_until))
 
 # Materialize only elapsed quiet intervals, never consume a due event.
 # The old 20-minute nonlinear basal cadence is reproduced exactly.
@@ -287,14 +355,14 @@ static func touch(w,uid:String,through:int)->void:
 	var rate:=Kernel.rates(g.species,w.need_factor())
 	for member in g.ids:project_quiet(w,w.habitat_records[member],g,at,rate)
 	g.base=at;g.erase("quiet_until");g.erase("population")
-	g.due=maxi(at+cadence,through)
+	arm_deadline(w,g,maxi(at+cadence,through))
 
 static func supply_order(s:Dictionary,g:Dictionary,idx:Dictionary,sample:Dictionary)->Array:
 	var rows:Array=[]
+	var profile:=Profiles.get_profile(sample);var diet:String=profile.get("diet","")
 	for rid in idx.pools.get(g.pool,[]):
-		var r:Dictionary=s.resources[rid];var f:=Macro.food_row(s,sample,r,false,true)
+		var r:Dictionary=s.resources[rid];var f:=Macro.food_row(s,sample,r,false,true,profile)
 		if f.is_empty() or int(f.stock)<=0:continue
-		var diet:String=Profiles.get_profile(sample).get("diet","")
 		var primary:bool=f.kind==diet or f.kind=="aquatic" or f.kind=="grass" and diet=="tree"
 		rows.append({"id":rid,"tier":2 if primary else 0 if f.get("fallback",false) else 1,"score":float(f.stock)*float(f.per)})
 	rows.sort_custom(func(a,b):return a.tier>b.tier if a.tier!=b.tier else a.score>b.score if a.score!=b.score else a.id<b.id)
@@ -310,14 +378,17 @@ static func water_catchment(w,row:Dictionary,g:Dictionary,idx:Dictionary,shared:
 	if not cache.has(sector):
 		var center:Vector2i=g.anchor*Macro.SECTOR+Vector2i(12,12)
 		var sources:Dictionary={}
+		var checked:Dictionary={}
 		for q in w.indexed_banks(center,36):
-			if w.distance(center,q)>36:continue
+			var distance:int=w.distance(center,q)
+			if distance>36:continue
 			for d in w.DIRS:
-				if not w.Entities.potable_at(w,q+d):continue
-				var rid:String=w.Entities.Basins.id_at(w,q+d)
+				var p:Vector2i=q+d
+				if not checked.has(p):
+					checked[p]=w.Entities.Basins.id_at(w,p) if w.Entities.potable_at(w,p) else ""
+				var rid:String=checked[p]
 				if rid=="" or not w.resources.has(rid):continue
-				var distance:int=w.distance(center,q)
-				if not sources.has(rid) or distance<int(sources[rid].distance):sources[rid]={"id":rid,"distance":distance,"contact":w.xy(q+d)}
+				if not sources.has(rid) or distance<int(sources[rid].distance):sources[rid]={"id":rid,"distance":distance,"contact":w.xy(p)}
 		var contacts:Array=sources.values();contacts.sort_custom(func(a,b):return int(a.distance)<int(b.distance) if a.distance!=b.distance else a.id<b.id)
 		cache[sector]=contacts
 	for source in cache[sector]:
@@ -328,11 +399,16 @@ static func water_catchment(w,row:Dictionary,g:Dictionary,idx:Dictionary,shared:
 static func settle_group(w,key:String,through:int,shared:Dictionary={})->void:
 	if not w.habitat_groups.has(key):return
 	var g:Dictionary=w.habitat_groups[key];var ticks:=int((through-int(g.base))/5)
-	if ticks<=0:return
+	if ticks<=0:
+		arm_deadline(w,g,int(g.due));return
 	var s:Dictionary=shared.s if not shared.is_empty() else ledger_state(w)
 	var ledger:Macro.Ledger=shared.ledger if not shared.is_empty() else Macro.Ledger.new(s,str(w.get_meta("region_id",Macro.Atlas.ANCHOR)),w)
 	ledger.individual=w.individual;ledger.detailed_records=w.animals;ledger.minute=through;s.minute=through
-	ledger.touch_record=func(uid):touch(w,uid,through)
+	# A transaction can outlive a scene. The ledger must not retain its owner.
+	var owner:WeakRef=weakref(w)
+	ledger.touch_record=func(uid):
+		var live=owner.get_ref()
+		if live!=null:touch(live,uid,through)
 	var changed:Dictionary=shared.get("changed",{})
 	ledger.changed_record=func(uid):changed[uid]=true
 	if shared.is_empty():ledger.rng=w.rng
@@ -465,7 +541,7 @@ static func settle_group(w,key:String,through:int,shared:Dictionary={})->void:
 					exhausted[rid]=true;break
 				# A member-specific rejection (e.g. berry cooldown) is
 				# not evidence that the shared source has been exhausted.
-				if not Macro.eat(s,a,row,idx,ledger,rid,true):break
+				if not Macro.eat(s,a,row,idx,ledger,rid,true,f):break
 				w.habitat_meals+=1;budgets[uid]=maxi(0,int(budgets[uid])-5);fed=true
 		# Special diets use the existing dormant event owner only when a
 		# genuine hunger deadline is reached, not individual native AI.
@@ -493,7 +569,10 @@ static func settle_group(w,key:String,through:int,shared:Dictionary={})->void:
 				foraging_due=Macro.More.water_food_due(ledger,a) if Profiles.aquatic_resident(a) else false
 				if a.has("region_journey") and a.hunger<55 and a.thirst<60 and Macro.Migration.climate_advantage(ledger,a,a.region_journey.to)<1.0:
 					ledger.event("regional_migration_reconsidered",a.uid,{"to":a.region_journey.to,"supply":"local_food"});a.erase("region_journey")
-			if Macro.seek_supply(s,ledger,a,idx,int(budgets[uid])):
+			var stamp:=Time.get_ticks_usec() if w.perf_collect else 0
+			var sought:=Macro.seek_supply(s,ledger,a,idx,int(budgets[uid]))
+			w.perf_add("habitat_seek_supply",stamp)
+			if sought:
 				budgets[uid]=maxi(0,int(budgets[uid])-ledger.last_supply_minutes)
 				if ledger.last_supply_water:
 					water_routes[uid]=true
@@ -511,7 +590,10 @@ static func settle_group(w,key:String,through:int,shared:Dictionary={})->void:
 		departures.sort_custom(func(x,y):return w.habitat_records[x].has("region_journey") and not w.habitat_records[y].has("region_journey"))
 		for uid in departures:
 			var a:Dictionary=w.habitat_records[uid]
-			if Macro.migrate(s,ledger,a,int(budgets[uid]),destination):
+			var stamp:=Time.get_ticks_usec() if w.perf_collect else 0
+			var migrated:=Macro.migrate(s,ledger,a,int(budgets[uid]),destination)
+			w.perf_add("habitat_migrate",stamp)
+			if migrated:
 				budgets[uid]=0
 				if a.has("region_journey") and destination=="":destination=a.region_journey.to
 		if destination!="" and departures.size()>1:ledger.event("remote_habitat_migration_wave",departures[0],{"habitat":key,"target":destination,"candidates":departures.size()})
@@ -569,7 +651,7 @@ static func settle_group(w,key:String,through:int,shared:Dictionary={})->void:
 			var a:Dictionary=w.habitat_records[uid]
 			if a.alive and not a.is_egg and Macro.Courtship.ready(ledger,a) and not w.Birds.dependent(a):ready[a.gender]=true
 		if ready.has("MALE") and ready.has("FEMALE"):g.interval=BIRD_INTERVAL
-	g.base=through;g.due=through+int(g.get("interval",INTERVAL));w.habitat_group_events+=1;w.habitat_record_updates+=g.ids.size()
+	g.base=through;arm_deadline(w,g,through+int(g.get("interval",INTERVAL)));w.habitat_group_events+=1;w.habitat_record_updates+=g.ids.size()
 	# A movement/evolution event changes group membership; don't arm a
 	# stale group until it has been reindexed.
 	if g.ids.keys().all(func(uid):return sector_key(w,w.habitat_records[uid])==key):next_quiet(w,g,rate)
@@ -595,7 +677,7 @@ static func reindex(w,changed:Variant=null)->void:
 			continue
 		if not w.habitat_groups.has(key):w.habitat_groups[key]={"ids":{},"base":w.minute,"due":w.minute+interval(w,a),"anchor":Macro.sector(w.pos(a.cell)),"species":a.species_id,"interval":interval(w,a)}
 		w.habitat_groups[key].ids[uid]=true;w.habitat_member_keys[uid]=key
-		w.habitat_groups[key].erase("quiet_until");w.habitat_groups[key].erase("population");w.habitat_groups[key].due=w.minute+int(w.habitat_groups[key].get("interval",INTERVAL))
+		w.habitat_groups[key].erase("quiet_until");w.habitat_groups[key].erase("population");arm_deadline(w,w.habitat_groups[key],w.minute+int(w.habitat_groups[key].get("interval",INTERVAL)))
 
 static func publish_pending(w)->void:
 	var tribe_wakes:Array=[]
@@ -636,13 +718,21 @@ static func family_batches(groups:Dictionary,ledger)->Array:
 
 static func advance(w)->bool:
 	if w.habitat_phase.is_empty():
-		if w.habitat_records.is_empty():return true
+		if w.habitat_records.is_empty():
+			w.habitat_deadline_floor=2147483647;return true
+		# Between actual deadlines the group registry is not traversed.
+		# Hourly social/pair admission remains an explicit event boundary.
+		if w.habitat_dispatch_enabled and w.minute%60!=0 and w.minute<w.habitat_deadline_floor:
+			w.habitat_dispatch_skips+=1;return true
+		w.habitat_dispatch_scans+=1
+		w.habitat_deadline_floor=2147483647
 		var due:Array=[]
 		for key in w.habitat_groups:
 			var g:Dictionary=w.habitat_groups[key]
 			var social_due:bool=w.minute%60==0 and Macro.Tribes.POLICY.has(Macro.Tribes.family({"species_id":g.species}))
 			var pair_due:bool=w.minute%60==0 and g.has("quiet_until") and not Profiles.bird({"species_id":g.species}) and not Profiles.rodent({"species_id":g.species}) and g.ids.keys().any(func(uid):return Macro.Courtship.ready(w,w.habitat_records[uid]))
 			if int(g.due)<=w.minute or social_due or pair_due:due.append(key)
+			else:w.habitat_deadline_floor=mini(w.habitat_deadline_floor,int(g.due))
 		if due.is_empty():return true
 		due.sort();var s:=ledger_state(w);var ledger:=Macro.Ledger.new(s,str(w.get_meta("region_id",Macro.Atlas.ANCHOR)),w);ledger.rng=w.rng;ledger.individual=w.individual
 		w.habitat_phase={"due":due,"cursor":0,"shared":{"s":s,"ledger":ledger,"idx":event_index(w,s),"changed":{}}}
@@ -678,7 +768,9 @@ static func advance(w)->bool:
 		if phase.birth_cursor<phase.land_batches.size():
 			var encounter:Dictionary=phase.shared.idx.duplicate(false);encounter.groups=phase.land_batches[phase.birth_cursor]
 			phase.birth_cursor+=1
+			var stamp:=Time.get_ticks_usec() if w.perf_collect else 0
 			w.habitat_births+=Macro.breed(phase.shared.s,phase.shared.ledger,region,encounter,INTERVAL,phase.shared.breed_budgets)
+			w.perf_add("habitat_breed",stamp)
 			w.next_uid=int(phase.shared.s.next_uid)
 			return false
 		phase.birth_stage=3
@@ -693,9 +785,9 @@ static func advance(w)->bool:
 				var group:String=w.habitat_member_keys.get(uid,"")
 				if w.habitat_groups.has(group):
 					var g:Dictionary=w.habitat_groups[group]
-					g.erase("quiet_until");g.erase("population");g.due=w.minute+int(g.get("interval",INTERVAL))
+					g.erase("quiet_until");g.erase("population");arm_deadline(w,g,w.minute+int(g.get("interval",INTERVAL)))
 		return false
-	if w.minute%60==0:
+	if phase.birth_stage==3 and w.minute%60==0:
 		# Bird nursery/feeding budgets are authoritative. Only their real
 		# remainder joins ordinary social governance, never a fresh budget.
 		var social:Dictionary=phase.shared.get("social_budgets",{})
@@ -706,7 +798,12 @@ static func advance(w)->bool:
 		phase.shared.social_budgets=social
 		Macro.Tribes.cohort_tick(phase.shared.ledger,social)
 		w.next_tribe=phase.shared.ledger.next_tribe
-		if w.minute%Macro.Tribes.Strategy.INTERVAL==0:
+		phase.birth_stage=4
+		return false
+	if phase.birth_stage==3:phase.birth_stage=4
+	if phase.birth_stage==4:
+		phase.birth_stage=5
+		if w.minute%60==0 and w.minute%Macro.Tribes.Strategy.INTERVAL==0:
 			var strategic_budgets:Dictionary=phase.shared.get("breed_budgets",{}).duplicate()
 			for uid in phase.shared.get("social_budgets",{}):
 				strategic_budgets[uid]=mini(int(strategic_budgets.get(uid,phase.shared.social_budgets[uid])),int(phase.shared.social_budgets[uid]))
@@ -714,11 +811,14 @@ static func advance(w)->bool:
 				strategic_budgets[uid]=mini(int(strategic_budgets.get(uid,phase.shared.bird_care.budgets[uid])),int(phase.shared.bird_care.budgets[uid]))
 			for nursery in phase.shared.get("nurseries",{}).values():strategic_budgets.merge(nursery.budgets,true)
 			Macro.strategic_work(phase.shared.s,phase.shared.ledger,strategic_budgets)
-	if phase.shared.has("human_budgets"):
+			return false
+	if phase.birth_stage==5 and phase.shared.has("human_budgets"):
+		phase.birth_stage=6
 		var work:Dictionary=phase.shared.human_budgets
 		for uid in work:
 			work[uid]=mini(int(work[uid]),mini(int(phase.shared.get("breed_budgets",{}).get(uid,work[uid])),int(phase.shared.get("social_budgets",{}).get(uid,work[uid]))))
 		Macro.human_settlement_work(phase.shared.s,phase.shared.ledger,work)
+		return false
 	Macro.Meat.decay(phase.shared.ledger)
 	var changed:Dictionary=phase.shared.changed
 	for uid in phase.shared.ledger.spawned_ids:changed[uid]=true
@@ -726,18 +826,19 @@ static func advance(w)->bool:
 	return true
 
 static func focus(w)->void:
-	var safe:bool=w.world_fields.is_empty() and w.field_runners.is_empty() and w.rampage_ids.is_empty()
-	var token:Array=[w.get_meta("habitat_owner_enabled",false),w.get_meta("lod_motion_focus",Vector2i(-1,-1)),w.get_meta("lod_motion_radius",32),w.player_obstacle,w.cave_player.get("cave",""),w.get_meta("lod_cave_focus",""),safe]
+	var scope:=interaction_scope(w)
+	var safe:bool=not scope.global
+	var token:Array=[w.get_meta("habitat_owner_enabled",false),w.get_meta("lod_motion_focus",Vector2i(-1,-1)),w.get_meta("lod_motion_radius",32),w.player_obstacle,w.cave_player.get("cave",""),w.get_meta("lod_cave_focus",""),scope,w.minute if not scope.ids.is_empty() else -1]
 	if token==w.habitat_focus_token:return
 	w.habitat_focus_token=token
 	var wakes:Array=[]
 	for key in w.habitat_groups.keys():
 		if not w.habitat_groups.has(key):continue
 		var g:Dictionary=w.habitat_groups[key]
-		if token[0] and safe and g.ids.keys().all(func(uid):return far_record(w,w.habitat_records[uid])):continue
+		if token[0] and safe and g.ids.keys().all(func(uid):return far_record(w,w.habitat_records[uid]) and not interaction_reserved(w,w.habitat_records[uid],scope)):continue
 		wakes.append(key)
 	wake_groups(w,wakes)
-	if token[0] and safe:admit(w)
+	if token[0] and safe:admit(w,scope)
 
 static func wake_group(w,key:String)->void:
 	var keys:Array=[key]

@@ -42,7 +42,7 @@ static func supports(w,a:Dictionary,p:Vector2i,rs:Dictionary={})->bool:
  if not body.get("environment",{}).has("basin_cells"):return true
  if body.environment.get("legacy_aquatic_habitat",false):return true
  return body.environment.water_medium in w.Profiles.get_profile(a).get("water_tolerance",["fresh","marine"])
-static func install(w,spec:Dictionary)->bool:
+static func install(w,spec:Dictionary,build_navigation:bool=true)->bool:
  if w.totals.get("regional_water_v2",false):return true
  var original:Dictionary=w.resources.get("water:pond",{})
  if original.is_empty() or original.stock!=original.capacity or not w.animals.is_empty():return false
@@ -71,7 +71,7 @@ static func install(w,spec:Dictionary)->bool:
    var q:Vector2i=w.pos(row.cell)+d
    if w.water_cells.has(w.key(q)):row.host=id_at(w,q);break
  w.totals.regional_water_v2=true
- w._rebuild_geometry()
+ if build_navigation:w._rebuild_geometry()
  return true
 static func valid(w,rs:Dictionary,water:Dictionary,split:bool)->bool:
  var all:=rows(w,rs)

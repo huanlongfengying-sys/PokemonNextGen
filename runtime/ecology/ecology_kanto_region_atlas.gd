@@ -4,6 +4,7 @@ extends RefCounted
 const WIDTH:=8
 const HEIGHT:=6
 const ANCHOR:="3,3"
+const ANCHOR_ORIGIN:=Vector2(3,3)
 const SEED:=20261203
 const GEOGRAPHY="world_geography_v3"
 const SEA_LEVEL:=0.43
@@ -83,12 +84,16 @@ static func legacy_tile(id:String,seed_value:int=SEED)->Dictionary:
 static func fields(seed_value:int=SEED)->Array:
  return [noise(seed_value+831,0.085),noise(seed_value+1483,0.23),noise(seed_value+2271,0.065),noise(seed_value+3569,0.11),noise(seed_value+4093,0.19)]
 static func continent(p:Vector2,f:Array)->float:
- var land:=0.5+0.75*float(f[0].get_noise_2dv(p))+0.12*float(f[1].get_noise_2dv(p))
+ return continent_samples(p,float(f[0].get_noise_2dv(p)),float(f[1].get_noise_2dv(p)))
+static func continent_samples(p:Vector2,low:float,broad:float)->float:
+ var land:=0.5+0.75*low+0.12*broad
  # Keep the original starting region on the same continent, not an
  # artificial ocean surrounding the legacy map.
- return clampf(maxf(land,0.65-p.distance_to(Vector2(point(ANCHOR)))*0.07),0.0,1.0)
+ return clampf(maxf(land,0.65-p.distance_to(ANCHOR_ORIGIN)*0.07),0.0,1.0)
 static func relief(p:Vector2,f:Array)->float:
- return clampf(0.48+0.88*float(f[1].get_noise_2dv(p)),0.0,1.0)
+ return relief_sample(float(f[1].get_noise_2dv(p)))
+static func relief_sample(broad:float)->float:
+ return clampf(0.48+0.88*broad,0.0,1.0)
 static func world_point(id:String,p:Vector2i,size:Vector2i)->Vector2:
  return Vector2(point(id))+Vector2(float(p.x)/maxi(1,size.x-1)-0.5,float(p.y)/maxi(1,size.y-1)-0.5)
 static func tile(id:String,seed_value:int=SEED,modern:bool=true)->Dictionary:

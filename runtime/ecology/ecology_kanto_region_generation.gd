@@ -31,19 +31,22 @@ static func habitat_score(w,p:Vector2i,kind:String,n:FastNoiseLite,spec:Dictiona
 ## Unified geographic pass for virgin regions. The water mask and height
 ## grid sample identical world coordinates at every shared border.
 ## The only material owners are the existing native resources and basins.
-static func install_geography(w,spec:Dictionary)->bool:
+static func install_geography_terrain(w,spec:Dictionary,n:FastNoiseLite,rng:RandomNumberGenerator,build_navigation:bool=true)->bool:
  var region:String=spec.id
  var size:=Vector2i(w.map_width,w.map_height)
- var f:=Atlas.fields()
- var n:=Atlas.noise(int(spec.seed)+53,0.032)
- var rng:=RandomNumberGenerator.new();rng.seed=int(spec.seed)+1129
  var height:PackedByteArray=w.Entities.Heightfield.base_grid(w)
  var sea:=0
- for y in range(size.y):
-  for x in range(size.x):
-   var p:=Vector2i(x,y)
-   if Atlas.continent(Atlas.world_point(region,p,size),f)<Atlas.SEA_LEVEL:
-    w.water_cells[w.key(p)]=w.xy(p);sea+=1
+ var cached:Dictionary=w.get_meta("surface_height_cache",{})
+ if cached.has("sea_cells"):
+  for i:int in cached.sea_cells:
+   var p:=Vector2i(i%size.x,i/size.x);w.water_cells[w.key(p)]=w.xy(p);sea+=1
+ else:
+  var f:=Atlas.fields()
+  for y in range(size.y):
+   for x in range(size.x):
+    var p:=Vector2i(x,y)
+    if Atlas.continent(Atlas.world_point(region,p,size),f)<Atlas.SEA_LEVEL:
+     w.water_cells[w.key(p)]=w.xy(p);sea+=1
  # Inland rainfall makes depressions; desert/snow get sparse water, not
  # a copy of the temperate pond. Don't overwrite the continuous shoreline.
  if sea<size.x*size.y*0.94:
@@ -82,10 +85,18 @@ static func install_geography(w,spec:Dictionary)->bool:
  w.Entities.make(w,w.resources["water:pond"],true)
  w.totals.environment039=true
  w.totals.leaf_litter_growth=0;w.totals.leaf_litter_decay=0
- w._rebuild_geometry()
+ # At this stage the only resource is water, which is not a primary
+ # collision cell. Read-only terrain captures need no navigation grid.
+ if build_navigation:w._rebuild_geometry()
  if sea==0:preload("res://runtime/ecology/ecology_water_channels.gd").install(w)
  if not w.water_cells.has(w.key(w.pos(w.resources["water:pond"].cell))):w.resources["water:pond"].cell=w.water_cells.values()[0].duplicate()
- if not w.Entities.Basins.install(w,spec):return false
+ if not w.Entities.Basins.install(w,spec,build_navigation):return false
+ return true
+static func install_geography(w,spec:Dictionary)->bool:
+ var size:=Vector2i(w.map_width,w.map_height)
+ var n:=Atlas.noise(int(spec.seed)+53,0.032)
+ var rng:=RandomNumberGenerator.new();rng.seed=int(spec.seed)+1129
+ if not install_geography_terrain(w,spec,n,rng):return false
  # Mountain faces use actual relief; flat plains and ocean need no cave.
  w.Caves.widen_mountain(w)
  var kinds:=["tree","grass","shrub","flower","rock"]
@@ -739,6 +750,7 @@ static func founders(w,spec:Dictionary)->bool:
    if uid=="":break
    admitted+=1
    w.Reproduction.initialize_founder(w.animals[uid])
+   w.Realtime.Items.initialize_wild_item(w,w.animals[uid])
    if weighted:founder_load+=ecology_weight(w,w.animals[uid])
    if w.Profiles.bird(w.animals[uid]) or w.Profiles.rodent(w.animals[uid]):w.Birds.remember_tackle(w,w.animals[uid])
   if p.body=="aquatic":admitted_aquatic+=admitted

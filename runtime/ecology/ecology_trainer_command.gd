@@ -97,6 +97,7 @@ static func issue_direct(w,uid:String,kind:String,value:String="",target:String=
 	if kind=="move":
 		var p:=recipe_for(w,a,value)
 		if p.is_empty() or not w.Realtime.Program.knows(w,a,p) or not w.Realtime.Program.venue_permits(s,p.base) or not w.Realtime.Program.Operations.guard_valid(condition):return {"ok":false,"reason":"unknown_or_unsupported_move"}
+		if not w.Realtime.Items.move_allowed(w,s,a,p.base):return {"ok":false,"reason":"held_item_restricted"}
 		if target=="":target=w.Realtime.Group.opponent(s,uid)
 		if target not in s.ids or not w.Realtime.Group.opposing(s,uid,target) or not w.animals[target].alive or w.animals[target].hp<=0:return {"ok":false,"reason":"invalid_target"}
 		# Do not replace a committed cast or alter the windup's recipe.
@@ -214,6 +215,7 @@ static func issue(w,id:String,at:Vector2i,uid:String,kind:String,value:String=""
 		var p:=recipe_for(w,a,value)
 		if not w.Realtime.Program.knows(w,a,p) or not w.Realtime.Program.venue_permits(s,p.base): return {"ok":false,"reason":"unknown_or_unsupported_move"}
 		if not w.Realtime.Stamina.COSTS.has(p.base): return {"ok":false,"reason":"unknown_or_unsupported_move"}
+		if not w.Realtime.Items.move_allowed(w,s,a,p.base):return {"ok":false,"reason":"held_item_restricted"}
 		if not w.Realtime.Program.Operations.guard_valid(condition): return {"ok":false,"reason":"invalid_condition"}
 		if target=="": target=w.Realtime.Group.opponent(s,uid)
 		if target not in s.ids or not w.Realtime.Group.opposing(s,uid,target) or not w.animals[target].alive or w.animals[target].hp<=0: return {"ok":false,"reason":"invalid_target"}

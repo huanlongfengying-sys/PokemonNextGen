@@ -1,0 +1,9 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 617.14 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 5060 Laptop GPU
+
+ACNE_COMPARE {"new":{"dark":0,"excess":0.0,"visible":56160},"old":{"dark":55122,"excess":7912.1605912745,"visible":56160}}
+PASS actual GPU reproduces low-sun self-shadow stripes
+PASS receiver-plane correction removes at least 90 percent of false shadow pixels
+REAL_CAST {"dark":3555,"excess":1121.32158654928,"visible":56160}
+PASS real elevated occluder still casts a visible shadow
+SHADOW_ACNE_RESULT {"checks":3,"failures":[]}

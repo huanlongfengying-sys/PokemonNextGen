@@ -340,8 +340,7 @@ static func solid_clear(w,a:Dictionary,from:Vector3,to:Vector3,known_shape:Array
 	w.perf_add("detail_solid_clear",t)
 	return result
 static func _perf_impl_solid_clear(w,a:Dictionary,from:Vector3,to:Vector3,known_shape:Array=[])->bool:
-	if not Entities.Heightfield.clear_segment(w,from,to):return false
-	if not w.size_variation_enabled: return true
+	if not w.size_variation_enabled:return Entities.Heightfield.clear_segment(w,from,to)
 	var shape:=cached_shape(w,a) if known_shape.is_empty() else known_shape; var ext:Vector3=shape[2]; var full:Vector3=shape[0]
 	# World boundaries include the full physical body. Ground support is
 	# determined by the feet; wings may overhang the bank without swimming.
@@ -360,13 +359,19 @@ static func _perf_impl_solid_clear(w,a:Dictionary,from:Vector3,to:Vector3,known_
 			if not w.Entities.can_dig(w,wet_cell) or to.z< -w.Motor.medium_depth(a,"DIG") or Vector2(to.x,to.y).distance_to(Vector2(from.x,from.y))>0.001:return false
 		elif not w.environment_enabled or (job.get("action")!="water_dive" and not (job.get("action")=="skill_medium" and job.host=="DIVE")) or to.z< -Profiles.dive_depth(a) or w.Entities.water_depth(w,wet_cell)<2 or to.z< -float(w.Entities.water_column(w,wet_cell)) or not w.Entities.liquid_at(w,wet_cell): return false
 	var radius:=16.0 if w.environment_enabled else 8.0
-	var absolute_from:=Entities.Heightfield.absolute(w,from)
-	var absolute_to:=Entities.Heightfield.absolute(w,to)
+	var H=Entities.Heightfield
+	var base:PackedByteArray=H.base_grid(w) if H.enabled(w) else PackedByteArray()
+	var edits:Dictionary=w.totals.get("surface_height_edits",{}) if not base.is_empty() else {}
+	var absolute_from:=from;var absolute_to:=to
+	if not base.is_empty():
+		absolute_from+=Vector3(0,0,H.sample_grid(w,Vector2(from.x,from.y),base,edits))
+		absolute_to=absolute_from if from==to else to+Vector3(0,0,H.sample_grid(w,Vector2(to.x,to.y),base,edits))
+		if not H.clear_segment_grid(w,from,to,base,edits,absolute_from,absolute_to):return false
 	var minx:=floori((minf(from.x,to.x)-ext.x-radius)/32.0); var maxx:=ceili((maxf(from.x,to.x)+ext.x+radius)/32.0)
 	var miny:=floori((minf(from.y,to.y)-ext.y-radius)/32.0); var maxy:=ceili((maxf(from.y,to.y)+ext.y+radius)/32.0)
 	if minf(from.z,to.z)-ext.z<32.0 and maxf(from.z,to.z)+ext.z>30.0:
 		for p:Vector2i in Entities.Buildings.platform_cells(w,Rect2i(minx,miny,maxx-minx+1,maxy-miny+1)):
-			if swept_overlap(absolute_from,absolute_to,Vector3(p.x*32,p.y*32,31+Entities.Heightfield.height(w,p)),ext+Vector3(16,16,1)):return false
+			if swept_overlap(absolute_from,absolute_to,Vector3(p.x*32,p.y*32,31+(H.read_height(w,p,base,edits) if not base.is_empty() else 0)),ext+Vector3(16,16,1)):return false
 	if minf(from.z,to.z)-ext.z<(120.0 if w.environment_enabled else 60.0):
 		var climbing:bool=false
 		var check_climb:bool=from.z>0.0 or to.z>0.0
@@ -386,10 +391,10 @@ static func _perf_impl_solid_clear(w,a:Dictionary,from:Vector3,to:Vector3,known_
 				for slot in range(Entities.tree_slots(resource)) if resource.kind=="tree" else []:
 					if to.is_equal_approx(branch_position(w,resource,slot)): on_branch=true; break
 				if on_branch: continue
-			if swept_overlap(absolute_from,absolute_to,p+Vector3(0,0,Entities.Heightfield.height(w,cell)),span): return false
+			if swept_overlap(absolute_from,absolute_to,p+Vector3(0,0,(H.read_height(w,cell,base,edits) if not base.is_empty() else 0)),span): return false
 	for cell in player_collision_cells(w):
 		if not w.inside(cell): continue
-		if swept_overlap(absolute_from,absolute_to,Vector3(cell.x*32.0,cell.y*32.0,Entities.Heightfield.height(w,cell)),full+Vector3(10,10,24)): return false
+		if swept_overlap(absolute_from,absolute_to,Vector3(cell.x*32.0,cell.y*32.0,(H.read_height(w,cell,base,edits) if not base.is_empty() else 0)),full+Vector3(10,10,24)): return false
 	return true
 static func player_clear(w,from:Vector2i,to:Vector2i)->bool:
 	if not w.size_variation_enabled: return true

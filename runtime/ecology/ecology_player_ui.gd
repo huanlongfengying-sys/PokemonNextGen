@@ -3,6 +3,70 @@ extends RefCounted
 # to avoid editor/import races; reuse immutable textures within the process.
 const ROOT="res://runtime/ecology/data/player_ui/"
 static var textures:Dictionary={}
+static var legacy_icons:Dictionary={}
+static var legacy_icons_loaded:=false
+static func legacy_icon_row(id:String)->Dictionary:
+	if not legacy_icons_loaded:
+		var source:Variant=JSON.parse_string(FileAccess.get_file_as_string("res://runtime/ecology/data/legacy_item_icons.json"))
+		if source is Dictionary:legacy_icons=source.get("rows",{})
+		legacy_icons_loaded=true
+	return legacy_icons.get(id,{})
+static func legacy_icon(id:String)->Texture2D:
+	var row:=legacy_icon_row(id)
+	var file:String=row.get("file","")
+	if file=="":return null
+	var key:="legacyitem:"+file
+	if not textures.has(key):
+		var im:=Image.load_from_file(ProjectSettings.globalize_path("res://runtime/pokemon_art/items/"+file))
+		if im!=null and not im.is_empty():textures[key]=ImageTexture.create_from_image(im)
+	return textures.get(key)
+## Compact layout with the original Essentials/Deranged nine-patch artwork.
+static func compact_frame_texture()->Texture2D:
+	if not textures.has("choice_dp:half"):
+		var source:=texture("choice_dp")
+		if source==null:return null
+		var im:=source.get_image()
+		im.resize(24,24,Image.INTERPOLATE_NEAREST)
+		textures["choice_dp:half"]=ImageTexture.create_from_image(im)
+	return textures["choice_dp:half"]
+static func compact_skin(tint:Color=Color.WHITE,padding:int=5)->StyleBoxTexture:
+	var panel:=StyleBoxTexture.new()
+	panel.texture=compact_frame_texture()
+	panel.modulate_color=tint
+	for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:
+		panel.set_texture_margin(side,8)
+		panel.set_content_margin(side,maxi(8,padding))
+	return panel
+static func compact_theme()->Theme:
+	var t:=theme(false)
+	for kind in ["PanelContainer","PopupMenu","Window","AcceptDialog","ItemList"]:
+		t.set_stylebox("panel",kind,compact_skin(Color.WHITE,7))
+	for kind in ["Button","OptionButton","LineEdit"]:
+		for state in ["normal","hover","pressed","disabled","focus"]:
+			var tint:=Color("d2f5ff") if state=="hover" else Color("a7d6ef") if state=="pressed" or state=="focus" else Color("c2c2c2") if state=="disabled" else Color.WHITE
+			t.set_stylebox(state,kind,compact_skin(tint,5))
+		for key in ["font_color","font_hover_color","font_pressed_color","font_focus_color","font_hover_pressed_color"]:t.set_color(key,kind,Color("26374b"))
+		t.set_color("font_disabled_color",kind,Color("8794a0"))
+	for kind in ["Label","PopupMenu","ItemList","SpinBox"]:t.set_color("font_color",kind,Color("26374b"))
+	t.set_color("font_selected_color","ItemList",Color("26374b"))
+	t.set_color("font_hover_color","PopupMenu",Color("26374b"))
+	t.set_color("font_placeholder_color","LineEdit",Color("63788a"))
+	t.set_color("caret_color","LineEdit",Color("26374b"))
+	t.set_color("selection_color","LineEdit",Color("a7d6ef"))
+	t.set_color("font_selected_color","LineEdit",Color("26374b"))
+	t.set_stylebox("hover","PopupMenu",compact_skin(Color("b9e6ff"),3))
+	for key in ["selected","selected_focus"]:t.set_stylebox(key,"ItemList",compact_skin(Color("b9e6ff"),3))
+	t.set_constant("v_separation","PopupMenu",4)
+	t.set_constant("v_separation","ItemList",4)
+	return t
+static func dock_dialog(dialog:Window,extent:Vector2i)->void:
+	dialog.borderless=true
+	var root:=dialog.get_tree().root
+	var viewport:Vector2i=root.size
+	var size_hint:=Vector2i(mini(extent.x,viewport.x-24),mini(extent.y,viewport.y-72))
+	var pos:=Vector2i(maxi(8,viewport.x-size_hint.x-12),54)
+	if not root.gui_embed_subwindows:pos+=root.position
+	dialog.popup(Rect2i(pos,size_hint))
 static func texture(name:String)->Texture2D:
 	if not textures.has(name):
 		var im:=Image.new()
@@ -168,6 +232,7 @@ static func item_icon(id:String)->Texture2D:
 			var im:=Image.load_from_file(ProjectSettings.globalize_path("res://runtime/ecology/data/"+str(raw[id])+".png"))
 			if im!=null and not im.is_empty():textures[id]=ImageTexture.create_from_image(im)
 		return textures.get(id)
+	if not legacy_icon_row(id).is_empty():return legacy_icon(id)
 	var local:="res://runtime/pokemon_art/items/"+id+".png"
 	if FileAccess.file_exists(local):
 		if not textures.has(id):

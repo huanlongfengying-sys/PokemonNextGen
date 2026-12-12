@@ -1,39 +1,77 @@
 extends RefCounted
 const Heightfield=preload("res://runtime/ecology/ecology_heightfield.gd")
+const PALETTES=["forest","rainforest","grassland","desert","wetland","snow","volcanic"]
+const PALETTE_SOURCE:=10
+static func palette_name(biome:String)->String:
+	return {"rainforest":"rainforest","taiga":"rainforest","grassland":"grassland","savanna":"grassland","desert":"desert","wetland":"wetland","snow":"snow","tundra":"snow","volcanic":"volcanic"}.get(biome,"forest")
+## Identical global coordinates select identical existing ground art even
+## on opposite sides of a seam. Region interiors keep their own palette.
+static func palette_at(w,q:Vector2)->int:
+	var cache:Dictionary=w.get_meta("terrain_palette_context",{})
+	if cache.is_empty():
+		cache={"noise_x":Heightfield.Atlas.noise(Heightfield.Atlas.SEED+38611,18.0),"noise_y":Heightfield.Atlas.noise(Heightfield.Atlas.SEED+38629,18.0),"regions":{}}
+		w.set_meta("terrain_palette_context",cache)
+	var base:=Vector2i(q.floor());var f:=q-Vector2(base)
+	var weight:=Vector2(smoothstep(0.32,0.68,f.x),smoothstep(0.32,0.68,f.y))
+	var noise:=Vector2(clampf(0.5+float(cache.noise_x.get_noise_2dv(q)),0.001,0.999),clampf(0.5+float(cache.noise_y.get_noise_2dv(q)),0.001,0.999))
+	var id:=Heightfield.Atlas.key(base+Vector2i(int(noise.x<weight.x),int(noise.y<weight.y)))
+	if not cache.regions.has(id):cache.regions[id]=palette_name(str(Heightfield.Atlas.tile(id,Heightfield.Atlas.SEED,true).get("biome","forest")))
+	return PALETTE_SOURCE+PALETTES.find(cache.regions[id])
+static func transition_palette(w,p:Vector2i)->int:
+	var size:=Vector2i(w.map_width,w.map_height)
+	var id:String=w.get_meta("region_id",Heightfield.Atlas.ANCHOR)
+	var q:=Heightfield.Atlas.world_point(id,p,size)
+	var f:=q-Vector2(Heightfield.Atlas.point(id))
+	var edge:=maxf(absf(f.x),absf(f.y))
+	if edge<0.32:return 0
+	var palette:=palette_at(w,q)
+	var cache:Dictionary=w.get_meta("terrain_palette_context")
+	var threshold:=clampf(0.5+float(cache.noise_x.get_noise_2dv(q+Vector2(0.37,0.81))),0.001,0.999)
+	return palette if threshold<smoothstep(0.32,0.49,edge) else 0
 ## The formal TileMap and read-only regional strip renderer select the
 ## same source, tile and bounded material alternative from native data.
-static func ground_spec(w,p:Vector2i,rocks:bool,coast:bool,live_water:bool=false)->Array:
+static func ground_spec(w,p:Vector2i,rocks:bool,coast:bool,live_water:bool=false,base:PackedByteArray=PackedByteArray(),edits:Dictionary={})->Array:
+	if w.water_cells.has(w.key(p)):return water_spec(w,p,live_water,w.environment_enabled)
 	var x:=p.x;var y:=p.y;var tile:=0 if (x*13+y*17)%11!=0 else 1
 	if w.environment_enabled:
 		var patch:=sin(float(x)*0.43+sin(float(y)*0.21))+cos(float(y)*0.39)
 		tile=1 if patch>1.0 or w.Entities.hash_cell(w,p,44)%29==0 else 0
 	var alt:=0;var source:=0;var depth:=0
-	if w.water_cells.has(w.key(p)):
-		tile=water_pattern(w,p)+2
-		if w.environment_enabled:
-			depth=w.Entities.water_depth(w,p)
-			alt=4 if live_water and w.Entities.frozen_at(w,p) else 5 if live_water and w.Entities.Basins.medium(w,p)=="fresh" and not w.Entities.potable_at(w,p) else depth
-			if alt==depth and w.totals.get("world_geography_v3",false) and w.Entities.Basins.medium(w,p)=="marine":alt=20+clampi(ceili(float(w.Entities.water_column(w,p))/16.0),1,8)
-	elif Heightfield.enabled(w):
-		var h:=Heightfield.height(w,p)
-		var west:=Heightfield.height(w,p+Vector2i.LEFT);var east:=Heightfield.height(w,p+Vector2i.RIGHT)
-		var north:=Heightfield.height(w,p+Vector2i.UP);var south:=Heightfield.height(w,p+Vector2i.DOWN)
+	if Heightfield.enabled(w):
+		if base.is_empty():base=Heightfield.base_grid(w);edits=w.totals.get("surface_height_edits",{})
+		var h:=Heightfield.read_height(w,p,base,edits)
+		var west:=Heightfield.read_height(w,p+Vector2i.LEFT,base,edits);var east:=Heightfield.read_height(w,p+Vector2i.RIGHT,base,edits)
+		var north:=Heightfield.read_height(w,p+Vector2i.UP,base,edits);var south:=Heightfield.read_height(w,p+Vector2i.DOWN,base,edits)
 		var steep:=maxi(maxi(absi(h-west),absi(h-east)),maxi(absi(h-north),absi(h-south)))>Heightfield.MAX_WALK_RISE
 		var outcrop:=sin(float(x)*0.17+sin(float(y)*0.14))+cos(float(y)*0.19)
 		if h>=32 and (steep or (h>=40 and outcrop>0.35)) and rocks:source=1;tile=posmod(hash(p),4)
 		elif h<=8 and coast and w.DIRS.any(func(d):return w.water_cells.has(w.key(p+d)) and w.Entities.Basins.medium(w,p+d)=="marine"):source=2
 		var lighting:=clampi(roundi(float(east-west+south-north)/16.0),-2,2)
 		alt=32+int(h/8)+11*(lighting+2)
+	if source==0 and tile<2 and w.environment_enabled and w.expanded_formal_kanto:source=transition_palette(w,p)
 	return [source,tile,alt,depth]
+# Active map, detached preview and material refresh use the same water rule.
+static func water_spec(w,p:Vector2i,live:bool=true,detailed:bool=true)->Array:
+	var tile:=water_pattern(w,p)+2
+	if not detailed:return [0,tile,0,0]
+	var depth:int=w.Entities.water_depth(w,p)
+	var alt:=4 if live and w.Entities.frozen_at(w,p) else 5 if live and w.Entities.Basins.medium(w,p)=="fresh" and not w.Entities.potable_at(w,p) else depth
+	if alt==depth and w.totals.get("world_geography_v3",false) and w.Entities.Basins.medium(w,p)=="marine":alt=20+clampi(ceili(float(w.Entities.water_column(w,p))/16.0),1,8)
+	return [0,tile,alt,depth]
+static func fall_direction(w,p:Vector2i)->Vector2i:
+	var h:=Heightfield.height(w,p)
+	if h<=Heightfield.MAX_WALK_RISE or not w.Entities.liquid_at(w,p):return Vector2i.ZERO
+	var d:=Heightfield.down(w,p)
+	return d if d!=Vector2i.ZERO and w.inside(p+d) and h-Heightfield.height(w,p+d)>Heightfield.MAX_WALK_RISE else Vector2i.ZERO
 static func water_shade(depth:int,alt:int)->Color:
 	if alt>=21 and alt<=28:return Color(1.0,1.12,1.13).lerp(Color(0.28,0.48,0.88),float(alt-21)/7.0)
 	if alt==4:return Color(1.5,1.6,1.8)
 	if alt==5:return Color(1.1,0.7,1.35)
 	return [Color.WHITE,Color.WHITE,Color(0.86,0.95,1.0),Color(0.68,0.83,0.98)][clampi(depth,0,3)]
-static func apply_material(layer:TileMapLayer,spec:Array)->void:
+static func apply_material(tileset:TileSet,spec:Array)->void:
 	var source:int=spec[0];var tile:=Vector2i(int(spec[1]),0);var alt:int=spec[2]
 	if alt==0:return
-	var atlas:=layer.tile_set.get_source(source) as TileSetAtlasSource
+	var atlas:=tileset.get_source(source) as TileSetAtlasSource
 	if atlas.has_alternative_tile(tile,alt):return
 	atlas.create_alternative_tile(tile,alt)
 	var shade:=Color.WHITE

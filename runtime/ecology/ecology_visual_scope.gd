@@ -12,6 +12,14 @@ static func body_rect(w,a:Dictionary,foot:Vector2)->Rect2:
 	var width:=maxf(12.0,v.x+3.0)
 	var height:=maxf(22.0,v.z+8.0)
 	return Rect2(foot-Vector2(width,height),Vector2(width*2.0,height+8.0))
+## Conservative swept footprint: a caster may be outside the viewport while
+## its shadow or light is still visible. Keep that influence, not the entire
+## buffered section. The rectangle stays presentation-only.
+static func swept_rect(bounds:Rect2,offset:Vector2)->Rect2:
+	return bounds.merge(Rect2(bounds.position+offset,bounds.size))
+static func sprite_rect(sprite:Sprite2D,space:Node2D,inverse:Variant=null)->Rect2:
+	var local:Transform2D=space.global_transform.affine_inverse() if inverse==null else inverse
+	return local*sprite.global_transform*sprite.get_rect()
 static func stop_actor(node:Node2D)->void:
 	var motion:Variant=node.get_meta("motion") if node.has_meta("motion") else null
 	if motion is Tween and motion.is_running():motion.kill()

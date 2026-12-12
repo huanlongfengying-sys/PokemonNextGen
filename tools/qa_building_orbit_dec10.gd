@@ -39,7 +39,7 @@ func run()->void:
 		g.orbit_set_pose(float(i)*TAU/8.0+0.21,0.74);await process_frame
 		var all_ok:=true
 		for r in structures:
-			var node:=volume(g,r);var old_key:Variant=node.get_meta("geometry_key")
+			var node:=volume(g,r);V.project_faces(w,node);var old_key:Variant=node.get_meta("geometry_key")
 			var visible_faces:=0;var signs:Array=[]
 			for face:Polygon2D in node.get_children():
 				if not face.visible:continue

@@ -46,48 +46,70 @@ static func wind_at(w,p:Vector3)->Vector2:
 	var phase:float=float(w.minute)/360.0+float(posmod(w.rng.seed,97))*0.07+p.x/1024.0
 	return Vector2(cos(phase),sin(phase))*lerpf(10.0,28.0,0.5+0.5*sin(phase*0.63+p.y/768.0))*float(Climate.daily(w).wind)
 static func sight_clear(w,from:Vector3,to:Vector3)->bool:
-	# Ray samples at <=8px. Foliage/solid trunk occludes only below its
-	# actual cover height. Do not treat the observer's or target's own cell
-	# as an intervening obstacle; endpoint concealment is checked separately.
+	# Ray samples retain the original <=8px physical test. Resolve immutable
+	# geometry once per visited cell, not once per sample. No cross-query cache.
 	var count:=maxi(1,ceili(from.distance_to(to)/8.0))
 	var start:=Vector2i(roundi(from.x/32.0),roundi(from.y/32.0))
 	var finish:=Vector2i(roundi(to.x/32.0),roundi(to.y/32.0))
-	var absolute_from:=Entities.Heightfield.absolute(w,from);var absolute_to:=Entities.Heightfield.absolute(w,to)
+	var elevated:=Entities.Heightfield.enabled(w)
+	var base:=Entities.Heightfield.base_grid(w) if elevated else PackedByteArray()
+	var edits:Dictionary=w.totals.get("surface_height_edits",{}) if elevated else {}
+	var absolute_from:=from;var absolute_to:=to
+	if elevated:
+		absolute_from+=Vector3(0,0,Entities.Heightfield.sample_grid(w,Vector2(from.x,from.y),base,edits))
+		absolute_to+=Vector3(0,0,Entities.Heightfield.sample_grid(w,Vector2(to.x,to.y),base,edits))
+	var previous:=start
+	var obstacle:=0
+	var trunk:=Vector3.ZERO
+	var cover:=Vector2.ZERO
+	var crowns:Array=[]
 	for i in range(1,count):
 		var p:=absolute_from.lerp(absolute_to,float(i)/count)
 		var cell:=Vector2i(roundi(p.x/32.0),roundi(p.y/32.0))
-		p.z-=Entities.Heightfield.sample(w,Vector2(p.x,p.y))
-		if Entities.Heightfield.enabled(w) and p.z< -0.05:return false
-		if cell==start or cell==finish: continue
-		var r:Dictionary=w.resources.get(w.resource_at(cell),{})
-		match r.get("kind",""):
-			"tree":
-				if Entities.solid(r):
-					var t:=Entities.trunk(r)
-					if p.z<t.z*2 and absf(p.x-cell.x*32.0)<t.x+2 and absf(p.y-cell.y*32.0)<t.y+2: return false
-			"rock","log","ore","vine":
-				if Entities.solid(r) and p.z<Entities.trunk(r).z*2: return false
-			"shrub","moss","reed":
-				if r.has("environment"):
-					if r.stock>0 and p.z<Entities.cover_geometry(r).y and absf(p.x-cell.x*32.0)<Entities.cover_geometry(r).x*0.5: return false
-				elif p.z<38: return false
-			"grass":
-				if r.has("environment"):
-					if r.stock>0 and p.z<Entities.cover_geometry(r).y and absf(p.x-cell.x*32.0)<Entities.cover_geometry(r).x*0.5: return false
-				elif p.z<18: return false
-		# Broad crown foliage occupies more than the single trunk cell.
-		for root:Vector2i in w.crown_roots(cell):
-			if root==start or root==finish: continue
-			var tree:Dictionary=w.resources.get(w.resource_at(root),{})
-			if tree.get("kind")!="tree" or not Entities.solid(tree): continue
-			if tree.has("environment") and not tree.environment.get("legacy_geometry",false):
-				var h:=Entities.height(tree); var span:=Entities.width(tree)
-				var rel:=p-Vector3(root.x*32.0,root.y*32.0,h*0.72)
-				if pow(rel.x/(span*0.42),2)+pow(rel.y/(span*0.21),2)+pow(rel.z/(h*0.23),2)<1.0: return false
-				continue
-			var scale:float=[2.0,2.5,3.0][int(str(tree.id).get_slice(":",1))%3]
-			var relative:=p-Vector3(root.x*32.0,root.y*32.0,46.0*scale)
-			if pow(relative.x/(25.0*scale),2)+pow(relative.y/(12.0*scale),2)+pow(relative.z/(17.0*scale),2)<1.0: return false
+		if elevated:
+			p.z-=Entities.Heightfield.sample_grid(w,Vector2(p.x,p.y),base,edits)
+			if p.z< -0.05:return false
+		if cell==start or cell==finish:continue
+		if cell!=previous:
+			previous=cell
+			obstacle=0
+			crowns.clear()
+			var r:Dictionary=w.resources.get(w.resource_at(cell),{})
+			match r.get("kind",""):
+				"tree","rock","log","ore","vine":
+					if Entities.solid(r):
+						trunk=Entities.trunk(r)
+						obstacle=1 if r.kind=="tree" else 2
+				"shrub","moss","reed","grass":
+					if r.has("environment"):
+						if r.stock>0:
+							cover=Entities.cover_geometry(r)
+							obstacle=3
+					else:
+						cover.y=18.0 if r.kind=="grass" else 38.0
+						obstacle=4
+			for root:Vector2i in w.crown_roots(cell):
+				if root==start or root==finish:continue
+				var tree:Dictionary=w.resources.get(w.resource_at(root),{})
+				if tree.get("kind")!="tree" or not Entities.solid(tree):continue
+				if tree.has("environment") and not tree.environment.get("legacy_geometry",false):
+					var h:=Entities.height(tree);var span:=Entities.width(tree)
+					crowns.append([Vector3(root.x*32.0,root.y*32.0,h*0.72),span*0.42,span*0.21,h*0.23])
+				else:
+					var scale:float=[2.0,2.5,3.0][int(str(tree.id).get_slice(":",1))%3]
+					crowns.append([Vector3(root.x*32.0,root.y*32.0,46.0*scale),25.0*scale,12.0*scale,17.0*scale])
+		match obstacle:
+			1:
+				if p.z<trunk.z*2 and absf(p.x-cell.x*32.0)<trunk.x+2 and absf(p.y-cell.y*32.0)<trunk.y+2:return false
+			2:
+				if p.z<trunk.z*2:return false
+			3:
+				if p.z<cover.y and absf(p.x-cell.x*32.0)<cover.x*0.5:return false
+			4:
+				if p.z<cover.y:return false
+		for crown in crowns:
+			var rel:Vector3=p-crown[0]
+			if pow(rel.x/crown[1],2)+pow(rel.y/crown[2],2)+pow(rel.z/crown[3],2)<1.0:return false
 	return true
 ## Opaque crown spans measured from the original mature_tree 64px frame.
 ## Each pair of rows from y=6 to y=25 has an identical opaque interval.

@@ -106,6 +106,7 @@ static func feed(w,a:Dictionary,h:Dictionary,kind:String,ids:Array,group:Diction
 		if not group.food.has(a.uid) or queue_row.is_empty():return false
 		candidates=candidates.filter(func(id):return queue_row.rank.has(id))
 		candidates.sort_custom(func(x,y):return int(queue_row.rank[x])<int(queue_row.rank[y]))
+	var demand:=Size.food_demand(a,p) if group.is_empty() else NAN
 	for id in candidates:
 		var r:Dictionary=w.resources.get(id,{})
 		if r.is_empty():continue
@@ -114,7 +115,7 @@ static func feed(w,a:Dictionary,h:Dictionary,kind:String,ids:Array,group:Diction
 		var f:=food_row(w,a,r,kind,p)
 		if f.is_empty():continue
 		if group.is_empty():
-			var gain:=Size.food_satiation(a,mini(int(f.stock),Size.food_meal(a,float(f.per),p)),float(f.per),p)
+			var gain:=Size.food_gain(a,int(f.stock),float(f.per),p,demand)
 			f.distance=-gain/(1.0+0.15*float(d))
 		else:f.distance=float(queue_row.rank[id])
 		f.id=id;choices.append(f)

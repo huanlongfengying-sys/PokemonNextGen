@@ -33,7 +33,14 @@ func load_family(kanto:bool=false)->bool:
 	if not data is Dictionary or data.get("schema")!=1 or not data.get("tables") is Dictionary: return false
 	for id in data.tables.get("species",{}):
 		if not Profiles.FAMILY.has(id): return false
-	catalog.tables=data.tables.duplicate(true); Vitals.species_table.merge(catalog.tables.species,true); ready=true
+	var legacy:Variant=source_data("res://runtime/ecology/data/legacy_items.json")
+	if not legacy is Dictionary or legacy.get("schema")!=1 or not legacy.get("items") is Dictionary or legacy.items.is_empty():return false
+	catalog.tables=data.tables.duplicate(true)
+	# Definitions are shared immutable source data; only the per-world
+	# index is copied. Never duplicate 7k full records for distant regions.
+	catalog.tables.items.merge(legacy.items,true)
+	preload("res://runtime/ecology/ecology_skill_items.gd").install_holdable(legacy.items)
+	Vitals.species_table.merge(catalog.tables.species,true); ready=true
 	return load_kanto() if kanto else true
 
 func load_kanto()->bool:
@@ -203,6 +210,7 @@ func add_experience(a:Dictionary,amount:int)->bool:
 	return true
 
 func evolve(a:Dictionary,target:String,level:int)->bool:
+	if a.get("held_item","")=="EVERSTONE" and a.get("base_species","") not in NextGenPokemonEvolution.EVERSTONE_EXCEPTIONS:return false
 	var original:=a.duplicate(true)
 	var p:=Individual.new(catalog)
 	if not p.restore(original): return false

@@ -8,6 +8,7 @@ func paid(g,key:String,p:Vector2i)->Dictionary:
 func edge_points(g,r:Dictionary,d:Vector2i)->Array:
 	var node:=volume(g,r);var rows:Array=[]
 	if node==null:return rows
+	V.project_faces(g.ecology,node)
 	var edge:=H.face_indices(d)
 	for i in edge:
 		var p:Vector2=H.SURFACE_POINTS[i]
@@ -48,6 +49,7 @@ func run()->void:
 	check(volume(g,lr)!=null and volume(g,rr)!=null and is_equal_approx(volume(g,lr).modulate.a,0.22) and is_equal_approx(volume(g,rr).modulate.a,1.0),"only occupied room cut away")
 	await shot("building_two_rooms_dec10")
 	var face:Polygon2D
+	V.project_faces(w,volume(g,rr))
 	for f:Polygon2D in volume(g,rr).get_children():
 		if f.get_meta("normal")==Vector2.ZERO:face=f;break
 	var center:=Vector2.ZERO

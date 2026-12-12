@@ -14,11 +14,13 @@ const MAX_HEIGHT:=80
 ## Orthographic terrain relief is deliberately exaggerated for legible
 ## mountain silhouettes. Collision, soil, water and save heights stay in
 ## canonical units; local flight/body offsets retain their native scale.
-const DISPLAY_RISE:=3
+const DISPLAY_BASE_RISE:=2
+const DISPLAY_RISE:=6
 const DISPLAY_FOOT:=32
-const MAX_DISPLAY_HEIGHT:=DISPLAY_FOOT+(MAX_HEIGHT-DISPLAY_FOOT)*DISPLAY_RISE
+const MAX_DISPLAY_HEIGHT:=DISPLAY_FOOT*DISPLAY_BASE_RISE+(MAX_HEIGHT-DISPLAY_FOOT)*DISPLAY_RISE
+const MIN_VIEW_PITCH:=0.12 # sin(6.89 degrees above the horizontal)
 const SURFACE_POINTS=[Vector2.ZERO,Vector2(-16,-16),Vector2(0,-16),Vector2(16,-16),Vector2(16,0),Vector2(16,16),Vector2(0,16),Vector2(-16,16),Vector2(-16,0)]
-static func display_elevation(h:float)->float:return h+maxf(0.0,h-DISPLAY_FOOT)*float(DISPLAY_RISE-1)
+static func display_elevation(h:float)->float:return minf(h,DISPLAY_FOOT)*DISPLAY_BASE_RISE+maxf(0.0,h-DISPLAY_FOOT)*DISPLAY_RISE
 static func display_height(w,p:Vector2i)->int:return roundi(display_elevation(height(w,p)))
 ## Reuse Godot's native AStarGrid2D storage and search. Only the edge
 ## cost is specialized; no per-agent search graph or duplicate world.
@@ -57,15 +59,20 @@ static func base_grid(w,state:Dictionary={})->PackedByteArray:
 	field.resize(w.map_width*w.map_height)
 	if geography:
 		var f:=Atlas.fields();var detail:=Atlas.noise(Atlas.SEED+9923,2.6)
+		var sea_cells:=PackedInt32Array()
 		var ridge_field:=Atlas.noise(Atlas.SEED+1927,1.15)
 		var crest:=Atlas.noise(Atlas.SEED+19731,5.2)
 		var size:=Vector2i(w.map_width,w.map_height)
-		for y in range(w.map_height):
-			for x in range(w.map_width):
-				var q:=Atlas.world_point(region,Vector2i(x,y),size)
-				var land:=Atlas.continent(q,f)
-				if land<Atlas.SEA_LEVEL:continue
-				var hills:=Atlas.relief(q,f)
+		var origin:=Vector2(Atlas.point(region));var dx:=maxi(1,size.x-1);var dy:=maxi(1,size.y-1)
+		var low_noise:FastNoiseLite=f[0];var broad_noise:FastNoiseLite=f[1]
+		for y in range(size.y):
+			var latitude:=float(y)/dy-0.5;var row:=y*size.x
+			for x in range(size.x):
+				var q:=origin+Vector2(float(x)/dx-0.5,latitude)
+				var broad:=float(broad_noise.get_noise_2dv(q))
+				var land:=Atlas.continent_samples(q,float(low_noise.get_noise_2dv(q)),broad)
+				if land<Atlas.SEA_LEVEL:sea_cells.append(row+x);continue
+				var hills:=Atlas.relief_sample(broad)
 				var ridge_value:=float(ridge_field.get_noise_2dv(q))
 				var rocky_mass:=smoothstep(0.35,0.72,hills)*smoothstep(-0.12,0.42,ridge_value)
 				var h:=maxf(0.0,(float(detail.get_noise_2dv(q))+0.5)*lerpf(8.0,28.0,hills)+rocky_mass*64.0)
@@ -81,8 +88,8 @@ static func base_grid(w,state:Dictionary={})->PackedByteArray:
 						var upper:=smoothstep(52.0,78.0,h)
 						h+=interior*upper*(-12.0+14.0*float(crest.get_noise_2dv(q)))
 				h*=smoothstep(Atlas.SEA_LEVEL,Atlas.SEA_LEVEL+0.12,land)
-				field[y*w.map_width+x]=clampi(roundi(h/STEP)*STEP,0,MAX_HEIGHT)
-		w.set_meta("surface_height_cache",{"signature":signature,"values":field})
+				field[row+x]=clampi(roundi(h/STEP)*STEP,0,MAX_HEIGHT)
+		w.set_meta("surface_height_cache",{"signature":signature,"values":field,"sea_cells":sea_cells})
 		return field
 	var strength:float=1.0 if spec.get("biome")=="highland" else 0.65
 	var masses:Dictionary={}
@@ -170,6 +177,10 @@ static func sample(w,p:Vector2,state:Dictionary={})->float:
 	# an invisible traversable ramp.
 	var base:=base_grid(w,state)
 	var edits:Dictionary=(w.totals if state.is_empty() else state).get("surface_height_edits",{})
+	return sample_grid(w,p,base,edits)
+## Shared sampler for callers that already resolved the authoritative grid.
+## The reference is query-local; sparse edits remain visible.
+static func sample_grid(w,p:Vector2,base:PackedByteArray,edits:Dictionary)->float:
 	var at:=cell(p);var h:=float(read_height(w,at,base,edits))
 	var delta:=p/32.0-Vector2(at)
 	var q:=at+Vector2i(signi(roundi(delta.x*10000)),0)
@@ -283,7 +294,9 @@ static func valid_edits(w,state:Dictionary)->bool:
 static func view_turn(w)->int:return posmod(int(w.get_meta("presentation_turn",0)),4)
 static func continuous_view(w)->bool:return w.get_meta("presentation_continuous",false)
 static func view_yaw(w)->float:return float(w.get_meta("presentation_yaw",float(view_turn(w))*PI/2.0)) if continuous_view(w) else float(view_turn(w))*PI/2.0
-static func view_pitch(w)->float:return clampf(float(w.get_meta("presentation_pitch",1.0)),0.58,1.0) if continuous_view(w) else 1.0
+static func view_pitch(w)->float:return clampf(float(w.get_meta("presentation_pitch",1.0)),MIN_VIEW_PITCH,1.0) if continuous_view(w) else 1.0
+static func foot_offset(w)->float:return 16.0*minf(1.0,view_pitch(w)/0.58)
+static func view_anchor(w,anchor:Vector2)->Vector2:return Vector2(anchor.x,anchor.y-16.0+foot_offset(w)) if anchor==Vector2(16,32) else anchor
 static func rotate_plane(p:Vector2,turn:int)->Vector2:
 	match posmod(turn,4):
 		1:return Vector2(-p.y,p.x)
@@ -306,7 +319,7 @@ static func cave_transform(w)->Transform2D:
 	var pivot:=Vector2(16,16)
 	return Transform2D(x,y,pivot-x*16.0-y*16.0)
 static func cave_project(w,p:Vector2,anchor:Vector2=Vector2(16,32))->Vector2:
-	return plane_project(w,p-anchor)+anchor
+	return plane_project(w,p-anchor)+view_anchor(w,anchor)
 static func cave_pick(w,p:Vector2)->Vector2i:
 	var q:=cave_transform(w).affine_inverse()*p
 	return Vector2i(floori(q.x/32.0),floori(q.y/32.0))
@@ -324,28 +337,47 @@ static func view_facing(w,d:int)->int:
 	for key in steps:
 		if steps[key]==q:return key
 	return d
-static func project(w,p:Vector3,anchor:Vector2=Vector2(16,32))->Vector2:
-	return plane_project(w,Vector2(p.x,p.y))+anchor-Vector2(0,p.z+display_elevation(sample(w,Vector2(p.x,p.y))))
+static func project(w,p:Vector3,anchor:Vector2=Vector2(16,32),support:float=NAN)->Vector2:
+	if is_nan(support):support=display_elevation(sample(w,Vector2(p.x,p.y)))
+	return plane_project(w,Vector2(p.x,p.y))+view_anchor(w,anchor)-Vector2(0,p.z+support)
+## Air transit interpolates the two actual route supports, not the abrupt
+## floor sample beneath its moving body. Ground collision stays unchanged.
+static func body_elevation(w,a:Dictionary,p:Vector3,support:float=NAN)->float:
+	if is_nan(support):support=display_elevation(sample(w,Vector2(p.x,p.y)))
+	var job:Dictionary=a.get("rt_space",{})
+	if p.z<=0.0 or job.is_empty() or not (job.get("air",false) or job.get("action","") in ["fly","hover"]):return support+p.z
+	var route:Array=job.get("route",[]);var leg:int=int(job.get("leg",1));var prev:=leg+(1 if job.get("returning",false) else -1)
+	if leg<0 or leg>=route.size() or prev<0 or prev>=route.size():return support+p.z
+	var f:=Vector2(float(route[prev][0]),float(route[prev][1]));var t:=Vector2(float(route[leg][0]),float(route[leg][1]));var d:=t-f
+	if d.length_squared()<0.001:return support+p.z
+	var k:=clampf((Vector2(p.x,p.y)-f).dot(d)/d.length_squared(),0.0,1.0)
+	return lerpf(display_elevation(sample(w,f)),display_elevation(sample(w,t)),k)+p.z
+static func project_body(w,a:Dictionary,p:Vector3)->Vector2:
+	return plane_project(w,Vector2(p.x,p.y))+view_anchor(w,Vector2(16,32))-Vector2(0,body_elevation(w,a,p))
 static func project_delta(w,from:Vector3,to:Vector3,cave:bool=false)->Vector2:
 	if cave:return plane_project(w,Vector2(to.x-from.x,to.y-from.y))-Vector2(0,to.z-from.z)
 	return project(w,to,Vector2.ZERO)-project(w,from,Vector2.ZERO)
 static func project_heading(w,d:Vector3)->Vector2:
 	return plane_project(w,Vector2(d.x,d.y))-Vector2(0,d.z)
 static func project_cell(w,p:Vector2i,anchor:Vector2=Vector2(16,32))->Vector2:
-	return plane_project(w,Vector2(p)*32.0)+anchor-Vector2(0,display_height(w,p))
+	return plane_project(w,Vector2(p)*32.0)+view_anchor(w,anchor)-Vector2(0,display_height(w,p))
 ## Shared corner averages join only physically walkable edges. A cliff
 ## remains a real discontinuity; diagonal contact never creates a ramp.
-static func visual_profile(w,p:Vector2i)->PackedFloat32Array:
+static func visual_profile(w,p:Vector2i,base:PackedByteArray=PackedByteArray(),edits:Dictionary={})->PackedFloat32Array:
 	var out:=PackedFloat32Array();out.resize(9)
-	if not enabled(w):return out
-	var base:=base_grid(w);var edits:Dictionary=w.totals.get("surface_height_edits",{})
+	if base.is_empty():
+		if not enabled(w):return out
+		base=base_grid(w);edits=w.totals.get("surface_height_edits",{})
 	var h:=read_height(w,p,base,edits);out[0]=h
 	var dirs:=[Vector2i.UP,Vector2i.RIGHT,Vector2i.DOWN,Vector2i.LEFT]
-	var adjacent:=PackedInt32Array()
-	for d in dirs:adjacent.append(read_height(w,p+d,base,edits))
+	var adjacent:=PackedInt32Array();var diagonal:=PackedInt32Array();var flat:=true
+	for i in range(4):
+		var a:=read_height(w,p+dirs[i],base,edits);var c:=read_height(w,p+dirs[i]+dirs[posmod(i-1,4)],base,edits)
+		adjacent.append(a);diagonal.append(c);flat=flat and a==h and c==h
+	if flat:out.fill(float(h));return out
 	for i in range(4):
 		var a:=adjacent[i];out[2+i*2]=(h+a)*0.5 if absi(h-a)<=MAX_WALK_RISE else h
-		var j:=posmod(i-1,4);var b:=adjacent[j];var c:=read_height(w,p+dirs[i]+dirs[j],base,edits)
+		var j:=posmod(i-1,4);var b:=adjacent[j];var c:=diagonal[i]
 		var values:=[h,a,c,b];var connected:=1
 		for pass_i in range(3):
 			for k in range(4):
@@ -361,8 +393,13 @@ static func face_indices(d:Vector2i)->Array:
 	if d==Vector2i.RIGHT:return [3,4,5]
 	if d==Vector2i.DOWN:return [5,6,7]
 	return [7,8,1]
-static func visual_sample(w,raw:Vector2)->float:
-	var p:=cell(raw);var profile:=visual_profile(w,p);var at:=raw-Vector2(p)*32.0
+static func visual_sample(w,raw:Vector2,cache:Variant=null)->float:
+	var p:=cell(raw);var profile:PackedFloat32Array
+	if cache is Dictionary:
+		if not cache.has(p):cache[p]=visual_profile(w,p)
+		profile=cache[p]
+	else:profile=visual_profile(w,p)
+	var at:=raw-Vector2(p)*32.0
 	for i in range(1,9):
 		var j:=i%8+1;var a:Vector2=SURFACE_POINTS[i];var b:Vector2=SURFACE_POINTS[j]
 		var den:=a.cross(b);var u:=at.cross(b)/den;var v:=a.cross(at)/den
@@ -422,7 +459,8 @@ static func pick_orbit(w,point:Vector2)->Vector2i:
 	var seen:Dictionary={};var profiles:Dictionary={}
 	# Sweep the narrow inverse ray across the whole bounded relief, then
 	# intersect the exact surface triangles and the two halves of each wall.
-	for level in range(0,MAX_DISPLAY_HEIGHT+1,8):
+	var ray_step:=maxi(1,mini(8,floori(view_pitch(w)*16.0)))
+	for level in range(0,MAX_DISPLAY_HEIGHT+1,ray_step):
 		var raw:=plane_unproject(w,point-center+Vector2(0,level));var p:=cell(raw)
 		for q in [p,p+Vector2i.LEFT,p+Vector2i.RIGHT,p+Vector2i.UP,p+Vector2i.DOWN]:
 			if seen.has(q) or not w.inside(q):continue
@@ -471,11 +509,21 @@ static func clear_segment(w,f:Vector3,t:Vector3)->bool:
 	if not enabled(w):return true
 	var start:=cell(Vector2(f.x,f.y));var finish:=cell(Vector2(t.x,t.y))
 	if start==finish:return true
+	var base:=base_grid(w);var edits:Dictionary=w.totals.get("surface_height_edits",{})
+	return clear_segment_grid(w,f,t,base,edits)
+# The swept terrain and solid-body checks consume the same query-local
+# support grid and (when required) already calculated absolute endpoints.
+static func clear_segment_grid(w,f:Vector3,t:Vector3,base:PackedByteArray,edits:Dictionary,af:Vector3=Vector3.INF,at:Vector3=Vector3.INF)->bool:
+	if base.is_empty():return true
+	var start:=cell(Vector2(f.x,f.y));var finish:=cell(Vector2(t.x,t.y))
+	if start==finish:return true
 	var count:=maxi(1,ceili(Vector2(t.x-f.x,t.y-f.y).length()/8.0))
 	var prev:=start
 	var grounded:=is_zero_approx(f.z) and is_zero_approx(t.z)
-	var af:=f if grounded else absolute(w,f);var at:=t if grounded else absolute(w,t)
-	var base:=base_grid(w);var edits:Dictionary=w.totals.get("surface_height_edits",{})
+	if grounded:af=f;at=t
+	else:
+		if af==Vector3.INF:af=f+Vector3(0,0,sample_grid(w,Vector2(f.x,f.y),base,edits))
+		if at==Vector3.INF:at=t+Vector3(0,0,sample_grid(w,Vector2(t.x,t.y),base,edits))
 	var last_height:=read_height(w,start,base,edits)
 	for i in range(1,count+1):
 		var k:=float(i)/float(count);var p:=af.lerp(at,k)

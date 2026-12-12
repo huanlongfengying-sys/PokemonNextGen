@@ -1,0 +1,30 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 617.14 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 5060 Laptop GPU
+
+FORMAL_COMBAT_BRIDGE_STARTUP_US 112696
+PASS actual formal wall site
+PASS actual paid wall
+REGION_TERRAIN_PREVIEW_US 3,2 96776
+PASS shared live light-space GPU buffer
+PASS real wall casts from complete physical surfaces 0
+SOLAR_SHADOW_RECEIPT 0 { "pixels": 1448, "left": 1448, "right": 0, "centroid": (428.2238, 322.6657) } state={ "direction": (0.914004, 0.123649, 0.386404), "strength": 0.82, "moon": false, "phase": 0.11235994795754, "illuminated": 0.88048858391035, "moonlight": 0.57571705373925, "sunlight": 0.38939189564586, "color": (1.0, 0.8669, 0.7504, 1.0), "weather": "clear" }
+PASS actual caster changes terrain pixels in the correct sunlight direction 0
+PASS lighting and shadow capture do not change world 0
+PASS real wall casts from complete physical surfaces 1
+SOLAR_SHADOW_RECEIPT 1 { "pixels": 2650, "left": 0, "right": 2650, "centroid": (566.7007, 317.9449) } state={ "direction": (-0.914004, 0.123649, 0.386404), "strength": 0.82, "moon": false, "phase": 0.12750431934404, "illuminated": 0.84794665346741, "moonlight": 0.0, "sunlight": 0.38939189564586, "color": (1.0, 0.8669, 0.7504, 1.0), "weather": "clear" }
+PASS actual caster changes terrain pixels in the correct sunlight direction 1
+PASS lighting and shadow capture do not change world 1
+PASS real wall casts from complete physical surfaces 2
+SOLAR_SHADOW_RECEIPT 2 { "pixels": 34, "left": 34, "right": 0, "centroid": (451.7647, 316.5588) } state={ "direction": (0.206592, 0.298201, 0.931878), "strength": 0.82, "moon": false, "phase": 0.11852116737254, "illuminated": 0.8676488641506, "moonlight": 0.0, "sunlight": 0.97629600711993, "color": (1.0, 1.0, 1.0, 1.0), "weather": "clear" }
+PASS actual caster changes terrain pixels in the correct sunlight direction 2
+PASS lighting and shadow capture do not change world 2
+SOLAR_ROTATED_RECEIPT { "pixels": 3102, "left": 0, "right": 3102, "centroid": (559.5451, 287.2266) }
+PASS camera rotation does not rotate world light, and shadow rotates with terrain
+PASS full/new moon change illumination at actual midnight
+PASS moonlight contributes to nighttime ambient
+SOLAR_MOON_RECEIPT { "direction": (0.212423, 0.29782, 0.930688), "strength": 0.308, "moon": true, "phase": 0.0, "illuminated": 1.0, "moonlight": 0.5362103517, "sunlight": 0.0, "color": (0.7, 0.82, 1.0, 1.0), "weather": "rain" } new={ "direction": (-0.999388, 0.0, 0.034979), "strength": 0.0, "moon": true, "phase": 0.50794786016805, "illuminated": 0.0006233183689, "moonlight": 0.0, "sunlight": 0.0, "color": (0.7, 0.82, 1.0, 1.0), "weather": "rain" }
+SOLAR_LUNAR_SHADOW { "pixels": 1301, "left": 1301, "right": 0, "centroid": (428.266, 320.7248) } { "direction": (0.878097, 0.14583, 0.455718), "strength": 0.30538081399982, "moon": true, "phase": 0.02939513079676, "illuminated": 0.99149614935007, "moonlight": 0.25119886871694, "sunlight": 0.0, "color": (0.7, 0.82, 1.0, 1.0), "weather": "rain" }
+PASS moon actually casts world shadows on GPU
+PASS actual climate attenuates directional light
+SOLAR_RESULT 17/17
+WILD_END_QA 17/17

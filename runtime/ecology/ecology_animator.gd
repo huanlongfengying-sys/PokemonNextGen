@@ -237,7 +237,7 @@ func damage_feedback(node:Node2D,a:Dictionary,from:Vector2,amount:int,fatal:bool
 	# covering the entire struck creature in the formal scene.
 	var extent:float=maxf(hit.texture.get_width(),hit.texture.get_height()) if hit.texture!=null else 1.0
 	hit.scale_amount_min=(1.5 if contact_hit else 3.0)/extent; hit.scale_amount_max=(3.0 if contact_hit else 6.0)/extent
-	hit.restart(); hit.emitting=particles_enabled
+	preload("res://runtime/ecology/ecology_orbit_particles.gd").pulse(hit); hit.emitting=particles_enabled
 	var arc:Line2D=node.get_node("HitArc")
 	var perpendicular:=direction.orthogonal()
 	var radius:=clampf(body.dimensions(s).x*0.30,5.0,10.0)
@@ -407,7 +407,7 @@ func burst(node:Node2D,a:Dictionary,action:String,cycle:int)->void:
 		fx.texture=particle_texture("water"); fx.color=Color.WHITE; fx.amount=5
 		fx.scale_amount_min=0.14; fx.scale_amount_max=0.23; fx.spread=100; fx.gravity=Vector2(0,60)
 		fx.position=body.anchor(s,a,"foot"); fx.initial_velocity_min=10; fx.initial_velocity_max=22
-	if particles_enabled: fx.restart(); fx.emitting=true
+	if particles_enabled: preload("res://runtime/ecology/ecology_orbit_particles.gd").pulse(fx); fx.emitting=true
 	if key!="" and play_sound(node,key,1.16 if action=="answer" else 0.92 if action=="call" else 1.0): node.set_meta("sound_action",action)
 	node.set_meta("burst_cycle",cycle)
 func effect_anchor(s:Sprite2D,a:Dictionary,clip:Array,action:String)->Vector2:
@@ -766,7 +766,7 @@ func update(node:Node2D,a:Dictionary,delta:float,speed:float=1.0,near:bool=true)
 			burst_fx.amount=18; burst_fx.lifetime=0.3; burst_fx.color=Color.WHITE
 			var size:float=maxf(1.0,maxf(burst_fx.texture.get_width(),burst_fx.texture.get_height())) if burst_fx.texture!=null else 1.0
 			burst_fx.scale_amount_min=2.5/size; burst_fx.scale_amount_max=5.0/size
-			burst_fx.restart(); burst_fx.emitting=true
+			preload("res://runtime/ecology/ecology_orbit_particles.gd").pulse(burst_fx); burst_fx.emitting=true
 	var bind:Sprite2D=node.get_node("SkillBind")
 	bind.visible=bound and bind.texture!=null
 	if bind.visible:

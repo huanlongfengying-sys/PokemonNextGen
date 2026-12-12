@@ -509,23 +509,26 @@ static func arrival_speed(w,a:Dictionary)->float:
 	var mode:="bird_walk" if p.get("body","")=="bird" else "rodent_walk" if p.get("behavior","")=="burrower" else "crawl"
 	return locomotion_speed(w,a,mode,p)*w.Entities.Next.speed_factor(w,a)
 
+# One admission/cadence calculation for parking and the fixed dispatcher.
+# Zero means this job must remain at the native fixed-step cadence.
 static func job_cadence(w,a:Dictionary,job:Dictionary,space:bool)->int:
 	if not space and arrival_eligible(w,a,job):
 		job.arrival_clock=true
 		var distance:=point(a).distance_to(Vector2(w.pos(job.goal))*32.0)
 		return clampi(ceili(distance/maxf(0.01,arrival_speed(w,a))*HZ),1,240)
+	if not lod_eligible(w,a,job,space):return 0
 	if job.has("arrival_clock"):
 		job.erase("arrival_clock");job.erase("lod_wait")
 	return lod_cadence(w)
 
 static func lod_steps(w,a:Dictionary,job:Dictionary,space:bool)->int:
-	if not lod_eligible(w,a,job,space) and (space or not arrival_eligible(w,a,job)):
+	var cadence:=job_cadence(w,a,job,space)
+	if cadence==0:
 		# A body entering the visible/sensitive tier resumes immediately at
 		# the original per-step speed. Never release a delayed large jump.
 		job.erase("lod_wait")
 		job.erase("arrival_clock")
 		return 1
-	var cadence:=job_cadence(w,a,job,space)
 	var waited:int=int(job.get("lod_wait",0))+1
 	if waited<cadence:
 		job.lod_wait=waited;w.lod_motion_waits+=1;return 0
@@ -560,7 +563,7 @@ static func _perf_impl_walk_proposal(w,a:Dictionary,elapsed:float=DT)->Array:
 	var from:=point(a); var goal:Vector2i=w.pos(job.goal); var target:=unpack(job.point_goal) if job.has("point_goal") else Vector2(goal)*32.0
 	var delta:=target-from; var remaining:=delta.length()
 	var profile:Dictionary=Profiles.get_profile(a)
-	var aquatic:bool=Profiles.aquatic_resident(a) or job.activity=="swim" and Profiles.capability(a,"surface_swim")
+	var aquatic:bool=Profiles.aquatic_resident(a,profile) or job.activity=="swim" and Profiles.capability(a,"surface_swim")
 	var mode:String="escape" if a.get("defense",{}).get("phase","")=="flee" or job.activity in ["chase","race_run"] else "bird_walk" if profile.get("body","")=="bird" else "rodent_walk" if profile.get("behavior","")=="burrower" else "crawl"
 	var direction:=delta.normalized()
 	var vmax:float=(swim_speed(w,a,from,direction) if aquatic else locomotion_speed(w,a,mode,profile))*w.Entities.Next.speed_factor(w,a)
@@ -645,9 +648,9 @@ static func native_ground_eligible(w,a:Dictionary)->bool:
 	if a.get("rt_walk",{}).get("activity")=="swim":return false
 	if a.is_empty() or not a.has("rt_walk") or a.has("rt_space") or a.has("rt_air") or a.has("corpse_height") or a.has("underground") or a.attached!="" or a.leisure_id!="" or a.play_partner!="" or not a.courtship.is_empty() or a.has("material_carry") or a.has("bird_carry") or Profiles.aquatic_resident(a) or w.SpatialMotion.airborne(a) or a.get("status") in ["PARALYSIS","SLEEP","FROZEN"]:return false
 	if not navigation_allowed(w,a) or not ground_actor(a) or (w.environment_enabled and not Profiles.flies(a) and float(a.energy)<8.0):return false
-	if w.SpatialMotion.core_volume(a).z>30.0:
+	var extent:Vector3=w.SpatialMotion.core_volume(a)
+	if extent.z>30.0:
 		var p:Vector2i=w.pos(a.cell)
-		var extent:Vector3=w.SpatialMotion.core_volume(a)
 		var radius:=ceili(maxf(extent.x,extent.y)/32.0)+2
 		if not w.Entities.Buildings.platform_cells(w,Rect2i(p-Vector2i.ONE*radius,Vector2i.ONE*(radius*2+1))).is_empty():return false
 	return true

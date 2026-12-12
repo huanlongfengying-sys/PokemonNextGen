@@ -1,0 +1,2564 @@
+{
+  "schema": 1,
+  "rules": {
+    "POTION": {
+      "ops": [
+        {
+          "op": "heal",
+          "amount": 20
+        }
+      ],
+      "battle": true
+    },
+    "SUPERPOTION": {
+      "ops": [
+        {
+          "op": "heal",
+          "amount": 60
+        }
+      ],
+      "battle": true
+    },
+    "HYPERPOTION": {
+      "ops": [
+        {
+          "op": "heal",
+          "amount": 120
+        }
+      ],
+      "battle": true
+    },
+    "MAXPOTION": {
+      "ops": [
+        {
+          "op": "heal",
+          "amount": 999999
+        }
+      ],
+      "battle": true
+    },
+    "FRESHWATER": {
+      "ops": [
+        {
+          "op": "heal",
+          "amount": 30
+        }
+      ],
+      "battle": true
+    },
+    "SODAPOP": {
+      "ops": [
+        {
+          "op": "heal",
+          "amount": 50
+        }
+      ],
+      "battle": true
+    },
+    "LEMONADE": {
+      "ops": [
+        {
+          "op": "heal",
+          "amount": 70
+        }
+      ],
+      "battle": true
+    },
+    "MOOMOOMILK": {
+      "ops": [
+        {
+          "op": "heal",
+          "amount": 100
+        }
+      ],
+      "battle": true
+    },
+    "BERRYJUICE": {
+      "ops": [
+        {
+          "op": "heal",
+          "amount": 20
+        }
+      ],
+      "battle": true
+    },
+    "ORANBERRY": {
+      "ops": [
+        {
+          "op": "heal",
+          "amount": 10
+        }
+      ],
+      "battle": true
+    },
+    "ENERGYPOWDER": {
+      "ops": [
+        {
+          "op": "heal",
+          "amount": 60
+        },
+        {
+          "op": "happiness",
+          "curve": "powder",
+          "after_change": true
+        }
+      ],
+      "battle": true
+    },
+    "ENERGYROOT": {
+      "ops": [
+        {
+          "op": "heal",
+          "amount": 120
+        },
+        {
+          "op": "happiness",
+          "curve": "energyroot",
+          "after_change": true
+        }
+      ],
+      "battle": true
+    },
+    "ANTIDOTE": {
+      "ops": [
+        {
+          "op": "cure",
+          "statuses": [
+            "POISON",
+            "TOXIC"
+          ]
+        }
+      ],
+      "battle": true
+    },
+    "PECHABERRY": {
+      "ops": [
+        {
+          "op": "cure",
+          "statuses": [
+            "POISON",
+            "TOXIC"
+          ]
+        }
+      ],
+      "battle": true
+    },
+    "BURNHEAL": {
+      "ops": [
+        {
+          "op": "cure",
+          "statuses": [
+            "BURN"
+          ]
+        }
+      ],
+      "battle": true
+    },
+    "RAWSTBERRY": {
+      "ops": [
+        {
+          "op": "cure",
+          "statuses": [
+            "BURN"
+          ]
+        }
+      ],
+      "battle": true
+    },
+    "PARALYZEHEAL": {
+      "ops": [
+        {
+          "op": "cure",
+          "statuses": [
+            "PARALYSIS"
+          ]
+        }
+      ],
+      "battle": true
+    },
+    "PARLYZHEAL": {
+      "ops": [
+        {
+          "op": "cure",
+          "statuses": [
+            "PARALYSIS"
+          ]
+        }
+      ],
+      "battle": true
+    },
+    "CHERIBERRY": {
+      "ops": [
+        {
+          "op": "cure",
+          "statuses": [
+            "PARALYSIS"
+          ]
+        }
+      ],
+      "battle": true
+    },
+    "AWAKENING": {
+      "ops": [
+        {
+          "op": "cure",
+          "statuses": [
+            "SLEEP"
+          ]
+        }
+      ],
+      "battle": true
+    },
+    "CHESTOBERRY": {
+      "ops": [
+        {
+          "op": "cure",
+          "statuses": [
+            "SLEEP"
+          ]
+        }
+      ],
+      "battle": true
+    },
+    "ICEHEAL": {
+      "ops": [
+        {
+          "op": "cure",
+          "statuses": [
+            "FROZEN"
+          ]
+        }
+      ],
+      "battle": true
+    },
+    "ASPEARBERRY": {
+      "ops": [
+        {
+          "op": "cure",
+          "statuses": [
+            "FROZEN"
+          ]
+        }
+      ],
+      "battle": true
+    },
+    "FULLHEAL": {
+      "ops": [
+        {
+          "op": "cure",
+          "statuses": [
+            "SLEEP",
+            "POISON",
+            "TOXIC",
+            "BURN",
+            "PARALYSIS",
+            "FROZEN"
+          ]
+        }
+      ],
+      "battle": true
+    },
+    "LUMBERRY": {
+      "ops": [
+        {
+          "op": "cure",
+          "statuses": [
+            "SLEEP",
+            "POISON",
+            "TOXIC",
+            "BURN",
+            "PARALYSIS",
+            "FROZEN"
+          ]
+        }
+      ],
+      "battle": true
+    },
+    "HEALPOWDER": {
+      "ops": [
+        {
+          "op": "cure",
+          "statuses": [
+            "SLEEP",
+            "POISON",
+            "TOXIC",
+            "BURN",
+            "PARALYSIS",
+            "FROZEN"
+          ]
+        },
+        {
+          "op": "happiness",
+          "curve": "powder",
+          "after_change": true
+        }
+      ],
+      "battle": true
+    },
+    "LAVACOOKIE": {
+      "ops": [
+        {
+          "op": "cure",
+          "statuses": [
+            "SLEEP",
+            "POISON",
+            "TOXIC",
+            "BURN",
+            "PARALYSIS",
+            "FROZEN"
+          ]
+        }
+      ],
+      "battle": true
+    },
+    "OLDGATEAU": {
+      "ops": [
+        {
+          "op": "cure",
+          "statuses": [
+            "SLEEP",
+            "POISON",
+            "TOXIC",
+            "BURN",
+            "PARALYSIS",
+            "FROZEN"
+          ]
+        }
+      ],
+      "battle": true
+    },
+    "CASTELIACONE": {
+      "ops": [
+        {
+          "op": "cure",
+          "statuses": [
+            "SLEEP",
+            "POISON",
+            "TOXIC",
+            "BURN",
+            "PARALYSIS",
+            "FROZEN"
+          ]
+        }
+      ],
+      "battle": true
+    },
+    "LUMIOSEGALETTE": {
+      "ops": [
+        {
+          "op": "cure",
+          "statuses": [
+            "SLEEP",
+            "POISON",
+            "TOXIC",
+            "BURN",
+            "PARALYSIS",
+            "FROZEN"
+          ]
+        }
+      ],
+      "battle": true
+    },
+    "SHALOURSABLE": {
+      "ops": [
+        {
+          "op": "cure",
+          "statuses": [
+            "SLEEP",
+            "POISON",
+            "TOXIC",
+            "BURN",
+            "PARALYSIS",
+            "FROZEN"
+          ]
+        }
+      ],
+      "battle": true
+    },
+    "BIGMALASADA": {
+      "ops": [
+        {
+          "op": "cure",
+          "statuses": [
+            "SLEEP",
+            "POISON",
+            "TOXIC",
+            "BURN",
+            "PARALYSIS",
+            "FROZEN"
+          ]
+        }
+      ],
+      "battle": true
+    },
+    "SWEETHEART": {
+      "ops": [
+        {
+          "op": "heal",
+          "amount": 20
+        }
+      ]
+    },
+    "CANARIBREAD": {
+      "ops": [
+        {
+          "op": "heal",
+          "amount": 100
+        }
+      ]
+    },
+    "SITRUSBERRY": {
+      "ops": [
+        {
+          "op": "heal",
+          "fraction": 0.25
+        }
+      ],
+      "battle": true
+    },
+    "FULLRESTORE": {
+      "ops": [
+        {
+          "op": "heal",
+          "amount": 999999
+        },
+        {
+          "op": "cure",
+          "statuses": [
+            "SLEEP",
+            "POISON",
+            "TOXIC",
+            "BURN",
+            "PARALYSIS",
+            "FROZEN"
+          ]
+        }
+      ],
+      "battle": true
+    },
+    "BLUEFLUTE": {
+      "ops": [
+        {
+          "op": "cure",
+          "statuses": [
+            "SLEEP"
+          ]
+        }
+      ]
+    },
+    "POKEFLUTE": {
+      "ops": [
+        {
+          "op": "cure",
+          "statuses": [
+            "SLEEP"
+          ]
+        }
+      ]
+    },
+    "RAGECANDYBAR": {
+      "ops": [
+        {
+          "op": "cure",
+          "statuses": [
+            "SLEEP",
+            "POISON",
+            "TOXIC",
+            "BURN",
+            "PARALYSIS",
+            "FROZEN"
+          ]
+        }
+      ]
+    },
+    "REVIVE": {
+      "ops": [
+        {
+          "op": "revive",
+          "full": false
+        }
+      ],
+      "battle": true
+    },
+    "MAXREVIVE": {
+      "ops": [
+        {
+          "op": "revive",
+          "full": true
+        }
+      ],
+      "battle": true
+    },
+    "REVIVALHERB": {
+      "ops": [
+        {
+          "op": "revive",
+          "full": true
+        },
+        {
+          "op": "happiness",
+          "curve": "revivalherb",
+          "after_change": true
+        }
+      ],
+      "battle": true
+    },
+    "MAXHONEY": {
+      "ops": [
+        {
+          "op": "revive",
+          "full": true
+        }
+      ],
+      "battle": false
+    },
+    "ETHER": {
+      "ops": [
+        {
+          "op": "pp",
+          "amount": 10,
+          "all": false
+        }
+      ],
+      "battle": true,
+      "ecology_ops": [
+        {
+          "op": "stamina",
+          "amount": 20
+        }
+      ],
+      "ecology_mode": "stamina"
+    },
+    "MAXETHER": {
+      "ops": [
+        {
+          "op": "pp",
+          "amount": 999999,
+          "all": false
+        }
+      ],
+      "battle": true,
+      "ecology_ops": [
+        {
+          "op": "stamina",
+          "amount": 100
+        }
+      ],
+      "ecology_mode": "stamina"
+    },
+    "LEPPABERRY": {
+      "ops": [
+        {
+          "op": "pp",
+          "amount": 10,
+          "all": false
+        }
+      ],
+      "battle": true,
+      "ecology_ops": [],
+      "ecology_mode": "stamina"
+    },
+    "ELIXIR": {
+      "ops": [
+        {
+          "op": "pp",
+          "amount": 10,
+          "all": true
+        }
+      ],
+      "battle": true,
+      "ecology_ops": [
+        {
+          "op": "stamina",
+          "amount": 20
+        }
+      ],
+      "ecology_mode": "stamina"
+    },
+    "MAXELIXIR": {
+      "ops": [
+        {
+          "op": "pp",
+          "amount": 999999,
+          "all": true
+        }
+      ],
+      "battle": true,
+      "ecology_ops": [
+        {
+          "op": "stamina",
+          "amount": 100
+        }
+      ],
+      "ecology_mode": "stamina"
+    },
+    "PPUP": {
+      "ops": [
+        {
+          "op": "pp_capacity",
+          "amount": 1
+        }
+      ],
+      "ecology_ops": []
+    },
+    "PPMAX": {
+      "ops": [
+        {
+          "op": "pp_capacity",
+          "amount": 3
+        }
+      ],
+      "ecology_ops": []
+    },
+    "HPUP": {
+      "ops": [
+        {
+          "op": "iv",
+          "stat": "HP",
+          "amount": 1
+        },
+        {
+          "op": "happiness",
+          "curve": "vitamin",
+          "after_change": true
+        }
+      ],
+      "conditions": [
+        {
+          "field": "level",
+          "min": 50
+        },
+        {
+          "field": "base_species",
+          "not_in": [
+            "DITTO"
+          ]
+        }
+      ],
+      "denied": "vitamin_requires_level_50_non_ditto"
+    },
+    "PROTEIN": {
+      "ops": [
+        {
+          "op": "iv",
+          "stat": "ATTACK",
+          "amount": 1
+        },
+        {
+          "op": "happiness",
+          "curve": "vitamin",
+          "after_change": true
+        }
+      ],
+      "conditions": [
+        {
+          "field": "level",
+          "min": 50
+        },
+        {
+          "field": "base_species",
+          "not_in": [
+            "DITTO"
+          ]
+        }
+      ],
+      "denied": "vitamin_requires_level_50_non_ditto"
+    },
+    "IRON": {
+      "ops": [
+        {
+          "op": "iv",
+          "stat": "DEFENSE",
+          "amount": 1
+        },
+        {
+          "op": "happiness",
+          "curve": "vitamin",
+          "after_change": true
+        }
+      ],
+      "conditions": [
+        {
+          "field": "level",
+          "min": 50
+        },
+        {
+          "field": "base_species",
+          "not_in": [
+            "DITTO"
+          ]
+        }
+      ],
+      "denied": "vitamin_requires_level_50_non_ditto"
+    },
+    "CALCIUM": {
+      "ops": [
+        {
+          "op": "iv",
+          "stat": "SPECIAL_ATTACK",
+          "amount": 1
+        },
+        {
+          "op": "happiness",
+          "curve": "vitamin",
+          "after_change": true
+        }
+      ],
+      "conditions": [
+        {
+          "field": "level",
+          "min": 50
+        },
+        {
+          "field": "base_species",
+          "not_in": [
+            "DITTO"
+          ]
+        }
+      ],
+      "denied": "vitamin_requires_level_50_non_ditto"
+    },
+    "ZINC": {
+      "ops": [
+        {
+          "op": "iv",
+          "stat": "SPECIAL_DEFENSE",
+          "amount": 1
+        },
+        {
+          "op": "happiness",
+          "curve": "vitamin",
+          "after_change": true
+        }
+      ],
+      "conditions": [
+        {
+          "field": "level",
+          "min": 50
+        },
+        {
+          "field": "base_species",
+          "not_in": [
+            "DITTO"
+          ]
+        }
+      ],
+      "denied": "vitamin_requires_level_50_non_ditto"
+    },
+    "CARBOS": {
+      "ops": [
+        {
+          "op": "iv",
+          "stat": "SPEED",
+          "amount": 1
+        },
+        {
+          "op": "happiness",
+          "curve": "vitamin",
+          "after_change": true
+        }
+      ],
+      "conditions": [
+        {
+          "field": "level",
+          "min": 50
+        },
+        {
+          "field": "base_species",
+          "not_in": [
+            "DITTO"
+          ]
+        }
+      ],
+      "denied": "vitamin_requires_level_50_non_ditto"
+    },
+    "POWERWEIGHT": {
+      "ops": [
+        {
+          "op": "iv",
+          "stat": "HP",
+          "amount": 1
+        },
+        {
+          "op": "happiness",
+          "amount": -50,
+          "after_change": true
+        }
+      ]
+    },
+    "POWERBRACER": {
+      "ops": [
+        {
+          "op": "iv",
+          "stat": "ATTACK",
+          "amount": 1
+        },
+        {
+          "op": "happiness",
+          "amount": -50,
+          "after_change": true
+        }
+      ]
+    },
+    "POWERBELT": {
+      "ops": [
+        {
+          "op": "iv",
+          "stat": "DEFENSE",
+          "amount": 1
+        },
+        {
+          "op": "happiness",
+          "amount": -50,
+          "after_change": true
+        }
+      ]
+    },
+    "POWERLENS": {
+      "ops": [
+        {
+          "op": "iv",
+          "stat": "SPECIAL_ATTACK",
+          "amount": 1
+        },
+        {
+          "op": "happiness",
+          "amount": -50,
+          "after_change": true
+        }
+      ]
+    },
+    "POWERBAND": {
+      "ops": [
+        {
+          "op": "iv",
+          "stat": "SPECIAL_DEFENSE",
+          "amount": 1
+        },
+        {
+          "op": "happiness",
+          "amount": -50,
+          "after_change": true
+        }
+      ]
+    },
+    "POWERANKLET": {
+      "ops": [
+        {
+          "op": "iv",
+          "stat": "SPEED",
+          "amount": 1
+        },
+        {
+          "op": "happiness",
+          "amount": -50,
+          "after_change": true
+        }
+      ]
+    },
+    "HEALTHMOCHI": {
+      "ops": [
+        {
+          "op": "iv",
+          "stat": "HP",
+          "amount": -1
+        },
+        {
+          "op": "happiness",
+          "curve": "vitamin",
+          "after_change": true
+        }
+      ]
+    },
+    "MUSCLEMOCHI": {
+      "ops": [
+        {
+          "op": "iv",
+          "stat": "ATTACK",
+          "amount": -1
+        },
+        {
+          "op": "happiness",
+          "curve": "vitamin",
+          "after_change": true
+        }
+      ]
+    },
+    "RESISTMOCHI": {
+      "ops": [
+        {
+          "op": "iv",
+          "stat": "DEFENSE",
+          "amount": -1
+        },
+        {
+          "op": "happiness",
+          "curve": "vitamin",
+          "after_change": true
+        }
+      ]
+    },
+    "GENIUSMOCHI": {
+      "ops": [
+        {
+          "op": "iv",
+          "stat": "SPECIAL_ATTACK",
+          "amount": -1
+        },
+        {
+          "op": "happiness",
+          "curve": "vitamin",
+          "after_change": true
+        }
+      ]
+    },
+    "CLEVERMOCHI": {
+      "ops": [
+        {
+          "op": "iv",
+          "stat": "SPECIAL_DEFENSE",
+          "amount": -1
+        },
+        {
+          "op": "happiness",
+          "curve": "vitamin",
+          "after_change": true
+        }
+      ]
+    },
+    "SWIFTMOCHI": {
+      "ops": [
+        {
+          "op": "iv",
+          "stat": "SPEED",
+          "amount": -1
+        },
+        {
+          "op": "happiness",
+          "curve": "vitamin",
+          "after_change": true
+        }
+      ]
+    },
+    "FRESHSTARTMOCHI": {
+      "ops": [
+        {
+          "op": "iv",
+          "randomize": true
+        }
+      ]
+    },
+    "HEALTHFEATHER": {
+      "ops": [
+        {
+          "op": "contest",
+          "stat": "cool",
+          "amount": 20
+        }
+      ]
+    },
+    "MUSCLEFEATHER": {
+      "ops": [
+        {
+          "op": "contest",
+          "stat": "tough",
+          "amount": 20
+        }
+      ]
+    },
+    "RESISTFEATHER": {
+      "ops": [
+        {
+          "op": "contest",
+          "stat": "beauty",
+          "amount": 20
+        }
+      ]
+    },
+    "GENIUSFEATHER": {
+      "ops": [
+        {
+          "op": "contest",
+          "stat": "smart",
+          "amount": 20
+        }
+      ]
+    },
+    "CLEVERFEATHER": {
+      "ops": [
+        {
+          "op": "contest",
+          "stat": "cute",
+          "amount": 20
+        }
+      ]
+    },
+    "SWIFTFEATHER": {
+      "ops": [
+        {
+          "op": "contest",
+          "stat": "sheen",
+          "amount": 20
+        }
+      ]
+    },
+    "POMEGBERRY": {
+      "ops": [
+        {
+          "op": "ev",
+          "stat": "HP",
+          "amount": -10
+        },
+        {
+          "op": "happiness",
+          "curve": "evberry"
+        }
+      ]
+    },
+    "KELPSYBERRY": {
+      "ops": [
+        {
+          "op": "ev",
+          "stat": "ATTACK",
+          "amount": -10
+        },
+        {
+          "op": "happiness",
+          "curve": "evberry"
+        }
+      ]
+    },
+    "QUALOTBERRY": {
+      "ops": [
+        {
+          "op": "ev",
+          "stat": "DEFENSE",
+          "amount": -10
+        },
+        {
+          "op": "happiness",
+          "curve": "evberry"
+        }
+      ]
+    },
+    "HONDEWBERRY": {
+      "ops": [
+        {
+          "op": "ev",
+          "stat": "SPECIAL_ATTACK",
+          "amount": -10
+        },
+        {
+          "op": "happiness",
+          "curve": "evberry"
+        }
+      ]
+    },
+    "GREPABERRY": {
+      "ops": [
+        {
+          "op": "ev",
+          "stat": "SPECIAL_DEFENSE",
+          "amount": -10
+        },
+        {
+          "op": "happiness",
+          "curve": "evberry"
+        }
+      ]
+    },
+    "TAMATOBERRY": {
+      "ops": [
+        {
+          "op": "ev",
+          "stat": "SPEED",
+          "amount": -10
+        },
+        {
+          "op": "happiness",
+          "curve": "evberry"
+        }
+      ]
+    },
+    "SUPERHOT": {
+      "ops": [
+        {
+          "op": "happiness",
+          "amount": 60
+        }
+      ]
+    },
+    "MACHOBRACE": {
+      "ops": [
+        {
+          "op": "happiness",
+          "amount": 50
+        }
+      ]
+    },
+    "ABILITYCAPSULE": {
+      "ops": [
+        {
+          "op": "ability",
+          "mode": "normal",
+          "excluded_species": [
+            "ZYGARDE"
+          ],
+          "exclude_hidden": true
+        }
+      ]
+    },
+    "ABILITYPATCH": {
+      "ops": [
+        {
+          "op": "ability",
+          "mode": "hidden",
+          "excluded_species": [
+            "ZYGARDE"
+          ],
+          "exclude_hidden": true
+        }
+      ]
+    },
+    "EXPCANDYXS": {
+      "ops": [
+        {
+          "op": "experience",
+          "amount": 100
+        }
+      ]
+    },
+    "EXPCANDYS": {
+      "ops": [
+        {
+          "op": "experience",
+          "amount": 800
+        }
+      ]
+    },
+    "EXPCANDYM": {
+      "ops": [
+        {
+          "op": "experience",
+          "amount": 3000
+        }
+      ]
+    },
+    "EXPCANDYL": {
+      "ops": [
+        {
+          "op": "experience",
+          "amount": 10000
+        }
+      ]
+    },
+    "EXPCANDYXL": {
+      "ops": [
+        {
+          "op": "experience",
+          "amount": 30000
+        }
+      ]
+    },
+    "RARECANDY": {
+      "ops": [
+        {
+          "op": "experience",
+          "next_level": true
+        }
+      ]
+    },
+    "HARDYMINT": {
+      "ops": [
+        {
+          "op": "nature",
+          "value": "HARDY"
+        }
+      ]
+    },
+    "LONELYMINT": {
+      "ops": [
+        {
+          "op": "nature",
+          "value": "LONELY"
+        }
+      ]
+    },
+    "BRAVEMINT": {
+      "ops": [
+        {
+          "op": "nature",
+          "value": "BRAVE"
+        }
+      ]
+    },
+    "ADAMANTMINT": {
+      "ops": [
+        {
+          "op": "nature",
+          "value": "ADAMANT"
+        }
+      ]
+    },
+    "NAUGHTYMINT": {
+      "ops": [
+        {
+          "op": "nature",
+          "value": "NAUGHTY"
+        }
+      ]
+    },
+    "BOLDMINT": {
+      "ops": [
+        {
+          "op": "nature",
+          "value": "BOLD"
+        }
+      ]
+    },
+    "DOCILEMINT": {
+      "ops": [
+        {
+          "op": "nature",
+          "value": "DOCILE"
+        }
+      ]
+    },
+    "RELAXEDMINT": {
+      "ops": [
+        {
+          "op": "nature",
+          "value": "RELAXED"
+        }
+      ]
+    },
+    "IMPISHMINT": {
+      "ops": [
+        {
+          "op": "nature",
+          "value": "IMPISH"
+        }
+      ]
+    },
+    "LAXMINT": {
+      "ops": [
+        {
+          "op": "nature",
+          "value": "LAX"
+        }
+      ]
+    },
+    "TIMIDMINT": {
+      "ops": [
+        {
+          "op": "nature",
+          "value": "TIMID"
+        }
+      ]
+    },
+    "HASTYMINT": {
+      "ops": [
+        {
+          "op": "nature",
+          "value": "HASTY"
+        }
+      ]
+    },
+    "SERIOUSMINT": {
+      "ops": [
+        {
+          "op": "nature",
+          "value": "SERIOUS"
+        }
+      ]
+    },
+    "JOLLYMINT": {
+      "ops": [
+        {
+          "op": "nature",
+          "value": "JOLLY"
+        }
+      ]
+    },
+    "NAIVEMINT": {
+      "ops": [
+        {
+          "op": "nature",
+          "value": "NAIVE"
+        }
+      ]
+    },
+    "MODESTMINT": {
+      "ops": [
+        {
+          "op": "nature",
+          "value": "MODEST"
+        }
+      ]
+    },
+    "MILDMINT": {
+      "ops": [
+        {
+          "op": "nature",
+          "value": "MILD"
+        }
+      ]
+    },
+    "QUIETMINT": {
+      "ops": [
+        {
+          "op": "nature",
+          "value": "QUIET"
+        }
+      ]
+    },
+    "BASHFULMINT": {
+      "ops": [
+        {
+          "op": "nature",
+          "value": "BASHFUL"
+        }
+      ]
+    },
+    "RASHMINT": {
+      "ops": [
+        {
+          "op": "nature",
+          "value": "RASH"
+        }
+      ]
+    },
+    "CALMMINT": {
+      "ops": [
+        {
+          "op": "nature",
+          "value": "CALM"
+        }
+      ]
+    },
+    "GENTLEMINT": {
+      "ops": [
+        {
+          "op": "nature",
+          "value": "GENTLE"
+        }
+      ]
+    },
+    "SASSYMINT": {
+      "ops": [
+        {
+          "op": "nature",
+          "value": "SASSY"
+        }
+      ]
+    },
+    "CAREFULMINT": {
+      "ops": [
+        {
+          "op": "nature",
+          "value": "CAREFUL"
+        }
+      ]
+    },
+    "QUIRKYMINT": {
+      "ops": [
+        {
+          "op": "nature",
+          "value": "QUIRKY"
+        }
+      ]
+    },
+    "REDPOKEBLOCK1": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "REDPOKEBLOCK1"
+        }
+      ]
+    },
+    "REDPOKEBLOCK2": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "REDPOKEBLOCK2"
+        }
+      ]
+    },
+    "REDPOKEBLOCK3": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "REDPOKEBLOCK3"
+        }
+      ]
+    },
+    "BLUEPOKEBLOCK1": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "BLUEPOKEBLOCK1"
+        }
+      ]
+    },
+    "BLUEPOKEBLOCK2": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "BLUEPOKEBLOCK2"
+        }
+      ]
+    },
+    "BLUEPOKEBLOCK3": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "BLUEPOKEBLOCK3"
+        }
+      ]
+    },
+    "PINKPOKEBLOCK1": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "PINKPOKEBLOCK1"
+        }
+      ]
+    },
+    "PINKPOKEBLOCK2": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "PINKPOKEBLOCK2"
+        }
+      ]
+    },
+    "PINKPOKEBLOCK3": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "PINKPOKEBLOCK3"
+        }
+      ]
+    },
+    "GREENPOKEBLOCK1": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "GREENPOKEBLOCK1"
+        }
+      ]
+    },
+    "GREENPOKEBLOCK2": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "GREENPOKEBLOCK2"
+        }
+      ]
+    },
+    "GREENPOKEBLOCK3": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "GREENPOKEBLOCK3"
+        }
+      ]
+    },
+    "YELLOWPOKEBLOCK1": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "YELLOWPOKEBLOCK1"
+        }
+      ]
+    },
+    "YELLOWPOKEBLOCK2": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "YELLOWPOKEBLOCK2"
+        }
+      ]
+    },
+    "YELLOWPOKEBLOCK3": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "YELLOWPOKEBLOCK3"
+        }
+      ]
+    },
+    "PURPLEPOKEBLOCK1": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "PURPLEPOKEBLOCK1"
+        }
+      ]
+    },
+    "PURPLEPOKEBLOCK2": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "PURPLEPOKEBLOCK2"
+        }
+      ]
+    },
+    "PURPLEPOKEBLOCK3": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "PURPLEPOKEBLOCK3"
+        }
+      ]
+    },
+    "INDIGOPOKEBLOCK1": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "INDIGOPOKEBLOCK1"
+        }
+      ]
+    },
+    "INDIGOPOKEBLOCK2": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "INDIGOPOKEBLOCK2"
+        }
+      ]
+    },
+    "INDIGOPOKEBLOCK3": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "INDIGOPOKEBLOCK3"
+        }
+      ]
+    },
+    "BROWNPOKEBLOCK1": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "BROWNPOKEBLOCK1"
+        }
+      ]
+    },
+    "BROWNPOKEBLOCK2": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "BROWNPOKEBLOCK2"
+        }
+      ]
+    },
+    "BROWNPOKEBLOCK3": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "BROWNPOKEBLOCK3"
+        }
+      ]
+    },
+    "LITEBLUEPOKEBLOCK1": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "LITEBLUEPOKEBLOCK1"
+        }
+      ]
+    },
+    "LITEBLUEPOKEBLOCK2": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "LITEBLUEPOKEBLOCK2"
+        }
+      ]
+    },
+    "LITEBLUEPOKEBLOCK3": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "LITEBLUEPOKEBLOCK3"
+        }
+      ]
+    },
+    "OLIVEPOKEBLOCK1": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "OLIVEPOKEBLOCK1"
+        }
+      ]
+    },
+    "OLIVEPOKEBLOCK2": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "OLIVEPOKEBLOCK2"
+        }
+      ]
+    },
+    "OLIVEPOKEBLOCK3": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "OLIVEPOKEBLOCK3"
+        }
+      ]
+    },
+    "WHITEPOKEBLOCK": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "WHITEPOKEBLOCK"
+        }
+      ]
+    },
+    "RADIOPOKEBLOCK": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "RADIOPOKEBLOCK"
+        }
+      ]
+    },
+    "AZUREHEARTPOKEBLOCK": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "AZUREHEARTPOKEBLOCK"
+        }
+      ]
+    },
+    "GOLDPOKEBLOCK1": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "GOLDPOKEBLOCK1"
+        }
+      ]
+    },
+    "GOLDPOKEBLOCK2": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "GOLDPOKEBLOCK2"
+        }
+      ]
+    },
+    "GOLDPOKEBLOCK3": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "GOLDPOKEBLOCK3"
+        }
+      ]
+    },
+    "GOLDPOKEBLOCK4": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "GOLDPOKEBLOCK4"
+        }
+      ]
+    },
+    "GOLDPOKEBLOCK5": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "GOLDPOKEBLOCK5"
+        }
+      ]
+    },
+    "GOLDPOKEBLOCK6": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "GOLDPOKEBLOCK6"
+        }
+      ]
+    },
+    "GOLDPOKEBLOCK7": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "GOLDPOKEBLOCK7"
+        }
+      ]
+    },
+    "GOLDPOKEBLOCK8": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "GOLDPOKEBLOCK8"
+        }
+      ]
+    },
+    "GOLDPOKEBLOCK9": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "GOLDPOKEBLOCK9"
+        }
+      ]
+    },
+    "GOLDPOKEBLOCK10": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "GOLDPOKEBLOCK10"
+        }
+      ]
+    },
+    "BLACKPOKEBLOCK": {
+      "ops": [
+        {
+          "op": "contest_food",
+          "recipe": "BLACKPOKEBLOCK"
+        }
+      ]
+    },
+    "GRACIDEA": {
+      "ops": [
+        {
+          "op": "form",
+          "species": [
+            "SHAYMIN"
+          ],
+          "from": [
+            0
+          ],
+          "to": 1,
+          "status_not": [
+            "FROZEN"
+          ],
+          "time": [
+            "morning",
+            "day",
+            "afternoon",
+            "evening"
+          ]
+        }
+      ],
+      "ecology_ops": []
+    },
+    "REDNECTAR": {
+      "ops": [
+        {
+          "op": "form",
+          "species": [
+            "ORICORIO"
+          ],
+          "to": 0
+        }
+      ],
+      "ecology_ops": []
+    },
+    "YELLOWNECTAR": {
+      "ops": [
+        {
+          "op": "form",
+          "species": [
+            "ORICORIO"
+          ],
+          "to": 1
+        }
+      ],
+      "ecology_ops": []
+    },
+    "PINKNECTAR": {
+      "ops": [
+        {
+          "op": "form",
+          "species": [
+            "ORICORIO"
+          ],
+          "to": 2
+        }
+      ],
+      "ecology_ops": []
+    },
+    "PURPLENECTAR": {
+      "ops": [
+        {
+          "op": "form",
+          "species": [
+            "ORICORIO"
+          ],
+          "to": 3
+        }
+      ],
+      "ecology_ops": []
+    },
+    "REVEALGLASS": {
+      "ops": [
+        {
+          "op": "form",
+          "species": [
+            "TORNADUS",
+            "THUNDURUS",
+            "LANDORUS"
+          ],
+          "from": [
+            0,
+            1
+          ],
+          "toggle": true
+        }
+      ],
+      "ecology_ops": []
+    },
+    "PRISONBOTTLE": {
+      "ops": [
+        {
+          "op": "form",
+          "species": [
+            "HOOPA"
+          ],
+          "from": [
+            0,
+            1
+          ],
+          "toggle": true
+        }
+      ],
+      "ecology_ops": []
+    },
+    "DREAM_CANDY": {
+      "ops": [],
+      "ecology_ops": [
+        {
+          "op": "ability",
+          "mode": "cycle"
+        }
+      ],
+      "ecology_only": true
+    }
+  },
+  "held": {
+    "MUSCLEBAND": {
+      "damage": {
+        "category": 0,
+        "factor": 1.1
+      }
+    },
+    "WISEGLASSES": {
+      "damage": {
+        "category": 1,
+        "factor": 1.1
+      }
+    },
+    "LIFEORB": {
+      "damage": {
+        "category": -1,
+        "factor": 1.3
+      },
+      "reactions": [
+        {
+          "trigger": "after_move",
+          "reason": "recoil",
+          "divisor": 10,
+          "heal": false,
+          "basis": "cap"
+        }
+      ]
+    },
+    "SILKSCARF": {
+      "types": {
+        "NORMAL": 1.2
+      }
+    },
+    "CHARCOAL": {
+      "types": {
+        "FIRE": 1.2
+      }
+    },
+    "MYSTICWATER": {
+      "types": {
+        "WATER": 1.2
+      }
+    },
+    "MAGNET": {
+      "types": {
+        "ELECTRIC": 1.2
+      }
+    },
+    "MIRACLESEED": {
+      "types": {
+        "GRASS": 1.2
+      }
+    },
+    "NEVERMELTICE": {
+      "types": {
+        "ICE": 1.2
+      }
+    },
+    "BLACKBELT": {
+      "types": {
+        "FIGHTING": 1.2
+      }
+    },
+    "POISONBARB": {
+      "types": {
+        "POISON": 1.2
+      }
+    },
+    "SOFTSAND": {
+      "types": {
+        "GROUND": 1.2
+      }
+    },
+    "SHARPBEAK": {
+      "types": {
+        "FLYING": 1.2
+      }
+    },
+    "TWISTEDSPOON": {
+      "types": {
+        "PSYCHIC": 1.2
+      }
+    },
+    "SILVERPOWDER": {
+      "types": {
+        "BUG": 1.2
+      }
+    },
+    "HARDSTONE": {
+      "types": {
+        "ROCK": 1.2
+      }
+    },
+    "SPELLTAG": {
+      "types": {
+        "GHOST": 1.2
+      }
+    },
+    "DRAGONFANG": {
+      "types": {
+        "DRAGON": 1.2
+      }
+    },
+    "BLACKGLASSES": {
+      "types": {
+        "DARK": 1.2
+      }
+    },
+    "METALCOAT": {
+      "types": {
+        "STEEL": 1.2
+      }
+    },
+    "FAIRYFEATHER": {
+      "types": {
+        "FAIRY": 1.2
+      }
+    },
+    "FISTPLATE": {
+      "types": {
+        "FIGHTING": 1.2
+      }
+    },
+    "DREADPLATE": {
+      "types": {
+        "DARK": 1.2
+      }
+    },
+    "FLAMEPLATE": {
+      "types": {
+        "FIRE": 1.2
+      }
+    },
+    "DRACOPLATE": {
+      "types": {
+        "DRAGON": 1.2
+      }
+    },
+    "STONEPLATE": {
+      "types": {
+        "ROCK": 1.2
+      }
+    },
+    "ROCKINCENSE": {
+      "types": {
+        "ROCK": 1.2
+      }
+    },
+    "ZAPPLATE": {
+      "types": {
+        "ELECTRIC": 1.2
+      }
+    },
+    "IRONPLATE": {
+      "types": {
+        "STEEL": 1.2
+      }
+    },
+    "MEADOWPLATE": {
+      "types": {
+        "GRASS": 1.2
+      }
+    },
+    "ROSEINCENSE": {
+      "types": {
+        "GRASS": 1.2
+      }
+    },
+    "SPLASHPLATE": {
+      "types": {
+        "WATER": 1.2
+      }
+    },
+    "SEAINCENSE": {
+      "types": {
+        "WATER": 1.2
+      }
+    },
+    "WAVEINCENSE": {
+      "types": {
+        "WATER": 1.2
+      }
+    },
+    "ICICLEPLATE": {
+      "types": {
+        "ICE": 1.2
+      }
+    },
+    "TOXICPLATE": {
+      "types": {
+        "POISON": 1.2
+      }
+    },
+    "SKYPLATE": {
+      "types": {
+        "FLYING": 1.2
+      }
+    },
+    "INSECTPLATE": {
+      "types": {
+        "BUG": 1.2
+      }
+    },
+    "EARTHPLATE": {
+      "types": {
+        "GROUND": 1.2
+      }
+    },
+    "SPOOKYPLATE": {
+      "types": {
+        "GHOST": 1.2
+      }
+    },
+    "MINDPLATE": {
+      "types": {
+        "PSYCHIC": 1.2
+      }
+    },
+    "ODDINCENSE": {
+      "types": {
+        "PSYCHIC": 1.2
+      }
+    },
+    "PIXIEPLATE": {
+      "types": {
+        "FAIRY": 1.2
+      }
+    },
+    "LIGHTBALL": {
+      "species": [
+        "PIKACHU",
+        "ASHPIKACHU1"
+      ],
+      "stats": {
+        "ATTACK": 2.0,
+        "SPECIAL_ATTACK": 2.0
+      }
+    },
+    "THICKCLUB": {
+      "species": [
+        "CUBONE",
+        "MAROWAK"
+      ],
+      "stats": {
+        "ATTACK": 2.0
+      }
+    },
+    "DEEPSEATOOTH": {
+      "species": [
+        "CLAMPERL"
+      ],
+      "stats": {
+        "SPECIAL_ATTACK": 2.0
+      }
+    },
+    "DEEPSEASCALE": {
+      "species": [
+        "CLAMPERL"
+      ],
+      "stats": {
+        "SPECIAL_DEFENSE": 2.0
+      }
+    },
+    "METALPOWDER": {
+      "species": [
+        "DITTO"
+      ],
+      "stats": {
+        "DEFENSE": 1.5
+      },
+      "untransformed": true
+    },
+    "QUICKPOWDER": {
+      "species": [
+        "DITTO"
+      ],
+      "stats": {
+        "SPEED": 2.0
+      },
+      "untransformed": true
+    },
+    "EVIOLITE": {
+      "stats": {
+        "DEFENSE": 1.5,
+        "SPECIAL_DEFENSE": 1.5
+      },
+      "evolvable": true
+    },
+    "SOULDEW": {
+      "species": [
+        "LATIAS",
+        "LATIOS"
+      ],
+      "types": {
+        "PSYCHIC": 1.2,
+        "DRAGON": 1.2
+      }
+    },
+    "EXPERTBELT": {
+      "out_effectiveness": 1.2
+    },
+    "PRISMPENDANT": {
+      "in_effectiveness_divisor": 3
+    },
+    "ORANBERRY": {
+      "consume": "heal"
+    },
+    "SITRUSBERRY": {
+      "consume": "heal"
+    },
+    "CHERIBERRY": {
+      "consume": "cure"
+    },
+    "CHESTOBERRY": {
+      "consume": "cure"
+    },
+    "PECHABERRY": {
+      "consume": "cure"
+    },
+    "RAWSTBERRY": {
+      "consume": "cure"
+    },
+    "ASPEARBERRY": {
+      "consume": "cure"
+    },
+    "LUMBERRY": {
+      "consume": "cure"
+    },
+    "LEPPABERRY": {
+      "consume": "stamina"
+    },
+    "HOPOBERRY": {
+      "consume": "stamina"
+    },
+    "SOOTHEBELL": {
+      "tags": [
+        "soothebell"
+      ]
+    },
+    "SAFETYGOGGLES": {
+      "tags": [
+        "safetygoggles"
+      ]
+    },
+    "EVERSTONE": {
+      "tags": [
+        "everstone"
+      ]
+    },
+    "FOCUSSASH": {
+      "tags": [
+        "focussash"
+      ]
+    },
+    "HEAVYDUTYBOOTS": {
+      "tags": [
+        "heavydutyboots"
+      ]
+    },
+    "SHELLBELL": {
+      "reactions": [
+        {
+          "trigger": "after_move",
+          "reason": "drain",
+          "divisor": 8,
+          "heal": true,
+          "basis": "damage"
+        }
+      ]
+    },
+    "ROCKYHELMET": {
+      "reactions": [
+        {
+          "trigger": "contact",
+          "reason": "contact",
+          "divisor": 6,
+          "heal": false,
+          "basis": "cap"
+        }
+      ]
+    },
+    "LEFTOVERS": {
+      "reactions": [
+        {
+          "trigger": "periodic",
+          "reason": "periodic",
+          "divisor": 16,
+          "heal": true,
+          "basis": "cap"
+        }
+      ]
+    },
+    "BLACKSLUDGE": {
+      "reactions": [
+        {
+          "trigger": "periodic",
+          "reason": "periodic",
+          "divisor": 16,
+          "heal": true,
+          "basis": "cap",
+          "requires_type": "POISON"
+        },
+        {
+          "trigger": "periodic",
+          "reason": "periodic_harm",
+          "divisor": 8,
+          "heal": false,
+          "basis": "cap",
+          "excludes_type": "POISON",
+          "excludes_ability": "MAGICGUARD"
+        }
+      ]
+    },
+    "FLAMEORB": {
+      "reactions": [
+        {
+          "trigger": "periodic",
+          "reason": "periodic_status",
+          "status": "BURN"
+        }
+      ]
+    },
+    "TOXICORB": {
+      "reactions": [
+        {
+          "trigger": "periodic",
+          "reason": "periodic_status",
+          "status": "TOXIC"
+        }
+      ]
+    },
+    "BUGGEM": {
+      "damage_charge": {
+        "type": "BUG",
+        "role": "source",
+        "factor": 1.3
+      }
+    },
+    "DARKGEM": {
+      "damage_charge": {
+        "type": "DARK",
+        "role": "source",
+        "factor": 1.3
+      }
+    },
+    "DRAGONGEM": {
+      "damage_charge": {
+        "type": "DRAGON",
+        "role": "source",
+        "factor": 1.3
+      }
+    },
+    "ELECTRICGEM": {
+      "damage_charge": {
+        "type": "ELECTRIC",
+        "role": "source",
+        "factor": 1.3
+      }
+    },
+    "FAIRYGEM": {
+      "damage_charge": {
+        "type": "FAIRY",
+        "role": "source",
+        "factor": 1.3
+      }
+    },
+    "FIGHTINGGEM": {
+      "damage_charge": {
+        "type": "FIGHTING",
+        "role": "source",
+        "factor": 1.3
+      }
+    },
+    "FIREGEM": {
+      "damage_charge": {
+        "type": "FIRE",
+        "role": "source",
+        "factor": 1.3
+      }
+    },
+    "FLYINGGEM": {
+      "damage_charge": {
+        "type": "FLYING",
+        "role": "source",
+        "factor": 1.3
+      }
+    },
+    "GHOSTGEM": {
+      "damage_charge": {
+        "type": "GHOST",
+        "role": "source",
+        "factor": 1.3
+      }
+    },
+    "GRASSGEM": {
+      "damage_charge": {
+        "type": "GRASS",
+        "role": "source",
+        "factor": 1.3
+      }
+    },
+    "GROUNDGEM": {
+      "damage_charge": {
+        "type": "GROUND",
+        "role": "source",
+        "factor": 1.3
+      }
+    },
+    "ICEGEM": {
+      "damage_charge": {
+        "type": "ICE",
+        "role": "source",
+        "factor": 1.3
+      }
+    },
+    "NORMALGEM": {
+      "damage_charge": {
+        "type": "NORMAL",
+        "role": "source",
+        "factor": 1.3
+      }
+    },
+    "POISONGEM": {
+      "damage_charge": {
+        "type": "POISON",
+        "role": "source",
+        "factor": 1.3
+      }
+    },
+    "PSYCHICGEM": {
+      "damage_charge": {
+        "type": "PSYCHIC",
+        "role": "source",
+        "factor": 1.3
+      }
+    },
+    "ROCKGEM": {
+      "damage_charge": {
+        "type": "ROCK",
+        "role": "source",
+        "factor": 1.3
+      }
+    },
+    "STEELGEM": {
+      "damage_charge": {
+        "type": "STEEL",
+        "role": "source",
+        "factor": 1.3
+      }
+    },
+    "WATERGEM": {
+      "damage_charge": {
+        "type": "WATER",
+        "role": "source",
+        "factor": 1.3
+      }
+    },
+    "BABIRIBERRY": {
+      "damage_charge": {
+        "type": "STEEL",
+        "role": "target",
+        "factor": 0.5,
+        "super_effective": true
+      }
+    },
+    "CHARTIBERRY": {
+      "damage_charge": {
+        "type": "ROCK",
+        "role": "target",
+        "factor": 0.5,
+        "super_effective": true
+      }
+    },
+    "CHILANBERRY": {
+      "damage_charge": {
+        "type": "NORMAL",
+        "role": "target",
+        "factor": 0.5,
+        "super_effective": false
+      }
+    },
+    "CHOPLEBERRY": {
+      "damage_charge": {
+        "type": "FIGHTING",
+        "role": "target",
+        "factor": 0.5,
+        "super_effective": true
+      }
+    },
+    "COBABERRY": {
+      "damage_charge": {
+        "type": "FLYING",
+        "role": "target",
+        "factor": 0.5,
+        "super_effective": true
+      }
+    },
+    "COLBURBERRY": {
+      "damage_charge": {
+        "type": "DARK",
+        "role": "target",
+        "factor": 0.5,
+        "super_effective": true
+      }
+    },
+    "HABANBERRY": {
+      "damage_charge": {
+        "type": "DRAGON",
+        "role": "target",
+        "factor": 0.5,
+        "super_effective": true
+      }
+    },
+    "KASIBBERRY": {
+      "damage_charge": {
+        "type": "GHOST",
+        "role": "target",
+        "factor": 0.5,
+        "super_effective": true
+      }
+    },
+    "KEBIABERRY": {
+      "damage_charge": {
+        "type": "POISON",
+        "role": "target",
+        "factor": 0.5,
+        "super_effective": true
+      }
+    },
+    "OCCABERRY": {
+      "damage_charge": {
+        "type": "FIRE",
+        "role": "target",
+        "factor": 0.5,
+        "super_effective": true
+      }
+    },
+    "PASSHOBERRY": {
+      "damage_charge": {
+        "type": "WATER",
+        "role": "target",
+        "factor": 0.5,
+        "super_effective": true
+      }
+    },
+    "PAYAPABERRY": {
+      "damage_charge": {
+        "type": "PSYCHIC",
+        "role": "target",
+        "factor": 0.5,
+        "super_effective": true
+      }
+    },
+    "RINDOBERRY": {
+      "damage_charge": {
+        "type": "GRASS",
+        "role": "target",
+        "factor": 0.5,
+        "super_effective": true
+      }
+    },
+    "ROSELIBERRY": {
+      "damage_charge": {
+        "type": "FAIRY",
+        "role": "target",
+        "factor": 0.5,
+        "super_effective": true
+      }
+    },
+    "SHUCABERRY": {
+      "damage_charge": {
+        "type": "GROUND",
+        "role": "target",
+        "factor": 0.5,
+        "super_effective": true
+      }
+    },
+    "TANGABERRY": {
+      "damage_charge": {
+        "type": "BUG",
+        "role": "target",
+        "factor": 0.5,
+        "super_effective": true
+      }
+    },
+    "WACANBERRY": {
+      "damage_charge": {
+        "type": "ELECTRIC",
+        "role": "target",
+        "factor": 0.5,
+        "super_effective": true
+      }
+    },
+    "YACHEBERRY": {
+      "damage_charge": {
+        "type": "ICE",
+        "role": "target",
+        "factor": 0.5,
+        "super_effective": true
+      }
+    },
+    "CHOICEBAND": {
+      "lock_move": true,
+      "damage": {
+        "category": 0,
+        "factor": 1.5,
+        "stage": "power"
+      }
+    },
+    "CHOICESPECS": {
+      "lock_move": true,
+      "damage": {
+        "category": 1,
+        "factor": 1.5,
+        "stage": "power"
+      }
+    },
+    "CHOICESCARF": {
+      "lock_move": true,
+      "stats": {
+        "SPEED": 1.5
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+﻿# 2026-12-11 native batch, shared view and ecology pool acceptance
+
+Formal scene, local Godot 4.7.2, NVIDIA RTX 5060 Laptop GPU, OpenGL Compatibility. No official save writes; no Git push.
+
+- Shared projection packet: 12 frozen-animation comparisons, 0/460800 main and 47/1769472 shadow samples differ by >0.08; snapshot identical. Independent reference path available. Animation-frozen comparison is not a live-speed benchmark.
+- Section retention: 36 turns, 230400 pixel samples zero differences, zero missing required sections, snapshot identical. Tile writes 10982 -> 7514, rebuilds 38 -> 26, stream time 966436 -> 693386 us; retained sections peak 10 -> 11. Retains existing sections within envelope only.
+- Resource membership index: 96 comparisons across three regions, zero differences including addition/deletion; 483615 -> 22885 us. Four-hour habitat state digest 8251d35445ddee8af67252aa42d19c485a8ebbc49f437fe37fb2da02cad54d1a unchanged; habitat 2144 -> 1680 ms. Owner 14/14, topology 19/19, local barrier 12/12.
+- Native opaque billboard MultiMesh: final 12 GPU view pairs, 2066 instances / 209 groups across poses. Draws 7580 -> 3867. Main 39/460800 and shadow 43/1769472 samples differ by >0.08. Twelve real resource pick points matched reference, zero mismatches; snapshot same. Transparent, deformed and animated effects retain individual paths. Individual-proxy isolation tests disable batching explicitly; separate native batch test exercises production enabled. Depth 11/11, solar 17/17 (enabled).
+- Sustained 30+30 second real clock test: fixed 59.03 FPS, p95 35.059 ms, actual 9.59449x, min 2s 5.56388x; rotating 22.13 FPS, p95 74.449 ms, actual 7.89543x, min 2s 3.92942x; final debt 75.1263 s; population 149 -> 196; peak detailed 149 / 36. No leak warning printed by this run. Gate failed (exit 1). Compared to last run 35.28 / 15.67 FPS, rotating 4.27x, but machine load not controlled across runs.
+- Remaining: stable 60 FPS incl p95, full 10x incl rolling windows, dense 296+ and 100-day acceptance, cave and bird failed fixture investigation, other earlier leak issue not conclusively closed. Full regression suite not run. No claimed completion.
+
+Logs: fps_pose_packet_frozen_dec11.log, fps_section_retention_final_dec11.log, fps_habitat_pools_dec11.log, pool_qa_fps_habitat_tail_dec10_dec11.log, qa_fps_multimesh_dec11_final_batch.log, qa_orbit_depth_dec10_final_batch.log, qa_orbit_solar_dec10_final_batch.log, fps_sustained_multimesh_dec11.log.

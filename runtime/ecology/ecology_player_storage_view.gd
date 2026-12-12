@@ -13,11 +13,11 @@ var status:Label
 var stamp:=""
 var elapsed:=0.0
 func _ready()->void:
-	title="储物箱";ok_button_text="关闭";theme=UI.theme(false)
-	var panel:=PanelContainer.new();panel.add_theme_stylebox_override("panel",UI.skin(false,Color("e8f0f8")));add_child(panel)
+	title="储物箱";ok_button_text="关闭";theme=UI.compact_theme()
+	var panel:=PanelContainer.new();panel.add_theme_stylebox_override("panel",UI.compact_skin());add_child(panel)
 	var col:=VBoxContainer.new();panel.add_child(col)
 	status=Label.new();col.add_child(status)
-	list=ItemList.new();list.custom_minimum_size=Vector2(410,210);list.size_flags_vertical=Control.SIZE_EXPAND_FILL;list.fixed_icon_size=Vector2i(24,24);list.add_theme_color_override("font_color",Color("26374b"));list.add_theme_color_override("font_selected_color",Color("26374b"));list.add_theme_stylebox_override("panel",UI.skin(false,Color("dde8f0")));col.add_child(list)
+	list=ItemList.new();list.custom_minimum_size=Vector2(280,160);list.size_flags_vertical=Control.SIZE_EXPAND_FILL;list.fixed_icon_size=Vector2i(24,24);list.add_theme_color_override("font_color",Color("26374b"));list.add_theme_color_override("font_selected_color",Color("26374b"));list.add_theme_stylebox_override("panel",UI.compact_skin(Color("dde8f0"),3));col.add_child(list)
 	list.item_selected.connect(func(i):item_id=str(list.get_item_metadata(i));refresh(true))
 	var row:=HBoxContainer.new();col.add_child(row)
 	var n:=Label.new();n.text="数量";row.add_child(n)
@@ -27,7 +27,7 @@ func _ready()->void:
 	amount.value_changed.connect(func(_n):refresh(true))
 	hide()
 func open_for(g,id:String)->void:
-	game=g;world=g.ecology;uid=id;item_id="";stamp="";refresh(true);popup_centered(Vector2i(480,365))
+	game=g;world=g.ecology;uid=id;item_id="";stamp="";refresh(true);UI.dock_dialog(self,Vector2i(350,340))
 func refresh(force:bool=false)->void:
 	if game==null or world==null or world!=game.ecology or not world.resources.has(uid) or not B.near(world,world.resources[uid],game.cell):hide();return
 	var box:Dictionary=world.resources[uid].building.storage

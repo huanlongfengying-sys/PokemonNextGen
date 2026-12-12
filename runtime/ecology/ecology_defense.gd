@@ -15,9 +15,9 @@ const SIGHT_CELLS:=4
 static func natural_enemy(a:Dictionary,b:Dictionary)->bool:
 	# The same legal predator relation also drives actual hunt admission.
 	# General diet/size-derived prey are real threats, not just tagged prey.
-	return (Profiles.prey_for(b,a,true) or Profiles.prey_for(b,a)) and not b.get("is_egg",false)
+	return not b.get("is_egg",false) and Profiles.prey_for(b,a,true,true)
 static func senses_enemy(w,a:Dictionary,b:Dictionary)->bool:
-	if not natural_enemy(a,b) or not b.alive or b.hp<=0 or w.Birds.dependent(b): return false
+	if not b.alive or b.hp<=0 or b.get("is_egg",false) or not natural_enemy(a,b) or w.Birds.dependent(b): return false
 	if w.expanded_formal_kanto:return w.Birds.Life.Perception.direct(w,a,b)
 	var p:Vector3=w.SpatialMotion.location(w,a,w.pos(a.cell),int(a.get("flight_level",0)),w.SpatialMotion.airborne(a))
 	var q:Vector3=w.SpatialMotion.location(w,b,w.pos(b.cell),int(b.get("flight_level",0)),w.SpatialMotion.airborne(b))
@@ -68,6 +68,7 @@ static func observe_enemies(w,a:Dictionary)->void:
 	var response_range:float=response_radius(w,a)
 	var candidates:Array=w.Birds.Life.Perception.candidates(w,a,response_range) if w.expanded_formal_kanto else w.animals.values()
 	for b in candidates:
+		if b.uid==a.uid or not b.alive or b.hp<=0 or b.get("is_egg",false):continue
 		# Stationary bodies have the exact logical-cell XY, even in flight.
 		# Transiting and attached bodies fall through to the full geometry.
 		if b.attached=="" and not b.has("rt_position") and not b.has("rt_air") and not b.has("rt_space"):

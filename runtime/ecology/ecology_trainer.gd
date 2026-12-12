@@ -8,6 +8,9 @@ const Relations=preload("res://runtime/ecology/ecology_relationships.gd")
 const Vitals=preload("res://runtime/ecology/ecology_vitals.gd")
 const Carrier=preload("res://runtime/ecology/ecology_skill_carrier.gd")
 const Body=preload("res://runtime/ecology/ecology_body.gd")
+const ItemUse=preload("res://runtime/pokemon_item_use.gd")
+const Evolution=preload("res://runtime/pokemon_evolution.gd")
+const PACK_PATH="res://runtime/ecology/data/legacy_machine_packs.json"
 const PLAYER="trainer:player"
 const MODES=["follow","free","stay"]
 const STARTER_BALLS=10
@@ -28,6 +31,152 @@ static func bag(w,id:String)->RefCounted:
 	if not b.restore(w.trainers[id].bag): return null
 	return b
 
+# Existing native effect owners are used only when the real-time
+# ecology has the corresponding mechanic. Unsupported legacy items remain
+# valid inventory objects, never silently consumed.
+static func pack_data(w)->Dictionary:
+	var d:Variant=w.individual.source_data(PACK_PATH)
+	return d if d is Dictionary else {}
+static func pack_rule(w,id:String)->Dictionary:
+	return pack_data(w).get("packs",{}).get(id,{})
+static func open_machine_pack(w,owner:String,id:String)->Dictionary:
+	if w.biology_pending():return ItemUse.result(false,"biology_busy")
+	var rule:=pack_rule(w,id);var b=bag(w,owner)
+	if rule.is_empty() or b==null or b.quantity(id)<1:return ItemUse.result(false,"missing_pack")
+	var pool:Array=pack_data(w).get("pools",{}).get(rule.type,[])
+	if pool.is_empty():return ItemUse.result(false,"missing_pool")
+	# Clone the world RNG only until the entire bag exchange is proven.
+	# A full stack cannot consume the pack or advance the real RNG.
+	var rng:=RandomNumberGenerator.new();rng.seed=w.rng.seed;rng.state=w.rng.state
+	var outputs:Dictionary={}
+	for i in range(int(rule.count)):
+		var pick:String=pool[rng.randi_range(0,pool.size()-1)]
+		outputs[pick]=int(outputs.get(pick,0))+1
+	if not b.exchange({id:1},outputs):return ItemUse.result(false,"bag_full")
+	w.rng.state=rng.state;w.trainers[owner].bag=b.snapshot()
+	w.event("trainer_machine_pack",owner,{"item":id,"type":rule.type,"outputs":outputs})
+	return ItemUse.result(true,"opened",{"outputs":outputs})
+static func item_evolution_target(w,a:Dictionary,id:String)->String:
+	if id in ["ALORASTONE","GALARSTONE"] or not contained(a) or a.hp<=0:return ""
+	var p:NextGenPokemonIndividual=w.individual.unit(a)
+	for candidate in Evolution.candidates(p,"item",{"item":id,"time":"night" if w.minute%1440<360 or w.minute%1440>=1200 else "day"}):
+		if w.Profiles.supports_species(candidate.target) and candidate.target not in w.KantoTrialMap.RETIRED_SPECIES:return candidate.target
+	return ""
+static func evolution_item(w,id:String)->bool:
+	if id in ["ALORASTONE","GALARSTONE"]:return false
+	return w.kanto_catalog.get("native_evolution_edges",[]).any(func(e):return e[2] in ["Item","ItemMale","ItemFemale","ItemDay","ItemNight","ItemHappiness"] and e[3]==id and w.individual.catalog.has_record("species",e[1]) and e[1] not in w.KantoTrialMap.RETIRED_SPECIES)
+static func can_hold(w,id:String)->bool:
+	return id!="" and w.Realtime.Items.supported(id) and w.individual.catalog.has_record("items",id) and "KeyItem" not in w.individual.catalog.get_record("items",id).get("flags",[])
+static func apriplum_rule(w,id:String)->Dictionary:
+	var d:Variant=w.individual.source_data("res://runtime/ecology/data/legacy_apriplum.json")
+	return d.get("fruits",{}).get(id,{}) if d is Dictionary else {}
+static func party_item_mode(w,id:String)->String:
+	var item:Dictionary=w.individual.catalog.get_record("items",id)
+	if item.is_empty() or item.has("legacy_requirements"):return ""
+	if item.get("move") is String and int(item.get("field_use",0)) in [3,4,5]:return "machine"
+	if evolution_item(w,id):return "evolve"
+	var rule:=ItemUse.program(id,true)
+	if not rule.is_empty() and (int(item.get("field_use",0))==1 or rule.profile_override or not rule.outputs.is_empty()):return rule.mode
+	if can_hold(w,id) and (int(item.get("field_use",0))==0 or w.Realtime.Items.has_effect(id)):return "held"
+	return ""
+static func use_party_item(w,owner:String,uid:String,id:String,mode:String="")->Dictionary:
+	if w.biology_pending():return ItemUse.result(false,"biology_busy")
+	var b=bag(w,owner);var a:Dictionary=w.animals.get(uid,{})
+	if b==null or a.is_empty() or not owned(a,owner) or not a.alive or a.is_egg or a.species_id=="HUMAN" or w.duel_of(uid)!="":return ItemUse.result(false,"invalid_target")
+	if mode=="take":
+		var old:String=a.held_item
+		if old=="" or not b.add(old):return ItemUse.result(false,"no_item_or_full")
+		a.held_item="";w.trainers[owner].bag=b.snapshot()
+		return ItemUse.result(true,"taken")
+	var actual:=party_item_mode(w,id)
+	if mode=="" :mode=actual
+	if b.quantity(id)<1 or (mode!=actual and not (mode=="held" and can_hold(w,id))) or mode=="":return ItemUse.result(false,"unsupported_or_missing")
+	var item:Dictionary=w.individual.catalog.get_record("items",id)
+	if mode=="evolve":
+		var target:=item_evolution_target(w,a,id)
+		if target=="":return ItemUse.result(false,"evolution_condition_not_met")
+		if not w.evolve(a,target,int(a.level),id):return ItemUse.result(false,"evolution_failed")
+		return ItemUse.result(true,"evolved",{"target":target})
+	if mode=="held":
+		var old:String=a.held_item
+		if old==id or not b.remove(id) or (old!="" and not b.add(old)):return ItemUse.result(false,"no_effect_or_full")
+		a.held_item=id;w.trainers[owner].bag=b.snapshot()
+		return ItemUse.result(true,"held")
+	var p:=NextGenPokemonIndividual.new(w.individual.catalog)
+	if not p.restore(a):return ItemUse.result(false,"invalid_target")
+	var state:Dictionary=p.state
+	var result:Dictionary=ItemUse.result(false,"no_effect")
+	var rule:=ItemUse.program(id,true)
+	var rng:RandomNumberGenerator=null
+	if ItemUse.requires_rng(rule):
+		rng=RandomNumberGenerator.new();rng.seed=w.rng.seed;rng.state=w.rng.state
+	if mode=="machine":
+		var move:String=item.move
+		if move not in p.species_record().get("tutor_moves",[]) or not p.catalog.has_record("moves",move):return ItemUse.result(false,"incompatible_move")
+		result=ItemUse.result(p.learn_move(move),"machine")
+	else:
+		# Only the HP representation differs. The rule and other primitives
+		# are identical; the existing vitality owner carries fractional HP.
+		var heal:=func(target:Dictionary,amount:int)->bool:return Vitals.change(target,float(amount)*100.0/maxi(1,Vitals.maximum(target)))>0.0
+		result=ItemUse.execute(rule,p,-1,{"heal":heal},rng)
+		for move in result.get("learnable_moves",[]):p.learn_move(move)
+	if not result.ok:return result
+	if state.hp>0 and a.hp==0:
+		state.erase("ko_recover_at");state.erase("ko_danger_since");state.hp_residual=0.0
+	if state.hp==Vitals.maximum(state):state.hp_residual=0.0
+	if not p.validate(state) or not Vitals.valid(state,w.minute):return ItemUse.result(false,"invalid_candidate")
+	var outputs:Dictionary=rule.get("outputs",{})
+	if not outputs.is_empty():
+		if not b.exchange({id:1},outputs):return ItemUse.result(false,"bag_full")
+	elif bool(item.get("consumable",false)) and not b.remove(id):return ItemUse.result(false,"debit_failed")
+	# Commit only the fields touched by existing item effects. Do not
+	# replace movement, combat or physical identity dictionaries.
+	for key in ["hp","hp_residual","status","status_turns","energy","exp","level","moves","iv","ev","happiness","contest","stat_nature","ability"]:
+		a[key]=state[key]
+	for key in ["ko_recover_at","ko_danger_since"]:
+		if not state.has(key):a.erase(key)
+	if a.level>=100:a.exp_fraction=0
+	if a.hp>0 and a.activity=="knockdown":a.activity="rest"
+	if rng!=null:w.rng.state=rng.state
+	w.trainers[owner].bag=b.snapshot()
+	return result
+# One real two-party exchange. Prices for imported goods are native.
+# Only new ecology raw materials need a local price baseline.
+const MATERIAL_PRICE={"ECO_WOOD":20,"ECO_STONE":15,"ECO_RAW_STONE":15,"ECO_RAW_METAL":50,"ECO_FIBER":10,"ECO_PLANK":35,"ECO_CORD":30,"ECO_CLOTH":60,"ECO_CHARCOAL":25,"ECO_REFINED_METAL":100,"ECO_QUARTZ":80,"ECO_CLAY":15,"ECO_LIMESTONE":15,"ECO_BASALT":20,"ECO_HONEY":60,"ECO_SHELL":30,"ECO_SOIL":10,"ECO_COMPOST":25}
+static func trade_price(w,id:String,buy:bool)->int:
+	if id=="" or id.begins_with("DMIF_"):return 0
+	var row:Dictionary=w.individual.catalog.get_record("items",id)
+	if row.is_empty() or "KeyItem" in row.get("flags",[]) or id.begins_with("ECO_BUILD_") or w.HumanNPC.E.gear(id):return 0
+	var price:int=int(MATERIAL_PRICE.get(id,row.get("price",0)))
+	var sale:int=int(row.get("sell_price",price/2)) if not MATERIAL_PRICE.has(id) else int(price/2)
+	return price if buy and price>0 and sale>0 else sale if not buy and sale>0 and price>=sale else 0
+static func trade_owner(w,at:Vector2i,uid:String)->String:
+	var a:Dictionary=w.animals.get(uid,{})
+	if a.is_empty() or a.get("player_avatar",false) or a.get("species_id","")!="HUMAN" or not w.HumanNPC.available(w,a) or not a.get("human_job",{}).is_empty() or not contact(w,PLAYER,at,a,3):return ""
+	return w.HumanNPC.owner(a)
+static func trade_quote(w,at:Vector2i,uid:String,want:String,n:int,offer:String,m:int)->Dictionary:
+	if w.biology_pending():return ItemUse.result(false,"biology_busy")
+	var other:=trade_owner(w,at,uid)
+	if other=="" or other==PLAYER:return ItemUse.result(false,"unavailable")
+	if n<0 or m<0 or n>Bag.STACK_LIMIT or m>Bag.STACK_LIMIT or n+m==0 or (want=="")!=(n==0) or (offer=="")!=(m==0) or want!="" and want==offer:return ItemUse.result(false,"invalid_offer")
+	var ask:=trade_price(w,want,true);var bid:=trade_price(w,offer,false)
+	if n>0 and ask<=0 or m>0 and bid<=0:return ItemUse.result(false,"not_tradeable")
+	var player=bag(w,PLAYER);var npc=bag(w,other)
+	if player==null or npc==null:return ItemUse.result(false,"unavailable")
+	var debit:=n*ask-m*bid
+	var balance:=money(w,PLAYER);var funds:=money(w,other)
+	if balance-debit<0 or balance-debit>999999999 or funds+debit<0 or funds+debit>999999999:return ItemUse.result(false,"insufficient_money",{"net":debit})
+	var receive:Dictionary={} if n==0 else {want:n}
+	var pay:Dictionary={} if m==0 else {offer:m}
+	if not player.exchange(pay,receive) or not npc.exchange(receive,pay):return ItemUse.result(false,"insufficient_stock",{"net":debit})
+	return ItemUse.result(true,"quoted",{"net":debit,"other":other,"player":player.snapshot(),"npc":npc.snapshot(),"want":want,"quantity":n,"offer":offer,"offered":m,"ask":ask,"bid":bid,"before":[balance,funds],"after":[balance-debit,funds+debit]})
+static func trade(w,at:Vector2i,uid:String,want:String,n:int,offer:String,m:int)->Dictionary:
+	var q:=trade_quote(w,at,uid,want,n,offer,m)
+	if not q.ok:return q
+	w.trainers[PLAYER].bag=q.player;w.trainers[q.other].bag=q.npc
+	w.trainers[PLAYER].money=q.after[0];w.trainers[q.other].money=q.after[1]
+	w.event("trainer_trade",PLAYER,{"other":q.other,"actor":uid,"want":want,"quantity":n,"offer":offer,"offered":m,"ask":q.ask,"bid":q.bid,"before":q.before,"after":q.after})
+	return ItemUse.result(true,"traded",{"net":q.net})
 static func money(w,id:String)->int:
 	return int(w.trainers.get(id,{}).get("money",0))
 static func payday(w,s:Dictionary,a:Dictionary,hit:int)->void:
@@ -63,6 +212,8 @@ static func valid_money(w,rows:Dictionary,actors:Dictionary,events:Array)->bool:
 	var hits:Dictionary={};var funds:Dictionary={};var settled:Dictionary={};var balances:Dictionary={}
 	var floor_hit:=0;var bonuses:Dictionary={};var starts:Dictionary={}
 	var bounded:bool=events.size()==500
+	var away:=false
+	var historical_player:bool=rows.has(PLAYER) or events.any(func(e):return e.kind=="trainer_wallet_depart" and e.uid==PLAYER)
 	# Determine the retained prefix before validating references.
 	for e in events:
 		if e.kind=="hit" and floor_hit==0:floor_hit=int(e.data.serial)
@@ -76,14 +227,36 @@ static func valid_money(w,rows:Dictionary,actors:Dictionary,events:Array)->bool:
 			var id:String=actors[e.uid].get("trainer_id","")
 			if id!="":bonuses[id+"|"+d.session]=true
 		elif e.kind=="skill_payday":
-			if d.size()!=5 or not rows.has(d.get("trainer")) or not actors.has(e.uid) or not d.get("session") is String or not w.Combat.integral(d.get("level")) or d.level<1 or d.level>100 or d.get("amount")!=d.level*5 or not w.Combat.integral(d.get("hit")) or d.hit<1 or funds.has(int(d.hit)):return false
+			if d.size()!=5 or not (rows.has(d.get("trainer")) or d.get("trainer")==PLAYER and historical_player) or not actors.has(e.uid) or not d.get("session") is String or not w.Combat.integral(d.get("level")) or d.level<1 or d.level>100 or d.get("amount")!=d.level*5 or not w.Combat.integral(d.get("hit")) or d.hit<1 or funds.has(int(d.hit)):return false
 			var h:Dictionary=hits.get(int(d.hit),{})
 			if h.is_empty():
 				if not bounded or starts.has(d.session) or (floor_hit>0 and d.hit>=floor_hit):return false
 			elif h.data.move!="PAYDAY" or h.data.attacker!=e.uid or h.data.session!=d.session or h.data.amount<=0:return false
 			funds[int(d.hit)]=d
+		elif e.kind in ["trainer_wallet_depart","trainer_wallet_arrive"]:
+			if e.uid!=PLAYER or d.size()!=2 or not d.get("region") is String or not w.RegionalMigration.Atlas.valid_id(d.region) or not w.Combat.integral(d.get("amount")) or d.amount<0 or d.amount>999999999:return false
+			var region:String=str(w.get_meta("region_id",""))
+			if region!="" and (region==d.region or w.RegionalMigration.Atlas.neighbor(region,w.RegionalMigration.delta(region,d.region))!=d.region):return false
+			if e.kind=="trainer_wallet_depart":
+				if away or balances.has(PLAYER) and balances[PLAYER]!=d.amount:return false
+				balances.erase(PLAYER);away=true
+			else:
+				if balances.has(PLAYER):return false
+				balances[PLAYER]=d.amount;away=false
+		elif e.kind=="trainer_trade":
+			if away:return false
+			if e.uid!=PLAYER or d.size()!=10 or not d.get("other") is String or d.other==PLAYER or not historical_player or not rows.has(d.other) or not d.get("actor") is String or d.other!="trainer:human:"+d.actor:return false
+			if not d.get("want") is String or not d.get("offer") is String or not w.Combat.integral(d.get("quantity")) or not w.Combat.integral(d.get("offered")) or d.quantity<0 or d.offered<0 or d.quantity>Bag.STACK_LIMIT or d.offered>Bag.STACK_LIMIT or d.quantity+d.offered==0 or (d.want=="")!=(d.quantity==0) or (d.offer=="")!=(d.offered==0) or d.want!="" and d.want==d.offer:return false
+			if d.get("ask")!=trade_price(w,d.want,true) or d.get("bid")!=trade_price(w,d.offer,false) or d.quantity>0 and d.ask<=0 or d.offered>0 and d.bid<=0:return false
+			if not d.get("before") is Array or not d.get("after") is Array or d.before.size()!=2 or d.after.size()!=2:return false
+			var net:int=int(d.quantity)*int(d.ask)-int(d.offered)*int(d.bid)
+			for i in range(2):
+				var id:String=e.uid if i==0 else d.other
+				if not w.Combat.integral(d.before[i]) or not w.Combat.integral(d.after[i]) or d.before[i]<0 or d.after[i]<0 or d.before[i]>999999999 or d.after[i]>999999999 or balances.has(id) and balances[id]!=d.before[i] or d.after[i]!=d.before[i]+(-net if i==0 else net):return false
+				balances[id]=d.after[i]
 		elif e.kind=="skill_payday_settled":
-			if d.size()!=6 or not rows.has(e.uid) or not d.get("session") is String or d.result not in ["knockout","round_limit"] or not d.get("hits") is Array or d.hits.is_empty() or not w.Combat.integral(d.get("before")) or d.before<0 or not w.Combat.integral(d.get("amount")) or d.amount<=0 or d.get("after")!=mini(999999999,int(d.before)+int(d.amount)):return false
+			if e.uid==PLAYER and away:return false
+			if d.size()!=6 or not (rows.has(e.uid) or e.uid==PLAYER and historical_player) or not d.get("session") is String or d.result not in ["knockout","round_limit"] or not d.get("hits") is Array or d.hits.is_empty() or not w.Combat.integral(d.get("before")) or d.before<0 or not w.Combat.integral(d.get("amount")) or d.amount<=0 or d.get("after")!=mini(999999999,int(d.before)+int(d.amount)):return false
 			if balances.has(e.uid) and balances[e.uid]!=d.before:return false
 			var k:String=e.uid+"|"+d.session
 			if settled.has(k):return false
@@ -105,8 +278,9 @@ static func valid_money(w,rows:Dictionary,actors:Dictionary,events:Array)->bool:
 			var matched:bool=factors.any(func(f):return int(d.amount)%(5*int(f))==0 and d.amount>=(total+missing*5)*int(f) and d.amount<=(total+missing*500)*int(f))
 			if not matched:return false
 			balances[e.uid]=d.after
+	if away and rows.has(PLAYER):return false
 	for id in balances:
-		if rows[id].get("money",0)!=balances[id]:return false
+		if not rows.has(id) or rows[id].get("money",0)!=balances[id]:return false
 	return true
 static func team(w,id:String)->Array:
 	var rows:Array=[]
@@ -209,7 +383,12 @@ static func capture_reason(w,id:String,at:Vector2i,a:Dictionary)->String:
 		var s:Dictionary=w.duels[sid]
 		if s.ids.size()!=2 or s.has("predator") or s.has("competition") or s.has("rampage") or s.has("cave") or s.get("airborne_combat",false) or s.get("water_combat",false):return "target_special_bout"
 	return ""
+static func throw_supported(ball:String)->bool:
+	# These depend on original story classifications not installed in
+	# the current Kanto ecology. Never charge for an unavailable rule.
+	return ball in Capture.BALLS and ball not in ["IN_DELTABALL","IN_ANCIENTBALL"]
 static func begin_throw(w,id:String,at:Vector2i,uid:String,ball_id:String)->Dictionary:
+	if not throw_supported(ball_id):return {"ok":false,"reason":"ball_effect_not_ported"}
 	var pending:Dictionary=w.get_meta("trainer_throw_pending",{})
 	if pending.has(id):return {"ok":false,"reason":"throw_pending"}
 	if not w.animals.has(uid): return {"ok":false,"reason":"missing_target"}
@@ -271,6 +450,23 @@ static func ball_contact(w,token:Dictionary,from:Vector2,to:Vector2)->Dictionary
 		prior=now
 	return {}
 
+static func capture_context(w,owner:String,a:Dictionary,ball:String="")->Dictionary:
+	# Use real active party, day/night and completed combat actions.
+	# Do not invent fishing, Pokedex history or story classifications.
+	var owned_species:Array=[];var active:Array=[];var max_level:=0
+	for uid in team(w,owner):
+		var ally:Dictionary=w.animals[uid]
+		if ally.base_species not in owned_species:owned_species.append(ally.base_species)
+		if not contained(ally) and ally.hp>0:
+			active.append(ally);max_level=maxi(max_level,int(ally.level))
+	var session:Dictionary=w.duels.get(w.duel_of(a.uid),{})
+	var actions:int=int(session.get("turn",0))
+	# Repeat failed throws outside combat no longer count as a first throw.
+	if session.is_empty():
+		for e in w.recent_events("trainer_ball_thrown"):
+			if e.uid==a.uid and e.data.trainer==owner and not e.data.caught:actions+=1
+	var sleep_ok:bool=ball=="IN_SNOREBALL" and not w.Realtime.StatusSkill.immune("SLEEP","IN_SNOREBALL",w.Realtime.TransformSkill.types(w,a),w.Realtime.TransformSkill.ability(a),w.Realtime.Items.active_item(w,a)) and w.Realtime.Program.EnvironmentSkill.status_guard(w,a,"SLEEP").is_empty()
+	return {"wild":true,"capture_forbidden":false,"can_inflict_sleep":sleep_ok,"turn":actions,"night_or_cave":not w.Climate.daylight(w) or a.has("underground"),"owned_species":owned_species,"owned_count":owned_species.size(),"active_party":active,"max_active_level":max_level,"airborne":w.SpatialMotion.airborne(a),"environment":"Underwater" if w.Motor.point3(w,a).z<0 else "Surface"}
 static func settle_throw(w,token:Dictionary,hit:bool,legacy_dodge:bool=false)->Dictionary:
 	var pending:Dictionary=w.get_meta("trainer_throw_pending",{})
 	var owner:String=token.get("trainer","")
@@ -289,7 +485,9 @@ static func settle_throw(w,token:Dictionary,hit:bool,legacy_dodge:bool=false)->D
 		var resistance:float=clampf((float(a.energy)/100.0)*0.5+strength/(strength+100.0)*0.25+speed/(speed+100.0)*0.25,0.0,1.0)
 		var dodge:float=clampf(speed/(speed+120.0)*float(a.energy)/100.0*(1.0-trust)*0.25,0.0,0.25)
 		if not legacy_dodge or w.rng.randf()>=dodge:
-			result=Capture.attempt(w.individual.unit(a),ball_id,{"wild":true,"capture_forbidden":false,"physical_resistance_multiplier":clampf(1.35-resistance+trust*0.55,0.35,1.9)},w.rng)
+			var ctx:=capture_context(w,id,a,ball_id)
+			ctx.physical_resistance_multiplier=clampf(1.35-resistance+trust*0.55,0.35,1.9)
+			result=Capture.attempt(w.individual.unit(a),ball_id,ctx,w.rng)
 			result["missed"]=false
 	record(w,a,"trainer_ball_thrown",{"trainer":id,"ball":ball_id,"caught":result.get("caught",false),"shakes":result.get("shakes",0),"missed":result.get("missed",false)})
 	if result.get("caught",false):
@@ -297,6 +495,9 @@ static func settle_throw(w,token:Dictionary,hit:bool,legacy_dodge:bool=false)->D
 		if sid!="":w.Combat.finish(w,sid,"interrupted")
 		w.Social.cancel(w,a);w.Leisure.remove(w,a,"trainer_capture");w.Courtship.cancel(w,a)
 		bind(w,a,id,ball_id,true)
+		Capture.on_catch(w.individual.unit(a),ball_id,id,int(a.obtained_map))
+		if ball_id in ["HEALBALL","IN_NUZLOCKEBALL"]:
+			a.hp_residual=0.0;a.energy=100.0
 	elif a.alive and a.get("custody","")=="wild" and w.duel_of(uid)=="": w.Defense.alert(w,a,"player",at,"player")
 	return result
 

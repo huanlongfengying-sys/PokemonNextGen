@@ -190,6 +190,18 @@ const GOODS={
 	"ECO_FORGED_HAMMER":{"name":"锻造矿锤","icon":"PERFECTHAMMER","slot":"hand","durability":200,"work":"stone","work_damage":3.6,"work_cost":0.38,"attack":1.8,"reach":12.0,"repair":{"ECO_REFINED_METAL":2},"description":"采矿效率为空手3.6倍，体力消耗38%，可用于近战。"}
 }
 const RECIPES={
+	# Nine withered-fruit fertilizer uses the existing compost work path.
+	"legacy_apriplum_compost":{"out":"APRIPLUM_COMPOST","quantity":1,"in":{"WITHERED_APRIPLUM":2,"ECO_SOIL":1},"minutes":15,"energy":2.0,"name":"球果肥料"},
+	"legacy_apriplum_soil":{"out":"ECO_COMPOST","quantity":1,"in":{"APRIPLUM_COMPOST":1},"minutes":5,"energy":1.0,"name":"球果肥料还田"},
+	# Original LifeIndustries medicine ingredient ratios, using the
+	# ecology hive's actual harvested honey stock instead of a second hive.
+	"legacy_potion":{"out":"POTION","quantity":1,"in":{"ORANBERRY":3,"ECO_HONEY":1},"minutes":15,"energy":4.0,"station":"ECO_BUILD_BENCH","name":"伤药"},
+	"legacy_antidote":{"out":"ANTIDOTE","quantity":1,"in":{"PECHABERRY":3,"ECO_HONEY":1},"minutes":15,"energy":4.0,"station":"ECO_BUILD_BENCH","name":"解毒药"},
+	# Standard ball access uses the same apricorn and metal crafting owner.
+	"legacy_pokeball":{"out":"POKEBALL","quantity":1,"in":{"REDAPRICORN":1,"ECO_RAW_METAL":1},"minutes":10,"energy":3.0,"station":"ECO_BUILD_BENCH","name":"精灵球"},
+	"legacy_greatball":{"out":"GREATBALL","quantity":1,"in":{"BLUEAPRICORN":1,"ECO_REFINED_METAL":1},"minutes":15,"energy":4.0,"station":"ECO_BUILD_BENCH","name":"超级球"},
+	"legacy_ultraball":{"out":"ULTRABALL","quantity":1,"in":{"BLACKAPRICORN":1,"ECO_REFINED_METAL":2},"minutes":25,"energy":6.0,"station":"ECO_BUILD_BENCH","name":"高级球"},
+	"legacy_honey":{"out":"HONEY","quantity":1,"in":{"ECO_HONEY":1},"minutes":5,"energy":1.0,"name":"甜甜蜜"},
 	"build_pontoon":{"out":"ECO_BUILD_PONTOON","quantity":1,"in":{"ECO_PLANK":4},"minutes":20,"energy":5},
 	"build_buffer":{"out":"ECO_BUILD_BUFFER","quantity":1,"in":{"ECO_RAW_METAL":4},"minutes":20,"energy":5},
 	"build_radiator":{"out":"ECO_BUILD_RADIATOR","quantity":1,"in":{"ECO_RAW_METAL":4},"minutes":20,"energy":5},

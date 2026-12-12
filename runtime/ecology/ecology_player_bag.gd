@@ -13,6 +13,7 @@ var displayed_pocket:=-1
 var elapsed:=0.0
 var frame:Control
 var background:TextureRect
+var tabs:Array[Button]=[]
 var bag_art:TextureRect
 var title:Label
 var list:ItemList
@@ -22,7 +23,7 @@ var action:Button
 var plant_action:Button
 var eat_action:Button
 var close_button:Button
-var tabs:Array[Button]=[]
+var item_targets:PopupMenu
 signal closed
 signal ball_selected(id:String)
 signal eat_selected(id:String)
@@ -48,11 +49,10 @@ func button(p:Vector2,s:Vector2,caption:String,fn:Callable)->Button:
 	put(n,p,s);return n
 func _ready()->void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter=Control.MOUSE_FILTER_STOP
+	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	theme=UI.theme(false)
-	var shade:=ColorRect.new();shade.color=Color(0,0,0,0.7);add_child(shade);shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);shade.mouse_filter=Control.MOUSE_FILTER_STOP
-	frame=Control.new();add_child(frame);frame.size=Vector2(512,384);frame.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	frame=Control.new();add_child(frame);frame.size=Vector2(512,384);frame.mouse_filter=Control.MOUSE_FILTER_STOP;frame.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	background=art(Vector2.ZERO,Vector2(512,384))
 	bag_art=art(Vector2(24,37),Vector2(128,128))
 	var head:=label(Vector2(10,6),Vector2(155,24),Color.WHITE,16);head.text="背包"
@@ -74,31 +74,72 @@ func _ready()->void:
 	list.add_theme_stylebox_override("selected",cursor);list.add_theme_stylebox_override("selected_focus",cursor)
 	put(list,Vector2(185,18),Vector2(285,234));list.item_selected.connect(func(i:int):selected=str(list.get_item_metadata(i));show_detail())
 	item_art=art(Vector2(11,287),Vector2(44,44))
-	detail=label(Vector2(65,283),Vector2(433,65),Color("42243e"),14);detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;detail.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+	detail=label(Vector2(65,283),Vector2(433,65),Color("42243e"),14);detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;detail.vertical_alignment=VERTICAL_ALIGNMENT_TOP;detail.max_lines_visible=3;detail.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	action=button(Vector2(353,348),Vector2(145,27),"设为投掷球",func():
 		var b=Training.bag(world,Training.PLAYER)
-		if b!=null and b.quantity(selected)>0 and selected in Training.Capture.BALLS:ball_selected.emit(selected)
+		if b!=null and b.quantity(selected)>0 and Training.throw_supported(selected):ball_selected.emit(selected)
 		elif selected=="CROSSSEED":
 			if world.Entities.Berries.convert_crossseed(world,Training.PLAYER):refresh(true)
 		elif Equipment.gear(selected):equip_selected.emit(selected)
 		elif selected.begins_with("ECO_BUILD_"):build_selected.emit(selected)
-		elif world.Entities.Berries.known(selected) and not world.Entities.Berries.apricorn(selected):
-			for uid in Training.team(world,Training.PLAYER):
-				if world.Entities.Berries.feed_from_bag(world,selected,uid,Training.PLAYER):refresh(true);break
+		elif not Training.pack_rule(world,selected).is_empty():
+			var result:=Training.open_machine_pack(world,Training.PLAYER,selected)
+			refresh(true)
+			if result.ok:
+				var labels:Array[String]=[]
+				for id in result.outputs:labels.append(world.individual.catalog.display_name("items",id)+" x"+str(result.outputs[id]))
+				detail.text="获得："+", ".join(labels);detail.tooltip_text=detail.text
+			else:detail.text+="\n"+result.reason
+		else:choose_item_target()
 	)
 	plant_action=button(Vector2(191,348),Vector2(155,27),"选择土地种植",func():sow_selected.emit(selected))
 	plant_action.hide()
 	eat_action=button(Vector2(9,348),Vector2(175,27),"训练家食用",func():eat_selected.emit(selected))
 	eat_action.hide()
+	item_targets=PopupMenu.new();item_targets.theme=UI.compact_theme();add_child(item_targets)
+	item_targets.id_pressed.connect(func(i:int):
+		if world==null:return
+		var data:Dictionary=item_targets.get_item_metadata(i)
+		var result:Dictionary
+		if data.mode=="feed":
+			result={"ok":world.Entities.Berries.feed_from_bag(world,data.item,data.uid,Training.PLAYER),"reason":"no_effect"}
+		else:result=Training.use_party_item(world,Training.PLAYER,data.uid,data.item,data.mode)
+		refresh(true)
+		if not result.ok:detail.text+="\n"+("暂时忙碌，请重试" if result.reason=="biology_busy" else "无法使用：目标不兼容、无效果或条件不足")
+	)
 	resized.connect(layout);layout();hide();set_process(false)
+func choose_item_target()->void:
+	var mode:=Training.party_item_mode(world,selected)
+	var berry:bool=world.Entities.Berries.wild_food(selected)
+	item_targets.clear()
+	for uid in Training.team(world,Training.PLAYER):
+		var a:Dictionary=world.animals[uid]
+		if a.is_egg:continue
+		var name:String=world.individual.catalog.display_name("species",a.species_id)+" Lv."+str(a.level)
+		var actions:Array=[]
+		if mode=="evolve":
+			var target:=Training.item_evolution_target(world,a,selected)
+			if target!="":actions.append(["evolve","进化为 "+world.individual.catalog.display_name("species",target)])
+		elif mode!="" and mode!="held":actions.append([mode,"使用"])
+		if berry:actions.append(["feed","喂食"])
+		if Training.can_hold(world,selected):actions.append(["held","携带" if world.Realtime.Items.has_effect(selected) else "携带（特殊效果未接入）"])
+		if a.held_item!="":actions.append(["take","取回 "+world.individual.catalog.display_name("items",a.held_item)])
+		for pair in actions:
+			var i:=item_targets.item_count
+			item_targets.add_item(name+" : "+pair[1],i)
+			item_targets.set_item_metadata(i,{"uid":uid,"item":selected,"mode":pair[0]})
+	if item_targets.item_count>0:item_targets.popup(Rect2i(Vector2i(get_global_mouse_position()),Vector2i(220,1)))
+	else:detail.text+="\n没有合适队员（进化需先收回球内）"
 func layout()->void:
-	var s:=minf(size.x/512.0,size.y/384.0)*0.94
-	frame.scale=Vector2.ONE*maxf(0.1,s);frame.position=(size-frame.size*frame.scale)*0.5
+	var s:=minf(0.90,minf(size.x*0.45/512.0,(size.y-76.0)/384.0))
+	frame.scale=Vector2.ONE*maxf(0.1,s)
+	frame.position=Vector2(maxf(8.0,size.x-frame.size.x*frame.scale.x-12.0),54.0)
 func open_with(w,equipment:Dictionary={})->void:
 	world=w;displayed_counts.clear();displayed_pocket=-1;elapsed=0.0
 	equipment_state=equipment;displayed_equipment={}
 	show();layout();refresh(true);list.grab_focus();set_process(true)
 func close()->void:
+	if is_instance_valid(item_targets):item_targets.hide()
 	set_process(false);hide();world=null;displayed_counts.clear();displayed_pocket=-1;equipment_state={};displayed_equipment={}
 func set_pocket(id:int)->void:
 	pocket=wrapi(id,1,10);selected="";refresh(true)
@@ -107,6 +148,7 @@ func icon(id:String)->Texture2D:
 	if id in ["ECO_WOOD","ECO_STONE","ECO_RAW_STONE","ECO_RAW_METAL","ECO_RAW_SLUDGE"] or preload("res://runtime/ecology/ecology_mineral_catalog.gd").icon(id)!="":return UI.item_icon(id)
 	if world!=null and id in ["CROSSSEED","SACREDAQUA","CROSSROSE"]:return world.Entities.Berries.texture({"kind":"berry","berry_id":id})
 	if world!=null and world.Entities.Berries.known(id):return world.Entities.Berries.texture({"kind":"berry","berry_id":id})
+	if not UI.legacy_icon_row(id).is_empty():return UI.legacy_icon(id)
 	var key:="bagitem:"+id
 	if not UI.textures.has(key):
 		var local:String=UI.ROOT+"items/"+id+".png"
@@ -144,25 +186,37 @@ func show_detail()->void:
 	if world==null:return
 	var b=Training.bag(world,Training.PLAYER)
 	item_art.texture=icon(selected) if selected!="" else null
-	action.visible=b!=null and selected in Training.Capture.BALLS and b.quantity(selected)>0
+	action.visible=b!=null and Training.throw_supported(selected) and b.quantity(selected)>0
 	var crop:bool=world.Entities.Berries.known(selected) and b!=null and b.quantity(selected)>0
-	var berry:bool=crop and not world.Entities.Berries.apricorn(selected)
-	plant_action.visible=crop and world.Entities.Berries.plantable(selected)
+	var berry:bool=crop and world.Entities.Berries.wild_food(selected)
+	plant_action.visible=b!=null and b.quantity(selected)>0 and world.Entities.Berries.plantable(selected)
 	eat_action.visible=berry or (Equipment.usable(selected) and b!=null and b.quantity(selected)>0)
-	eat_action.text="训练家使用" if Equipment.usable(selected) else "训练家食用"
-	if berry:action.visible=true;action.text="喂食可食用队员"
+	eat_action.text="使用" if Equipment.usable(selected) else "食用"
+	if b!=null and b.quantity(selected)>0 and not Training.pack_rule(world,selected).is_empty():
+		action.visible=true;action.text="打开盲盒"
+	elif berry and not Training.team(world,Training.PLAYER).is_empty():action.visible=true;action.text="喂食队员"
 	elif selected=="CROSSSEED" and b!=null and b.quantity(selected)>0:
 		action.visible=true;action.text="圣水转化"
 	elif Equipment.gear(selected) and b!=null and b.quantity(selected)>0:
 		action.visible=true;action.text="卸下装备" if selected in equipment_state.get("slots",{}).values() else "装备到"+str(Equipment.SLOT_NAMES[Equipment.GOODS[selected].slot])
 	elif selected.begins_with("ECO_BUILD_") and b!=null and b.quantity(selected)>0:
 		action.visible=true;action.text="放置建筑"
+	elif b!=null and b.quantity(selected)>0 and (Training.party_item_mode(world,selected)!="" or Training.can_hold(world,selected)) and not Training.team(world,Training.PLAYER).is_empty():
+		action.visible=true;action.text="选择队员"
 	else:action.text="设为投掷球"
+	if not action.visible and Training.team(world,Training.PLAYER).any(func(uid):return world.animals[uid].held_item!=""):
+		action.visible=true;action.text="取回携带道具"
 	if selected=="":
 		detail.text="这个分类没有道具。"
+		layout()
 		return
 	var item:Dictionary=world.individual.catalog.get_record("items",selected)
 	detail.text=str(item.get("real_description",""))
+	if item.has("legacy_requirements"):detail.text+="\n专属学习条件与招式执行器尚未完成；不可学习。"
+	var icon_row:=UI.legacy_icon_row(selected)
+	if icon_row.get("mode","")=="generic_fallback":detail.text+="\n本地通用图标（原图未解码或缺失）"
+	if not icon_row.is_empty() and not action.visible and not eat_action.visible and not plant_action.visible and not Training.throw_supported(selected):
+		detail.text+="\n已导入；当前尚无对应使用入口或合适队员。"
 	if Equipment.gear(selected) and equipment_state.get("wear",{}).has(selected):
 		detail.text+="\n耐久 %d/%d%s"%[equipment_state.wear[selected],Equipment.GOODS[selected].durability," · 已装备" if selected in equipment_state.slots.values() else ""]
 	if selected=="CROSSSEED":detail.text+="\n不可食用；1种子 + 1圣水 → 1十字玫瑰"
@@ -172,6 +226,8 @@ func show_detail()->void:
 		var d:Dictionary=world.Entities.Berries.rows()[selected]
 		detail.text+="\n%s\n营养 %.1f · 水分 %.1f · 果肉约 %.1fg"%[world.Entities.Berries.taste_text(selected),d.nutrition,d.hydration,d.edible_mass_g]
 	if detail.text.is_empty():detail.text=str(item.get("real_name",selected))
+	detail.tooltip_text=detail.text
+	layout()
 func _process(delta:float)->void:
 	if not visible or world==null:return
 	elapsed+=delta

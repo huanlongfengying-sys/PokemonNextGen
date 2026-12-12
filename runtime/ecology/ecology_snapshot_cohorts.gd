@@ -79,6 +79,9 @@ class Ledger:
 	var minute:int;var rng:=RandomNumberGenerator.new();var individual:Variant=null
 	var map_width:int;var map_height:int;var environment_enabled:=true;var expanded_formal_kanto:=true;var player_obstacle:=Vector2i(-1,-1)
 	var cells:Dictionary={}
+	# A live transaction borrows the existing world index. Detached region
+	# snapshots still build their own local index; no second live owner.
+	var geometry_owner:WeakRef
 	var crown_cell_index:Dictionary={}
 	# Live-map reuse: native residents remain outside the dormant decision
 	# registry, but their occupied bodies still constrain event placement.
@@ -120,7 +123,8 @@ class Ledger:
 				if live_source.has_meta(cache_name):set_meta(cache_name,live_source.get_meta(cache_name))
 			if not live_source.get_meta("water_basin_index",{}).is_empty():
 				set_meta("water_basin_index",live_source.get_meta("water_basin_index"))
-				_rebuild_geometry()
+				geometry_owner=weakref(live_source)
+				borrow_geometry(live_source)
 				return
 		var basins:Dictionary={}
 		for r in resources.values():
@@ -145,6 +149,8 @@ class Ledger:
 		return out
 	func walkable(p:Vector2i)->bool:return inside(p) and (Entities.Buildings.water_support(self,p,resources) if water_cells.has(key(p)) else not Entities.solid(resources.get(resource_at(p),{})))
 	func crown_roots(p:Vector2i)->Array:
+		var owner=geometry_owner.get_ref() if geometry_owner!=null else null
+		if owner!=null:return owner.crown_roots(p)
 		if crown_cell_index.has(p):return crown_cell_index[p]
 		var roots:Array=[]
 		for y in range(-2,3):
@@ -153,20 +159,47 @@ class Ledger:
 				if resources.get(resource_at(at),{}).get("kind","")=="tree":roots.append(at)
 		crown_cell_index[p]=roots
 		return roots
-	func _rebuild_geometry()->void:
+	func borrow_geometry(owner)->void:
+		cells=owner.cell_index;resource_kind_index=owner.resource_kind_index
+		crown_cell_index.clear()
 		native_ground_static_epoch+=1
 		if has_meta("building_rooms"):remove_meta("building_rooms")
 		if has_meta("building_heat_sites"):remove_meta("building_heat_sites")
-		cells.clear();resource_kind_index.clear();crown_cell_index.clear()
+	func _rebuild_geometry()->void:
+		var owner=geometry_owner.get_ref() if geometry_owner!=null else null
+		if owner!=null:
+			owner._rebuild_geometry()
+			borrow_geometry(owner)
+			return
+		native_ground_static_epoch+=1
+		if has_meta("building_rooms"):remove_meta("building_rooms")
+		if has_meta("building_heat_sites"):remove_meta("building_heat_sites")
+		cells={};resource_kind_index={};crown_cell_index.clear()
+		var leaves:Array=[]
 		for r in resources.values():
 			if not resource_kind_index.has(r.kind):resource_kind_index[r.kind]=[]
 			resource_kind_index[r.kind].append(r.id)
-			if r.kind not in ["water","leaf"]:Entities.Buildings.choose_primary(self,cells,r)
-		for r in resources.values():
-			if r.kind=="leaf" and str(r.get("carrier",""))=="" and not cells.has(pos(r.cell)):cells[pos(r.cell)]=r.id
-	func reindex_leaf_at(_p:Vector2i)->void:_rebuild_geometry()
+			if r.kind=="leaf":
+				if str(r.get("carrier",""))=="":leaves.append(r)
+			elif r.kind!="water":Entities.Buildings.choose_primary(self,cells,r)
+		for r in leaves:
+			var p:=pos(r.cell)
+			if not cells.has(p):cells[p]=r.id
+	func reindex_leaf_at(p:Vector2i)->void:
+		var owner=geometry_owner.get_ref() if geometry_owner!=null else null
+		if owner!=null:
+			owner.reindex_leaf_at(p)
+			return
+		_rebuild_geometry()
 	func solid_candidates(rect:Rect2i)->Array:
 		var out:Array=[]
+		var owner=geometry_owner.get_ref() if geometry_owner!=null else null
+		if owner!=null:
+			# Same cell topology as the detailed motor. Preserve the ledger's
+			# live-solid result (damage/stock can change within this event).
+			for row in owner.solid_candidates(rect):
+				if Entities.solid(resources.get(row[1],{})):out.append(row)
+			return out
 		for y in range(rect.position.y,rect.end.y):
 			for x in range(rect.position.x,rect.end.x):
 				var p:=Vector2i(x,y);var id:String=resource_at(p)
@@ -211,6 +244,12 @@ class Ledger:
 		Meat.generate(self,a,cause,killer)
 	func add_resource(id:String,kind:String,p:Vector2i,capacity:int)->void:
 		# Native propagation is permitted only at verified existing substrate.
+		var owner=geometry_owner.get_ref() if geometry_owner!=null else null
+		if owner!=null:
+			owner.add_resource(id,kind,p,capacity)
+			if resources.has(id):Entities.make(self,resources[id],true)
+			borrow_geometry(owner)
+			return
 		resources[id]={"id":id,"kind":kind,"cell":xy(p),"stock":capacity,"capacity":capacity,"occupants":[],"pollinated":0}
 		Entities.make(self,resources[id],true);cells[p]=id
 		if not resource_kind_index.has(kind):resource_kind_index[kind]=[]
@@ -220,21 +259,41 @@ class Ledger:
 # A dormant event has no continuous body path, but its endpoint uses the
 # original solid geometry and rejects collisions/projection overlap. No
 # actor is moved to make a birth or evolution succeed.
-static func stage_site(w:Ledger,a:Dictionary,p:Vector2i,portal:bool=false)->bool:
+static func site_overlap(shape:Array,point:Vector3,bs:Array,other:Vector3)->bool:
+	var span:Vector3=Vector3(shape[0])+Vector3(bs[0]);var delta:Vector3=(point-other).abs()
+	if delta.x<span.x and delta.y<span.y and delta.z<span.z:return true
+	return Space.projection_area(shape[1],point,bs[1],other)>minf(float(shape[1].z),float(bs[1].z))*Space.MAX_BODY_OCCLUSION
+
+# Within a single read-only candidate search, reuse the same actual body
+# locations and shapes. The scope ends before a successful paid move.
+static func stage_site(w:Ledger,a:Dictionary,p:Vector2i,portal:bool=false,context:Variant=null)->bool:
 	if not portal and Caves.near_portal(w,p,2):return false
 	if Profiles.aquatic_resident(a) and not Entity.Basins.supports(w,a,p):return false
 	var point:=Vector3(p.x*32.0,p.y*32.0,0.0)
 	var shape:Array=Space.cached_shape(w,a)
 	if not Space.solid_clear(w,a,point,point,shape):return false
+	if context is Dictionary:
+		if not context.has("bodies"):
+			var bodies:Array=[]
+			for table in [w.animals,w.detailed_records]:
+				var detailed:=is_same(table,w.detailed_records)
+				for b in table.values():
+					if b.uid==a.uid or not w.visible_body(b):continue
+					var at:=cell(b.cell)
+					bodies.append([detailed,at,Space.location(w,b,at,int(b.get("flight_level",0)),Space.airborne(b)),Space.cached_shape(w,b)])
+			context.bodies=bodies
+		for row in context.bodies:
+			if row[0] and w.distance(p,row[1])>8:continue
+			if site_overlap(shape,point,row[3],row[2]):return false
+		return true
 	for table in [w.animals,w.detailed_records]:
+		var detailed:=is_same(table,w.detailed_records)
 		for b in table.values():
 			if b.uid==a.uid or not w.visible_body(b):continue
-			if is_same(table,w.detailed_records) and w.distance(p,cell(b.cell))>8:continue
-			var other:=Space.location(w,b,cell(b.cell),int(b.get("flight_level",0)),Space.airborne(b))
-			var bs:Array=Space.cached_shape(w,b)
-			var span:Vector3=Vector3(shape[0])+Vector3(bs[0]);var delta:Vector3=(point-other).abs()
-			if delta.x<span.x and delta.y<span.y and delta.z<span.z:return false
-			if Space.projection_area(shape[1],point,bs[1],other)>minf(float(shape[1].z),float(bs[1].z))*Space.MAX_BODY_OCCLUSION:return false
+			var at:=cell(b.cell)
+			if detailed and w.distance(p,at)>8:continue
+			var other:=Space.location(w,b,at,int(b.get("flight_level",0)),Space.airborne(b))
+			if site_overlap(shape,point,Space.cached_shape(w,b),other):return false
 	return true
 
 # A perch is a real occupied slot, not a permanent life-stage lock.
@@ -248,8 +307,9 @@ static func branch_depart(w:Ledger,a:Dictionary,minutes:int)->int:
 		for dy in range(-distance,distance+1):
 			for dx in range(-distance,distance+1):
 				if absi(dx)+absi(dy)==distance:sites.append(root+Vector2i(dx,dy))
+	var sites_context:Dictionary={}
 	for q in sites:
-		if not w.walkable(q) or not stage_site(w,a,q,true):continue
+		if not w.walkable(q) or not stage_site(w,a,q,true,sites_context):continue
 		var dest:=Vector3(q.x*32.0,q.y*32.0,0.0)
 		var length:float=-1.0
 		if Profiles.flies(a):length=flight_length(w,a,origin,dest)
@@ -410,14 +470,8 @@ static func pupate(w:Ledger,a:Dictionary,minutes:int)->bool:
 				if dist.has(q):options.append({"id":rid,"distance":dist[q],"stand":q})
 		var placed:=false
 		for row in Coarse.nearest(options,12):
-			var r:Dictionary=w.resources[row.id];var q:Vector2i=row.stand;var path:Array=[];var at:=q
-			while at!=here:
-				path.push_front(at);var prior:=at
-				for d in w.DIRS:
-					if int(dist.get(at+d,2147483647))==int(dist[at])-1:prior=at+d;break
-				if prior==at:break
-				at=prior
-			if at!=here or not stage_site(w,a,q,true):continue
+			var r:Dictionary=w.resources[row.id];var q:Vector2i=row.stand;var path:=route_to(dist,here,q,false)
+			if (q!=here and path.is_empty()) or not stage_site(w,a,q,true):continue
 			var point:=Motor.point(a);var from:=Vector3(point.x,point.y,0.0);var clear:=true
 			for step in path:
 				var to:=Vector3(step.x*32.0,step.y*32.0,0.0)
@@ -468,12 +522,16 @@ static func pupa_tick(w:Ledger,a:Dictionary,ticks:int)->void:
 		if Profiles.stage(a,"pupa"):a.stage_age=age
 	w.minute=end
 
-static func spawn_egg(s:Dictionary,w:Ledger,id:String,species:String,site:Vector2i,parents:Array,catalog:Dictionary,underground:Dictionary={},branch:Dictionary={})->bool:
+static func spawn_egg(s:Dictionary,w:Ledger,id:String,species:String,site:Vector2i,parents:Array,catalog:Dictionary,underground:Dictionary={},branch:Dictionary={},placement:Variant=null)->bool:
 	if not Atlas.birth_available(id,int(s.next_uid)) or not w.load_identity():return false
 	var uid:="wild:caterpie:%06d"%int(s.next_uid)
 	if s.animals.has(uid) or s.get("population_retired",{}).has(uid):return false
 	var gender:=Rules.egg_gender(catalog,species,w.rng.randi())
-	var legacy:Dictionary={"uid":uid,"species":species,"level":1,"gender":gender,"personal_id":w.rng.randi(),"cell":w.xy(site),"direction":2,"hunger":30,"thirst":20,"energy":90,"health":100,"age":0,"stage_age":0,"leaf_eaten":0,"nectar_eaten":0,"reserve":0,"activity":"egg","target":"","attached":"","alive":true,"egg":true,"parents":[parents[0].uid,parents[1].uid],"last_breed":-2880,"last_flower":"","pollination_pollen":false}
+	var personal_id:=w.rng.randi()
+	# A surface portal exclusion is independent of the child's genes.
+	# Consume the same two canonical random draws before rejecting it.
+	if underground.is_empty() and branch.is_empty() and Caves.near_portal(w,site,2):return false
+	var legacy:Dictionary={"uid":uid,"species":species,"level":1,"gender":gender,"personal_id":personal_id,"cell":w.xy(site),"direction":2,"hunger":30,"thirst":20,"energy":90,"health":100,"age":0,"stage_age":0,"leaf_eaten":0,"nectar_eaten":0,"reserve":0,"activity":"egg","target":"","attached":"","alive":true,"egg":true,"parents":[parents[0].uid,parents[1].uid],"last_breed":-2880,"last_flower":"","pollination_pollen":false}
 	var egg:Dictionary=w.individual.migrate(legacy,true,true)
 	if egg.is_empty():return false
 	egg.incubation_minutes=roundi(float(Reproduction.policy(egg)[3])*1440.0);egg.egg_steps=w.individual.remaining_egg_steps(egg)
@@ -494,9 +552,12 @@ static func spawn_egg(s:Dictionary,w:Ledger,id:String,species:String,site:Vector
 		if not Space.permits(w,egg,dest,dest) or not Space.permits(w,grown,dest,dest):return false
 		egg.attached=r.id;egg.branch_slot=slot;r.occupants.append(uid)
 	else:
-		if not stage_site(w,egg,site) or not stage_site(w,grown,site):return false
+		var sites_context:Dictionary=placement if placement is Dictionary else {}
+		if not stage_site(w,egg,site,true,sites_context) or not stage_site(w,grown,site,true,sites_context):return false
 	s.next_uid=int(s.next_uid)+1;w.next_uid=int(s.next_uid);w.animals[uid]=egg;w.spawned_ids.append(uid);Tribes.inherit(w,egg)
-	w.totals.births+=1;w.event("egg_laid",uid,{"parents":egg.parents,"cell":egg.cell,"species":species,"remote_cohort":true});return true
+	w.totals.births+=1;w.event("egg_laid",uid,{"parents":egg.parents,"cell":egg.cell,"species":species,"remote_cohort":true})
+	if placement is Dictionary:placement.clear()
+	return true
 
 static func cohort_pair_progress(a:Dictionary,b:Dictionary,venue:String,now:int)->int:
 	var x:Dictionary=a.get("cohort_pair",{});var y:Dictionary=b.get("cohort_pair",{})
@@ -520,7 +581,7 @@ static func breed(s:Dictionary,w:Ledger,id:String,idx:Dictionary,minutes:int,bud
 			by_sector[k].append(uid);eligible[uid]=a
 	for uid in eligible:
 		if handled.has(uid):continue
-		var a:Dictionary=eligible[uid];var h:=sector(cell(a.cell));var fam:String=Profiles.get_profile(a).get("tribe_family",a.species_id)
+		var a:Dictionary=eligible[uid];var at:=cell(a.cell);var h:=sector(at);var fam:String=Profiles.get_profile(a).get("tribe_family",a.species_id)
 		var wet:=Profiles.aquatic_resident(a);var basin:String=idx.water.get(key(cell(a.cell)),"") if wet else ""
 		var pool:Array=[];var candidates:Array=[]
 		for dy in range(-1,2):
@@ -528,23 +589,38 @@ static func breed(s:Dictionary,w:Ledger,id:String,idx:Dictionary,minutes:int,bud
 				var k:=key(h+Vector2i(dx,dy))
 				candidates.append_array(by_sector.get(k+":"+fam,[]))
 				pool.append_array(idx.pools.get(k+":"+basin,[]))
+		# All viable venues must already be within the first parent's
+		# range. Filter once per parent, not for every potential partner.
+		var nearby:Array=[]
+		var nearby_ready:=false
 		var prev:String=a.get("cohort_pair",{}).get("partner","")
 		if prev in candidates:candidates.erase(prev);candidates.push_front(prev)
+		# Unsuccessful venue checks do not move this parent or change geometry.
+		var a_route:Dictionary={}
+		var route_ready:=false
 		for bid in candidates:
 			if bid==uid or handled.has(bid):continue
-			var b:Dictionary=eligible[bid]
-			if Profiles.aquatic_resident(b)!=wet or (wet and idx.water.get(key(cell(b.cell)),"")!=basin) or w.distance(cell(a.cell),cell(b.cell))>12:continue
+			var b:Dictionary=eligible[bid];var bt:=cell(b.cell)
+			if Profiles.aquatic_resident(b)!=wet or (wet and idx.water.get(key(bt),"")!=basin) or w.distance(at,bt)>12:continue
 			if not Rules.pair_supported(catalog,a,b) or not Courtship.Traits.willing(a,b,"courtship") or not Courtship.Traits.willing(b,a,"courtship"):continue
 			var child:=Rules.offspring_supported(catalog,a,b,w.rng.randi())
 			if child=="":continue
+			if not nearby_ready:
+				for rid in pool:
+					var r:Dictionary=w.resources[rid]
+					if r.kind not in ["grass","shrub","seed","tree","reed","aquatic"] or r.stock<=0 or (r.kind=="aquatic")!=wet:continue
+					var p:=cell(r.cell);var d:=w.distance(at,p)
+					if d<=12:nearby.append([rid,p,d])
+				nearby_ready=true
 			var venues:Array=[]
 			var prior:String=a.get("cohort_pair",{}).get("venue","") if bid==prev else ""
-			for rid in pool:
-				var r:Dictionary=w.resources[rid];var p:=cell(r.cell)
-				if r.kind not in ["grass","shrub","seed","tree","reed","aquatic"] or r.stock<=0 or (r.kind=="aquatic")!=wet or w.distance(cell(a.cell),p)>12 or w.distance(cell(b.cell),p)>12:continue
-				venues.append({"id":rid,"distance":-1 if rid==prior else w.distance(cell(a.cell),p)+w.distance(cell(b.cell),p)})
+			for item in nearby:
+				var d:=w.distance(bt,item[1])
+				if d<=12:venues.append({"id":item[0],"distance":-1 if item[0]==prior else int(item[2])+d})
 			if venues.is_empty():continue
-			var a_route:Dictionary=Reach.water_routes(w,cell(a.cell),{},12,a) if wet else Reach.distances(w,cell(a.cell),12,{})
+			if not route_ready:
+				a_route=Reach.water_routes(w,cell(a.cell),{},12,a) if wet else Reach.distances(w,cell(a.cell),12,{})
+				route_ready=true
 			var b_route:Dictionary=Reach.water_routes(w,cell(b.cell),{},12,b) if wet else Reach.distances(w,cell(b.cell),12,{})
 			var venue:Dictionary={}
 			for row in Coarse.nearest(venues,4):
@@ -572,6 +648,7 @@ static func breed(s:Dictionary,w:Ledger,id:String,idx:Dictionary,minutes:int,bud
 			for parent in [a,b]:
 				parent.erase("cohort_pair");parent.courtship_retry=w.minute+60
 			var n:=Reproduction.begin(w,a,b,child);var born:=0;var center:=cell(venue.cell)
+			var placement:Dictionary={}
 			for radius in range(5):
 				if born>=n:break
 				for dy in range(-radius,radius+1):
@@ -579,7 +656,7 @@ static func breed(s:Dictionary,w:Ledger,id:String,idx:Dictionary,minutes:int,bud
 						if born>=n or absi(dx)+absi(dy)!=radius:continue
 						var q:=center+Vector2i(dx,dy)
 						if wet and Entity.Basins.id_at(w,q)!=basin:continue
-						if spawn_egg(s,w,id,child,q,[a,b],catalog):
+						if spawn_egg(s,w,id,child,q,[a,b],catalog,{},{},placement):
 							born+=1
 			Reproduction.finish(w,a,b,born);count+=born
 			if born>0:
@@ -761,16 +838,21 @@ static func water_layout(s:Dictionary)->Dictionary:
 				if not basin_sectors.has(h):basin_sectors[h]={}
 				basin_sectors[h][r.id]=true
 	return {"water":water,"basin_sectors":basin_sectors}
-static func index(s:Dictionary,include_actors:bool=true,layout:Dictionary={})->Dictionary:
-	var topology:=water_layout(s) if layout.is_empty() else layout
-	var water:Dictionary=topology.water;var basin_sectors:Dictionary=topology.basin_sectors
-	var pools:Dictionary={};var groups:Dictionary={}
+static func resource_pools(s:Dictionary,water:Dictionary)->Dictionary:
+	var pools:Dictionary={}
 	for r in s.resources.values():
 		if r.kind not in ["tree","grass","shrub","flower","seed","berry","aquatic"]:continue
 		var h:=key(sector(cell(r.cell)));var b:String=water.get(key(cell(r.cell)),"") if r.kind=="aquatic" else ""
 		var g:=h+":"+b
 		if not pools.has(g):pools[g]=[]
 		pools[g].append(r.id)
+	return pools
+
+static func index(s:Dictionary,include_actors:bool=true,layout:Dictionary={},indexed_pools:Variant=null)->Dictionary:
+	var topology:=water_layout(s) if layout.is_empty() else layout
+	var water:Dictionary=topology.water;var basin_sectors:Dictionary=topology.basin_sectors
+	var pools:Dictionary=resource_pools(s,water) if indexed_pools==null else indexed_pools
+	var groups:Dictionary={}
 	for uid in (s.animals.keys() if include_actors else []):
 		var a:Dictionary=s.animals[uid]
 		if not a.alive:continue
@@ -839,16 +921,17 @@ static func growth(s:Dictionary,ticks:int,id:String="7,5")->void:
 static func water_diet(a:Dictionary)->Array:
 	return More.water_diet_for_profile(Profiles.get_profile(a))
 
-static func food_row(s:Dictionary,a:Dictionary,r:Dictionary,shore:bool=false,prefer_primary:bool=false)->Dictionary:
-	var p:=Profiles.get_profile(a);var kind:String=r.kind
-	if Profiles.aquatic_resident(a) and kind=="aquatic":
+static func food_row(s:Dictionary,a:Dictionary,r:Dictionary,shore:bool=false,prefer_primary:bool=false,p:Dictionary={})->Dictionary:
+	if p.is_empty():p=Profiles.get_profile(a)
+	var wet:=Profiles.aquatic_resident(a,p);var kind:String=r.kind
+	if wet and kind=="aquatic":
 		var diet:=More.water_food_at(int(s.rng_seed),cell(r.cell),s.water_cells,s.totals.get("world_geography_v3",false))
-		return {"stock":int(r.stock),"per":More.water_food_value(diet),"kind":"aquatic"} if diet in water_diet(a) else {}
-	if Profiles.aquatic_resident(a) and (not shore or kind not in ["berry","tree","shrub"]):return {}
+		return {"stock":int(r.stock),"per":More.water_food_value(diet),"kind":"aquatic"} if diet in More.water_diet_for_profile(p) else {}
+	if wet and (not shore or kind not in ["berry","tree","shrub"]):return {}
 	# A berry-bearing tree has two finite stocks. Native leaf eaters can
 	# browse its biomass independently of fruit availability.
-	if prefer_primary and not Profiles.aquatic_resident(a) and kind==p.get("diet","") and kind in ["tree","seed","flower"] and int(r.stock)>0 and r.get("environment",{}).get("health",100)>0:
-		return {"stock":int(r.stock),"per":Special.ordinary_value(a,kind),"kind":kind}
+	if prefer_primary and not wet and kind==p.get("diet","") and kind in ["tree","seed","flower"] and int(r.stock)>0 and r.get("environment",{}).get("health",100)>0:
+		return {"stock":int(r.stock),"per":Special.ordinary_value(a,kind,p),"kind":kind}
 	if kind=="berry":
 		var bid:=Berries.id_of(r)
 		return {"stock":int(r.stock),"per":float(Berries.rows()[bid].nutrition),"kind":"berry","berry":bid} if Berries.wild_food(bid) else {}
@@ -856,11 +939,12 @@ static func food_row(s:Dictionary,a:Dictionary,r:Dictionary,shore:bool=false,pre
 		var bid:=Berries.id_of(r)
 		if Berries.wild_food(bid) and r.environment.health>0 and int(r.environment.products.fruit)>0:return {"stock":int(r.environment.products.fruit),"per":float(Berries.rows()[bid].nutrition),"kind":"berry_plant","berry":bid}
 	if kind in ["tree","shrub"] and not Berries.is_plant(r) and r.get("environment",{}).get("health",100)>0 and int(r.get("environment",{}).get("products",{}).get("fruit",0))>0:
-		return {"stock":int(r.environment.products.fruit),"per":Special.ordinary_value(a,"fruit"),"kind":"fruit"}
-	if not Profiles.aquatic_resident(a) and kind=="grass" and Profiles.grass_nutrition(a)>0.0 and r.get("environment",{}).get("health",100)>=15:
-		return {"stock":int(r.stock),"per":Profiles.grass_nutrition(a),"kind":kind,"fallback":p.get("diet","") not in ["tree","grass"]}
-	if not Profiles.aquatic_resident(a) and kind==p.get("diet","") and kind in ["tree","seed","flower"] and r.get("environment",{}).get("health",100)>0:
-		return {"stock":int(r.stock),"per":Special.ordinary_value(a,kind),"kind":kind}
+		return {"stock":int(r.environment.products.fruit),"per":Special.ordinary_value(a,"fruit",p),"kind":"fruit"}
+	if not wet and kind=="grass" and r.get("environment",{}).get("health",100)>=15:
+		var per:=Profiles.grass_nutrition(a,p)
+		if per>0.0:return {"stock":int(r.stock),"per":per,"kind":kind,"fallback":p.get("diet","") not in ["tree","grass"]}
+	if not wet and kind==p.get("diet","") and kind in ["tree","seed","flower"] and r.get("environment",{}).get("health",100)>0:
+		return {"stock":int(r.stock),"per":Special.ordinary_value(a,kind,p),"kind":kind}
 	return {}
 
 static func residue(s:Dictionary,a:Dictionary,kind:String,n:float)->void:
@@ -868,40 +952,49 @@ static func residue(s:Dictionary,a:Dictionary,kind:String,n:float)->void:
 	if amount<=0:return
 	a.digestive_residue=int(a.get("digestive_residue",0))+amount;inc(s,"residue_generated",amount)
 
-static func eat(s:Dictionary,a:Dictionary,g:Dictionary,idx:Dictionary,w:Ledger=null,selected:String="",prefer_primary:bool=false)->bool:
+static func eat(s:Dictionary,a:Dictionary,g:Dictionary,idx:Dictionary,w:Ledger=null,selected:String="",prefer_primary:bool=false,prepared:Dictionary={})->bool:
 	if w==null or not w.load_identity():return false
-	var candidates:Array=[];var p:=Profiles.get_profile(a)
-	for id in ([selected] if selected!="" else idx.pools.get(g.pool,[])):
-		var r:Dictionary=s.resources[id];var f:=food_row(s,a,r,selected!="",prefer_primary)
+	var p:=Profiles.get_profile(a)
+	# A group has already selected this source. No ranking, distance
+	# calculation or second food classification is needed for a singleton.
+	if selected!="":
+		var f:=prepared if not prepared.is_empty() else food_row(s,a,s.resources[selected],true,prefer_primary,p)
+		return not f.is_empty() and int(f.stock)>0 and consume_food(s,w,a,selected,f,p)
+	var candidates:Array=[];var demand:=Size.food_demand(a,p)
+	for id in idx.pools.get(g.pool,[]):
+		var r:Dictionary=s.resources[id];var f:=food_row(s,a,r,false,prefer_primary,p)
 		if f.is_empty() or f.stock<=0:continue
-		var gain:=Size.food_satiation(a,mini(int(f.stock),Size.food_meal(a,float(f.per),p)),float(f.per),p)
+		var gain:=Size.food_gain(a,int(f.stock),float(f.per),p,demand)
 		f.id=id;f.distance=-gain/(1.0+cell(a.cell).distance_to(cell(r.cell))*0.12)*(0.45 if f.get("fallback",false) else 1.0)
 		if prefer_primary and (f.kind==p.get("diet","") or f.kind=="aquatic" or f.kind=="grass" and p.get("diet","")=="tree"):f.distance-=1000.0
 		candidates.append(f)
 	for f in Coarse.nearest(candidates,6):
-		var r:Dictionary=s.resources[f.id]
-		var old:float=a.hunger
-		# Aggregate contact represents a habitat allocation, not a simulated
-		# walking receipt. The stock debit is still the original resource ID.
-		var amount:=0
-		if f.kind in ["berry","berry_plant"]:
-			amount=mini(int(f.stock),Size.food_meal(a,float(f.per),p))
-			if amount<=0 or not Berries.eligible(w,a) or int(a.get("special_food_minute",-1))==w.minute:continue
-			var source:Dictionary=r if f.kind=="berry_plant" else s.resources.get(r.get("source",""),{})
-			if f.kind=="berry_plant":
-				r.environment.products.fruit-=amount;inc(s,"berry_harvested",amount)
-				if r.environment.products.fruit==0:
-					r.environment.berry_progress=2*int(Berries.rows()[f.berry].stage_hours);r.environment.berry_wet_hours=0
-			else:r.stock-=amount
-			if Berries.is_plant(source):source.environment.products.seed=mini(12,int(source.environment.products.seed)+amount)
-			Berries.nutrition(w,a,f.berry,amount)
-		else:
-			amount=Special.ordinary_debit(w,a,r,f.kind)
-			if amount<=0:continue
-			a.activity="rest"
-		receipt(s,a.uid,"remote_cohort_meal",{"resource":f.id,"kind":f.kind,"amount":amount,"hunger_before":old,"hunger_after":a.hunger})
-		return true
+		if consume_food(s,w,a,f.id,f,p):return true
 	return false
+
+static func consume_food(s:Dictionary,w:Ledger,a:Dictionary,id:String,f:Dictionary,p:Dictionary)->bool:
+	var r:Dictionary=s.resources[id]
+	var old:float=a.hunger
+	# Aggregate contact represents a habitat allocation, not a simulated
+	# walking receipt. The stock debit is still the original resource ID.
+	var amount:=0
+	if f.kind in ["berry","berry_plant"]:
+		amount=mini(int(f.stock),Size.food_meal(a,float(f.per),p))
+		if amount<=0 or not Berries.eligible(w,a) or int(a.get("special_food_minute",-1))==w.minute:return false
+		var source:Dictionary=r if f.kind=="berry_plant" else s.resources.get(r.get("source",""),{})
+		if f.kind=="berry_plant":
+			r.environment.products.fruit-=amount;inc(s,"berry_harvested",amount)
+			if r.environment.products.fruit==0:
+				r.environment.berry_progress=2*int(Berries.rows()[f.berry].stage_hours);r.environment.berry_wet_hours=0
+		else:r.stock-=amount
+		if Berries.is_plant(source):source.environment.products.seed=mini(12,int(source.environment.products.seed)+amount)
+		Berries.nutrition(w,a,f.berry,amount)
+	else:
+		amount=Special.ordinary_debit(w,a,r,f.kind)
+		if amount<=0:return false
+		a.activity="rest"
+	receipt(s,a.uid,"remote_cohort_meal",{"resource":id,"kind":f.kind,"amount":amount,"hunger_before":old,"hunger_after":a.hunger})
+	return true
 
 # Only on a genuine local shortage: bounded connected habitat search. The
 # authoritative endpoint and energy are committed together with the meal;
@@ -918,13 +1011,13 @@ static func forage_neighbor(s:Dictionary,w:Ledger,a:Dictionary,idx:Dictionary,mi
 			var prefix:=key(h+Vector2i(x,y))+":"
 			pool.append_array(idx.pools.get(prefix+basin,[]))
 			if wet and basin!="":pool.append_array(idx.pools.get(prefix,[]))
-	var options:Array=[];var profile:=Profiles.get_profile(a)
+	var options:Array=[];var profile:=Profiles.get_profile(a);var demand:=Size.food_demand(a,profile)
 	for rid in pool:
 		var r:Dictionary=s.resources[rid];var q:=cell(r.cell);var d:=w.distance(here,q)
 		if d>radius+1:continue
-		var f:=food_row(s,a,r,true,true)
+		var f:=food_row(s,a,r,true,true,profile)
 		if f.is_empty() or f.stock<=0 or FoodSearch.rejected(w,a,rid,q):continue
-		var gain:=Size.food_satiation(a,mini(int(f.stock),Size.food_meal(a,float(f.per),profile)),float(f.per),profile)
+		var gain:=Size.food_gain(a,int(f.stock),float(f.per),profile,demand)
 		var cost:=float(maxi(0,d-1))*0.16*Size.inertia(a,profile)*w.movement_energy_factor()
 		if gain<=cost*Size.EXERTION_HUNGER or a.energy<cost+8:continue
 		options.append({"id":rid,"distance":-gain/(1.0+float(d)*0.12),"kind":f.kind})
@@ -936,6 +1029,7 @@ static func forage_neighbor(s:Dictionary,w:Ledger,a:Dictionary,idx:Dictionary,mi
 		var stands:Array=[source] if row.kind=="aquatic" else [source,source+Vector2i.LEFT,source+Vector2i.RIGHT,source+Vector2i.UP,source+Vector2i.DOWN]
 		return stands.any(func(q):return w.distance(here,q)<=radius if open_water else routes.has(q)))
 	var shape:Array=[Space.volume(a),Space.projection_body(a),Space.core_volume(a),Size.inertia(a,profile)]
+	var sites_context:Dictionary={}
 	for row in Coarse.nearest(options,12):
 		var r:Dictionary=s.resources[row.id];var source:=cell(r.cell)
 		var stands:Array=[source] if row.kind=="aquatic" else [source,source+Vector2i.LEFT,source+Vector2i.RIGHT,source+Vector2i.UP,source+Vector2i.DOWN]
@@ -943,20 +1037,9 @@ static func forage_neighbor(s:Dictionary,w:Ledger,a:Dictionary,idx:Dictionary,mi
 		stands.sort_custom(func(x,y):return w.distance(here,x)<w.distance(here,y))
 		for q in stands:
 			if FoodSearch.rejected(w,a,row.id,q):continue
-			if not stage_site(w,a,q,true):continue
-			var path:Array=[]
-			if wet:
-				path=Reach.water_path(w,here,q,a,radius) if open_water else Reach.path_from(routes,here,q)
-				if q!=here and path.is_empty():continue
-			else:
-				var at:Vector2i=q
-				while at!=here:
-					path.push_front(at);var previous:Vector2i=at
-					for d in w.DIRS:
-						if int(routes.get(at+d,2147483647))==int(routes[at])-1:previous=at+d;break
-					if previous==at:break
-					at=previous
-				if at!=here:continue
+			if not stage_site(w,a,q,true,sites_context):continue
+			var path:=Reach.water_path(w,here,q,a,radius) if open_water else route_to(routes,here,q,wet)
+			if q!=here and path.is_empty():continue
 			var cost:=float(path.size())*0.16*Size.inertia(a,profile)*w.movement_energy_factor()
 			if path.size()>radius or a.energy<cost+8:continue
 			var start:=Motor.point(a);var from:=Vector3(start.x,start.y,0.0);var valid:=true
@@ -1023,17 +1106,12 @@ static func drink_neighbor(s:Dictionary,w:Ledger,a:Dictionary,minutes:int)->bool
 			if id=="" or int(w.resources[id].stock)<=0:continue
 			rows.append({"id":id+":"+key(q),"distance":dist[q],"stand":q,"source":id});break
 	var shape:Array=[Space.volume(a),Space.projection_body(a),Space.core_volume(a),Size.inertia(a,p)]
+	var sites_context:Dictionary={}
 	for row in Coarse.nearest(rows,12):
 		var q:Vector2i=row.stand
-		if not stage_site(w,a,q,true):continue
-		var path:Array=[];var at:=q
-		while at!=here:
-			path.push_front(at);var prior:=at
-			for d in w.DIRS:
-				if int(dist.get(at+d,2147483647))==int(dist[at])-1:prior=at+d;break
-			if prior==at:break
-			at=prior
-		if at!=here or path.size()>radius:continue
+		if not stage_site(w,a,q,true,sites_context):continue
+		var path:=route_to(dist,here,q,false)
+		if (q!=here and path.is_empty()) or path.size()>radius:continue
 		var cost:=float(path.size())*0.16*Size.inertia(a,p)*w.movement_energy_factor()
 		if a.energy<cost+8:continue
 		var start:=Motor.point(a);var from:=Vector3(start.x,start.y,0.0);var valid:=true
@@ -1372,6 +1450,7 @@ static func seek_supply(s:Dictionary,w:Ledger,a:Dictionary,idx:Dictionary,minute
 						seen[q]=true;var d:=w.distance(here,q)
 						if d<=radius and d>1 and Entity.potable_at(w,q) and not FoodSearch.rejected(w,a,r.id,q):choices.append({"id":r.id+":"+key(q),"source":q,"distance":float(d)})
 	else:
+		var demand:=Size.food_demand(a,p)
 		var h:=sector(here);var basin:String=idx.water.get(key(here),"") if wet else ""
 		for y in range(-2,3):
 			for x in range(-2,3):
@@ -1381,9 +1460,9 @@ static func seek_supply(s:Dictionary,w:Ledger,a:Dictionary,idx:Dictionary,minute
 				for rid in pool:
 					var r:Dictionary=w.resources[rid];var q:=cell(r.cell);var d:=w.distance(here,q)
 					if d<=1 or d>radius or FoodSearch.rejected(w,a,rid,q):continue
-					var f:=food_row(s,a,r,true)
+					var f:=food_row(s,a,r,true,false,p)
 					if f.is_empty() or f.stock<=0:continue
-					var gain:=Size.food_satiation(a,mini(int(f.stock),Size.food_meal(a,float(f.per),p)),float(f.per),p)
+					var gain:=Size.food_gain(a,int(f.stock),float(f.per),p,demand)
 					choices.append({"id":rid,"source":q,"distance":-gain/(1.0+float(d)*0.12)})
 		if p.diet=="mineral":
 			for kind in ["ore","rock"]:
@@ -1521,7 +1600,6 @@ static func specialist_pool(s:Dictionary,w:Ledger,sample:Dictionary,idx:Dictiona
 	var diet:String=Profiles.get_profile(sample).diet
 	if diet not in ["mineral","charge","gas","waste","life_energy"]:return {}
 	var here:=cell(sample.cell)
-	var reach:=Reach.distances(w,here,SECTOR+12,{})
 	var rows:Array=[]
 	if diet=="mineral":
 		for kind in ["ore","rock"]:
@@ -1548,6 +1626,10 @@ static func specialist_pool(s:Dictionary,w:Ledger,sample:Dictionary,idx:Dictiona
 		for b in habitat_candidates(s,idx,g.sector):
 			if not b.alive or b.is_egg or b.hp<=0 or b.attached!="" or not w.visible_body(b) or Profiles.get_profile(b).diet=="life_energy":continue
 			if w.distance(here,cell(b.cell))<=SECTOR+8:rows.append({"id":b.uid,"source":cell(b.cell),"kind":"ghost"})
+	# No candidate means no possible legal meal. Avoid a whole-area search
+	# until a finite mineral, residue, ambient packet or prey exists.
+	if rows.is_empty():return {}
+	var reach:=Reach.distances(w,here,SECTOR+12,{})
 	var sources:Array=[]
 	for row in rows:
 		var best:=2147483647;var stand:=Vector2i(-1,-1)
@@ -1641,9 +1723,10 @@ static func risk_retreat(s:Dictionary,w:Ledger,a:Dictionary,threat:Vector2i,minu
 	if a.energy<12 or a.attached!="" or minutes<2:return false
 	var wet:=Profiles.aquatic_resident(a)
 	var shape:Array=[Space.volume(a),Space.projection_body(a),Space.core_volume(a),Size.inertia(a,Profiles.get_profile(a))]
+	var sites_context:Dictionary={}
 	for row in w.Defense.retreat_candidates(w,a,threat,{},mini(5,int(minutes/2))).slice(0,8):
 		var route:=route_to(row.routes,here,row.goal,wet)
-		if route.is_empty() or not stage_site(w,a,row.goal,true):continue
+		if route.is_empty() or not stage_site(w,a,row.goal,true,sites_context):continue
 		var point:=Motor.point3(w,a);var clear:=true
 		for q in route:
 			var next:=Vector3(q.x*32.0,q.y*32.0,0.0)
@@ -1682,6 +1765,7 @@ static func interior_approach(s:Dictionary,w:Ledger,a:Dictionary,minutes:int,sea
 	if directions.is_empty():return false
 	var routes:=Reach.water_routes(w,here,{},steps,a) if wet else Reach.distances(w,here,steps,{})
 	var shape:Array=[Space.volume(a),Space.projection_body(a),Space.core_volume(a),Size.inertia(a,p)]
+	var sites_context:Dictionary={}
 	for row in Coarse.nearest(directions.map(func(x):return {"id":x.to,"distance":x.distance,"d":x.d,"to":x.to}),4):
 		var d:Vector2i=row.d;var choices:Array=[]
 		for q in routes:
@@ -1690,7 +1774,7 @@ static func interior_approach(s:Dictionary,w:Ledger,a:Dictionary,minutes:int,sea
 			choices.append({"id":key(q),"goal":q,"distance":-progress+0.1*float(w.distance(here,q) if wet else routes[q])})
 		for option in Coarse.nearest(choices,12):
 			var path:=route_to(routes,here,option.goal,wet)
-			if path.is_empty() or not stage_site(w,a,option.goal,true):continue
+			if path.is_empty() or not stage_site(w,a,option.goal,true,sites_context):continue
 			var cost:=float(path.size())*0.16*Size.inertia(a,p)*w.movement_energy_factor()
 			if a.energy<cost+8:continue
 			var start:=Motor.point(a);var point:=Vector3(start.x,start.y,0.0);var clear:=true
@@ -1724,9 +1808,12 @@ static func migrate(s:Dictionary,w:Ledger,a:Dictionary,minutes:int,preferred:Str
 	# edge is within the native proof radius. Do not trap residents inland.
 	if committed.is_empty() and mini(mini(here.x,here.y),mini(w.map_width-1-here.x,w.map_height-1-here.y))>49:
 		return interior_approach(s,w,a,minutes,seasonal,preferred)
-	var routes:Dictionary=Reach.water_routes(w,here,{},48,a) if wet else Reach.distances(w,here,48,{})
 	var medium:=Entity.Basins.medium(w,here) if wet else "";var options:Array=[]
+	var routes:Dictionary={}
+	var sites_context:Dictionary={}
 	if committed.is_empty():
+		var edges:Array=[]
+		var goals:Array=[]
 		for d in w.DIRS:
 			var to:=Atlas.neighbor(from,d)
 			if to=="" or Migration.reverse_edge(w,a,to):continue
@@ -1740,17 +1827,26 @@ static func migrate(s:Dictionary,w:Ledger,a:Dictionary,minutes:int,preferred:Str
 			elif wet and spec.biome not in ["coast","ocean"]:continue
 			for offset in ([0,-1,1] if wet and medium=="fresh" else [0,-2,2,-5,5,-9,9]):
 				var q:=Migration.edge_cell(w,a,d,along+int(offset))
-				if not routes.has(q) or not w.inside(q) or (wet and not Migration.wet_edge(w,a,q,d,medium)):continue
-				if not stage_site(w,a,q,true):continue
-				var path:=route_to(routes,here,q,wet)
-				if path.is_empty() and q!=here:continue
-				var score:=float(path.size())-warmth*3.0+Migration.return_penalty(w,a,to)-(3.0 if preferred==to else 0.0)
-				if danger:score+=w.Defense.departure_risk(w,a,here,d)+w.Defense.risk_cost(w,a,q)
-				if a.thirst>=65:score-=float(spec.ponds)*0.08
-				if p.diet=="tree":score-=float(spec.trees)*0.12
-				elif p.diet=="grass":score-=float(spec.grass)*0.08
-				elif p.diet in ["seed","flower"]:score-=float(spec.flowers)*0.08
-				options.append({"id":to+":"+key(q),"distance":score,"to":to,"goal":q,"route":path})
+				if not w.inside(q) or w.distance(here,q)>48 or (wet and not Migration.wet_edge(w,a,q,d,medium)):continue
+				edges.append({"q":q,"d":d,"to":to,"spec":spec,"warmth":warmth});goals.append(q)
+		# The emergency return uses the same geometric search, only if it
+		# is actually an eligible fallback. No duplicate full-radius scan.
+		if Migration.needs_arrival_survey(w,a) and (a.hunger>=95 or a.thirst>=95):
+			var old:String=a.regional_arrival.from;var d:=Migration.delta(from,old)
+			goals.append(Migration.edge_cell(w,a,d,here.y if d.x!=0 else here.x))
+		routes=Reach.routes_to(w,here,goals,48,wet,a)
+		for edge in edges:
+			var q:Vector2i=edge.q;var d:Vector2i=edge.d;var to:String=edge.to;var spec:Dictionary=edge.spec;var warmth:float=edge.warmth
+			if not routes.has(q) or not stage_site(w,a,q,true,sites_context):continue
+			var path:=route_to(routes,here,q,wet)
+			if path.is_empty() and q!=here:continue
+			var score:=float(path.size())-warmth*3.0+Migration.return_penalty(w,a,to)-(3.0 if preferred==to else 0.0)
+			if danger:score+=w.Defense.departure_risk(w,a,here,d)+w.Defense.risk_cost(w,a,q)
+			if a.thirst>=65:score-=float(spec.ponds)*0.08
+			if p.diet=="tree":score-=float(spec.trees)*0.12
+			elif p.diet=="grass":score-=float(spec.grass)*0.08
+			elif p.diet in ["seed","flower"]:score-=float(spec.flowers)*0.08
+			options.append({"id":to+":"+key(q),"distance":score,"to":to,"goal":q,"route":path})
 		# No fresh regional option: make one real, bounded inland survey at
 		# this rare shortage event. It uses the same paid path and endpoint
 		# clearance owner as all other dormant relocation.
@@ -1787,7 +1883,9 @@ static func migrate(s:Dictionary,w:Ledger,a:Dictionary,minutes:int,preferred:Str
 					var path:=route_to(routes,here,q,wet)
 					if q==here or not path.is_empty():options.append({"id":old+":"+key(q),"distance":0.0,"to":old,"goal":q,"route":path})
 	else:
-		var goal:=cell(committed.goal);var path:=route_to(routes,here,goal,wet)
+		var goal:=cell(committed.goal)
+		routes=Reach.routes_to(w,here,[goal],48,wet,a)
+		var path:=route_to(routes,here,goal,wet)
 		if path.is_empty():return false
 		options.append({"id":committed.to,"distance":0.0,"to":committed.to,"goal":goal,"route":path})
 	for row in Coarse.nearest(options,8):

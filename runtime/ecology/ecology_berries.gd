@@ -9,6 +9,7 @@ const Stamina=preload("res://runtime/ecology/ecology_combat_stamina.gd")
 const STACK:=32
 static var catalog:Dictionary={}
 static var natures:Dictionary={}
+static var medicinal_seeds:Dictionary={}
 static var mutex:=Mutex.new()
 static var images:Dictionary={}
 static var textures:Dictionary={}
@@ -18,6 +19,9 @@ static func rows()->Dictionary:
 		var data:Variant=JSON.parse_string(FileAccess.get_file_as_string(PATH))
 		if data is Dictionary:
 			catalog=data.get("rows",{});catalog.merge(data.get("apricorns",{}));natures=data.get("natures",{})
+			var crops:Dictionary=data.get("medicinal_crops",{})
+			catalog.merge(crops);catalog.merge(data.get("medicinal_residue",{}))
+			for id in crops:medicinal_seeds[crops[id].seed]=id
 	mutex.unlock()
 	return catalog
 static func known(id:String)->bool:return id!="" and rows().has(id)
@@ -37,7 +41,14 @@ static func contact(w,a:Dictionary,r:Dictionary)->bool:
 	return near(w,w.pos(a.cell),r) and w.Motor.point(a).distance_to(Vector2(w.pos(r.cell))*32.0)<=48.0
 static func wild_food(id:String)->bool:return known(id) and bool(rows()[id].get("wild_food",true))
 static func apricorn(id:String)->bool:return known(id) and bool(rows()[id].get("apricorn",false))
-static func plantable(id:String)->bool:return wild_food(id) or apricorn(id)
+static func medicinal(id:String)->bool:return known(id) and bool(rows()[id].get("medicinal_crop",false))
+static func crop_id(id:String)->String:
+	rows()
+	return str(medicinal_seeds.get(id,id))
+static func plantable(id:String)->bool:
+	rows()
+	return medicinal_seeds.has(id) or wild_food(id) or apricorn(id)
+static func crop_legal(id:String)->bool:return plantable(id) or medicinal(id)
 static func taste(a:Dictionary,id:String)->float:
 	if not known(id):return 0.0
 	var flavors:Variant=rows()[id].get("flavors")
@@ -70,7 +81,7 @@ static func install(w)->void:
 		w.totals.berry_timing_v3=true
 	if w.totals.get("berry_pairs_v4",false):
 		install_apricorns(w);return
-	var ids:Array=rows().keys().filter(func(id):return not apricorn(id));ids.sort()
+	var ids:Array=rows().keys().filter(func(id):return not apricorn(id) and not medicinal(id) and id!="WITHERED_APRIPLUM");ids.sort()
 	if ids.is_empty():return
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=hash(str(w.rng.seed)+":"+str(w.get_meta("region_id","3,3"))+":berry-pairs-v4")
@@ -121,6 +132,12 @@ static func install(w)->void:
 	w.totals.berry_initial_missing=missing.size()
 	w.totals.berry_initial_new_seedlings=added
 	install_apricorns(w)
+	# Only the ordinary source crop is initially available. Rarer variants
+	# use actual seed/fruit inventories, not blanket procedural spawning.
+	if not w.resource_kind_index.get("shrub",[]).any(func(key):return medicinal(id_of(w.resources[key]))):
+		for attempt in range(512):
+			var q:=Vector2i(rng.randi_range(3,w.map_width-4),rng.randi_range(3,w.map_height-4))
+			if plant(w,"APRIPLUM",q):break
 # Add new empty seedlings, never reclassify or refill existing food plants.
 static func install_apricorns(w)->void:
 	if w.totals.get("apricorn_entities_v1",false):return
@@ -154,13 +171,30 @@ static func convert_crossseed(w,trainer:String)->bool:
 	w.trainers[trainer].bag=bag.snapshot()
 	w.event("crossseed_converted",trainer,{"seed":"CROSSSEED","reagent":"SACREDAQUA","output":"CROSSROSE","amount":1})
 	return true
+static func mix_for(id:String,roll:int)->String:
+	var mix:Dictionary=rows().get(id,{}).get("mix",{})
+	# Preserve source table insertion order; the same stored plant always
+	# yields its selected companion crop, not a new draw on harvest.
+	for target in mix:
+		roll-=int(mix[target])
+		if roll<0:return target
+	return ""
 static func stage(r:Dictionary)->int:
+	if r.environment.get("medicinal_withered",false):return 4
 	var d:Dictionary=rows()[id_of(r)]
 	if r.environment.health<=0:return 0
 	if int(r.environment.products.fruit)>0:return 4
 	return clampi(int(r.environment.get("berry_progress",0))/int(d.stage_hours),0,3)
 static func hourly(w,r:Dictionary,s:Dictionary)->void:
 	var e:Dictionary=r.environment;var d:Dictionary=rows()[id_of(r)];var h:int=d.stage_hours
+	if medicinal(id_of(r)):
+		if e.get("medicinal_withered",false):return
+		if e.products.fruit>0:e.medicinal_ripe_hours=mini(72,int(e.get("medicinal_ripe_hours",0))+1)
+		if (e.berry_progress>0 and s.moisture==0) or int(e.get("medicinal_ripe_hours",0))>=72:
+			w.totals.berry_spoiled=int(w.totals.get("berry_spoiled",0))+int(e.products.fruit)
+			e.products.fruit=1;e.medicinal_withered=true;e.medicinal_mix_pending=false
+			w.event("crop_withered","",{"resource":r.id,"berry":id_of(r)})
+			return
 	if e.health<45 or s.moisture<20 or s.fertility<10:return
 	if e.products.fruit>0:
 		if apricorn(id_of(r)):
@@ -184,10 +218,13 @@ static func hourly(w,r:Dictionary,s:Dictionary)->void:
 	var mass_cost:float=maxf(1.0/3.0,float(d.get("fruit_mass_g",0.0))/1000.0)
 	n=mini(n,floori(float(s.fertility)/mass_cost))
 	if n<=0:return
+	if medicinal(id_of(r)) and e.get("medicinal_mix","")!="" and s.fertility>=ceili(float(n+1)*mass_cost):
+		n+=1;e.medicinal_mix_pending=true
 	var cost:=maxi(1,ceili(float(n)*mass_cost))
 	if s.fertility<cost:return
 	e.products.fruit=n;s.fertility-=cost
 	if apricorn(id_of(r)):e.apricorn_ripe_hours=0
+	if medicinal(id_of(r)):e.medicinal_ripe_hours=0
 	w.totals.fruit_growth=int(w.totals.get("fruit_growth",0))+n
 	w.event("fruit_ripened","",{"resource":r.id,"berry":id_of(r),"amount":n,"soil_cost":cost})
 static func plant_metadata(r:Dictionary,id:String)->void:
@@ -198,8 +235,16 @@ static func plant_valid(w,r:Dictionary)->bool:
 	var e:Dictionary=r.get("environment",{})
 	if not e.has("berry_id") and not e.has("berry_progress"):return not e.has("apricorn_ripe_hours")
 	var id:String=id_of(r)
-	if r.kind!="shrub" or not known(id) or not w.Combat.integral(e.get("berry_progress")):return false
+	if r.kind!="shrub" or not known(id) or id=="WITHERED_APRIPLUM" or not w.Combat.integral(e.get("berry_progress")):return false
 	var d:Dictionary=rows()[id];var h:int=d.stage_hours if e.get("berry_timing_v3",false) else d.get("legacy_stage_hours",d.stage_hours)
+	if medicinal(id):
+		var mix:Variant=e.get("medicinal_mix","")
+		var pending:Variant=e.get("medicinal_mix_pending",false)
+		var wilt:Variant=e.get("medicinal_withered",false)
+		var hours:Variant=e.get("medicinal_ripe_hours",0)
+		if not mix is String or mix!="" and not d.get("mix",{}).has(mix) or not pending is bool or not wilt is bool or not w.Combat.integral(hours) or hours<0 or hours>72:return false
+		if pending and (mix=="" or wilt or int(e.products.fruit)<1) or wilt and int(e.products.fruit)!=1 or int(e.products.fruit)>int(d.yield_max)+int(pending):return false
+	elif ["medicinal_mix","medicinal_mix_pending","medicinal_withered","medicinal_ripe_hours"].any(func(k):return e.has(k)):return false
 	if apricorn(id):
 		if not w.Combat.integral(e.get("apricorn_ripe_hours",0)) or int(e.get("apricorn_ripe_hours",0)) not in range(73) or int(e.products.fruit)>int(d.yield_max):return false
 	elif e.has("apricorn_ripe_hours"):return false
@@ -207,12 +252,20 @@ static func plant_valid(w,r:Dictionary)->bool:
 static func loose_valid(w,r:Dictionary,rs:Dictionary,now:int)->bool:
 	if r.kind!="berry":return not r.has("berry_id")
 	var source:Dictionary=rs.get(r.get("source",""),{})
-	return known(id_of(r)) and is_plant(source) and id_of(source)==id_of(r) and not r.has("environment") and w.Combat.integral(r.stock) and w.Combat.integral(r.capacity) and int(r.capacity)==STACK and r.stock>=0 and r.stock<=STACK and r.occupants.is_empty() and w.Combat.integral(r.get("picked_minute")) and r.picked_minute>=0 and r.picked_minute<=now and w.Combat.integral(r.get("plant_hours",0)) and r.get("plant_hours",0)>=0 and r.get("plant_hours",0)<=48
+	return known(id_of(r)) and is_plant(source) and (id_of(source)==id_of(r) or medicinal(id_of(source)) and id_of(r) in [source.environment.get("medicinal_mix",""),"WITHERED_APRIPLUM"]) and not r.has("environment") and w.Combat.integral(r.stock) and w.Combat.integral(r.capacity) and int(r.capacity)==STACK and r.stock>=0 and r.stock<=STACK and r.occupants.is_empty() and w.Combat.integral(r.get("picked_minute")) and r.picked_minute>=0 and r.picked_minute<=now and w.Combat.integral(r.get("plant_hours",0)) and r.get("plant_hours",0)>=0 and r.get("plant_hours",0)<=48
 static func near(w,p:Vector2i,r:Dictionary)->bool:
 	return w.inside(p) and w.distance(p,w.pos(r.cell))<=1 and w.resources.has(r.id) and is_same(w.resources[r.id],r)
+static func harvest_id(r:Dictionary)->String:
+	var e:Dictionary=r.get("environment",{})
+	if e.get("medicinal_withered",false):return "WITHERED_APRIPLUM"
+	if e.get("medicinal_mix_pending",false) and int(e.products.fruit)==1:return str(e.medicinal_mix)
+	return id_of(r)
 static func harvest(w,r:Dictionary,at:Vector2i,uid:String,count:int=1)->String:
 	if not is_plant(r) or not near(w,at,r) or r.environment.health<=0 or count<1 or r.environment.products.fruit<=0:return ""
-	var id:=id_of(r);var amount:=mini(count,int(r.environment.products.fruit))
+	var id:=harvest_id(r);var amount:=mini(count,int(r.environment.products.fruit))
+	var e:Dictionary=r.environment
+	var mixed:bool=e.get("medicinal_mix_pending",false) and id==e.get("medicinal_mix","")
+	if e.get("medicinal_mix_pending",false) and not mixed:amount=mini(amount,int(e.products.fruit)-1)
 	var origin:Vector2i=w.pos(r.cell)
 	var candidates:Array=[at]
 	for d in w.DIRS:
@@ -235,8 +288,11 @@ static func harvest(w,r:Dictionary,at:Vector2i,uid:String,count:int=1)->String:
 		if pile.stock==0:
 			pile.berry_id=id;pile.source=r.id;pile.picked_minute=w.minute;pile.plant_hours=0
 		pile.stock+=n;r.environment.products.fruit-=n
+		if mixed:e.medicinal_mix_pending=false
 		if r.environment.products.fruit==0:
-			r.environment.berry_progress=2*int(rows()[id].stage_hours)
+			r.environment.berry_progress=0 if e.get("medicinal_withered",false) else 2*int(rows()[id_of(r)].stage_hours)
+			if medicinal(id_of(r)):
+				e.medicinal_withered=false;e.medicinal_ripe_hours=0
 			r.environment.berry_wet_hours=0
 			if apricorn(id):r.environment.apricorn_ripe_hours=0
 		w.totals.berry_harvested=int(w.totals.get("berry_harvested",0))+n
@@ -254,7 +310,7 @@ static func pickup(w,r:Dictionary,at:Vector2i,trainer:String)->int:
 	w.event("berry_picked_up",trainer,{"resource":r.id,"berry":id,"amount":n})
 	return n
 static func nutrition(w,a:Dictionary,id:String,amount:int)->bool:
-	if not known(id) or apricorn(id) or not a.alive or a.is_egg or a.hp<=0 or amount<=0 or not eligible(w,a):return false
+	if not wild_food(id) or not a.alive or a.is_egg or a.hp<=0 or amount<=0 or not eligible(w,a):return false
 	var d:Dictionary=rows()[id];var p:Dictionary=w.Profiles.get_profile(a)
 	var before:float=a.hunger;var thirst:float=a.thirst
 	a.hunger=maxf(0.0,before-Size.food_satiation(a,amount,float(d.nutrition),p))
@@ -326,9 +382,10 @@ static func root_near(w,p:Vector2i)->String:
 		if d<distance:best=key;distance=d
 	return best
 static func can_plant(w,id:String,p:Vector2i)->bool:
+	id=crop_id(id)
 	var existing:Dictionary=w.resources.get(w.resource_at(p),{})
 	if w.Entities.Heightfield.rocky(w,p) and w.Entities.Buildings.type_of(existing)!="ECO_BUILD_PLANTER":return false
-	if not plantable(id) or not w.walkable(p) or (not existing.is_empty() and w.Entities.Buildings.type_of(existing)!="ECO_BUILD_PLANTER") or p==w.player_obstacle or w.Caves.near_portal(w,p,2):return false
+	if not crop_legal(id) or not w.walkable(p) or (not existing.is_empty() and w.Entities.Buildings.type_of(existing)!="ECO_BUILD_PLANTER") or p==w.player_obstacle or w.Caves.near_portal(w,p,2):return false
 	for a in w.animals.values():
 		if a.alive and w.pos(a.cell)==p:return false
 	var root:=root_near(w,p)
@@ -337,6 +394,7 @@ static func can_plant(w,id:String,p:Vector2i)->bool:
 	if s.is_empty() or s.moisture<25 or s.fertility<20 or s.compaction>60:return false
 	return not w.resources.has("shrub:berry_%d_%d"%[p.x,p.y])
 static func plant(w,id:String,p:Vector2i)->bool:
+	id=crop_id(id)
 	if not can_plant(w,id,p):return false
 	var root:=root_near(w,p);var s:Dictionary=w.Entities.soil_at(w,p)
 	var key:="shrub:berry_%d_%d"%[p.x,p.y]
@@ -345,13 +403,17 @@ static func plant(w,id:String,p:Vector2i)->bool:
 	r.interactions=0;r.last_interaction=-1
 	r.environment.age=0;r.environment.size=0.5;r.environment.health=60.0
 	for k in w.Entities.GOODS:r.environment.products[k]=0
-	plant_metadata(r,id);r.capacity=w.Entities.capacity(r);r.stock=0;s.fertility-=3
+	plant_metadata(r,id)
+	if medicinal(id):
+		r.environment.medicinal_mix=mix_for(id,posmod(hash(key+":"+str(w.rng.seed)+":"+id),100))
+		r.environment.medicinal_mix_pending=false;r.environment.medicinal_withered=false;r.environment.medicinal_ripe_hours=0
+	r.capacity=w.Entities.capacity(r);r.stock=0;s.fertility-=3
 	w.event("berry_planted","",{"resource":key,"berry":id,"cell":w.xy(p)})
 	return true
 static func plant_from_bag(w,id:String,at:Vector2i,trainer:String)->bool:
 	if w.biology_pending() or not w.inside(at):return false
 	var bag=w.Trainer.bag(w,trainer)
-	if bag==null or bag.quantity(id)<1:return false
+	if bag==null or bag.quantity(id)<1 or not plantable(id):return false
 	for d in w.DIRS:
 		if not plant(w,id,at+Vector2i(d)):continue
 		bag.remove(id);w.trainers[trainer].bag=bag.snapshot();return true
@@ -388,7 +450,7 @@ static func loose_hourly(w,r:Dictionary)->void:
 	if r.stock<=0:return
 	var p:Vector2i=w.pos(r.cell);var s:Dictionary=w.Entities.soil_at(w,p)
 	if not s.is_empty() and s.moisture>=35 and s.fertility>=35 and s.compaction<=60:r.plant_hours=mini(48,int(r.get("plant_hours",0))+1)
-	if r.plant_hours>=48:
+	if r.plant_hours>=48 and plantable(id_of(r)):
 		for d in w.DIRS:
 			if plant(w,id_of(r),p+Vector2i(d)):
 				r.stock-=1;r.plant_hours=0;return
@@ -404,26 +466,24 @@ static func medical(w,a:Dictionary,id:String)->bool:
 	var use=preload("res://runtime/pokemon_item_use.gd")
 	var old_hp:int=a.hp
 	var changed:=false
-	if id in ["ORANBERRY","SITRUSBERRY"]:
-		var amount:int=10 if id=="ORANBERRY" else maxi(1,floori(float(w.Vitals.maximum(a))/4.0))
-		changed=w.Vitals.change(a,100.0*amount/maxi(1,w.Vitals.maximum(a)))>0.0
-	elif use.STATUS_ITEMS.has(id) or use.EV_BERRIES.has(id):
-		changed=bool(use.apply_to_pokemon(id,p).ok)
-	elif id in ["LEPPABERRY","HOPOBERRY"]:
+	# Both wild feeding and manual medicine read the unified program.
+	# Only wild-food-compatible healing/cure/EV operations are admitted.
+	var rule:Dictionary=use.program(id,true)
+	if id in ["LEPPABERRY","HOPOBERRY"]:
 		var energy_before:float=a.energy
 		changed=Stamina.restore_berry(a,id)
 		if changed:w.event("berry_stamina",a.uid,{"berry":id,"before":energy_before,"after":a.energy,"amount":a.energy-energy_before})
-	elif id in ["GPOMEGBERRY","GKELPSYBERRY","GQUALOTBERRY","GHONDEWBERRY","GGREPABERRY","GTAMATOBERRY"]:
-		var stat:String=use.EV_BERRIES[id.substr(1)]
-		var cap:int=w.Vitals.maximum(a)
-		if int(a.iv[stat])>0:
-			a.iv[stat]-=1;changed=true
-		changed=p.change_happiness("vitamin") or changed
-		a.hp=clampi(int(a.hp)+w.Vitals.maximum(a)-cap,1,w.Vitals.maximum(a))
+	elif id.begins_with("G") and not use.effect_step(id.substr(1),"ev").is_empty():
+		var ev:Dictionary=use.effect_step(id.substr(1),"ev")
+		var derived:Dictionary={"ops":[{"op":"iv","stat":ev.stat,"amount":-1},{"op":"happiness","curve":"vitamin"}]}
+		changed=bool(use.execute(derived,p).ok)
+	elif not rule.is_empty() and rule.outputs.is_empty() and rule.ops.all(func(op):return op.op in ["heal","cure","ev","happiness"]):
+		var heal:=func(target:Dictionary,amount:int)->bool:return w.Vitals.change(target,100.0*amount/maxi(1,w.Vitals.maximum(target)))>0.0
+		changed=bool(use.execute(rule,p,-1,{"heal":heal}).ok)
 	if changed:w.event("berry_medical",a.uid,{"berry":id,"hp_before":old_hp,"hp_after":a.hp})
 	return changed
 static func feed_from_bag(w,id:String,uid:String,trainer:String)->bool:
-	if w.biology_pending() or not known(id) or apricorn(id):return false
+	if w.biology_pending() or not wild_food(id):return false
 	var bag=w.Trainer.bag(w,trainer);var a:Dictionary=w.animals.get(uid,{})
 	if bag==null or bag.quantity(id)<1 or a.is_empty() or a.get("trainer_id")!=trainer or not a.alive or a.is_egg or a.hp<=0 or w.duel_of(uid)!="":return false
 	if not eligible(w,a) or (a.hunger<=0 and a.thirst<=0):
@@ -432,15 +492,22 @@ static func feed_from_bag(w,id:String,uid:String,trainer:String)->bool:
 	if not bag.remove(id):return false
 	w.trainers[trainer].bag=bag.snapshot()
 	return nutrition(w,a,id,1)
+static func art_key(r:Dictionary)->String:
+	if not is_plant(r):return "fruit:"+id_of(r)
+	var n:=stage(r);var id:=id_of(r)
+	return id+":"+str(n)+(":withered" if r.environment.get("medicinal_withered",false) else ":"+str(r.environment.get("medicinal_mix","")) if n==4 and r.environment.get("medicinal_mix_pending",false) else "")
 static func tree_image(r:Dictionary)->Image:
-	var id:=id_of(r);var n:=stage(r);var key:=id+":"+str(n)
+	var id:=id_of(r);var n:=stage(r);var key:=art_key(r)
 	if images.has(key):return images[key]
 	var sheet:=Image.new()
 	var filename:="planted" if n==0 else "tree_"+id
 	if apricorn(id) and n>0:filename="apricorn_sapling" if n==1 else "apricorn_shrub" if n==2 else "apricorn_tree"
+	if medicinal(id) and n>0 and n<4:filename="apricorn_sapling" if n==1 else "apricorn_shrub" if n==2 else "apriplum_unripe"
+	if r.environment.get("medicinal_withered",false):filename="apriplum_withered"
+	elif n==4 and r.environment.get("medicinal_mix_pending",false):filename="tree_"+id+"_plus_"+str(r.environment.medicinal_mix)
 	if sheet.load(ProjectSettings.globalize_path("res://runtime/ecology/data/berries/"+filename+".png"))!=OK:return null
 	var cell:=Vector2i(sheet.get_width()/4,sheet.get_height()/4)
-	var row:=0 if apricorn(id) and n>0 else clampi(n-1,0,3)
+	var row:=0 if (apricorn(id) or medicinal(id)) and n>0 else clampi(n-1,0,3)
 	var image:=sheet.get_region(Rect2i(Vector2i(0,row*cell.y),cell))
 	if rows()[id].shared_tree_art and n==4:
 		# Hopo lacks an exact plaintext local tree sheet. Use the
@@ -464,7 +531,7 @@ static func fruit_image(id:String)->Image:
 	if used.size.x>0 and used.size.y>0:im=im.get_region(used)
 	images[key]=im;return im
 static func texture(r:Dictionary)->Texture2D:
-	var key:=id_of(r)+":"+str(stage(r)) if is_plant(r) else "fruit:"+id_of(r)
+	var key:=art_key(r)
 	if not textures.has(key):
 		var im:=tree_image(r) if is_plant(r) else fruit_image(id_of(r))
 		if im==null:return null

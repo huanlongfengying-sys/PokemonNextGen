@@ -18,8 +18,8 @@ func shore_anchor(a:Dictionary)->Vector2:
 			return feet(cell)-Vector2(0,16)+Vector2(d)*18.0
 	return Vector2.INF
 
-func sync_actors(animate:bool=true,fresh_only:bool=false)->void:
-	super.sync_actors(animate,fresh_only)
+func sync_actors(animate:bool=true,fresh_only:bool=false,candidates:Variant=null)->void:
+	super.sync_actors(animate,fresh_only,candidates)
 	for uid in actors:
 		var a:Dictionary=world.animals[uid]
 		var node:Node2D=actors[uid]

@@ -43,8 +43,9 @@ static func bird(a:Dictionary)->bool:
 	return get_profile(a).get("body","")=="bird"
 static func rodent(a:Dictionary)->bool:
 	return get_profile(a).get("behavior","")=="burrower"
-static func aquatic_resident(a:Dictionary)->bool:
-	return get_profile(a).get("body","")=="aquatic" and swim_depth(a)>0
+static func aquatic_resident(a:Dictionary,p:Dictionary={})->bool:
+	if p.is_empty():p=get_profile(a)
+	return p.get("body","")=="aquatic" and int(p.get("swim_depth",0))>0
 static func swim_depth(a:Dictionary)->int:
 	# Explicit ecological capabilities, not inferred from a Pokemon's type.
 	return int(get_profile(a).get("swim_depth",0))
@@ -92,8 +93,8 @@ static func has_part(a:Dictionary,part:String)->bool:
 # These families are modeled as flexible plant/omnivore feeders, not
 # every Pokemon or every carnivore. Root/leaf reserves are real grass stock.
 const SOFT_PLANT_FAMILIES=["diglett","rattata","sandshrew","eevee","clefairy","jigglypuff","mankey","lickitung","paras","bulbasaur","squirtle","tangela","oddish","bellsprout","exeggcute"]
-static func grass_nutrition(a:Dictionary)->float:
-	var p:=get_profile(a)
+static func grass_nutrition(a:Dictionary,p:Dictionary={})->float:
+	if p.is_empty():p=get_profile(a)
 	if p.get("body","")=="aquatic" or p.get("meat_diet","")=="carnivore":return 0.0
 	if p.get("diet","")=="grass" or p.get("diet","")=="tree" and p.get("grazes",false):return 3.0
 	return 2.0 if p.get("tribe_family","") in SOFT_PLANT_FAMILIES and p.get("diet","") in ["tree","seed","fruit","root_light"] else 0.0
@@ -127,21 +128,26 @@ static func body_material(a:Dictionary)->String:
 	return str(get_profile(a).get("body_material",BODY_MATERIAL.get(a.get("species_id",""),"organic")))
 
 static func egg_food(predator:Dictionary,prey:Dictionary)->bool:
-	return prey.get("is_egg",false) and not predator.get("is_egg",false) and predator.get("uid","")!=prey.get("uid","") and not predator.has("containment") and not prey.has("containment") and body_material(prey)=="organic" and (get_profile(predator).get("meat_diet","") in ["carnivore","omnivore"] or not get_profile(predator).get("hunt_tags",[]).is_empty())
-static func prey_for(predator:Dictionary,prey:Dictionary,threat:bool=false)->bool:
-	if predator.has("containment") or prey.has("containment") or (not threat and body_material(prey)!="organic"): return false
+	return prey.get("is_egg",false) and prey_for(predator,prey)
+# The two modes share one pair of live profiles. Defense may request their
+# union without evaluating the same anatomy and diet twice.
+static func prey_for(predator:Dictionary,prey:Dictionary,threat:bool=false,include_hunt:bool=false)->bool:
+	if predator.has("containment") or prey.has("containment"):return false
 	if predator.get("uid","")!="" and predator.get("uid")==prey.get("uid",""):return false
-	if not threat and prey.get("is_egg",false):return egg_food(predator,prey)
-	var tag:String=get_profile(prey).get("prey_tag","")
-	var profile:Dictionary=get_profile(predator)
-	if threat and (same_family(predator,prey) or predator.get("species_id","")==prey.get("species_id","")): return false
-	if tag!="" and tag in profile.get("threat_tags" if threat else "hunt_tags",[]): return true
-	if threat or profile.get("meat_diet","")!="carnivore": return false
-	var food:Dictionary=get_profile(prey)
-	if aquatic_resident(predator)!=aquatic_resident(prey): return false
+	var profile:=get_profile(predator);var food:=get_profile(prey)
+	var tag:String=food.get("prey_tag","")
+	var family:String=profile.get("tribe_family","")
+	if threat and not (family!="" and family==food.get("tribe_family","")) and predator.get("species_id","")!=prey.get("species_id","") and tag!="" and tag in profile.get("threat_tags",[]):return true
+	if threat and not include_hunt:return false
+	if prey.has("projection") or str(food.get("body_material",BODY_MATERIAL.get(prey.get("species_id",""),"organic")))!="organic":return false
+	if prey.get("is_egg",false):
+		return not predator.get("is_egg",false) and predator.get("uid","")!=prey.get("uid","") and (profile.get("meat_diet","") in ["carnivore","omnivore"] or not profile.get("hunt_tags",[]).is_empty())
+	if tag!="" and tag in profile.get("hunt_tags",[]):return true
+	if profile.get("meat_diet","")!="carnivore":return false
+	if (profile.get("body","")=="aquatic" and int(profile.get("swim_depth",0))>0)!=(food.get("body","")=="aquatic" and int(food.get("swim_depth",0))>0):return false
 	var prey_mass:=float(food.get("native_weight_hg",0))*Size.mass_ratio(prey,food)
 	var hunter_mass:=float(profile.get("native_weight_hg",0))*Size.mass_ratio(predator,profile)
-	# Physical size and combat utility decide, not species identity or mobility.
 	return prey_mass>0 and prey_mass<=hunter_mass*0.5
 static func hunts(a:Dictionary)->bool:
-	return not get_profile(a).get("hunt_tags",[]).is_empty() or get_profile(a).get("meat_diet","")=="carnivore"
+	var p:=get_profile(a)
+	return not p.get("hunt_tags",[]).is_empty() or p.get("meat_diet","")=="carnivore"

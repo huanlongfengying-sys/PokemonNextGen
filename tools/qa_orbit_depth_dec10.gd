@@ -36,6 +36,8 @@ func run()->void:
 	var depth=g.native_orbit_depth
 	check(is_instance_valid(depth) and depth.active and depth.buffer.own_world_3d and depth.camera.projection==Camera3D.PROJECTION_ORTHOGONAL,"native 3D viewport and orthographic GPU depth camera in formal scene")
 	if not is_instance_valid(depth) or not depth.active:result();return
+	# Isolate individual GPU proxies; native batching has its own paired GPU test.
+	depth.batch_enabled=false;g.sync_native_orbit_depth()
 	var a:Dictionary=g.native_avatar.body(g);var actor:Sprite2D=g.ecology_view.actors[a.uid].get_node("Sprite")
 	check(depth.proxies.has(actor.get_instance_id()) and actor.visibility_layer==depth.MASK and (root.canvas_cull_mask&depth.MASK)==0,"live source sprite uses native depth without duplicate canvas draw")
 	var before:Dictionary=w.snapshot()
