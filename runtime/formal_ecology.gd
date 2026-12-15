@@ -3,6 +3,137 @@ const OrbitProjection=preload("res://runtime/ecology/ecology_heightfield.gd")
 const RegionSurface=preload("res://runtime/ecology/ecology_region_surface.gd")
 const NativeOrbitDepth=preload("res://runtime/ecology/ecology_orbit_depth.gd")
 var native_orbit_depth:Node2D
+const SimulationOwner=preload("res://runtime/ecology/ecology_simulation_owner.gd")
+# Enabled after native equivalence and callback-ownership verification.
+var simulation_owner_enabled:=true
+var simulation_owner=SimulationOwner.new()
+const RenderPublication=preload("res://runtime/ecology/ecology_render_publication.gd")
+var independent_render_enabled:=true
+var render_publication=RenderPublication.new()
+var independent_render_frames:=0
+var independent_pose_requested:=false
+var independent_publication_ready:=false
+func simulation_render_frame(_delta:float)->bool:
+	if not independent_render_enabled or not independent_publication_ready or simulation_pose==null or render_publication.camera_model==null or not is_instance_valid(ecology_view):return false
+	var published=render_publication.camera_model
+	if render_publication.camera_source!=ecology.get_instance_id():return false
+	var pose:Array=simulation_pose
+	# The requested camera state is presentation-only. The live model is
+	# not read or changed during this pass, including player anchor/support.
+	orbit_yaw=fposmod(float(pose[0]),TAU);orbit_pitch=clampf(float(pose[1]),OrbitProjection.MIN_VIEW_PITCH,1.0)
+	orbit_turn=posmod(roundi(orbit_yaw/(PI/2.0)),4)
+	published.set_meta("presentation_continuous",true);published.set_meta("presentation_yaw",orbit_yaw);published.set_meta("presentation_pitch",orbit_pitch);published.set_meta("presentation_turn",orbit_turn)
+	player.position=OrbitProjection.project(published,render_publication.camera_anchor,Vector2(16,32),render_publication.camera_support)
+	camera.force_update_scroll()
+	# Synchronous pose only. No gameplay reads, actor resubmission or
+	# invalidation of the view's membership caches while the worker runs.
+	var original=ecology_view.world
+	ecology_view.world=published
+	ecology_view.player.position=player.position
+	native_orbit_depth.set_pose()
+	ecology_view.world=original
+	independent_render_frames+=1
+	return true
+
+var simulation_schedule:=false
+var simulation_budget_usec:=8000
+var simulation_completed:Dictionary={}
+var simulation_reader_modes:Dictionary={}
+var simulation_inputs:Array[InputEvent]=[]
+var simulation_pose:Variant=null
+var simulation_speed:Variant=null
+var simulation_held_frames:=0
+var simulation_physics_elapsed:=0.0
+var simulation_visual_elapsed:=0.0
+var simulation_input_replays:=0
+var simulation_publications:=0
+var simulation_worker_usec:=0
+# Publish scalar clock/debt with ownership transfer. A reader must
+# never inspect the worker's mutable world to measure actual progress.
+var simulation_published_clock:=-1
+var simulation_published_debt:=0.0
+var simulation_peak_recorded_debt:=0.0
+func simulation_can_lease()->bool:
+	if not simulation_owner_enabled or not orbit_continuous or ecology==null or not ecology_clock_enabled or autosave_suspended or not ecology.expanded_formal_kanto or not is_ecology_map(map_id) or observation_mode or busy or dialog_open or primary_panel_open():return false
+	if not is_instance_valid(ecology_view) or not is_instance_valid(native_orbit_depth) or not native_orbit_depth.active:return false
+	if not region_pending.is_empty() or not region_wild_pending.is_empty() or not ecology.get_signal_connection_list("ecology_receipt").is_empty():return false
+	if (is_instance_valid(trainer_menu) and trainer_menu.visible) or (is_instance_valid(player_ball_menu) and player_ball_menu.visible):return false
+	if (is_instance_valid(movement) and movement.is_running()) or (is_instance_valid(player_pose_tween) and player_pose_tween.is_running()):return false
+	return true
+func simulation_pause_readers()->void:
+	# Only callbacks that actually read the model are suspended. Native
+	# viewport rendering, GPU animation and independent visual nodes stay live.
+	for n in [ecology_view,climate_rain,trade_view,craft_view,storage_view,player_energy_view,player_bag_view]:
+		if is_instance_valid(n) and n.is_processing():
+			simulation_reader_modes[n]=true;n.set_process(false)
+func simulation_release(receipt:Dictionary)->void:
+	if receipt.is_empty():return
+	if receipt.get("kind","")=="transaction":
+		# Publish both regions before any callback or save can see the
+		# transferred actor. The lease has already been returned.
+		var payload:Dictionary=receipt.payload
+		if not payload.get("ready",false):
+			region_wild_pending.clear();busy=false;region_migration_cooldown=2.0
+		else:
+			region_wild_pending.source=payload.source;region_wild_pending.model=payload.model
+			region_wild_pending.lease_receipt=payload
+			pump_wild_transition()
+	for n in simulation_reader_modes:
+		if is_instance_valid(n):n.set_process(true)
+	simulation_reader_modes.clear()
+	simulation_completed={"flags":int(simulation_completed.get("flags",0))|int(receipt.flags),"steps":int(simulation_completed.get("steps",0))+int(receipt.steps)}
+	simulation_publications+=1;simulation_worker_usec+=int(receipt.elapsed_usec)
+	if ecology!=null:
+		simulation_published_clock=fixed_clock_position()
+		simulation_published_debt=ecology.rt_fraction
+		simulation_peak_recorded_debt=maxf(simulation_peak_recorded_debt,ecology.rt_fraction)
+	if int(receipt.flags)!=0:live_view_dirty=true;live_save_dirty=true
+func simulation_try_acquire()->bool:
+	if not simulation_owner.active():return true
+	var receipt:=simulation_owner.poll()
+	if receipt.is_empty():return false
+	simulation_release(receipt)
+	return true
+func simulation_finish()->void:
+	if simulation_owner.active():simulation_release(simulation_owner.finish())
+func simulation_replay()->void:
+	if simulation_speed!=null:
+		var value:float=simulation_speed;simulation_speed=null;set_ecology_speed(value)
+	if simulation_pose!=null:
+		var pose:Array=simulation_pose;simulation_pose=null;orbit_set_pose(pose[0],pose[1],true)
+	var inputs:=simulation_inputs;simulation_inputs=[]
+	for event in inputs:
+		if is_inside_tree():
+			simulation_input_replays+=1;get_viewport().push_input(event,true)
+	if simulation_physics_elapsed>0.0:
+		var elapsed:=simulation_physics_elapsed;simulation_physics_elapsed=0.0
+		_physics_process(elapsed)
+func execute_live_frame(seconds:float,budget_usec:int)->Dictionary:
+	var completed:=simulation_completed;simulation_completed={}
+	if simulation_can_lease():
+		ecology.rt_fraction+=seconds;simulation_schedule=true
+		return {"flags":int(completed.get("flags",0)),"steps":int(completed.get("steps",0))}
+	var out:=super.execute_live_frame(seconds,budget_usec)
+	out.flags=int(out.flags)|int(completed.get("flags",0));out.steps=int(out.steps)+int(completed.get("steps",0))
+	return out
+func simulation_submit()->void:
+	if not simulation_schedule:return
+	simulation_schedule=false
+	if not simulation_can_lease() or (ecology.rt_fraction<ecology.Motor.DT and not ecology.biology_pending()):return
+	independent_publication_ready=independent_render_enabled and (orbit_mouse or independent_pose_requested)
+	independent_pose_requested=false
+	if independent_publication_ready:render_publication.capture_camera(ecology,native_avatar.uid,cell)
+	simulation_published_clock=fixed_clock_position()
+	simulation_peak_recorded_debt=maxf(simulation_peak_recorded_debt,ecology.rt_fraction)
+	simulation_pause_readers()
+	if not simulation_owner.start(ecology,simulation_budget_usec):
+		for n in simulation_reader_modes:
+			if is_instance_valid(n):n.set_process(true)
+		simulation_reader_modes.clear()
+func set_ecology_speed(value:float)->void:
+	if simulation_owner.active():simulation_speed=value;return
+	super.set_ecology_speed(value)
+
 var orbit_turn:=0
 var orbit_yaw:=0.0
 var orbit_pitch:=0.70
@@ -28,6 +159,9 @@ var region_terrain_job:Dictionary={}
 var region_terrain_prepared:Dictionary={}
 var region_terrain_epoch:=0
 var region_terrain_prefetch_enabled:=true
+# Region rendering is exclusive. No distant preview mesh, atlas donor
+# or shadow owner is allocated from camera direction.
+var current_region_render_only:=true
 const ORBIT_PIXELS_PER_TURN:=110.0
 func orbit_available()->bool:
 	return ecology!=null and ((is_instance_valid(ecology_view) and is_ecology_map(map_id)) or (is_instance_valid(cave_view) and is_cave_map(map_id)))
@@ -87,6 +221,10 @@ func prefetch_region_terrain()->void:
 	if region_terrain_thread.start(RegionSurface.capture_virgin.bind(RegionSession.model(id),RegionSurface.rect_data(Rect2i(Vector2i.ZERO,dims))),Thread.PRIORITY_LOW)!=OK:
 		region_terrain_thread=null;region_terrain_job.clear()
 func region_surface_tick(delta:float)->void:
+	if current_region_render_only:
+		if not region_surface_nodes.is_empty() or not region_surface_pending.is_empty() or not region_surface_wanted.is_empty() or not region_surface_cache.is_empty() or not region_terrain_prepared.is_empty():clear_region_surfaces()
+		poll_region_terrain()
+		return
 	if not orbit_continuous or not is_instance_valid(ecology_view) or not is_ecology_map(map_id):
 		if not region_surface_nodes.is_empty() or not region_surface_wanted.is_empty():clear_region_surfaces()
 		return
@@ -182,6 +320,7 @@ func region_surface_tick(delta:float)->void:
 		if not built and not node.remaining.is_empty():node.advance_viewport(viewport,initial);built=true
 	prefetch_region_terrain()
 func region_surface_request(now:int)->Dictionary:
+	if current_region_render_only:return {}
 	if not region_async_enabled or not region_worker.available() or not is_instance_valid(ecology_view):return {}
 	var candidates:=region_surface_wanted.keys()
 	var viewport:Rect2=ecology_view.camera_pixel_rect()
@@ -259,6 +398,8 @@ func orbit_publish(surface:bool)->void:
 	ecology.set_meta("presentation_yaw",orbit_yaw if surface else 0.0)
 	ecology.set_meta("presentation_pitch",orbit_pitch if surface else 1.0)
 func orbit_set_pose(yaw:float,pitch:float,coalesce:bool=false)->bool:
+	if independent_render_enabled:independent_pose_requested=true
+	if simulation_owner.active():simulation_pose=[yaw,pitch];return true
 	if not orbit_available() or (busy and not native_avatar.active()):return false
 	var first:=not orbit_continuous
 	orbit_continuous=true;orbit_yaw=fposmod(yaw,TAU);orbit_pitch=clampf(pitch,OrbitProjection.MIN_VIEW_PITCH,1.0)
@@ -378,7 +519,8 @@ func refresh_climate_visual()->void:
 	climate_visual_minute=ecology.minute;climate_visual_world=uid;climate_visual_map=view_id
 	ensure_climate_weather()
 	map_node.modulate=Color.WHITE
-	climate_ambient.color=Color(0.018,0.024,0.040) if is_cave_map(map_id) else Climate.tint(ecology)
+	var indoor:bool=is_cave_map(map_id) and ecology.caves.get(ecology.Caves.map_cave(map_id),{}).get("kind")=="interior"
+	climate_ambient.color=Color(0.91,0.94,1.0) if indoor else Color(0.018,0.024,0.040) if is_cave_map(map_id) else Climate.tint(ecology)
 	refresh_orbit_sky()
 	var weather:String="clear" if is_cave_map(map_id) else Climate.daily(ecology).weather
 	var wind:float=ecology.Habitat.wind_at(ecology,Vector3.ZERO).x/100.0
@@ -450,7 +592,8 @@ func _ready()->void:
 		autosave_suspended=true
 		push_error("Formal Kanto founder admission failed; no save written")
 		return
-	var p:=ecology_spawn(ecology)
+	var p:Vector2i=ecology.HumanNPC.Adventure.opening_cell(ecology)
+	if p.x<0:p=ecology_spawn(ecology)
 	if p.x<0 or not load_map(Ecology.region_id(p),p,2): push_error("Ecology entry unavailable"); return
 	if requires_native_avatar() and not activate_native_avatar():
 		autosave_suspended=true;input_enabled=false;ecology_clock_enabled=false
@@ -477,10 +620,29 @@ func get_map_data(id:int)->Dictionary:
 	var r:=super.get_map_data(id)
 	if not r.is_empty():
 		r.map.name="天然山洞" if is_cave_map(id) else "关都 %s · %s"%[region_active,region_label()]
+		if is_cave_map(id):
+			var chamber:Dictionary=ecology.caves.get(ecology.Caves.map_cave(id),{})
+			if chamber.get("kind")=="interior":r.map.name=ecology.Caves.Floors.name_of(chamber);return r
+			for mark in ecology.totals.get("kanto_landmarks_v1",{}):
+				var rec:Dictionary=ecology.totals.kanto_landmarks_v1[mark]
+				if ecology.Caves.cave_map(rec.cave)==id:r.map.name=RegionAtlas.Layout.LANDMARKS[mark].label;break
 	return r
 
 func load_map(id:int,target:Vector2i,facing:int=0,allow_door_arrival:bool=false)->bool:
 	if native_avatar.active() and not native_avatar.at_view(self,native_avatar.body(self),id,target):return false
+	# WEST/EAST are legacy logical halves of the SAME active world.
+	# Crossing their seam must not discard an already complete region.
+	if id!=map_id and native_avatar.active() and is_ecology_map(id) and is_ecology_map(map_id) and is_instance_valid(ecology_view) and is_same(ecology_view.world,ecology) and ecology_view.full_region_render() and ecology_region_rect(id).has_point(target):
+		map_id=id;current=get_map_data(id).map;spec={};tiles=PackedByteArray();cell=target
+		if player_nav_world==ecology.get_instance_id() and player_nav_goal.x>=0:player_nav_map=id
+		ecology_view.region_name=current.name;ecology_view.player_cell=target
+		if STEPS.has(facing):direction=facing
+		player.position=OrbitProjection.project(ecology,ecology.Motor.point3(ecology,native_avatar.body(self)))
+		ecology_view.player.position=player.position;camera.force_update_scroll()
+		ecology_view.pending_region_pose=true;ecology_view.orbit_visibility_pending=true
+		ecology_view.local_resource_minute=-1;ecology_view.resource_scope_stamp.clear()
+		location_changed.emit(map_id,cell)
+		return true
 	player_bag_close()
 	if not is_ecology_map(id) and not is_cave_map(id): return false
 	player_nav_cancel();player_custody_visuals.clear()
@@ -489,9 +651,11 @@ func load_map(id:int,target:Vector2i,facing:int=0,allow_door_arrival:bool=false)
 	orbit_publish(is_ecology_map(id) or is_cave_map(id))
 	var ok:=super.load_map(id,target,facing,allow_door_arrival)
 	if ok:
+		if current_region_render_only:clear_region_surfaces()
 		human_fight.clear()
 		cancel_build()
 		if is_instance_valid(storage_view):storage_view.hide()
+		if is_instance_valid(pc_view):pc_view.hide()
 		cancel_craft()
 		if is_instance_valid(craft_view):craft_view.hide()
 		if is_instance_valid(human_editor):human_editor.hide()
@@ -512,6 +676,8 @@ func load_map(id:int,target:Vector2i,facing:int=0,allow_door_arrival:bool=false)
 			if not orbit_started and input_enabled:
 				orbit_started=true;orbit_set_pose(float(orbit_turn)*PI/2.0,orbit_pitch);orbit_capture(false)
 		else:orbit_capture(false)
+		if is_cave_map(map_id) and ecology.caves.get(ecology.Caves.map_cave(map_id),{}).get("kind")=="interior":
+			message_label.text="方向键 / WASD 行走 · 楼梯处按 Z 上下楼"
 		world_ui.hide();player_custody_tick();refresh_player_hud(1.0)
 	return ok
 
@@ -528,6 +694,18 @@ func mountain_portal()->bool:
 	var cave:String=a.get("underground",{}).get("cave","")
 	var i:int=-1
 	if cave!="":
+		var chamber:Dictionary=ecology.caves[cave]
+		if chamber.kind=="interior":
+			if a.underground.has("local_point"):
+				ecology.Caves.request_point(ecology,a,Vector2(cell)*32.0);return true
+			var before_floor:Dictionary=a.duplicate(true)
+			var old_events_floor:Array=ecology.events.duplicate(true)
+			if ecology.Caves.Floors.transition(ecology,a):
+				if not load_map(ecology.Caves.cave_map(a.underground.cave),ecology.pos(a.underground.cell),8):
+					a.clear();a.merge(before_floor);ecology.events=old_events_floor;return false
+				native_avatar.sync_view(self);_commit_autosave();return true
+			if chamber.interior.level!=2 or cell!=ecology.pos(chamber.interior.down):
+				message_label.text=cave_view.describe(cell);return true
 		for j in range(ecology.caves[cave].portals.size()):
 			var e:Dictionary=ecology.caves[cave].portals[j]
 			if not e.get("aquatic",false) and e.open and ecology.pos(e.inside)==cell:i=j;break
@@ -727,6 +905,7 @@ const Autopilot=preload("res://runtime/ecology/ecology_player_autopilot.gd")
 const CampView=preload("res://runtime/ecology/ecology_player_camp_view.gd")
 const Buildings=preload("res://runtime/ecology/ecology_buildings.gd")
 const StorageView=preload("res://runtime/ecology/ecology_player_storage_view.gd")
+const PCView=preload("res://runtime/ecology/ecology_pc_view.gd")
 var player_survival:Dictionary=Survival.fresh()
 var player_skills:Dictionary=Human.fresh()
 var player_equipment:Dictionary=Equipment.fresh()
@@ -743,6 +922,7 @@ var build_mode:=""
 var build_pending:Dictionary={}
 var build_preview:Sprite2D
 var storage_view:AcceptDialog
+var pc_view:AcceptDialog
 var build_button:Button
 func cancel_build()->void:
 	build_mode="";build_pending={}
@@ -847,6 +1027,84 @@ func building_action(r:Dictionary,action:String,automatic:bool=false)->bool:
 		native_avatar.moving=true;busy=true;live_save_dirty=true
 		player_feedback("沿高架通路通行")
 		return true
+	if action=="pc":
+		if Buildings.TYPES[Buildings.type_of(r)].get("service","")!="pc" or not Buildings.near(ecology,r,cell):return false
+		close_player_panels("pc")
+		if not is_instance_valid(pc_view):pc_view=PCView.new();add_child(pc_view)
+		pc_view.open_for(self,r.id);return true
+	if action.begins_with("research_read:"):
+		if not Buildings.near(ecology,r,cell) or not Buildings.TYPES[Buildings.type_of(r)].get("research_lab",false) or not Buildings.power_active(ecology,r):return false
+		var uid:String=action.trim_prefix("research_read:")
+		var a:Dictionary=ecology.animals.get(uid,{})
+		if a.is_empty() or not Training.owned(a,Training.PLAYER) or not Training.contact(ecology,Training.PLAYER,cell,a,3):return false
+		var trial:Dictionary=a.get("skill_research",{})
+		if trial.is_empty():player_feedback("尚无实测研发记录");return true
+		player_feedback("实测次数 %d · 命中 %d · 体力 %.1f · 靶体耐久 %d"%[int(trial.trials),int(trial.hits),float(a.energy),int(r.building.hp)])
+		return true
+	if action.begins_with("investigate_incident:"):
+		if busy or ecology.biology_pending() or not native_avatar.active() or not Buildings.near(ecology,r,cell) or not is_ecology_map(map_id):return false
+		var parts:=action.split(":")
+		if parts.size()!=5 or not parts[2].is_valid_int() or not parts[3].is_valid_int() or not parts[4].is_valid_int():return false
+		var report:Dictionary=Buildings.radio_incidents(ecology,r)
+		var at:=Vector2i(int(parts[3]),int(parts[4]))
+		if report.is_empty() or not report.rows.any(func(row):return row.kind==parts[1] and row.minute==int(parts[2]) and ecology.pos(row.cell)==at):return false
+		# Old evidence is a destination only. Normal travel, fieldwork and
+		# the actual world's encounter rules determine what happens there.
+		player_auto_manual();player_nav_cancel()
+		player_nav_goal=player_nav_choose(at)
+		player_nav_world=ecology.get_instance_id();player_nav_map=map_id
+		if player_nav_goal.x<0:
+			player_feedback("旧址无法到达");return false
+		if is_instance_valid(player_click_fx):player_click_fx.queue_free()
+		player_click_fx=PlayerUI.pulse(actor_layer,OrbitProjection.project_cell(ecology,at,Vector2(TILE*0.5,TILE*0.7)),true)
+		player_feedback("前往历史现场，抵达后按 F 实地调查（非实时追踪）")
+		return true
+	if action=="radio_incidents" or action.begins_with("remote_incidents:"):
+		if not Buildings.near(ecology,r,cell):return false
+		var local:Dictionary=Buildings.radio_incidents(ecology,r)
+		if local.is_empty():return false
+		var target:String=region_active if action=="radio_incidents" else action.trim_prefix("remote_incidents:")
+		var report:Dictionary=local if target==region_active else {}
+		if target!=region_active:
+			if not region_dormant.has(target):return false
+			var state:Variant=RegionSession.decode(region_dormant[target])
+			if not state is Dictionary:return false
+			report=Buildings.radio_incidents_from_snapshot(state,RegionSession.Atlas.dimensions(target))
+		if report.is_empty():
+			player_feedback("最近检查点无供电通讯站");return false
+		var lines:PackedStringArray=[]
+		for row in report.rows:
+			var name:String=ecology.LegacyWorld.KINDS[row.kind]
+			if row.species!="":name+=" "+ecology.Profiles.name_of(row.species)
+			if row.item!="":name+=" "+ecology.individual.catalog.display_name("items",row.item)
+			lines.append("%s %s 第%d日"%[name,str(row.cell),int(row.minute/1440)+1])
+		player_feedback(target+" · 历史报告（非实时定位）· "+(" / ".join(lines) if not lines.is_empty() else "暂无已核实奇遇"))
+		return true
+	if action.begins_with("remote_radio:"):return remote_radio(r,action.trim_prefix("remote_radio:"))
+	if action.begins_with("remote_portal:"):return begin_portal_travel(r,action.trim_prefix("remote_portal:"))
+	if action=="radio_report":
+		if not Buildings.near(ecology,r,cell):return false
+		var readings:=Buildings.radio_report(ecology,r)
+		if readings.is_empty():player_feedback("通信台未供电或没有在线信号");return false
+		var lines:PackedStringArray=[]
+		for row in readings:
+			lines.append("%s · %.1f°C · 光照 %.0f%% · 电能 %d"%[str(row.cell),row.temperature,row.light*100.0,row.charge])
+		player_feedback(" / ".join(lines.slice(0,4)));return true
+	if action.begins_with("service:travel:"):
+		if not native_avatar.active() or busy or human_fight.active() or not craft_job.is_empty():return false
+		native_avatar.push_ui(self)
+		var ok:=Buildings.operate(ecology,player_survival,r,cell,action)
+		if ok:native_avatar.sync_view(self);live_save_dirty=true
+		player_feedback("传送完成" if ok else "传送失败：检查两端供电、伙伴和安全落点")
+		return ok
+	if action=="incubator_status":
+		if Buildings.TYPES[Buildings.type_of(r)].get("service","")!="incubator" or not Buildings.near(ecology,r,cell) or not Buildings.power_active(ecology,r):player_feedback("孵化监测器未供电或距离过远");return false
+		var eggs:Array=[]
+		for uid in Training.team(ecology,Training.PLAYER):
+			var egg:Dictionary=ecology.animals[uid]
+			if Training.incubating(egg):eggs.append("%s · 剩余 %d 分钟"%[ecology.Profiles.name_of(egg.species_id),maxi(0,ecology.Reproduction.incubation(egg)-int(egg.stage_age))])
+		player_feedback("没有携带中的蛋" if eggs.is_empty() else " / ".join(eggs))
+		return true
 	if action=="inspect_facility":
 		var typ:String=Buildings.type_of(r)
 		if Buildings.power_role(r)!="":
@@ -924,7 +1182,7 @@ func open_trade(uid:String)->void:
 	trade_view.open_for(self,uid)
 func close_player_panels(except_view:String="")->void:
 	if except_view!="bag":player_bag_close()
-	for pair in [["trade",trade_view],["craft",craft_view],["storage",storage_view],["energy",player_energy_view],["human",human_editor],["atlas",region_panel]]:
+	for pair in [["trade",trade_view],["craft",craft_view],["storage",storage_view],["pc",pc_view],["energy",player_energy_view],["human",human_editor],["atlas",region_panel]]:
 		if pair[0]!=except_view and is_instance_valid(pair[1]):pair[1].hide()
 	if is_instance_valid(ecology_view):
 		if except_view!="research" and is_instance_valid(ecology_view.skill_editor):ecology_view.skill_editor.hide()
@@ -937,7 +1195,7 @@ func close_player_panels(except_view:String="")->void:
 	orbit_capture(false)
 func primary_panel_open()->bool:
 	if player_bag_open():return true
-	for panel in [trade_view,craft_view,storage_view,player_energy_view,human_editor,region_panel]:
+	for panel in [trade_view,craft_view,storage_view,pc_view,player_energy_view,human_editor,region_panel]:
 		if is_instance_valid(panel) and panel.visible:return true
 	return is_instance_valid(ecology_view) and ((is_instance_valid(ecology_view.skill_editor) and ecology_view.skill_editor.visible) or (is_instance_valid(ecology_view.inspector) and ecology_view.inspector.visible))
 func open_equipment()->void:open_craft("gear")
@@ -984,6 +1242,7 @@ func pump_gear()->void:
 						craft_job.station=station.id
 						ecology.set_meta("manual_craft_station",station.id)
 						if recipe.get("hot",false):craft_job.heat_until=station.building.fuel_until
+						if recipe.get("powered",false):craft_job.powered=true
 					player_survival.activity="awake"
 					player_feedback("开始制作，保持在原地；完成时扣除材料及体力")
 	if not craft_job.is_empty():
@@ -992,6 +1251,8 @@ func pump_gear()->void:
 			cancel_craft("制作中断，未扣除材料")
 		elif job.has("station") and (not ecology.resources.has(job.station) or (job.has("heat_until") and (not Buildings.lit(ecology,ecology.resources[job.station]) or ecology.resources[job.station].building.fuel_until!=job.heat_until))):
 			cancel_craft("生产设施或炉火已失效，未扣除材料")
+		elif job.get("powered",false) and not Buildings.power_active(ecology,ecology.resources.get(job.station,{})):
+			cancel_craft("供电中断，未扣除材料")
 		elif ecology.minute-int(job.started)>=int(job.duration):
 			craft_job={}
 			if ecology.has_meta("manual_craft_station"):ecology.remove_meta("manual_craft_station")
@@ -1186,7 +1447,12 @@ func player_contact_at(at:Vector2i,a:Dictionary,limit:int)->bool:
 	return Training.physical_contact(ecology,at,a,limit)
 func player_intent_ready(q:Dictionary,at:Vector2i)->bool:
 	if q.kind.begins_with("resource_build_") and q.kind not in ["resource_build_sleep","resource_build_rest"]:
-		return Buildings.near(ecology,ecology.resources.get(q.uid,{}),at)
+		if not Buildings.near(ecology,ecology.resources.get(q.uid,{}),at):return false
+		if q.kind.begins_with("resource_build_team_practice_skill:"):
+			var uid:String=q.kind.trim_prefix("resource_build_team_practice_skill:")
+			var a:Dictionary=ecology.animals.get(uid,{})
+			return not a.is_empty() and Training.owned(a,Training.PLAYER) and (q.get("practice_authorized",false) or Training.contact(ecology,Training.PLAYER,at,a,6))
+		return true
 	if q.kind in ["resource_build_sleep","resource_build_rest"]:
 		var r:Dictionary=ecology.resources.get(q.uid,{})
 		return at==q.point and Buildings.same_level(ecology,r,Training.PLAYER) and (Buildings.upper(r) or ecology.resource_at(q.point)==q.uid)
@@ -1212,12 +1478,10 @@ func player_intent_route(q:Dictionary)->bool:
 	var radius:int={"inspect":3,"greet":3,"join":5,"throw":5,"toggle":6,"start":7,"approach":1,"resource_inspect":1,"resource_approach":1}.get(q.kind,3)
 	if q.kind=="human_attack":radius=human_fight.range_for(self,q.value)
 	var choices:Array[Vector2i]=[]
-	var record:=get_map_data(map_id)
 	for y in range(-radius,radius+1):
 		for x in range(-radius,radius+1):
 			var p:=at+Vector2i(x,y)
-			if p==at or absi(x)+absi(y)>radius or not in_bounds(p,current) or not standable(record,p):continue
-			if p!=cell and (occupied(record,p) or not ecology.SpatialMotion.player_clear(ecology,p,p)):continue
+			if p==at or absi(x)+absi(y)>radius or not player_nav_candidate(p):continue
 			if player_intent_ready(q,p):choices.append(p)
 	choices.sort_custom(func(a,b):return a.distance_squared_to(cell)<b.distance_squared_to(cell))
 	for p in choices.slice(0,16):
@@ -1237,13 +1501,28 @@ func player_intent_tick(delta:float)->void:
 	if ecology==null or map_id!=q.map or ecology.get_instance_id()!=q.world:
 		player_nav_cancel();return
 	var available:bool=ecology.resource_at(q.point)==q.uid and ecology.resources.has(q.uid) if q.kind.begins_with("resource_") else ecology.animals.has(q.uid) and ecology.animals[q.uid].alive and (ecology.visible_body(ecology.animals[q.uid]) or (q.kind=="toggle" and Training.contained(ecology.animals[q.uid])))
-	if q.kind.begins_with("resource_build_"):available=Buildings.is_building(ecology.resources.get(q.uid,{})) and ecology.resources[q.uid].cell==ecology.xy(q.point)
+	# Resource identity plus canonical grid coordinates, not raw JSON array
+	# equality (restored integral coordinates can be represented as floats).
+	if q.kind.begins_with("resource_build_"):available=Buildings.is_building(ecology.resources.get(q.uid,{})) and ecology.pos(ecology.resources[q.uid].cell)==q.point
 	if q.kind in ["resource_drink","resource_fill"] and ecology.water_cells.has(ecology.key(q.point)):available=ecology.Entities.Basins.at(ecology,q.point).get("id","")==q.uid
 	if not available or Time.get_ticks_msec()>int(q.deadline):
 		auto_player.receipt(self,q,false)
 		player_nav_cancel();player_feedback("目标已离开或等待超时");return
 	if busy or dialog_open or autosave_suspended or ecology.biology_pending():return
+	if q.kind.begins_with("resource_build_team_practice_skill:"):
+		var uid:String=q.kind.trim_prefix("resource_build_team_practice_skill:")
+		var trainee:Dictionary=ecology.animals.get(uid,{})
+		if not trainee.is_empty() and Training.owned(trainee,Training.PLAYER) and Training.contact(ecology,Training.PLAYER,cell,trainee,6):
+			player_intent.practice_authorized=true;q.practice_authorized=true
 	if player_intent_ready(q,cell):
+		if q.kind.begins_with("resource_build_team_practice_skill:"):
+			var uid:String=q.kind.trim_prefix("resource_build_team_practice_skill:")
+			var outcome:String=ecology.Realtime.Program.target_prepare(ecology,ecology.animals.get(uid,{}),ecology.resources[q.uid],Training.PLAYER,cell,q.get("practice_authorized",false))
+			if outcome=="moving":
+				player_nav_path.clear();player_nav_goal=Vector2i(-1,-1)
+				player_feedback("伙伴正在寻找安全的训练位置…");return
+			if outcome!="ready":
+				auto_player.receipt(self,q,false);player_nav_cancel();player_feedback("无法训练：伙伴须在场、愿意行动且拥有通畅释放路线");return
 		player_nav_cancel()
 		if q.kind in ["approach","resource_approach"]:
 			auto_player.receipt(self,q,true);return
@@ -1289,7 +1568,10 @@ func player_intent_tick(delta:float)->void:
 				Equipment.damage(ecology,player_equipment,tool.id,1)
 				player_tool_visual(tool.id,Vector2(cell).direction_to(Vector2(q.point)))
 			player_gesture("","work")
-			if result.amount>0:player_feedback("已采集 %s ×%d"%[ecology.individual.catalog.display_name("items",result.item),result.amount])
+			if result.get("treasure","")!="":
+				var witnesses:Array[String]=ecology.Experience.shared_observation(ecology,Training.PLAYER,cell,{},"\u73cd\u7a00\u77ff\u7269 "+ecology.individual.catalog.display_name("items",result.treasure),q.point,q.uid)
+				player_feedback("发现珍稀矿物！ "+ecology.individual.catalog.display_name("items",result.treasure)+" ×1"+(" \u00b7 "+str(witnesses.size())+" \u4f4d\u4f19\u4f34\u7559\u4e0b\u5171\u540c\u7ecf\u5386" if not witnesses.is_empty() else ""))
+			elif result.amount>0:player_feedback("已采集 %s ×%d"%[ecology.individual.catalog.display_name("items",result.item),result.amount])
 			else:player_feedback("资源耐久 %.0f/100"%result.health)
 			ecology_view.sync_actors();_commit_autosave();return
 		if q.kind=="resource_harvest":
@@ -1318,6 +1600,15 @@ func player_intent_tick(delta:float)->void:
 			ecology_view.selected=q.uid;ecology_view.formal_inspect_open=true;ecology_view.update_hud();return
 		if q.kind=="start":
 			trainer_battle_notice("start","",trainer_battle_action("start","",q.uid,"always",q.member));return
+		if q.kind=="partner_feed":
+			var a:Dictionary=ecology.animals.get(q.uid,{})
+			var ok:bool=Training.owned(a,Training.PLAYER) and not Training.contained(a) and not ecology.Defense.active(a) and Training.contact(ecology,Training.PLAYER,cell,a,3) and (a.hunger>=10 or a.thirst>=10) and ecology.Entities.Berries.taste(a,q.value)>0 and ecology.Entities.Berries.feed_from_bag(ecology,q.value,q.uid,Training.PLAYER)
+			if ok:
+				live_save_dirty=true;player_gesture(q.uid,"greet")
+				player_feedback(ecology.Profiles.name_of(a.species_id)+" 吃下喜欢的 "+ecology.individual.catalog.display_name("items",q.value))
+				_commit_autosave()
+			else:player_feedback("暂时无法投喂：距离、状态或背包物品已变化")
+			return
 		var result:=trainer_action(q.kind,q.uid,q.value if q.value!="" else player_ball_choice)
 		auto_player.receipt(self,q,result.get("ok",false))
 		if result.get("ok",false) and q.kind=="greet":player_gesture(q.uid,"greet")
@@ -1332,12 +1623,16 @@ func player_intent_tick(delta:float)->void:
 	player_feedback("正在接近目标…")
 func player_party_select(uid:String)->void:
 	var ids:=Training.team(ecology,Training.PLAYER)
-	if uid not in ids:return
+	if uid not in ids or ecology.animals[uid].is_egg:return
 	trainer_cursor=ids.find(uid)
 	if is_instance_valid(ecology_view):
 		ecology_view.selected=uid;ecology_view.update_hud()
 	trainer_panel_key="";trainer_panel_clock=0.0;player_party_key=""
+	if is_instance_valid(trainer_panel):trainer_panel.hide()
+	trainer_panel_update()
+	player_party_refresh()
 func player_party_toggle(uid:String)->void:
+	if ecology.animals[uid].is_egg:return
 	player_party_select(uid)
 	if Training.contained(ecology.animals[uid]):trainer_notice("toggle",trainer_action("toggle",uid))
 	else:player_order("toggle",uid)
@@ -1350,7 +1645,7 @@ func player_party_refresh()->void:
 	var selected:=trainer_battle_member()
 	for uid in ids:
 		var a:Dictionary=ecology.animals[uid]
-		parts.append([uid,a.species_id,Training.contained(a),a.get("level",1)])
+		parts.append([uid,"egg" if a.is_egg else a.species_id,Training.contained(a),a.get("level",1)])
 	var stamp:=str([parts,selected,player_ball_choice,count])
 	if stamp!=player_party_key:
 		player_party_key=stamp
@@ -1368,13 +1663,18 @@ func player_party_refresh()->void:
 				var empty:=Label.new();empty.text="—";empty.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;empty.modulate.a=0.45;slot.add_child(empty);continue
 			var uid:String=ids[i];var a:Dictionary=ecology.animals[uid]
 			pick.set_meta("party_uid",uid)
-			pick.icon=PlayerUI.party_icon(a.species_id)
+			pick.icon=null if a.is_egg else PlayerUI.party_icon(a.species_id)
+			if a.is_egg:pick.text="蛋";pick.disabled=true
 			if pick.icon==null:pick.icon=PlayerUI.texture("ball_icon")
-			pick.tooltip_text="%s Lv.%d | HP %d/%d"%[ecology.Profiles.name_of(a.species_id),a.level,a.hp,ecology.Vitals.maximum(a)]
+			pick.tooltip_text=("孵化剩余 %d 分钟"%maxi(0,ecology.Reproduction.incubation(a)-int(a.stage_age))) if a.is_egg else ("%s Lv.%d | HP %d/%d"%[ecology.Profiles.name_of(a.species_id),a.level,a.hp,ecology.Vitals.maximum(a)])
 			pick.modulate=Color("b9e6ff") if uid==selected else Color.WHITE
 			pick.pressed.connect(func():player_party_select(uid))
+			pick.gui_input.connect(func(e:InputEvent):
+				if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_RIGHT and trainer_input_ready():
+					player_party_select(uid);ecology_view.formal_inspect_open=true;ecology_view.update_hud();pick.accept_event())
 			var toggle:=Button.new();toggle.text="放出" if Training.contained(a) else "收回";toggle.focus_mode=Control.FOCUS_NONE;toggle.custom_minimum_size=Vector2(42,23)
 			toggle.add_theme_font_size_override("font_size",12);slot.add_child(toggle)
+			if a.is_egg:toggle.text="孵化中";toggle.disabled=true
 			toggle.pressed.connect(func():player_party_toggle(uid))
 		var ball:=Button.new();ball.icon=PlayerUI.item_icon(player_ball_choice);ball.text="×%d"%count;ball.focus_mode=Control.FOCUS_NONE;ball.tooltip_text=player_ball_choice+" · Q"
 		ball.pressed.connect(func():player_ball_picker());player_party_row.add_child(ball)
@@ -1385,7 +1685,7 @@ func player_party_refresh()->void:
 			var uid:String=pick.get_meta("party_uid","")
 			if ecology.animals.has(uid):
 				var a:Dictionary=ecology.animals[uid]
-				pick.tooltip_text="%s Lv.%d | HP %d/%d"%[ecology.Profiles.name_of(a.species_id),a.level,a.hp,ecology.Vitals.maximum(a)]
+				pick.tooltip_text=("孵化剩余 %d 分钟"%maxi(0,ecology.Reproduction.incubation(a)-int(a.stage_age))) if a.is_egg else ("%s Lv.%d | HP %d/%d\n%s\n右键查看成长与经历"%[ecology.Profiles.name_of(a.species_id),a.level,a.hp,ecology.Vitals.maximum(a),Training.Partner.summary(a,Training.PLAYER)])
 	player_party_panel.position=Vector2(maxf(8,(get_viewport().get_visible_rect().size.x-player_party_panel.size.x)*0.5),maxf(8,get_viewport().get_visible_rect().size.y-player_party_panel.size.y-10))
 func player_ball_picker()->void:
 	if ecology==null or not is_ecology_map(map_id) or dialog_open:return
@@ -1587,6 +1887,9 @@ func refresh_player_hud(delta:float)->void:
 		player_hud_clock.text+=" · 室内 %.0f°C"%Buildings.local_temperature(ecology,cell,Climate.air_temperature(ecology))
 
 	var waiting:int=trainer_input_queue.size()+(0 if player_intent.is_empty() else 1)
+	if is_ecology_map(map_id) and native_avatar.active():
+		player_hud_clock.text+="  |  F 野外"
+		if not fieldwork.focus.is_empty() and fieldwork.owner==ecology.get_instance_id():player_hud_clock.text+=" · "+fieldwork.bearing(fieldwork.focus.p-cell)
 	if waiting>0:player_hud_clock.text+="  · 待办 %d"%waiting
 	player_speed_button.tooltip_text="目标 ×%d / 实际 ×%.2f / 待模拟 %.2f 秒"%[int(ecology_time_multiplier),live_actual_speed,maxf(0.0,ecology.rt_fraction)]
 	if ecology.work_limits_enabled():
@@ -1615,6 +1918,7 @@ func refresh_player_hud(delta:float)->void:
 		player_hud_notice_panel.reset_size()
 	player_hud_notice_panel.visible=notice!="" and (player_hud_timeout>0.0 or dialog_open or autosave_suspended)
 func player_nav_cancel()->void:
+	fieldwork.focus={}
 	player_intent.clear();player_nav_path.clear();player_nav_goal=Vector2i(-1,-1);player_nav_failures=0;player_nav_retry=0.0
 func player_nav_mask()->Dictionary:
 	var blocked:Dictionary={}
@@ -1624,16 +1928,26 @@ func player_nav_mask()->Dictionary:
 		var c:Vector2i=ecology.pos(a.cell)
 		if c!=cell:blocked[ecology.key(c)]=true
 	return blocked
+func player_nav_full_region()->bool:
+	return native_avatar.active() and is_ecology_map(map_id) and is_instance_valid(ecology_view) and ecology_view.full_region_render()
+func player_nav_in_bounds(p:Vector2i)->bool:
+	return ecology.inside(p) if player_nav_full_region() else in_bounds(p,current)
+func player_nav_candidate(p:Vector2i)->bool:
+	if not player_nav_in_bounds(p):return false
+	var record:Dictionary=get_map_data(ecology.region_id(p) if player_nav_full_region() else map_id)
+	if not standable(record,p) and not (is_ecology_map(map_id) and native_avatar.active() and ecology.Entities.surface_swimming(ecology,native_avatar.body(self),p)):return false
+	return p==cell or not occupied(record,p) and (not is_ecology_map(map_id) or ecology.SpatialMotion.player_clear(ecology,p,p))
 func player_nav_route(goal:Vector2i)->Array[Vector2i]:
 	if goal==cell:return []
 	if is_ecology_map(map_id):
 		var blocked:=player_nav_mask()
-		var route:Array[Vector2i]=ecology.route(cell,goal,false,blocked)
-		if route.is_empty() and native_avatar.active():
+		var route:Array[Vector2i]=[]
+		if native_avatar.active():
 			var a:Dictionary=native_avatar.body(self)
-			if ecology.Profiles.capability(a,"surface_swim"):
-				route=ecology.RegionalMigration.Reach.surface_route(ecology,a,cell,goal,blocked,ecology_region_rect(map_id))
-		if route.any(func(p):return not in_bounds(p,current)):return []
+			var area:=Rect2i(0,0,ecology.map_width,ecology.map_height) if player_nav_full_region() else ecology_region_rect(map_id)
+			route=ecology.RegionalMigration.Reach.actor_route(ecology,a,goal,blocked,area)
+		else:route=ecology.route(cell,goal,false,blocked)
+		if route.any(func(p):return not player_nav_in_bounds(p)):return []
 		return route
 	if is_cave_map(map_id):
 		var grid:=AStarGrid2D.new();grid.region=Rect2i(0,0,int(current.width),int(current.height));grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_NEVER;grid.update()
@@ -1649,17 +1963,14 @@ func player_nav_route(goal:Vector2i)->Array[Vector2i]:
 		return route
 	return []
 func player_nav_choose(request:Vector2i)->Vector2i:
-	if not in_bounds(request,current):return Vector2i(-1,-1)
-	var record:=get_map_data(map_id)
+	if not player_nav_in_bounds(request):return Vector2i(-1,-1)
 	for radius in range(3):
 		var candidates:Array[Vector2i]=[]
 		for y in range(-radius,radius+1):
 			for x in range(-radius,radius+1):
 				if maxi(absi(x),absi(y))!=radius:continue
 				var p:=request+Vector2i(x,y)
-				if not in_bounds(p,current):continue
-				if not standable(record,p) and not (is_ecology_map(map_id) and native_avatar.active() and ecology.Entities.surface_swimming(ecology,native_avatar.body(self),p)):continue
-				if p!=cell and (occupied(record,p) or is_ecology_map(map_id) and not ecology.SpatialMotion.player_clear(ecology,p,p)):continue
+				if not player_nav_candidate(p):continue
 				candidates.append(p)
 		candidates.sort_custom(func(a,b):return a.distance_squared_to(cell)<b.distance_squared_to(cell))
 		for p in candidates:
@@ -1693,6 +2004,9 @@ func player_nav_step(delta:float)->void:
 	if ecology==null or ecology.get_instance_id()!=player_nav_world or map_id!=player_nav_map:
 		player_nav_cancel();return
 	if not input_enabled or busy or dialog_open or autosave_suspended or not region_pending.is_empty():return
+	# A partially settled biology transaction cannot admit a native step.
+	# Waiting for publication is not a physical path failure.
+	if ecology.biology_pending():return
 	if cell==player_nav_goal:
 		player_nav_goal=Vector2i(-1,-1);player_nav_path.clear();return
 	player_nav_retry=maxf(0.0,player_nav_retry-delta)
@@ -1707,24 +2021,32 @@ func player_nav_step(delta:float)->void:
 	player_nav_path.clear();player_nav_failures+=1;player_nav_retry=0.25
 	if player_nav_failures>=12:
 		player_nav_cancel();region_notice("前方持续受阻，请重新选择目的地")
-func _physics_process(delta:float)->void:
-	if player_bag_open():return
-	# Right-click is the default. Manual movement is retained as an optional
-	# override and cancels the current destination, rather than fighting it.
+func player_manual_direction()->Vector2:
+	if not input_enabled:return Vector2.ZERO
 	var down:=Input.is_action_pressed("ui_down") or Input.is_physical_key_pressed(KEY_S)
 	var up:=Input.is_action_pressed("ui_up") or Input.is_physical_key_pressed(KEY_W)
 	var left:=Input.is_action_pressed("ui_left") or Input.is_physical_key_pressed(KEY_A)
 	var right:=Input.is_action_pressed("ui_right") or Input.is_physical_key_pressed(KEY_D)
-	if down or up or left or right:
+	return Vector2(int(right)-int(left),int(down)-int(up))
+func player_motion_due()->bool:
+	return input_enabled and not busy and not dialog_open and not autosave_suspended and not primary_panel_open() and region_pending.is_empty() and (player_nav_goal.x>=0 or not player_intent.is_empty() or player_manual_direction()!=Vector2.ZERO)
+func _physics_process(delta:float)->void:
+	if simulation_owner.active():simulation_physics_elapsed+=delta;return
+	if player_bag_open():return
+	# Right-click is the default. Manual movement is retained as an optional
+	# override and cancels the current destination, rather than fighting it.
+	var heading:=player_manual_direction()
+	if heading!=Vector2.ZERO:
 		player_auto_manual();player_nav_cancel()
-		if not input_enabled or busy or dialog_open:return
-		orbit_walk(Vector2(int(right)-int(left),int(down)-int(up)))
+		if not input_enabled or busy or dialog_open or ecology==null or ecology.biology_pending():return
+		orbit_walk(heading)
 	else:
 		player_intent_tick(delta);player_nav_step(delta)
 func player_interact()->void:
 	player_nav_cancel()
 	if busy:return
 	if dialog_open:interact();return
+	if native_avatar.active() and native_avatar.mine_wall(self):return
 	if is_instance_valid(ecology_view):
 		if ecology_view.formal_inspect_open:
 			ecology_view.formal_inspect_open=false;ecology_view.inspector.hide();return
@@ -1770,7 +2092,7 @@ var trainer_input_queue:Array=[]
 var trainer_receipt_world:=0
 var trainer_receipt_last:Dictionary={}
 var trainer_receipt_initialized:=false
-const TRAINER_FEEDBACK_EVENTS=["trainer_order_executed","trainer_order_expired","trainer_order_refused","trainer_order_cancelled","trainer_recall_failed"]
+const TRAINER_FEEDBACK_EVENTS=["trainer_order_executed","trainer_order_expired","trainer_order_refused","trainer_order_cancelled","trainer_recall_failed","partner_tactical_followup","partner_tactical_effect","partner_training_gain","partner_training_progress","partner_growth"]
 func trainer_receipt_feedback()->void:
 	if ecology==null:return
 	var world_id:int=ecology.get_instance_id()
@@ -1791,9 +2113,20 @@ func trainer_receipt_feedback()->void:
 		trainer_receipt_last[kind]=rows.back()
 	trainer_receipt_initialized=true
 	if latest.is_empty():return
+	if latest.kind=="partner_tactical_followup":
+		player_feedback(ecology.Profiles.name_of(ecology.animals[latest.uid].species_id)+" · "+Training.Partner.tactic_name(latest.data.kind)+" · 加快准备动作");return
+	if latest.kind=="partner_tactical_effect":
+		player_feedback(ecology.Profiles.name_of(ecology.animals[latest.uid].species_id)+" · "+Training.Partner.tactic_name(latest.data.kind));return
+	if latest.kind=="partner_training_gain":
+		player_feedback(ecology.Profiles.name_of(ecology.animals[latest.uid].species_id)+" · 有效训练 · "+("物攻" if latest.data.stat=="ATTACK" else "特攻")+"努力值 +%d"%latest.data.gain);return
+	if latest.kind=="partner_training_progress":
+		player_feedback(ecology.Profiles.name_of(ecology.animals[latest.uid].species_id)+" · 实战训练 · "+ecology.individual.catalog.display_name("moves",latest.data.move)+"熟练度提升");return
+	if latest.kind=="partner_growth":
+		var a:Dictionary=ecology.animals[latest.uid]
+		player_feedback(ecology.Profiles.name_of(a.species_id)+" · 形成新专长！右键队伍查看成长");return
 	var action:String=latest.data.get("kind","")
 	var names={"evade":"闪避","stop":"停止攻击","guard":"防御","jump":"跃起","retreat":"撤离","counter":"反击"}
-	var title:String=trainer_move_name(latest.data.get("move","")) if action=="move" else names.get(action,"收回" if latest.kind=="trainer_recall_failed" else "指令")
+	var title:String=trainer_move_name(latest.data.get("move",""),latest.uid) if action=="move" else names.get(action,"收回" if latest.kind=="trainer_recall_failed" else "指令")
 	var outcome:String="已开始执行" if latest.kind=="trainer_order_executed" else "等待超时：没有合法执行机会" if latest.kind=="trainer_order_expired" else "已取消：原战斗结束或伙伴退出" if latest.kind=="trainer_order_cancelled" else "未能执行：状态或距离不符"
 	player_feedback(ecology.Profiles.name_of(ecology.animals[latest.uid].species_id)+" · "+title+" · "+outcome)
 # Scene-local intent buffer, never a second inventory or combat owner.
@@ -1802,7 +2135,7 @@ func trainer_buffer(channel:String,kind:String,uid:String,value:String="",target
 	# Repeated keypresses cannot double-toggle or consume two balls while waiting.
 	for i in range(trainer_input_queue.size()):
 		var prior:Dictionary=trainer_input_queue[i]
-		if prior.uid==uid and prior.channel==channel and (prior.kind==kind or channel=="battle" and prior.kind!="start" and kind!="start"):
+		if prior.uid==uid and prior.channel==channel and (prior.kind==kind or channel=="field" or channel=="battle" and prior.kind!="start" and kind!="start"):
 			trainer_input_queue[i]=row;return {"ok":true,"pending":true,"reason":"input_buffered","uid":uid}
 	if trainer_input_queue.size()>=8:return {"ok":false,"reason":"input_queue_full","uid":uid}
 	trainer_input_queue.append(row)
@@ -1829,10 +2162,16 @@ func pump_trainer_input()->void:
 		trainer_input_queue.remove_at(index)
 		var r:Dictionary={"ok":false,"reason":"input_timeout","uid":q.uid}
 		if q.channel=="battle":trainer_battle_notice(q.kind,q.value,r)
+		elif q.channel=="field":player_feedback("野外行动等待超时，请重新观察现场")
 		else:trainer_notice(q.kind,r)
 		return
 	if busy or dialog_open or autosave_suspended or ecology.biology_pending() or not region_pending.is_empty():return
 	trainer_input_queue.remove_at(index)
+	if q.channel=="field":
+		var slot:=int(q.value)
+		if not trainer_input_ready() or slot<0 or slot>=fieldwork.rows.size() or fieldwork.rows[slot]!=q.condition or (q.condition.get("stale",false) and fieldwork.pursuit.get("id","")!=q.condition.id):
+			player_feedback("野外线索已变化，请按 F 重新观察");return
+		field_menu_action(q.kind,slot);return
 	if q.channel=="battle" and q.kind!="start" and ecology.animals.has(q.uid) and ecology.duel_of(q.uid)!=q.get("session",""):
 		trainer_battle_notice(q.kind,q.value,{"ok":false,"reason":"battle_changed","uid":q.uid});return
 	if q.uid!="" and not ecology.animals.has(q.uid):
@@ -1849,8 +2188,11 @@ func trainer_action(action:String,uid:String="",ball:String="POKEBALL")->Diction
 	if action=="party":
 		var ids:=Training.team(ecology,Training.PLAYER)
 		if ids.is_empty():return {"ok":false,"reason":"empty_party"}
-		trainer_cursor=(trainer_cursor+1)%ids.size();ecology_view.selected=""
-		return {"ok":true,"uid":ids[trainer_cursor]}
+		for i in range(ids.size()):
+			trainer_cursor=(trainer_cursor+1)%ids.size()
+			if not ecology.animals[ids[trainer_cursor]].is_egg:
+				ecology_view.selected="";return {"ok":true,"uid":ids[trainer_cursor]}
+		return {"ok":false,"reason":"empty_party"}
 	if busy or ecology.biology_pending():return trainer_buffer("world",action,uid,ball)
 	var w=ecology
 	var id:=Training.PLAYER
@@ -1959,7 +2301,21 @@ func trainer_ui_button(parent:Container,label:String,kind:String,value:String=""
 	parent.add_child(button)
 	return button
 
-func trainer_move_name(move:String)->String:
+const SPECIAL_MOVE_LABELS={"MAXGUARD":"极巨防壁","GMAXVINELASH":"超极巨灰飞鞭灭","GMAXWILDFIRE":"超极巨地狱灭焰","GMAXCANNONADE":"超极巨水炮轰灭","GMAXBEFUDDLE":"超极巨蝶影蛊惑","GMAXVOLTCRASH":"超极巨万雷轰顶","GMAXCHISTRIKE":"超极巨会心一击","GMAXTERROR":"超极巨幻影幽魂","GMAXCUDDLE":"超极巨热情拥抱","GMAXREPLENISH":"超极巨资源再生","GMAXFOAMBURST":"超极巨激漩泡涡","GMAXRESONANCE":"超极巨极光旋律","GMAXGOLDRUSH":"超极巨特大金币","CATASTROPIKA":"皮卡皮卡必杀击","PULVERIZINGPANCAKE":"认真起来大爆击","GENESISSUPERNOVA":"起源超新星","EXTREMEEVOBOOST":"九彩升华齐聚顶"}
+static func special_move_label(converted:Dictionary)->String:
+	var id:String=converted.get("move","")
+	if SPECIAL_MOVE_LABELS.has(id):return SPECIAL_MOVE_LABELS[id]
+	if id.begins_with("MAX"):
+		return str({"NORMAL":"极巨攻击","FIRE":"极巨火爆","WATER":"极巨水流","ELECTRIC":"极巨闪电","GRASS":"极巨草原","ICE":"极巨寒冰","FIGHTING":"极巨拳斗","POISON":"极巨酸毒","GROUND":"极巨大地","FLYING":"极巨飞冲","PSYCHIC":"极巨超能","BUG":"极巨虫蛊","ROCK":"极巨岩石","GHOST":"极巨幽魂","DRAGON":"极巨龙骑","DARK":"极巨恶霸","STEEL":"极巨钢铁","FAIRY":"极巨妖精"}.get(converted.get("type",""),id))
+	return id
+
+func trainer_move_name(move:String,actor_uid:String="")->String:
+	if ecology!=null and not move.begins_with("recipe:"):
+		var member:=actor_uid if actor_uid!="" else trainer_battle_member()
+		if ecology.animals.has(member) and ecology.animals[member].has("dynamax_scale"):
+			var special=preload("res://runtime/ecology/ecology_special_battle.gd")
+			var converted:Dictionary=special.max_move(ecology,ecology.animals[member],ecology.Realtime.Program.native_recipe(ecology,move))
+			if not converted.is_empty():return special_move_label(converted)
 	if move.begins_with("recipe:") and ecology!=null:
 		var uid:=trainer_battle_member()
 		if ecology.animals.has(uid):
@@ -2013,6 +2369,8 @@ func trainer_live_motor(uid:String)->Dictionary:
 func trainer_input_ready()->bool:
 	return input_enabled and not dialog_open and not autosave_suspended and region_pending.is_empty() and not (is_instance_valid(region_panel) and region_panel.visible) and ecology!=null and (is_ecology_map(map_id) or is_cave_map(map_id))
 
+const Fieldwork=preload("res://runtime/ecology/ecology_fieldwork.gd")
+var fieldwork=Fieldwork.new()
 var trainer_menu:PopupMenu
 var trainer_menu_rows:Array=[]
 var trainer_menu_member:=""
@@ -2023,12 +2381,14 @@ func trainer_menu_item(label:String,kind:String,value:String="")->void:
 	trainer_menu.add_item(label,i)
 func context_group(row:Dictionary)->String:
 	var kind:String=row.kind;var value:String=row.value
+	if kind=="trainer_official":return "队伍挑战"
 	if kind=="move":return "招式"
 	if kind=="human":return "自身攻击"
 	if kind in ["tactic","condition"]:return "战术"
 	if kind in ["research","rampage"]:return "更多"
 	if kind=="build_layer":return "其他建筑层"
 	if value.begins_with("resource_build_configure:"):return "设置"
+	if value.begins_with("resource_build_team_select_skill:"):return "选择训练招式"
 	if value in ["resource_build_pack","resource_build_demolish","resource_build_team_demolish","resource_build_repair"]:return "维护"
 	if value in ["resource_build_inspect_facility","resource_inspect","resource_approach","approach","inspect"]:return "观察"
 	return ""
@@ -2053,7 +2413,7 @@ func compact_context_popup(screen:Vector2)->void:
 	for row in primary:append_context_item(trainer_menu,row)
 	for group in groups:
 		var entries:Array=groups[group]
-		if entries.size()==1 and trainer_menu.item_count<5 and group not in ["维护","更多","其他建筑层"]:
+		if entries.size()==1 and (trainer_menu.item_count<5 or group=="选择训练招式") and group not in ["维护","更多","其他建筑层"]:
 			append_context_item(trainer_menu,entries[0]);continue
 		var sub:=PopupMenu.new();sub.name="ContextGroup%d"%trainer_menu.get_child_count();sub.theme=player_ui_theme;sub.set_meta("compact_group",true);trainer_menu.add_child(sub)
 		sub.id_pressed.connect(trainer_context_selected)
@@ -2105,7 +2465,8 @@ func player_resource_menu(screen:Vector2)->bool:
 			p=upper_point;id=upper_resource.id
 		elif not Buildings.upper_at(p,ecology.resources).is_empty():
 			id=Buildings.upper_at(p,ecology.resources).id
-	if hit.is_empty() and ecology.water_cells.has(ecology.key(p)):id=ecology.Entities.Basins.at(ecology,p).get("id",id)
+	if hit.is_empty() and ecology.water_cells.has(ecology.key(p)):
+		if not Survival.fiber_source(ecology,ecology.resources.get(id,{})):id=ecology.Entities.Basins.at(ecology,p).get("id",id)
 	if id=="" or not ecology.resources.has(id):return false
 	if ecology.resources[id].kind=="berry" and ecology.resources[id].stock<=0:return false
 	if not is_instance_valid(trainer_menu):
@@ -2142,7 +2503,9 @@ func player_resource_menu(screen:Vector2)->bool:
 		if spec.get("well",false):trainer_menu_item("从泉眼抽水（最多10单位）","resource","resource_build_water_pump")
 		if spec.get("drain",false):trainer_menu_item("排入邻近土壤（最多5单位）","resource","resource_build_water_drain")
 		if spec.get("pipe",false):trainer_menu_item("连通储水 %d 单位"%Buildings.network_water(ecology,building),"resource","resource_approach")
-		if spec.get("sign",false):trainer_menu_item("路标 · %d,%d"%[p.x,p.y],"resource","resource_approach")
+		if spec.get("sign",false):
+			var name_:=preload("res://runtime/ecology/ecology_kanto_urban.gd").label_at(ecology,p)
+			trainer_menu_item(("%s · "%name_ if name_!="" else "路标 · ")+"%d,%d"%[p.x,p.y],"resource","resource_approach")
 		if building.building.has("count"):trainer_menu_item("计数 %d / 重置"%building.building.count,"resource","resource_build_reset_counter")
 		if int(building.building.get("sediment",0))>0:trainer_menu_item("排出沉淀","resource","resource_build_flush_sediment")
 		if spec.has("production_recipe"):
@@ -2157,10 +2520,65 @@ func player_resource_menu(screen:Vector2)->bool:
 			trainer_menu_item("储存机械功 %d/%d"%[building.building.work,Buildings.work_capacity(typ)],"resource","resource_build_store_work")
 			trainer_menu_item("释放机械功","resource","resource_build_release_work")
 		if spec.get("treatment",false):trainer_menu_item("使用急救包扎","resource","resource_build_treat")
+		if spec.get("service","")=="heal":
+			var counts:=Equipment.counts(ecology)
+			for uid in Training.team(ecology,Training.PLAYER):
+				var member:Dictionary=ecology.animals[uid]
+				if member.is_egg:continue
+				trainer_menu_item("供电恢复 · "+ecology.Profiles.name_of(member.species_id),"resource","resource_build_service:restore:"+uid)
+				for medicine in ["POTION","SUPERPOTION","HYPERPOTION","MAXPOTION","FULLRESTORE","FULLHEAL","REVIVE"]:
+					if int(counts.get(medicine,0))<=0:continue
+					trainer_menu_item("治疗 "+ecology.Profiles.name_of(member.species_id)+" · "+ecology.individual.catalog.display_name("items",medicine),"resource","resource_build_service:"+medicine+":"+uid)
+		if spec.get("service","")=="tm_writer":
+			for uid in Training.team(ecology,Training.PLAYER):
+				var member:Dictionary=ecology.animals[uid]
+				if member.is_egg or Training.contained(member) or not Training.contact(ecology,Training.PLAYER,cell,member,3):continue
+				for machine in Training.writable_machines(ecology,member):
+					trainer_menu_item("写入 · "+ecology.individual.catalog.display_name("moves",ecology.individual.catalog.get_record("items",machine).move)+" · "+ecology.Profiles.name_of(member.species_id),"resource","resource_build_service:"+machine+":"+uid)
+		if spec.get("research_lab",false):
+			for uid in Training.team(ecology,Training.PLAYER):
+				if Training.contact(ecology,Training.PLAYER,cell,ecology.animals[uid],3):trainer_menu_item("读取实测 · "+ecology.Profiles.name_of(ecology.animals[uid].species_id),"resource","resource_build_research_read:"+uid)
+		if spec.get("service","")=="radio":
+			trainer_menu_item("读取在线环境信号","resource","resource_build_radio_report")
+			trainer_menu_item("本地奇遇与遗迹旧闻","resource","resource_build_radio_incidents")
+			var bulletin:Dictionary=Buildings.radio_incidents(ecology,building)
+			for row in bulletin.get("rows",[]):
+				var tag:String="%s:%d:%d:%d"%[row.kind,row.minute,row.cell[0],row.cell[1]]
+				trainer_menu_item("调查旧址 "+ecology.LegacyWorld.KINDS[row.kind]+" "+str(row.cell),"resource","resource_build_investigate_incident:"+tag)
+			for target in region_dormant:
+				trainer_menu_item("读取地区检查点 "+target,"resource","resource_build_remote_radio:"+target)
+				trainer_menu_item("地区奇遇旧闻 "+target,"resource","resource_build_remote_incidents:"+target)
+		if spec.get("service","")=="teleport":
+			for target in region_dormant:trainer_menu_item("跨地区传送 "+target,"resource","resource_build_remote_portal:"+target)
+			for target in Buildings.teleport_options(ecology,building):
+				trainer_menu_item("传送至 "+str(ecology.resources[target].cell),"resource","resource_build_service:travel:"+target)
+		if spec.get("service","")=="pc":trainer_menu_item("打开宝可梦电脑","resource","resource_build_pc")
+		if spec.get("service","")=="incubator":
+			trainer_menu_item("检测携带的蛋","resource","resource_build_incubator_status")
+			var stock:=Equipment.counts(ecology)
+			for fossil in Buildings.FOSSIL_SPECIES:
+				if int(stock.get(fossil,0))>0:trainer_menu_item("化石复原 · "+ecology.individual.catalog.display_name("items",fossil),"resource","resource_build_service:fossil:"+fossil)
+			for uid in Training.team(ecology,Training.PLAYER):
+				if Training.incubating(ecology.animals[uid]):trainer_menu_item("恒温辅助 · "+ecology.Profiles.name_of(ecology.animals[uid].species_id),"resource","resource_build_service:warm:"+uid)
 		if spec.get("training",false):
 			trainer_menu_item("近身打击训练（体力4）","resource","resource_build_practice")
 			trainer_menu_item("练习当前攻击招式","resource","resource_build_practice_skill")
-			trainer_menu_item("附近队员练习当前攻击招式","resource","resource_build_team_practice_skill")
+			var trainee:=trainer_battle_member()
+			if trainee!="":
+				var a:Dictionary=ecology.animals[trainee]
+				var recipe:Dictionary=a.get("skill_research",{}).get("recipe",{})
+				var name:String=ecology.Profiles.name_of(a.species_id)
+				if ecology.Realtime.Program.target_recipe(recipe):
+					var detail:String=" · 本次可培养EV" if Training.Partner.reward_due(a,Training.PLAYER,"training",ecology.minute) else " · 培养间隔未到"
+					trainer_menu_item(name+"练习："+ecology.Realtime.Program.describe(recipe)+detail,"resource","resource_build_team_practice_skill:"+trainee)
+				elif not recipe.is_empty():
+					trainer_menu_item(name+"当前实战培养："+ecology.Realtime.Program.describe(recipe),"resource","resource_inspect")
+				for slot in a.moves:
+					var native:Dictionary=ecology.Realtime.Program.training_recipe(ecology,a,slot.id)
+					if native.is_empty() or ecology.Realtime.Program.same_recipe(recipe,native):continue
+					var label:String=ecology.individual.catalog.display_name("moves",slot.id)+(" · 靶练/实战" if ecology.Realtime.Program.target_recipe(native) else " · 实战")
+					trainer_menu_item(label,"resource","resource_build_team_select_skill:"+trainee+"|"+str(slot.id))
+				trainer_menu_item("自由研发训练配方…","partner_training",trainee)
 		if Buildings.mechanical_relay(building):
 			trainer_menu_item("手动驱动（体力4）","resource","resource_build_crank")
 			trainer_menu_item("队员协助驱动","resource","resource_build_team_crank")
@@ -2185,7 +2603,13 @@ func player_resource_menu(screen:Vector2)->bool:
 	var r:Dictionary=ecology.resources[id]
 	if r.kind in ["water","spring"]:trainer_menu_item("饮水","resource","resource_drink")
 	if r.kind in ["water","spring"] and Equipment.counts(ecology).get("ECO_CANTEEN",0)>0:trainer_menu_item("灌装水壶","resource","resource_fill")
-	if r.kind=="grass" and r.stock>0 and r.get("environment",{}).get("health",0)>=15:trainer_menu_item("采集植物纤维","resource","resource_fiber")
+	if Survival.fiber_source(ecology,r) and r.stock>0 and r.get("environment",{}).get("health",0)>=15:
+		trainer_menu_item("采集水草纤维" if r.kind=="aquatic" else "采集植物纤维","resource","resource_fiber")
+	if r.kind=="aquatic":
+		var basin:Dictionary=ecology.Entities.Basins.at(ecology,p)
+		if not basin.is_empty():
+			trainer_menu_item("饮水","water_resource","resource_drink")
+			if Equipment.counts(ecology).get("ECO_CANTEEN",0)>0:trainer_menu_item("灌装水壶","water_resource","resource_fill")
 	var material:=Survival.material_kind(r)
 	if material!="":
 		if r.kind in ["tree","rock"] and r.environment.health>0:
@@ -2226,10 +2650,63 @@ func trainer_context(screen:Vector2,world_menu:bool=false)->bool:
 		trainer_menu_item("观察","world","inspect")
 		if a.species_id=="HUMAN" and not a.get("player_avatar",false):
 			trainer_menu_item("交易","trade")
+			trainer_menu_item("交谈 / 打听动静","field_rumor")
+			var hero:Dictionary=player_native_actor()
+			if uid!="" and ecology.HumanNPC.rival_ready(ecology,hero,a,uid):
+				var rival_title:="宿敌复战" if ecology.HumanNPC.Adventure.rivalry_score(hero,a)>0 else "训练家切磋"
+				trainer_menu_item(rival_title,"trainer_contest")
+			var official:Dictionary=ecology.HumanNPC.Adventure.official(ecology,hero,a)
+			var repeat:Dictionary=ecology.HumanNPC.Adventure.official(ecology,hero,a,true) if official.is_empty() else {}
+			if not official.is_empty() or not repeat.is_empty():
+				var scope:Dictionary=official if not official.is_empty() else repeat
+				var title:String="\u7ee7\u7eed\u961f\u4f0d\u6311\u6218" if scope.continuing else "\u9053\u9986 / \u8054\u76df\u590d\u6218" if scope.repeat else "\u6b63\u5f0f\u961f\u4f0d\u6311\u6218"
+				if scope.site=="league" and not scope.repeat:
+					var round:int=ecology.HumanNPC.Adventure.progress(hero).get("league",[]).size()+1
+					title=("\u56db\u5929\u738b %d/4"%round) if round<5 else "\u51a0\u519b\u6311\u6218"
+				var adventure=ecology.HumanNPC.Adventure
+				var preferred:String=adventure.next_member(ecology,scope.first,uid)
+				var mode:String="repeat" if scope.repeat else "new"
+				for member in adventure.ready_members(ecology,scope.first):
+					var body:Dictionary=ecology.animals[member]
+					var name_:String=ecology.Profiles.name_of(body.species_id)
+					var state:String=" 球内" if Training.contained(body) else ""
+					trainer_menu_item(("★ " if member==preferred else "")+title+" / "+name_+" Lv."+str(body.level)+state,"trainer_official",mode+"|"+member)
+				if preferred=="":trainer_menu_item("队伍需恢复 / "+str(scope.first.size())+" vs "+str(scope.second.size()),"trainer_progress")
+			if not hero.is_empty() and not hero.get("human_mind",{}).get("challenge",{}).is_empty():
+				trainer_menu_item("\u7ed3\u675f\u5f53\u524d\u961f\u4f0d\u6311\u6218","trainer_challenge_cancel")
+			if not hero.is_empty() and hero.has("human_mind") and a.human_mind.get("occupation",{}).get("role","")=="trainer":
+				trainer_menu_item(ecology.HumanNPC.Adventure.label(hero),"trainer_progress")
+			if not hero.is_empty() and ecology.Tribes.Diplomacy.available(ecology,hero,a):
+				trainer_menu_item("商谈合作 · 每小时一次","faction_talk")
+				var ours:String=ecology.Tribes.group_of(ecology,hero.uid)
+				var theirs:String=ecology.Tribes.group_of(ecology,a.uid)
+				if ecology.Tribes.Diplomacy.negotiated(hero,a,ecology.minute) and (ours=="" or theirs==""):
+					trainer_menu_item("共同建立聚落" if ours=="" and theirs=="" else "加入当地聚落" if ours=="" else "邀请成为聚落成员","faction_join")
+				if ours!="":
+					trainer_menu_item("退出当前聚落","faction_leave")
+					var group:Dictionary=ecology.tribes[ours]
+					if group.leader==hero.uid and theirs==ours:
+						trainer_menu_item("恢复自主建设","faction_priority","")
+						for goal in ecology.Tribes.Settlement.PUBLIC:
+							if goal==group.get("public_priority",""):continue
+							trainer_menu_item("优先建设 · "+ecology.Entities.Buildings.TYPES[goal].name,"faction_priority",goal)
+					if theirs!="" and theirs!=ours and group.leader==hero.uid and ecology.tribes[theirs].leader==a.uid and ecology.Tribes.Diplomacy.merge_possible(ecology,group,ecology.tribes[theirs]):
+						trainer_menu_item("商议聚落合并","faction_merge")
+			if uid!="" and Training.handover_offer(ecology,cell,uid,picked)!="":trainer_menu_item("托付当前伙伴…","handover")
 		trainer_menu_item("研发招式","research")
 		trainer_menu_item("关闭狂暴（G）" if ecology.rampage_ids.has(picked) else "开启狂暴（G）","rampage")
 		if Training.owned(a,Training.PLAYER):
 			trainer_menu_item("收回伙伴","world","toggle");trainer_menu_item("切换跟随方式","world","mode")
+			# A visible, deliberate target action. The SpecialBattle owner alone
+			# checks species, custody, battle and actual MAXSOUP consumption.
+			var soup_bag=Training.bag(ecology,Training.PLAYER)
+			if soup_bag!=null and soup_bag.quantity("MAXSOUP")>0 and ecology.Realtime.TransformSkill.SpecialBattle.gmax_form(a)!="" and not Training.stored(a) and ecology.duel_of(a.uid)=="" and Training.contact(ecology,Training.PLAYER,cell,a,4):
+				trainer_menu_item("取消超极巨资质（极巨汤×1）" if a.get("gigantamax_factor",false) else "极巨汤培养（极巨汤×1）","max_soup")
+			var favorite:String=ecology.Entities.Berries.favorite_in_bag(ecology,a,Training.PLAYER)
+			if favorite!="" and not Training.contained(a) and not ecology.Defense.active(a):trainer_menu_item("喂喜欢的"+ecology.individual.catalog.display_name("items",favorite),"partner_feed",favorite)
+			if not a.is_egg and Training.Partner.reward_due(a,Training.PLAYER,"company",ecology.minute):
+				trainer_menu_item("陪伴交流","world","greet")
+			if not a.is_egg and Training.quiet(ecology,a) and Training.contact(ecology,Training.PLAYER,cell,a,3):trainer_menu_item("放归野外…","release_wild")
 		elif a.get("custody","")=="wild" and a.hp>0:
 			if human_fight.valid_target(self,a):
 				trainer_menu_item("自身拳击","human","punch")
@@ -2250,9 +2727,14 @@ func trainer_context(screen:Vector2,world_menu:bool=false)->bool:
 			var session:Dictionary=ecology.duels[sid]
 			if picked in session.ids and ecology.Realtime.Group.opposing(session,uid,picked):
 				var member:Dictionary=ecology.animals[uid]
+				if ecology.Realtime.TransformSkill.SpecialBattle.can_tera(ecology,session,member,Training.PLAYER):trainer_menu_item("太晶化","tera")
+				if ecology.Realtime.TransformSkill.SpecialBattle.can_dynamax(ecology,session,member,Training.PLAYER):trainer_menu_item("极巨化","dynamax")
+				if ecology.Realtime.TransformSkill.SpecialBattle.can_mega(ecology,session,member,Training.PLAYER):trainer_menu_item("Mega进化","mega")
 				for move in player_skill_ids(member):
 					var recipe:Dictionary=ecology.Realtime.Command.recipe_for(ecology,member,move)
 					if not ecology.Realtime.Program.knows(ecology,member,recipe) or not ecology.Realtime.Program.venue_permits(session,str(recipe.get("base",""))):continue
+					var z:Dictionary=ecology.Realtime.TransformSkill.SpecialBattle.z_choice(ecology,session,member,Training.PLAYER,recipe)
+					if not z.is_empty():trainer_menu_item("Z · "+(trainer_move_name(move,uid) if str(z.move).begins_with("Z-") else special_move_label(z)),"z_move",move)
 					trainer_menu_item("使用 "+trainer_move_name(move),"move",move)
 					var mix:Dictionary=recipe.get("mix",{})
 					var icon:=PlayerUI.type_icon(str(mix.keys()[0])) if not mix.is_empty() else null
@@ -2263,6 +2745,9 @@ func trainer_context(screen:Vector2,world_menu:bool=false)->bool:
 			trainer_menu_item("挑战目标","start")
 		else: return false
 	else:
+		if ecology.Realtime.TransformSkill.SpecialBattle.can_tera(ecology,ecology.duels[ecology.duel_of(uid)],ecology.animals[uid],Training.PLAYER):trainer_menu_item("太晶化","tera")
+		if ecology.Realtime.TransformSkill.SpecialBattle.can_dynamax(ecology,ecology.duels[ecology.duel_of(uid)],ecology.animals[uid],Training.PLAYER):trainer_menu_item("极巨化","dynamax")
+		if ecology.Realtime.TransformSkill.SpecialBattle.can_mega(ecology,ecology.duels[ecology.duel_of(uid)],ecology.animals[uid],Training.PLAYER):trainer_menu_item("Mega进化","mega")
 		trainer_menu_item("快闪开！","evade")
 		if ecology.Realtime.Cognition.ground_jump_possible(ecology,ecology.duels[ecology.duel_of(uid)],ecology.animals[uid]) or ecology.duels[ecology.duel_of(uid)].get("airborne_combat",false) or ecology.duels[ecology.duel_of(uid)].get("water_combat",false):
 			trainer_menu_item("向上闪避 / 跃起","jump")
@@ -2278,10 +2763,132 @@ func trainer_context(screen:Vector2,world_menu:bool=false)->bool:
 			trainer_menu_item(("✓ " if trainer_condition==pair[1] else "")+pair[0],"condition",pair[1])
 	compact_context_popup(screen)
 	return true
+# Visible finite fieldwork resources use the existing resource intent.
+# Revalidate on selection; historical coordinates alone cannot authorize loot.
+func field_site_action(kind:String,uid:String)->bool:
+	if not trainer_input_ready() or not is_ecology_map(map_id) or busy or ecology.biology_pending() or human_fight.active():return false
+	var clue:Dictionary={}
+	if kind=="field_relic":clue=ecology.LegacyWorld.relic_clue(ecology,cell)
+	elif kind=="field_ore":clue=ecology.LegacyWorld.local_clue(ecology,cell)
+	if clue.get("id","")!=uid or uid=="" or not ecology.resources.has(uid):
+		player_feedback("线索已变化，请重新观察");return false
+	player_auto_manual();player_nav_cancel()
+	var action:="resource_build_storage" if kind=="field_relic" else "resource_material"
+	player_intent={"kind":action,"uid":uid,"point":clue.p,"map":map_id,"world":ecology.get_instance_id(),"deadline":Time.get_ticks_msec()+25000}
+	var stock:int=int(ecology.resources[uid].stock)
+	player_intent_clock=0.0;player_intent_tick(0.0)
+	return not player_intent.is_empty() or (kind=="field_relic" and is_instance_valid(storage_view) and storage_view.visible) or (kind=="field_ore" and int(ecology.resources.get(uid,{}).get("stock",0))<stock)
+func field_open()->void:
+	fieldwork.open(self)
+	if not is_instance_valid(trainer_menu) or not trainer_menu.visible:return
+	var added:=false
+	var relic:Dictionary=ecology.LegacyWorld.relic_clue(ecology,cell) if is_ecology_map(map_id) else {}
+	if not relic.is_empty():
+		trainer_menu_item("前往废弃储物箱并打开","field_relic",str(relic.id));added=true
+	var ore:Dictionary=ecology.LegacyWorld.local_clue(ecology,cell) if is_ecology_map(map_id) else {}
+	if not ore.is_empty():
+		trainer_menu_item("前往异光矿脉并采集","field_ore",str(ore.id));added=true
+	var member:=trainer_battle_member()
+	var seen:Dictionary={}
+	for i in range(fieldwork.rows.size()):
+		var row:Dictionary=fieldwork.rows[i]
+		if not row.get("stale",false) and fieldwork.actor_domain(row.kind) and ecology.animals.has(row.id):
+			var observed_actor:Dictionary=ecology.animals[row.id]
+			var acclaim:String=ecology.Combat.Traits.acclaim(observed_actor)
+			if acclaim!="" and Training.physical_contact(ecology,cell,observed_actor,18):
+				for j in range(trainer_menu_rows.size()):
+					var option:Dictionary=trainer_menu_rows[j]
+					if option.kind=="field" and str(option.value)==str(i):
+						var index:int=trainer_menu.get_item_index(j)
+						if index>=0:trainer_menu.set_item_text(index,trainer_menu.get_item_text(index)+" · "+acclaim);added=true
+		if not seen.has(row.id) and field_spar_ready(row,member):
+			var target:Dictionary=ecology.animals[row.id]
+			trainer_menu_item("尝试友好切磋 · "+ecology.Profiles.name_of(target.species_id)+" Lv.%d"%int(target.level),"field_spar",str(i));seen[row.id]=true;added=true
+		if row.kind not in ["shiny","talented"] or row.get("stale",false) or row.get("observed",false) or int(row.distance)>6:continue
+		trainer_menu_item("退至观察距离 · "+str(row.label),"field_standoff",str(i));added=true
+	if added:trainer_menu.reset_size();trainer_menu.popup_centered()
+func field_spar_ready(row:Dictionary,member:String)->bool:
+	if row.get("stale",false) or not fieldwork.actor_domain(row.kind) or not ecology.animals.has(member) or not ecology.animals.has(row.id):return false
+	var a:Dictionary=ecology.animals[member];var b:Dictionary=ecology.animals[row.id]
+	if not Training.owned(a,Training.PLAYER) or Training.contained(a) or b.get("custody","")!="wild" or b.species_id=="HUMAN" or b.is_egg:return false
+	return Training.physical_contact(ecology,cell,b,18) and ecology.Combat.trainer_challenge_ready(ecology,a) and ecology.Combat.trainer_challenge_ready(ecology,b)
+func field_standoff(slot:int)->void:
+	# Route only from the witnessed location on the menu. The actual actor
+	# may move, flee or become obscured; never chase its unseen coordinates.
+	var row:Dictionary=fieldwork.rows[slot]
+	if row.kind not in ["shiny","talented"] or row.get("stale",false) or fieldwork.owner!=ecology.get_instance_id() or human_fight.active():return
+	var witnessed:Vector2i=row.p
+	var options:Array[Vector2i]=[]
+	for y in range(-8,9):
+		for x in range(-8,9):
+			if absi(x)+absi(y) not in [7,8]:continue
+			var p:=witnessed+Vector2i(x,y)
+			if not player_nav_in_bounds(p) or not ecology.walkable(p):continue
+			if not ecology.Habitat.sight_clear(ecology,Vector3(p.x*32,p.y*32,16),Vector3(witnessed.x*32,witnessed.y*32,8)):continue
+			options.append(p)
+	options.sort_custom(func(p,q):return p.distance_squared_to(cell)<q.distance_squared_to(cell))
+	player_nav_cancel()
+	for p in options.slice(0,6):
+		var goal:=player_nav_choose(p)
+		if goal.x<0 or ecology.distance(goal,witnessed) not in [7,8]:continue
+		player_nav_goal=goal;player_nav_world=ecology.get_instance_id();player_nav_map=map_id
+		fieldwork.focus=row;player_feedback("退至目击地点外的观察距离，抵达后按 F；目标仍可能离开");return
+	player_nav_cancel();player_feedback("附近没有可达观察位置，请手动绕行")
+func field_menu_action(kind:String,slot:int)->void:
+	if slot<0 or slot>=fieldwork.rows.size():return
+	if kind=="field_standoff":field_standoff(slot);return
+	var row:Dictionary=fieldwork.rows[slot].duplicate()
+	if kind=="field_watch" and row.kind=="hunt":row.kind="watch"
+	var rule:Dictionary=fieldwork.rule_for(row.kind)
+	var landscape:bool=rule.get("run","") in ["observe_trace","observe_portal","observe_site","work_nest"]
+	var shared:bool=kind in ["field","field_watch"] and (landscape or rule.get("observe",false) and rule.get("domain","")=="actor") and not row.get("stale",false) and not row.get("observed",false)
+	var key:String=fieldwork.key(row,ecology) if shared else ""
+	var before:int=fieldwork.state.recent.get(key,-1)
+	fieldwork.choose(self,slot,kind=="field_ball",kind=="field_watch",kind=="field_medicine",kind=="field_offer",kind=="field_challenge",kind=="field_stray_ball",kind=="field_truce",0 if kind=="field_support_0" else 1 if kind=="field_support_1" else -1,kind=="field_adopt",kind=="field_approach")
+	var after:int=fieldwork.state.recent.get(key,-1)
+	if shared and after>ecology.minute and after!=before:
+		var target:Dictionary={} if landscape else ecology.animals.get(row.id,{})
+		var witnesses:Array[String]=ecology.Experience.shared_observation(ecology,Training.PLAYER,cell,target,"共同观察 · "+str(row.label),row.p if landscape else null,str(row.id) if landscape else "")
+		if not witnesses.is_empty():
+			live_save_dirty=true;live_view_dirty=true
+			player_feedback(ecology_view.interaction_notice+" · "+"、".join(witnesses.map(func(uid):return ecology.Profiles.name_of(ecology.animals[uid].species_id)))+" 留下共同经历")
+		elif not Training.team(ecology,Training.PLAYER).is_empty():
+			player_feedback(ecology_view.interaction_notice+" · 伙伴未参与：下次让伙伴在场、靠近并看见目标")
 func trainer_context_selected(index:int)->void:
 	if not trainer_input_ready() or index<0 or index>=trainer_menu_rows.size(): return
 	player_auto_manual()
 	var item:Dictionary=trainer_menu_rows[index]
+	if item.kind=="max_soup":
+		var uid:String=trainer_menu_target
+		var actor:Dictionary=ecology.animals.get(uid,{})
+		if actor.is_empty() or busy or not Training.owned(actor,Training.PLAYER) or not Training.contact(ecology,Training.PLAYER,cell,actor,4):
+			player_feedback("极巨汤需要选中身边、属于当前训练家的合适宝可梦");return
+		var soup:Dictionary=ecology.Realtime.TransformSkill.SpecialBattle.max_soup(ecology,Training.PLAYER,uid)
+		if not soup.get("ok",false):
+			player_feedback("极巨汤无法使用：目标可能正在战斗、不适用超极巨化或材料不足");return
+		live_save_dirty=true;live_view_dirty=true
+		player_feedback("已用极巨汤取消超极巨资质" if not soup.get("factor",false) else "已用极巨汤培养超极巨资质，战斗中仍需合法极巨化")
+		if is_instance_valid(player_bag_view) and player_bag_view.visible:player_bag_view.refresh(true)
+		return
+	if item.kind in ["field_relic","field_ore"]:
+		field_site_action(item.kind,str(item.value));return
+	if item.kind=="field_spar":
+		var slot:=int(item.value);var member:=trainer_battle_member()
+		if slot<0 or slot>=fieldwork.rows.size() or fieldwork.owner!=ecology.get_instance_id() or not field_spar_ready(fieldwork.rows[slot],member):player_feedback("个体状态或可见条件已变化，请重新观察");return
+		# Reuse normal approach, command hearing, willingness and combat
+		# authorization. The menu never constructs or forces a session.
+		player_order("start",fieldwork.rows[slot].id,member);return
+	if item.kind in ["field","field_ball","field_watch","field_medicine","field_offer","field_challenge","field_stray_ball","field_truce","field_support_0","field_support_1","field_adopt","field_approach","field_standoff"]:
+		var slot:=int(item.value)
+		if slot<0 or slot>=fieldwork.rows.size():return
+		if busy or ecology.biology_pending():
+			var receipt:=trainer_buffer("field",item.kind,"",item.value,"",fieldwork.rows[slot].duplicate(true))
+			player_feedback("等待当前生态结算后行动" if receipt.ok else "操作队列已满，请重新观察")
+		else:
+			for i in range(trainer_input_queue.size()-1,-1,-1):
+				if trainer_input_queue[i].channel=="field":trainer_input_queue.remove_at(i)
+			field_menu_action(item.kind,slot)
+		return
 	if item.kind=="body_item":
 		if not ecology.animals.has(trainer_menu_target):return
 		var ok:bool=ecology.Meat.collect_held(ecology,ecology.animals[trainer_menu_target],cell,item.value,Training.PLAYER)
@@ -2292,9 +2899,11 @@ func trainer_context_selected(index:int)->void:
 		var n:int=ecology.Meat.collect_material(ecology,ecology.animals[trainer_menu_target],cell,item.value,Training.PLAYER)
 		player_feedback("已拾取 x%d"%n if n>0 else "请靠近遗骸或清理背包")
 		return
-	if item.kind=="resource":
+	if item.kind in ["resource","water_resource"]:
+		var target_id:String=ecology.Entities.Basins.id_at(ecology,player_resource_cell) if item.kind=="water_resource" else trainer_menu_target
+		if target_id=="":return
 		player_nav_cancel()
-		player_intent={"kind":item.value,"uid":trainer_menu_target,"point":player_resource_cell,"map":map_id,"world":ecology.get_instance_id(),"deadline":Time.get_ticks_msec()+25000}
+		player_intent={"kind":item.value,"uid":target_id,"point":player_resource_cell,"map":map_id,"world":ecology.get_instance_id(),"deadline":Time.get_ticks_msec()+25000}
 		player_intent_clock=0.0;player_intent_tick(0.0);return
 	if item.kind=="build_layer":
 		var bits:PackedStringArray=str(item.value).split("|",false,1)
@@ -2302,8 +2911,75 @@ func trainer_context_selected(index:int)->void:
 		player_nav_cancel()
 		player_intent={"kind":"resource_build_"+str(bits[0]),"uid":bits[1],"point":player_resource_cell,"map":map_id,"world":ecology.get_instance_id(),"deadline":Time.get_ticks_msec()+25000}
 		player_intent_clock=0.0;player_intent_tick(0.0);return
+	if item.kind=="trainer_progress":
+		player_feedback(ecology.HumanNPC.Adventure.label(player_native_actor()));return
+	if item.kind=="trainer_challenge_cancel":
+		var cancelled:bool=ecology.HumanNPC.Adventure.cancel(ecology,player_native_actor())
+		player_feedback("\u5df2\u7ed3\u675f\u6311\u6218" if cancelled else "\u6218\u6597\u8fdb\u884c\u4e2d\u65e0\u6cd5\u53d6\u6d88")
+		if cancelled:live_save_dirty=true;_commit_autosave()
+		return
+	if item.kind in ["trainer_contest","trainer_official"]:
+		var hero:Dictionary=player_native_actor();var other:Dictionary=ecology.animals.get(trainer_menu_target,{})
+		var is_official:bool=item.kind=="trainer_official"
+		var rematch:bool=item.value.get_slice("|",0)=="repeat"
+		var member:String=item.value.get_slice("|",1) if is_official and item.value.contains("|") else trainer_menu_member
+		if is_official and member!="":
+			var scope:Dictionary=ecology.HumanNPC.Adventure.official(ecology,hero,other,rematch)
+			if scope.is_empty() or member not in ecology.HumanNPC.Adventure.ready_members(ecology,scope.first):
+				player_feedback("该伙伴已失去挑战资格");return
+			player_party_select(member)
+		var ok:bool=not busy and ecology.HumanNPC.contest_start(ecology,hero,other,member,is_official,rematch)
+		if not ok and not busy and is_official and ecology.HumanNPC.prepare_challenge(ecology,hero,other,rematch,member):
+			player_feedback("\u6b63\u5728\u51c6\u5907\u66ff\u8865\uff0c\u8bf7\u5728\u5ba4\u5185\u4e2d\u592e\u653e\u51fa\u4f19\u4f34")
+			live_save_dirty=true;live_view_dirty=true;_commit_autosave();return
+		if not ok and not busy and not is_official and ecology.HumanNPC.prepare_rival(ecology,hero,other,trainer_menu_member):
+			player_feedback("对手正在准备伙伴，请放出自己的伙伴后再挑战")
+			live_save_dirty=true;live_view_dirty=true;_commit_autosave();return
+		player_feedback("切磋开始：使用原有战斗指挥" if ok else "双方需在场、伙伴已放出且健康愿战")
+		if ok:live_save_dirty=true;live_view_dirty=true;_commit_autosave()
+		return
 	if item.kind=="trade":open_trade(trainer_menu_target);return
+	if item.kind in ["faction_talk","faction_join","faction_leave","faction_priority","faction_merge"]:
+		var hero:Dictionary=player_native_actor();var other:Dictionary=ecology.animals.get(trainer_menu_target,{})
+		var D=ecology.Tribes.Diplomacy
+		var ok:bool=false
+		if item.kind=="faction_talk":ok=D.parley(ecology,hero,other)
+		elif item.kind=="faction_join":ok=D.organize(ecology,hero,other)!=""
+		elif item.kind=="faction_merge":ok=D.merge(ecology,hero,other)
+		elif item.kind=="faction_priority":ok=D.available(ecology,hero,other) and ecology.Tribes.group_of(ecology,hero.uid)==ecology.Tribes.group_of(ecology,other.uid) and D.prioritize(ecology,hero,item.value)
+		else:ok=D.depart(ecology,hero)
+		player_feedback(("合作意愿提升" if item.kind=="faction_talk" else "聚落成员已更新") if ok else "需要双方在场、空闲且愿意合作；请稍后再商谈")
+		if ok:live_save_dirty=true;_commit_autosave()
+		return
+	if item.kind=="field_rumor":player_feedback(fieldwork.npc_rumor(self,trainer_menu_target));return
+	if item.kind=="handover":
+		var member:=trainer_menu_member;var receiver:=trainer_menu_target;var world_id:int=ecology.get_instance_id()
+		var confirm:=ConfirmationDialog.new()
+		confirm.title="确认托付";confirm.dialog_text="伙伴将加入熟悉的训练家队伍。原有经历与原训练家记录保留，新关系独立发展。"
+		add_child(confirm)
+		confirm.confirmed.connect(func():
+			if ecology!=null and ecology.get_instance_id()==world_id and trainer_input_ready() and Training.handover(ecology,cell,member,receiver):
+				player_party_key="";live_save_dirty=true;player_feedback("伙伴已自愿托付，经历保留")
+			else:player_feedback("无法托付：双方必须在场、空闲且伙伴愿意")
+			confirm.queue_free())
+		confirm.canceled.connect(confirm.queue_free);confirm.popup_centered();return
+	if item.kind=="release_wild":
+		var uid:=trainer_menu_target;var world_id:int=ecology.get_instance_id()
+		var confirm:=ConfirmationDialog.new()
+		confirm.title="确认放归";confirm.dialog_text="放归后将失去该伙伴的队伍位置和精灵球归属，但它仍真实生活在生态中。"
+		add_child(confirm)
+		confirm.confirmed.connect(func():
+			if ecology!=null and ecology.get_instance_id()==world_id and trainer_input_ready() and Training.release_to_wild(ecology,Training.PLAYER,cell,uid):
+				player_party_key="";live_save_dirty=true;player_feedback("已放归野外，原有经历保留")
+			else:player_feedback("无法放归：请靠近并等待伙伴空闲")
+			confirm.queue_free())
+		confirm.canceled.connect(confirm.queue_free);confirm.popup_centered();return
 	if item.kind=="research":player_research_open(trainer_menu_target);return
+	if item.kind=="partner_feed":player_order("partner_feed",trainer_menu_target,"",item.value);return
+	if item.kind=="partner_training":
+		var uid:String=item.value
+		if Training.owned(ecology.animals.get(uid,{}),Training.PLAYER):player_research_open(uid)
+		return
 	if item.kind=="human":cancel_craft("制作中断，未扣除材料");player_order("human_attack",trainer_menu_target,"",item.value);return
 	if item.kind=="rampage":
 		if is_instance_valid(ecology_view):ecology_view.selected=trainer_menu_target
@@ -2315,9 +2991,10 @@ func trainer_context_selected(index:int)->void:
 	if trainer_battle_member()!=trainer_menu_member:return
 	if item.kind=="condition":
 		trainer_condition=item.value; trainer_panel_key=""; trainer_panel_clock=0.0; return
-	trainer_battle_notice(item.kind,item.value,trainer_battle_action(item.kind,item.value,trainer_menu_target if item.kind in ["start","move"] else "",trainer_condition if item.kind=="move" else "always",trainer_menu_member))
+	trainer_battle_notice(item.kind,item.value,trainer_battle_action(item.kind,item.value,trainer_menu_target if item.kind in ["start","move","z_move"] else "",trainer_condition if item.kind in ["move","z_move"] else "always",trainer_menu_member))
 	trainer_panel_key=""; trainer_panel_clock=0.0
 func _unhandled_input(event:InputEvent)->void:
+	if simulation_owner.active():get_viewport().set_input_as_handled();return
 	if player_bag_open():return
 	if not event is InputEventMouseButton or not event.pressed:return
 	if build_mode!="" and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
@@ -2372,6 +3049,7 @@ func trainer_panel_update()->void:
 	if sid!="" and ecology.duels[sid].phase=="realtime": motor=ecology.duels[sid].rt.motors[member]
 	var active:=not motor.is_empty()
 	if not active:
+		trainer_panel_key=""
 		if is_instance_valid(trainer_panel):trainer_panel.hide()
 		return
 	var moves:Array=player_skill_ids(a)
@@ -2404,6 +3082,10 @@ func trainer_panel_update()->void:
 	var states:Dictionary={"ready":"准备","windup":"蓄力","dash":"释放","recovery":"恢复","evade":"闪避"}
 	var selected:String=trainer_target()
 	var label:String=ecology.Profiles.name_of(a.species_id)
+	var form:Dictionary=ecology.Realtime.TransformSkill.SpecialBattle.state(ecology,a)
+	if form.get("kind")=="mega":label="Mega "+label
+	elif form.get("kind")=="dynamax":label=("超极巨 " if form.has("form") else "极巨 ")+label
+	elif form.get("kind")=="tera":label="太晶 "+label
 	if trainer_panel_portrait_id!=a.species_id:
 		trainer_panel_portrait_id=a.species_id;trainer_panel_portrait.texture=PlayerUI.party_icon(a.species_id)
 	var maximum:float=maxf(1.0,ecology.Vitals.maximum(a))
@@ -2416,7 +3098,7 @@ func trainer_panel_update()->void:
 		if not pending.is_empty(): trainer_panel_status.text+="  |  指令："+(trainer_move_name(pending.move) if pending.kind=="move" else {"evade":"闪开","stop":"停下","retreat":"撤离","jump":"跃起","guard":"防御","counter":"反击"}.get(pending.kind,pending.kind))
 	else:
 		trainer_panel_status.text+="\nTab切换伙伴 · 点击野生目标后挑战"
-	var key:=member+"|"+sid+"|"+str(active)+"|"+str(Training.contained(a))+"|"+str(moves)+"|"+selected+"|"+str(motor.get("trainer_tactic","auto"))
+	var key:=member+"|"+sid+"|"+str(ecology.Realtime.TransformSkill.SpecialBattle.state(ecology,a))+"|"+str(active)+"|"+str(Training.contained(a))+"|"+str(moves)+"|"+selected+"|"+str(motor.get("trainer_tactic","auto"))
 	if key!=trainer_panel_key:
 		trainer_panel_key=key
 		for child in trainer_panel_buttons.get_children():
@@ -2478,6 +3160,15 @@ func trainer_panel_update()->void:
 	trainer_panel.position=Vector2(12,maxf(12,get_viewport().get_visible_rect().size.y-trainer_panel.size.y-100))
 
 func _process(delta:float)->void:
+	if not simulation_try_acquire():
+		simulation_held_frames+=1
+		if orbit_mouse and independent_render_enabled:orbit_flush_input()
+		simulation_render_frame(delta)
+		simulation_visual_elapsed+=delta
+		return
+	delta+=simulation_visual_elapsed;simulation_visual_elapsed=0.0
+	simulation_replay()
+	fieldwork.consume(self)
 	if orbit_mouse and (not input_enabled or primary_panel_open() or not orbit_available()):orbit_capture(false)
 	orbit_flush_input()
 	if observation_mode:
@@ -2495,6 +3186,7 @@ func _process(delta:float)->void:
 	if not region_wild_pending.is_empty():
 		var remote:bool=region_wild_pending.get("async",false)
 		pump_wild_transition()
+		if simulation_owner.active():return
 		if not remote:
 			if ecology_clock_enabled and ecology!=null:
 				var now:=Time.get_ticks_usec()
@@ -2502,6 +3194,10 @@ func _process(delta:float)->void:
 				live_clock_wall_usec=now
 				ecology.rt_fraction+=requested_ecology_seconds(elapsed)
 				sample_live_speed(elapsed,0)
+			# The simulation boundary is locked, not the renderer. Keep the
+			# existing presentation alive while native validation is isolated.
+			if is_instance_valid(ecology_view):ecology_view.embedded_visual_tick(delta)
+			sync_native_orbit_depth()
 			profile_frame_stage("wild_transition",phase_start);return
 	if not region_pending.is_empty():
 		pump_region_travel();profile_frame_stage("region_travel",phase_start);return
@@ -2513,10 +3209,12 @@ func _process(delta:float)->void:
 	var defer_tick:bool=is_instance_valid(ecology_view) and not ecology_view.pump_research_action(2000)
 	if had_research_boundary and not ecology.biology_pending():live_view_dirty=true;live_save_dirty=true
 	var ready_resource:bool=not player_intent.is_empty() and (player_intent.kind.begins_with("resource_") or player_intent.kind=="human_attack") and player_intent.world==ecology.get_instance_id() and player_intent.map==map_id and player_intent_ready(player_intent,cell)
-	if not defer_tick and (ready_resource or not survival_food_pending.is_empty() or not human_pending.is_empty() or human_fight.active() or not gear_pending.is_empty() or not build_pending.is_empty() or not craft_job.is_empty() and ecology.minute>=int(craft_job.started)+int(craft_job.duration)) and ecology.biology_pending():
+	var motion_due:=player_motion_due()
+	if not defer_tick and (motion_due or ready_resource or not trainer_input_queue.is_empty() or not survival_food_pending.is_empty() or not human_pending.is_empty() or human_fight.active() or not gear_pending.is_empty() or not build_pending.is_empty() or not craft_job.is_empty() and ecology.minute>=int(craft_job.started)+int(craft_job.duration)) and ecology.biology_pending():
 		defer_tick=not ecology.advance_biology(2000)
 		if not defer_tick:live_view_dirty=true;live_save_dirty=true
 	if not defer_tick:
+		pump_trainer_input()
 		sync_player_needs();pump_player_food()
 		pump_human()
 		pump_gear()
@@ -2528,11 +3226,14 @@ func _process(delta:float)->void:
 			Human.Stamina.advance_clock(Human.projection(player_skills,player_survival),ticks)
 		human_fight.step(self,delta)
 		if native_avatar.active():native_avatar.sync_control(self)
+		# Admit manual or queued navigation at the same complete publication
+		# boundary as the other gameplay writes, before another tick starts.
+		if motion_due and not ecology.biology_pending():_physics_process(0.0)
 		if native_avatar.active():
 			if auto_player.enabled:
 				var a:Dictionary=native_avatar.body(self)
 				auto_player.status="原生自主行动 · "+str(a.get("activity","idle"))
-		elif build_mode=="" and not (is_instance_valid(storage_view) and storage_view.visible):auto_player.tick(self,delta)
+		elif build_mode=="" and not (is_instance_valid(storage_view) and storage_view.visible) and not (is_instance_valid(pc_view) and pc_view.visible):auto_player.tick(self,delta)
 		# Submit UI transaction deltas before the native world consumes its tick.
 		if native_avatar.active():native_avatar.push_ui(self)
 	live_clock_deferred=defer_tick
@@ -2555,12 +3256,14 @@ func _process(delta:float)->void:
 	sync_player_needs()
 	pump_trainer_input()
 	tick_trainer_ball(delta)
+	fieldwork.consume(self)
 	player_custody_tick();refresh_climate_visual();refresh_camp(delta);refresh_player_hud(delta)
 	if build_mode!="":update_build_preview()
 	phase_start=Time.get_ticks_usec() if frame_profile_enabled else 0
 	if ecology_clock_enabled and not autosave_suspended:
 		pump_region_migration(delta)
 		profile_frame_stage("migration",phase_start)
+		if simulation_owner.active():return
 		phase_start=Time.get_ticks_usec() if frame_profile_enabled else 0
 		if region_offscreen_enabled and region_wild_pending.is_empty():pump_region_background(delta)
 		profile_frame_stage("remote",phase_start)
@@ -2569,14 +3272,19 @@ func _process(delta:float)->void:
 	if trainer_panel_clock<=0.0:
 		trainer_panel_clock=0.15
 		trainer_receipt_feedback();trainer_panel_update()
+		if ecology!=null and not observation_mode and not busy and not primary_panel_open():fieldwork.hint(self)
 	profile_frame_stage("trainer_panel",phase_start)
+	simulation_submit()
 
 func trainer_battle_member()->String:
 	if ecology==null: return ""
 	var ids:=Training.team(ecology,Training.PLAYER)
 	if ids.is_empty(): return ""
-	if is_instance_valid(ecology_view) and ecology_view.selected in ids: return ecology_view.selected
-	return ids[clampi(trainer_cursor,0,ids.size()-1)]
+	if is_instance_valid(ecology_view) and ecology_view.selected in ids and not ecology.animals[ecology_view.selected].is_egg:return ecology_view.selected
+	for i in range(ids.size()):
+		var uid:String=ids[posmod(maxi(0,trainer_cursor)+i,ids.size())]
+		if not ecology.animals[uid].is_egg:return uid
+	return ""
 
 func trainer_move_target(selected:String)->String:
 	var uid:=trainer_battle_member()
@@ -2611,7 +3319,7 @@ func trainer_battle_notice(kind:String,value:String,result:Dictionary)->void:
 	if not is_instance_valid(ecology_view) and not is_instance_valid(cave_view): return
 	var names:Dictionary={"start":"挑战","move":"招式","evade":"快闪开！","stop":"停止攻击！","retreat":"拉开距离！","jump":"向上闪避！","guard":"挡下来！","counter":"反击！","tactic":"战术"}
 	var tactics:Dictionary={"auto":"自由发挥","attack":"进攻","defend":"防守","withdraw":"拉开距离"}
-	var shown:String=names.get(kind,kind)
+	var shown:String="太晶化" if kind=="tera" else "极巨化" if kind=="dynamax" else "Z招式" if kind=="z_move" else "Mega进化" if kind=="mega" else names.get(kind,kind)
 	if kind=="move" and ecology.individual.catalog.has_record("moves",value): shown+=" "+str(ecology.individual.catalog.get_record("moves",value).get("real_name",value))
 	if kind=="tactic": shown+=" "+tactics.get(value,value)
 	var reason:String=result.get("reason","accepted" if result.get("ok",false) else "unavailable")
@@ -2681,6 +3389,14 @@ func player_rampage_toggle()->bool:
 	return okay
 # Intercept shortcuts before GUI focus consumes them.
 func _input(event:InputEvent)->void:
+	if simulation_owner.active():
+		if independent_render_enabled and orbit_mouse and event is InputEventMouseMotion:
+			orbit_mouse_delta(event.relative);get_viewport().set_input_as_handled();return
+		# A gameplay command belongs to the next complete model publication.
+		if event is InputEventMouseMotion and not simulation_inputs.is_empty() and simulation_inputs.back() is InputEventMouseMotion:
+			var prior:InputEventMouseMotion=simulation_inputs.back();prior.relative+=event.relative;prior.position=event.position
+		else:simulation_inputs.append(event.duplicate())
+		get_viewport().set_input_as_handled();return
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_MIDDLE:
 		if orbit_mouse or input_enabled and orbit_available() and not primary_panel_open():
 			orbit_capture(event.pressed);get_viewport().set_input_as_handled();return
@@ -2692,6 +3408,8 @@ func _input(event:InputEvent)->void:
 		orbit_capture(false)
 		if event.keycode in [KEY_ESCAPE,KEY_ALT]:get_viewport().set_input_as_handled();return
 	if input_enabled and event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode==KEY_F and not event.ctrl_pressed and not event.alt_pressed and trainer_input_ready() and not primary_panel_open() and is_ecology_map(map_id) and native_avatar.active() and not busy:
+			orbit_capture(false);player_auto_manual();field_open();get_viewport().set_input_as_handled();return
 		if event.keycode==KEY_ESCAPE and primary_panel_open():
 			close_player_panels();get_viewport().set_input_as_handled();return
 		if event.keycode==KEY_ESCAPE and hud_details:
@@ -2704,11 +3422,31 @@ func _input(event:InputEvent)->void:
 			return
 		if event.keycode==KEY_TAB and not event.shift_pressed and not event.ctrl_pressed and not event.alt_pressed:
 			player_bag_toggle();get_viewport().set_input_as_handled();return
+		# The existing research shortcut uses the same party-aware editor
+		# entry as the HUD, including a stored companion with no visible body.
+		if event.keycode==KEY_R and event.ctrl_pressed and not event.alt_pressed and trainer_input_ready() and not primary_panel_open() and not (is_instance_valid(trainer_menu) and trainer_menu.visible) and not (is_instance_valid(hud_more) and hud_more.visible):
+			player_research_open();get_viewport().set_input_as_handled();return
+		# Existing speed keys are global gameplay controls, not GUI focus
+		# navigation. They must work after a party or HUD interaction too.
+		if not event.ctrl_pressed and not event.alt_pressed and not event.shift_pressed and trainer_input_ready() and not primary_panel_open() and not (is_instance_valid(trainer_menu) and trainer_menu.visible) and not (is_instance_valid(player_ball_menu) and player_ball_menu.visible):
+			var speed_keys:Dictionary={KEY_1:1.0,KEY_KP_1:1.0,KEY_4:3.0,KEY_KP_4:3.0,KEY_2:5.0,KEY_KP_2:5.0,KEY_3:10.0,KEY_KP_3:10.0}
+			if speed_keys.has(event.keycode) or event.keycode==KEY_T:
+				set_ecology_speed(speed_keys.get(event.keycode,1.0 if ecology_time_multiplier!=1.0 else 10.0));get_viewport().set_input_as_handled();return
+		# Party commands must not disappear into GUI focus after selecting a
+		# companion. Keep dialogs, region transitions and menus authoritative.
+		if event.keycode in [KEY_C,KEY_J,KEY_K,KEY_V,KEY_M] and not event.ctrl_pressed and not event.alt_pressed and trainer_input_ready() and not primary_panel_open() and not (is_instance_valid(trainer_menu) and trainer_menu.visible) and not (is_instance_valid(player_ball_menu) and player_ball_menu.visible):
+			var action:String={KEY_C:"throw",KEY_J:"greet",KEY_K:"join",KEY_V:"toggle",KEY_M:"mode"}[event.keycode]
+			var uid:String=ecology_view.selected if is_instance_valid(ecology_view) else ""
+			if action in ["throw","greet","join"] and uid!="":player_order(action,uid,"",player_ball_choice)
+			elif action=="toggle" and ecology.animals.has(uid) and Training.owned(ecology.animals[uid],Training.PLAYER):player_party_toggle(uid)
+			else:trainer_notice(action,trainer_action(action,uid,player_ball_choice))
+			get_viewport().set_input_as_handled();return
 	if input_enabled and event is InputEventKey and event.keycode==KEY_G and event.pressed and not event.echo and not event.ctrl_pressed and not event.alt_pressed and not dialog_open and region_pending.is_empty() and not (is_instance_valid(region_panel) and region_panel.visible) and not (is_instance_valid(trainer_menu) and trainer_menu.visible):
 		player_rampage_toggle();get_viewport().set_input_as_handled();return
 	if event is InputEventKey and event.keycode in [KEY_TAB,KEY_SPACE] and trainer_battle_key(event):
 		get_viewport().set_input_as_handled()
 func _unhandled_key_input(event:InputEvent)->void:
+	if simulation_owner.active():get_viewport().set_input_as_handled();return
 	if player_bag_open():get_viewport().set_input_as_handled();return
 	if input_enabled and event is InputEventKey and event.pressed and not event.echo:
 		if not region_pending.is_empty():
@@ -2742,13 +3480,6 @@ func _unhandled_key_input(event:InputEvent)->void:
 			refresh_player_hud(1.0);trainer_panel_update();get_viewport().set_input_as_handled();return
 		if event.keycode in [KEY_Z,KEY_ENTER,KEY_SPACE] and not dialog_open:
 			get_viewport().set_input_as_handled();return
-		var action:String={KEY_C:"throw",KEY_J:"greet",KEY_K:"join",KEY_V:"toggle",KEY_M:"mode"}.get(event.keycode,"")
-		if action!="" and not event.ctrl_pressed and not event.alt_pressed:
-			var uid:String=ecology_view.selected if is_instance_valid(ecology_view) else ""
-			if action in ["throw","greet","join"] and uid!="":player_order(action,uid,"",player_ball_choice)
-			else:trainer_notice(action,trainer_action(action,uid,player_ball_choice))
-			get_viewport().set_input_as_handled()
-			return
 	super._unhandled_key_input(event)
 
 # One native active map and dormant native snapshots in the formal journal.
@@ -2795,11 +3526,18 @@ func region_label()->String:
 	if not region_label_cache.has(region_active):region_label_cache[region_active]=RegionAtlas.tile(region_active).name
 	return str(region_label_cache[region_active])
 func snapshot()->Dictionary:
+	simulation_finish()
+	# Explicit snapshots must share the autosave commit boundary. A fixed
+	# clock may already have crossed an hour while its sliced biology is
+	# pending; serializing then would silently lose its remaining work.
+	if ecology!=null and ecology.biology_pending():ecology.advance_biology()
+	fieldwork.consume(self)
 	sync_player_needs()
 	if native_avatar.active():
 		var a:Dictionary=native_avatar.body(self)
 		if not a.is_empty():cell=ecology.pos(a.get("underground",{}).get("cell",a.cell));direction=int(a.direction)
 	var value:=super.snapshot()
+	value.fieldwork=fieldwork.state.duplicate(true)
 	if native_avatar.active():
 		value.native_player_uid=native_avatar.uid
 		# Native snapshots contain exactly one mutable actor ledger. Old fields
@@ -2816,41 +3554,52 @@ func snapshot()->Dictionary:
 		var visits:=region_visited.keys();visits.sort()
 		value.regional_world={"version":3,"seed":RegionAtlas.SEED,"active":region_active,"dormant":region_dormant.duplicate(),"epoch":region_epoch,"visited":visits}
 	return value
+func _formal_restore_failure(reason:String)->bool:
+	if "--restore-diagnostics" in OS.get_cmdline_user_args():print("FORMAL_RESTORE_REJECT ",reason)
+	return false
+
 func apply_snapshot(value:Variant)->bool:
-	if not value is Dictionary:return false
+	simulation_finish()
+	if not value is Dictionary:return _formal_restore_failure("3429: if not value is Dictionary:")
+	if value.has("fieldwork") and not fieldwork.valid(value.fieldwork):return _formal_restore_failure("3430: if value.has(\"fieldwork\") and not fieldwork.valid(value.fieldwork):")
 	var native_id:Variant=value.get("native_player_uid","")
-	if not native_id is String:return false
+	if not native_id is String:return _formal_restore_failure("3432: if not native_id is String:")
 	var actors:Variant=value.get("ecology",{}).get("animals",{})
-	if not actors is Dictionary:return false
+	if not actors is Dictionary:return _formal_restore_failure("3434: if not actors is Dictionary:")
 	var marked:Array=actors.keys().filter(func(uid):return actors[uid] is Dictionary and actors[uid].get("player_avatar",false)==true)
-	if marked.size()!=(0 if native_id=="" else 1) or (native_id!="" and marked[0]!=native_id):return false
+	if marked.size()!=(0 if native_id=="" else 1) or (native_id!="" and marked[0]!=native_id):return _formal_restore_failure("3436: if marked.size()!=(0 if native_id==\"\" else 1) or (native_id!=\"\" and marked[0]!=native_id):")
 	if native_id!="":
 		var a:Variant=value.get("ecology",{}).get("animals",{}).get(native_id,{})
-		if not a is Dictionary or a.get("player_avatar",false)!=true or a.get("species_id")!="HUMAN" or a.get("underground",{}).get("cell",a.get("cell"))!=value.get("cell") or not value.has("regional_world"):return false
+		if not a is Dictionary or a.get("player_avatar",false)!=true or a.get("species_id")!="HUMAN" or not value.has("regional_world"):return _formal_restore_failure("3439: if not a is Dictionary or a.get(\"player_avatar\",false)!=true or a.get(\"species_id\")!=\"HUMAN\" or not value.has(\"regional_world\"):")
+		# The journal may decode integral coordinates as floats; compare
+		# the native tile, never the JSON representation of that tile.
+		var actor_cell:Variant=a.get("underground",{}).get("cell",a.get("cell"))
+		var saved_cell:Variant=value.get("cell")
+		if not Ecology.Caves.coord(actor_cell) or not Ecology.Caves.coord(saved_cell) or Ecology.Caves.pos(actor_cell)!=Ecology.Caves.pos(saved_cell):return _formal_restore_failure("3444: if not Ecology.Caves.coord(actor_cell) or not Ecology.Caves.coord(saved_cell) or Ecology.Caves.pos(actor_cell)!=Ecology.Caves.pos(saved_cell):")
 		var mid:int=int(value.get("map",-1))
 		if a.has("underground"):
-			if not is_cave_map(mid) or Ecology.Caves.map_cave(mid)!=a.underground.cave:return false
-		elif not is_ecology_map(mid):return false
+			if not is_cave_map(mid) or Ecology.Caves.map_cave(mid)!=a.underground.cave:return _formal_restore_failure("3447: if not is_cave_map(mid) or Ecology.Caves.map_cave(mid)!=a.underground.cave:")
+		elif not is_ecology_map(mid):return _formal_restore_failure("3448: elif not is_ecology_map(mid):")
 	if native_id=="":
-		if value.has("player_identity") and not PlayerIdentity.valid(value.player_identity):return false
-		if value.has("player_survival") and not Survival.valid(value.player_survival):return false
-		if value.has("player_skills") and not Human.valid(Ecology.Realtime.Program,value.player_skills):return false
-		if value.has("player_mind") and not Autopilot.Brain.valid(value.player_mind):return false
+		if value.has("player_identity") and not PlayerIdentity.valid(value.player_identity):return _formal_restore_failure("3450: if value.has(\"player_identity\") and not PlayerIdentity.valid(value.player_identity):")
+		if value.has("player_survival") and not Survival.valid(value.player_survival):return _formal_restore_failure("3451: if value.has(\"player_survival\") and not Survival.valid(value.player_survival):")
+		if value.has("player_skills") and not Human.valid(Ecology.Realtime.Program,value.player_skills):return _formal_restore_failure("3452: if value.has(\"player_skills\") and not Human.valid(Ecology.Realtime.Program,value.player_skills):")
+		if value.has("player_mind") and not Autopilot.Brain.valid(value.player_mind):return _formal_restore_failure("3453: if value.has(\"player_mind\") and not Autopilot.Brain.valid(value.player_mind):")
 	var inventory:Variant=value.get("ecology",{})
-	if not inventory is Dictionary:return false
+	if not inventory is Dictionary:return _formal_restore_failure("3455: if not inventory is Dictionary:")
 	var trainers:Variant=inventory.get("trainers",{})
-	if not trainers is Dictionary:return false
+	if not trainers is Dictionary:return _formal_restore_failure("3457: if not trainers is Dictionary:")
 	var owner:Variant=trainers.get(Training.PLAYER,{})
 	var equipment:Variant=actors[native_id].get("human_equipment") if native_id!="" else value.get("player_equipment",Equipment.fresh())
-	if not owner is Dictionary or not Equipment.valid(equipment,owner.get("bag",{})):return false
+	if not owner is Dictionary or not Equipment.valid(equipment,owner.get("bag",{})):return _formal_restore_failure("3460: if not owner is Dictionary or not Equipment.valid(equipment,owner.get(\"bag\",{})):")
 	if not value.has("regional_world") and value.get("ecology") is Dictionary and value.ecology.get("test_profile","")=="kanto_large_v3":
 		# Old anchor-only v3 journals did not store a regional envelope.
 		# Restore with the actual anchor namespace BEFORE native validation,
 		# otherwise a perfectly legal in-progress migration is rejected.
 		var migrated:Dictionary=value.duplicate(true)
-		if not migrated.ecology.get("animals") is Dictionary or not migrated.ecology.get("totals") is Dictionary:return false
+		if not migrated.ecology.get("animals") is Dictionary or not migrated.ecology.get("totals") is Dictionary:return _formal_restore_failure("3466: if not migrated.ecology.get(\"animals\") is Dictionary or not migrated.ecology.get(\"totals\") is Dictionary:")
 		for a in migrated.ecology.animals.values():
-			if not a is Dictionary:return false
+			if not a is Dictionary:return _formal_restore_failure("3468: if not a is Dictionary:")
 			if a.get("defense",{}).get("kind")=="player":
 				a.erase("defense")
 				if a.activity in ["hide","startle"]:a.activity="rest"
@@ -2863,7 +3612,7 @@ func apply_snapshot(value:Variant)->bool:
 		var old_id:=region_active
 		region_active=RegionAtlas.ANCHOR
 		if not apply_local_snapshot(value):
-			region_active=old_id;return false
+			region_active=old_id;return _formal_restore_failure("3481: region_active=old_id;")
 		region_dormant.clear();region_worker.cancel();region_work.clear();region_wild_pending.clear();region_remote_departures.clear();region_departure_source.clear();region_identity_cache.clear();region_identity_source.clear();region_clock_cache.clear();region_visited={RegionAtlas.ANCHOR:true};region_epoch=RegionSession.clock(ecology)
 		region_migration_priority="";region_priority_last=false
 		region_rare_horizons.clear()
@@ -2876,16 +3625,16 @@ func apply_snapshot(value:Variant)->bool:
 		auto_player.reset(self,false);auto_player.mind=value.get("player_mind",Autopilot.Brain.fresh()).duplicate(true)
 		player_survival.activity=saved_activity
 		return true
-	if value.get("schema")!=2 or not value.get("ecology") is Dictionary or not value.get("cell") is Array or value.cell.size()!=2:return false
+	if value.get("schema")!=2 or not value.get("ecology") is Dictionary or not value.get("cell") is Array or value.cell.size()!=2:return _formal_restore_failure("3494: if value.get(\"schema\")!=2 or not value.get(\"ecology\") is Dictionary or not value.get(\"cell\") is Array or value.cell.size()!=2:")
 	for n in [value.get("map"),value.get("direction"),value.cell[0],value.cell[1]]:
-		if not (n is int or n is float) or float(n)!=floor(float(n)):return false
-	if not STEPS.has(int(value.direction)) or not EcologyRelease.can_open(value,ecology_spatial_enabled,ecology_size_enabled,ecology_realtime_enabled,ecology_continuous_ground_enabled,ecology_continuous_space_enabled):return false
+		if not (n is int or n is float) or float(n)!=floor(float(n)):return _formal_restore_failure("3496: if not (n is int or n is float) or float(n)!=floor(float(n)):")
+	if not STEPS.has(int(value.direction)) or not EcologyRelease.can_open(value,ecology_spatial_enabled,ecology_size_enabled,ecology_realtime_enabled,ecology_continuous_ground_enabled,ecology_continuous_space_enabled):return _formal_restore_failure("3497: if not STEPS.has(int(value.direction)) or not EcologyRelease.can_open(value,ecology_spatial_enabled,ecology_size_enabled,ecology_realtime_enabled,ecology_continuous_ground_enabled,ecology_continuous_s")
 	# Existing populations are never reduced on load. Founder limit applies only to new regions.
 	var meta:Variant=value.regional_world
 	var validated:Dictionary={}
-	if not RegionSession.validate_envelope(meta,value.ecology,validated):return false
+	if not RegionSession.validate_envelope(meta,value.ecology,validated):return _formal_restore_failure("3501: if not RegionSession.validate_envelope(meta,value.ecology,validated):")
 	var replacement:Ecology=validated.get("model")
-	if replacement==null:return false
+	if replacement==null:return _formal_restore_failure("3503: if replacement==null:")
 	replacement=RegionSession.upgrade_rivers(replacement,vec(value.cell) if is_ecology_map(int(value.map)) else Vector2i(-100,-100))
 	if native_id=="" and requires_native_avatar():
 		# Never mutate the current world or adopt an older journal just to
@@ -2896,7 +3645,7 @@ func apply_snapshot(value:Variant)->bool:
 			if autosave_enabled:
 				autosave_suspended=true
 				ecology_release_notice="旧档原生身体迁移未通过，原档保留，禁止回退或覆盖。"
-			return false
+			return _formal_restore_failure("3514: ")
 	var previous=ecology;var old_id:=region_active
 	var previous_avatar=native_avatar
 	native_avatar=NativeAvatar.new()
@@ -2906,7 +3655,7 @@ func apply_snapshot(value:Variant)->bool:
 	if not load_map(int(value.map),vec(value.cell),int(value.direction),true):
 		ecology=previous;region_active=old_id;native_avatar=previous_avatar
 		if native_avatar.active():human_fight.native_ref=weakref(native_avatar)
-		return false
+		return _formal_restore_failure("3524: ")
 	region_dormant=meta.dormant.duplicate();region_worker.cancel();region_work.clear();region_wild_pending.clear();region_remote_departures.clear();region_departure_source.clear();region_identity_cache.clear();region_identity_source.clear();region_clock_cache.clear();region_visited={}
 	region_migration_priority="";region_priority_last=false
 	region_rare_horizons.clear()
@@ -2923,9 +3672,11 @@ func apply_snapshot(value:Variant)->bool:
 	auto_player.reset(self,false);auto_player.mind=Autopilot.Brain.fresh() if native_id!="" else value.get("player_mind",Autopilot.Brain.fresh()).duplicate(true)
 	player_survival.activity=saved_activity
 	if native_id!="":
-		if not native_avatar.attach(self,native_id):return false
+		if not native_avatar.attach(self,native_id):return _formal_restore_failure("3541: if not native_avatar.attach(self,native_id):")
 		human_fight.native_ref=weakref(native_avatar)
 	else:sprite.show()
+	fieldwork=Fieldwork.new()
+	if value.has("fieldwork"):fieldwork.state=value.fieldwork.duplicate(true)
 	return true
 func request_step(d:int,animate:bool=true)->bool:
 	if native_avatar.active():
@@ -2955,6 +3706,8 @@ func begin_region_travel(d:int)->bool:
 	var delta:Vector2i=STEPS[d]
 	if native_avatar.active():
 		var a:Dictionary=native_avatar.body(self)
+		if ecology.HumanNPC.Adventure.committed(ecology,a):
+			region_notice("\u8bf7\u5148\u7ed3\u675f\u5f53\u524d\u6311\u6218");return false
 		if a.hp<=0 or not ecology.Trainer.quiet(ecology,a) or not ecology.RegionalMigration.at_edge(ecology,a,cell,delta):return false
 		if a.has("rt_position"):return orbit_center_for_grid("travel",d)
 		native_avatar.push_ui(self)
@@ -2991,6 +3744,34 @@ func begin_region_travel(d:int)->bool:
 	if RegionSession.clock(next)==goal and not next.biology_pending():return finish_region_travel()
 	region_notice("正在补算该地区离开后的真实生态时间，Esc可取消")
 	return true
+func begin_portal_travel(r:Dictionary,target:String)->bool:
+	if busy or dialog_open or autosave_suspended or not region_pending.is_empty() or not native_avatar.active() or ecology.biology_pending() or not region_dormant.has(target) or target==region_active or not Buildings.near(ecology,r,cell) or not Buildings.portal_ready(ecology,r,Training.PLAYER):return false
+	var a:Dictionary=native_avatar.body(self)
+	if not Training.quiet(ecology,a) or a.has("rt_position") or a.energy<4.0 or not Training.team(ecology,Training.PLAYER).all(func(id):return Training.contained(ecology.animals[id])):return false
+	native_avatar.push_ui(self)
+	var goal:=RegionSession.clock(ecology)
+	region_worker.cancel();region_work.clear();region_wild_pending.clear()
+	region_pending={"target":target,"d":direction,"goal":goal,"from":region_active,"prior":str(region_dormant[target]),"portal_source":r.id}
+	if region_travel_worker_enabled and region_async_enabled and region_worker.available():
+		region_pending.phase="worker_wait"
+	else:
+		var next:=RegionSession.restore_native(target,RegionSession.decode(region_dormant[target]),region_known_ids())
+		if next==null or RegionSession.clock(next)>goal:region_pending.clear();return false
+		region_pending.model=next;region_pending.phase="catchup"
+	busy=true;region_notice("正在核对目标地区传送台及真实供电")
+	return true
+func remote_radio(r:Dictionary,target:String)->bool:
+	if not Buildings.near(ecology,r,cell) or Buildings.TYPES[Buildings.type_of(r)].get("service","")!="radio" or not Buildings.power_active(ecology,r) or not region_dormant.has(target):return false
+	var remote:=RegionSession.restore_native(target,RegionSession.decode(region_dormant[target]),region_known_ids())
+	if remote==null:return false
+	for row in remote.resources.values():
+		if Buildings.TYPES.get(Buildings.type_of(row),{}).get("service","")!="radio" or not Buildings.power_active(remote,row):continue
+		var report:=Buildings.radio_report(remote,row)
+		if report.is_empty():continue
+		var readings:PackedStringArray=[]
+		for x in report.slice(0,4):readings.append("%s %.1f°C · 光照 %.0f%% · 电能 %d"%[str(x.cell),x.temperature,x.light*100.0,x.charge])
+		player_feedback("地区 "+target+" · 最近检查点 "+str(remote.minute)+"分钟 · "+ " / ".join(readings));return true
+	player_feedback("最近检查点没有通电通信台");return false
 func pump_region_travel()->void:
 	if region_pending.get("phase","")=="worker_wait":
 		if region_worker.active():
@@ -3026,8 +3807,19 @@ func cancel_region_travel(message:String)->void:
 	if region_pending.get("phase","") in ["worker_wait","worker_running"]:region_worker.cancel()
 	region_pending.clear();busy=false;live_clock_wall_usec=0;region_notice(message)
 func finish_region_travel()->bool:
+	fieldwork.consume(self)
 	var next:Ecology=region_pending.model;var target:String=region_pending.target;var d:int=region_pending.d
-	var entry:Vector2i=ecology.RegionalMigration.arrival(next,native_avatar.body(self),STEPS[d],float(region_pending.along),str(region_pending.get("medium","marine"))) if native_avatar.active() else RegionAtlas.boundary_entry(next,STEPS[d],float(region_pending.along))
+	var portal:Dictionary={};var entry:=Vector2i(-1,-1)
+	if region_pending.has("portal_source"):
+		var avatar:Dictionary=native_avatar.body(self)
+		var ids:Array=next.resources.keys();ids.sort()
+		for id in ids:
+			var dest:Dictionary=next.resources[id]
+			if not Buildings.portal_ready(next,dest,Training.PLAYER):continue
+			entry=Buildings.portal_entry(next,dest,avatar)
+			if entry.x>=0:portal={"source":region_pending.portal_source,"destination":id};break
+	else:
+		entry=ecology.RegionalMigration.arrival(next,native_avatar.body(self),STEPS[d],float(region_pending.along),str(region_pending.get("medium","marine"))) if native_avatar.active() else RegionAtlas.boundary_entry(next,STEPS[d],float(region_pending.along))
 	if entry.x<0:cancel_region_travel("地区补算后出口被占用，原地区保留");return false
 	if next.biology_pending() or RegionSession.clock(next)!=int(region_pending.goal):return false
 	# An explored map must receive the same conserved migration as a resumed
@@ -3035,7 +3827,7 @@ func finish_region_travel()->bool:
 	if region_dormant.has(target):next=RegionSession.upgrade_rivers(next,entry)
 	var original:Ecology=ecology;var prior:Ecology=ecology;var prior_id:=region_active
 	if prior.trainers.has(prior.Trainer.PLAYER):
-		var tx:=RegionTransfer.prepare(prior,next,prior_id,target,"trainer",native_avatar.uid if native_avatar.active() else "",entry,cell,region_known_ids())
+		var tx:=RegionTransfer.prepare(prior,next,prior_id,target,"trainer",native_avatar.uid if native_avatar.active() else "",entry,cell,region_known_ids(),false,portal)
 		if not tx.ok:cancel_region_travel("跨区队伍保护: "+str(tx.reason));return false
 		prior=tx.source;next=tx.destination
 	var saved:=RegionSession.encode(prior.snapshot())
@@ -3047,6 +3839,9 @@ func finish_region_travel()->bool:
 	if not load_map(Ecology.region_id(entry),entry,d):
 		ecology=original;region_active=prior_id;cancel_region_travel("实际地图进入失败，原地区保留");return false
 	if native_avatar.active():native_avatar.attach(self,native_avatar.uid)
+	var legendary_uid:String=next.LegacyWorld.install_legendary(next,entry)
+	if legendary_uid!="":live_save_dirty=true
+	if not portal.is_empty() and is_instance_valid(ecology_view):ecology_view.play_facility_fx(portal.destination,"teleport")
 	region_dormant[prior_id]=saved;region_dormant.erase(target);region_visited[target]=true;region_clock_cache[prior_id]=RegionSession.clock(prior);region_clock_cache.erase(target)
 	region_rare_horizons.erase(prior_id);region_rare_horizons.erase(target)
 	region_pending.clear();busy=false;live_clock_wall_usec=0
@@ -3054,6 +3849,14 @@ func finish_region_travel()->bool:
 	region_notice("关都 "+region_active+" · "+region_label()+" · Ctrl+M 查看大地图")
 	_commit_autosave()
 	return true
+var region_atlas_overview:=true
+func _fit_region_atlas()->void:
+	if not is_instance_valid(region_panel) or not region_panel.visible:return
+	region_panel.reset_size()
+	var available:=get_viewport_rect().size-Vector2(32,32)
+	var factor:=minf(1.0,minf(available.x/maxf(1.0,region_panel.size.x),available.y/maxf(1.0,region_panel.size.y)))
+	region_panel.scale=Vector2.ONE*factor
+
 func toggle_region_atlas()->void:
 	if is_instance_valid(region_panel) and region_panel.visible:
 		region_panel.hide();return
@@ -3065,21 +3868,109 @@ func toggle_region_atlas()->void:
 	var backing:=StyleBoxFlat.new();backing.bg_color=Color("#182823");backing.set_corner_radius_all(8);backing.set_content_margin_all(12)
 	region_panel.add_theme_stylebox_override("panel",backing)
 	var content:=VBoxContainer.new();region_panel.add_child(content)
-	var title:=Label.new();title.text="关都自然世界 · 区域地图";title.add_theme_font_size_override("font_size",22);content.add_child(title)
-	var subtitle:=Label.new();subtitle.text="★ 当前   ● 已探索   ◇ 已生成   ○ 未生成\n步行至地图边界探索新区，Ctrl+M / Esc 关闭";content.add_child(subtitle)
-	var grid:=GridContainer.new();grid.columns=7;content.add_child(grid)
+	var title:=Label.new();title.text="关都地理规划 · 区域地图" if region_atlas_overview else "自然世界 · 附近区域";title.add_theme_font_size_override("font_size",22);content.add_child(title)
+	var subtitle:=Label.new();subtitle.text="★ 当前  ● 已探索  ◇ 已生成  ○ 未生成\n规划地名不等于已建成城镇；既有地形与存档不改动" if region_atlas_overview else "★ 当前   ● 已探索   ◇ 已生成   ○ 未生成\n步行至地图边界探索新区，Ctrl+M / Esc 关闭";content.add_child(subtitle)
+	var modes:=HBoxContainer.new();content.add_child(modes)
+	var switch:=Button.new();switch.text="附近生态地图" if region_atlas_overview else "关都总规划";modes.add_child(switch)
+	switch.pressed.connect(func():region_atlas_overview=not region_atlas_overview;region_panel.hide();toggle_region_atlas())
+	var world_button:=Button.new();world_button.text="世界大区预留";modes.add_child(world_button)
+	world_button.pressed.connect(func():show_world_reservations(content))
+	if region_atlas_overview:
+		var reserved:=Label.new();reserved.text="西：城都　南：七岛、橘子群岛　北：高地　东：扩展\n悬停区域查看公共设施（旧档以实际建筑为准）";content.add_child(reserved)
+	var grid:=GridContainer.new();grid.columns=9 if region_atlas_overview else 7;content.add_child(grid)
+	grid.add_theme_constant_override("h_separation",3);grid.add_theme_constant_override("v_separation",3)
+	var info:=Label.new();info.custom_minimum_size=Vector2(610,62);info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	info.max_lines_visible=4;info.add_theme_font_size_override("font_size",12);info.add_theme_color_override("font_color",Color("#d0e8da"))
+	info.text="悬停查看区域地貌、特产线索、交通与公共设施。◆ 地标   ▣ 公共设施"
+	var initial_info:=info.text
 	var colors:Dictionary={"forest":"#326544","grassland":"#799d4b","wetland":"#397f9d","highland":"#847c73","lowland":"#71834b","coast":"#256d9c","rainforest":"#185b32","savanna":"#ab9546","desert":"#c1a06b","taiga":"#365e60","tundra":"#879b9e","snow":"#b9d4e7","ocean":"#244e88","volcanic":"#974c36"}
 	var center:=RegionAtlas.point(region_active)
-	for y in range(center.y-3,center.y+4):
-		for x in range(center.x-3,center.x+4):
-			var id:=RegionAtlas.key(Vector2i(x,y));var tile:=RegionAtlas.tile(id)
+	var hero:Dictionary=player_native_actor()
+	var adventure_sites:Dictionary=ecology.HumanNPC.Adventure.destinations(hero) if not hero.is_empty() else {}
+	if not hero.is_empty():
+		var progress:=Label.new();progress.text=ecology.HumanNPC.Adventure.label(hero)+"  |  ◇ 待挑战  ✓ 已获得  × 联盟未解锁";content.add_child(progress)
+	var bounds:Rect2i=RegionAtlas.Layout.BOUNDS if region_atlas_overview else Rect2i(center-Vector2i(3,3),Vector2i(7,7))
+	for y in range(bounds.position.y,bounds.end.y):
+		for x in range(bounds.position.x,bounds.end.x):
+			var id:=RegionAtlas.key(Vector2i(x,y));var tile:=RegionAtlas.tile(id,RegionAtlas.SEED,true,region_atlas_overview,true)
 			if tile.is_empty():
 				grid.add_child(Label.new());continue
-			var panel:=PanelContainer.new();var style:=StyleBoxFlat.new();style.bg_color=Color(colors.get(tile.biome,"#52635b"));style.set_corner_radius_all(3);style.set_content_margin_all(4)
+			var plan:Dictionary=RegionAtlas.planned_location(id)
+			var panel:=PanelContainer.new();var style:=StyleBoxFlat.new()
+			style.bg_color=Color(colors.get(plan.get("planned_biome",tile.biome) if region_atlas_overview else tile.biome,"#52635b"));style.set_corner_radius_all(3);style.set_content_margin_all(3)
+			if region_atlas_overview and plan.get("kind","")=="settlement":style.bg_color=Color("#785b37")
+			if region_atlas_overview:panel.custom_minimum_size=Vector2(70,43)
+			if adventure_sites.has(id) and id!=region_active:
+				var destination:Dictionary=adventure_sites[id]
+				style.border_color=Color("#6ec986") if destination.earned else Color("#777777") if destination.locked else Color("#e4b85b");style.set_border_width_all(2)
 			if id==region_active:style.border_color=Color("#ffda76");style.set_border_width_all(2)
 			panel.add_theme_stylebox_override("panel",style);grid.add_child(panel)
-			var label:=Label.new();label.text=("%s %s\n%s"%["★" if id==region_active else "●" if region_visited.has(id) else "◇" if region_dormant.has(id) else "○",id,tile.name]);label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;label.add_theme_font_size_override("font_size",13);panel.add_child(label)
+			var label:=Label.new();label.text=("%s %s\n%s"%["★" if id==region_active else "●" if region_visited.has(id) else "◇" if region_dormant.has(id) else "○",id,plan.get("label",tile.name) if region_atlas_overview else tile.name]);label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;label.add_theme_font_size_override("font_size",12 if region_atlas_overview else 13);panel.add_child(label)
+			if not plan.is_empty():
+				panel.mouse_filter=Control.MOUSE_FILTER_STOP;label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+				var route_names:Array=RegionAtlas.Layout.corridors(Vector2i(x,y))
+				var facilities:Array=preload("res://runtime/ecology/ecology_kanto_services.gd").local(id)
+				var built_here:bool=id==region_active and ecology.totals.has("kanto_urban_v1")
+				if built_here:facilities=ecology.totals.kanto_urban_v1
+				var facility_names:Array=[]
+				for row in facilities:
+					if row.use=="住宅":continue
+					var mark:String=row.get("landmark","")
+					var name_:String=RegionAtlas.Layout.LANDMARKS[mark].label if mark!="" else row.use
+					if not name_ in facility_names:facility_names.append(name_)
+				var services_text:=("\n当前已建：" if built_here else "\n新版设施规划：")+("无公共设施" if facility_names.is_empty() else "、".join(facility_names))
+				if adventure_sites.has(id):
+					var destination:Dictionary=adventure_sites[id]
+					var status:String="✓" if destination.earned else "×" if destination.locked else "◇"
+					label.text+=" "+status
+					services_text+="\n"+("已获得荣誉" if destination.earned else "需八枚徽章" if destination.locked else "该地区待真实挑战")
+				var marks:Array=RegionAtlas.Layout.markers(Vector2i(x,y))
+				var eco=preload("res://runtime/ecology/ecology_kanto_biomes.gd")
+				var biome:String=ecology.get_meta("regional_climate",{}).get("biome",tile.biome) if id==region_active else tile.biome
+				var detail:String="\n生态地貌："+eco.BIOME_NAMES.get(biome,tile.name)+" · 资源线索："+eco.HINTS.get(biome,"自然资源")
+				if id==region_active:
+					var facts:Dictionary=eco.summary(ecology)
+					detail+="\n实际野生种类：%d  树果种类：%d  矿物类型：%d"%[facts.species.size(),facts.berries.size(),facts.ores.size()]
+					var names:Array=facts.species.keys();names.sort_custom(func(a,b):return facts.species[a]>facts.species[b])
+					if not names.is_empty():detail+="\n常见："+", ".join(names.slice(0,4).map(func(n):return ecology.Profiles.name_of(n)))
+					if not facts.ores.is_empty():detail+=" · 矿物："+"/".join(facts.ores.keys().map(func(n):return preload("res://runtime/ecology/ecology_mineral_catalog.gd").ROWS[n].name))
+				else:detail+="\n未实地核验的资源不显示库存"
+				var route_text:="、".join(route_names.map(func(n):return str(n)+"号路"))
+				panel.tooltip_text=plan.label+" · "+str(plan.get("status",""))+detail+"\n路线："+route_text+"\n地标："+str(marks.map(func(k):return RegionAtlas.Layout.LANDMARKS[k].label))+services_text
+				if region_atlas_overview:
+					var icons:=""
+					if not marks.is_empty():icons+=" ◆"
+					if not facilities.is_empty():icons+=" ▣"
+					var exits:=preload("res://runtime/ecology/ecology_kanto_transport.gd").exits(id)
+					for peer in exits:
+						var delta:=RegionAtlas.point(peer)-Vector2i(x,y)
+						icons+={Vector2i.UP:"↑",Vector2i.RIGHT:"→",Vector2i.DOWN:"↓",Vector2i.LEFT:"←"}.get(delta,"")
+					label.text+=icons
+				panel.mouse_entered.connect(func():info.text=panel.tooltip_text;_fit_region_atlas.call_deferred())
+				panel.mouse_exited.connect(func():info.text=initial_info;_fit_region_atlas.call_deferred())
+	content.add_child(info)
 	var close:=Button.new();close.text="关闭";close.pressed.connect(func():region_panel.hide());content.add_child(close)
+	_fit_region_atlas.call_deferred()
+
+func show_world_reservations(content:VBoxContainer)->void:
+	for child in content.get_children():
+		child.hide();child.queue_free()
+	var title:=Label.new();title.text="世界大区 · 地理预留";title.add_theme_font_size_override("font_size",22);content.add_child(title)
+	var note:=Label.new();note.text="规划坐标不是已建成地图；远洋连接尚未开放。";content.add_child(note)
+	var grid:=GridContainer.new();grid.columns=3;content.add_child(grid)
+	var layout=RegionAtlas.Layout
+	for id in layout.WORLD_REGIONS:
+		var spec:Dictionary=layout.WORLD_REGIONS[id];var r:Rect2i=layout.region_rect(id)
+		var box:=PanelContainer.new();var skin:=StyleBoxFlat.new()
+		skin.bg_color=Color("#365b45") if id=="kanto" else Color("#30444e")
+		skin.set_corner_radius_all(4);skin.set_content_margin_all(6)
+		box.add_theme_stylebox_override("panel",skin);box.custom_minimum_size.x=156;grid.add_child(box)
+		var label:=Label.new();label.text="%s · %s\n%d,%d  %d×%d"%[spec.label,"规划" if id=="kanto" else "预留",r.position.x,r.position.y,r.size.x,r.size.y]
+		label.add_theme_font_size_override("font_size",13);box.add_child(label)
+		box.tooltip_text=spec.group+"\n"+str(spec.get("districts",spec.get("aliases",[])))
+	var back:=Button.new();back.text="返回区域地图";content.add_child(back)
+	back.pressed.connect(func():region_panel.hide();toggle_region_atlas())
+	var close:=Button.new();close.text="关闭";content.add_child(close);close.pressed.connect(func():region_panel.hide())
 
 # One remote model maximum. Actual native simulation, not guessed changes
 # to age/population/inventory. Work is committed only at a complete tick.
@@ -3163,11 +4054,13 @@ func pump_region_background(delta:float)->void:
 	live_save_dirty=true
 
 func _exit_tree()->void:
+	simulation_finish();simulation_owner.shutdown()
 	if orbit_mouse:orbit_capture(false)
 	if region_terrain_thread!=null:region_terrain_thread.wait_to_finish();region_terrain_thread=null
 	region_worker.shutdown()
 	super._exit_tree()
 func _notification(what:int)->void:
+	if what==NOTIFICATION_WM_CLOSE_REQUEST:simulation_finish()
 	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and orbit_mouse:orbit_capture(false)
 	super._notification(what)
 
@@ -3204,11 +4097,29 @@ func refresh_remote_departures()->void:
 		region_departure_source[id]=region_dormant[id];region_remote_departures.erase(id)
 		var saved:Variant=RegionSession.decode(region_dormant[id])
 		if not saved is Dictionary:continue
-		for a in saved.animals.values():
-			var j:Dictionary=a.get("region_journey",{})
-			if j.is_empty() or a.cell!=j.goal or a.has("rt_walk") or a.has("rt_space") or a.has("rt_air"):continue
-			region_remote_departures[id]={"uid":a.uid,"target":j.to}
-			break
+		var hint:=RegionSession.departure(saved)
+		if not hint.is_empty():
+			region_remote_departures[id]=hint
+			region_clock_cache[id]=RegionSession.snapshot_clock(saved)
+func wild_lease_allowed()->bool:
+	return wild_scoped_enabled and wild_scoped_lease_enabled and not simulation_owner.active() and not primary_panel_open() and not dialog_open and not human_fight.active() and trainer_ball_flight==null and ecology.get_signal_connection_list("ecology_receipt").is_empty() and not (is_instance_valid(movement) and movement.is_running()) and not (is_instance_valid(player_pose_tween) and player_pose_tween.is_running())
+func start_wild_lease(task:Callable)->bool:
+	independent_publication_ready=independent_render_enabled and orbit_continuous and is_instance_valid(native_orbit_depth) and native_orbit_depth.active and not native_orbit_depth.underground
+	if independent_publication_ready:render_publication.capture_camera(ecology,native_avatar.uid,cell)
+	simulation_pause_readers()
+	if simulation_owner.start_transaction(task):return true
+	for n in simulation_reader_modes:
+		if is_instance_valid(n):n.set_process(true)
+	simulation_reader_modes.clear()
+	return false
+func start_dormant_wild_lease(from:String,target:String,uid:String,prior:Variant)->bool:
+	if not wild_lease_allowed():return false
+	var goal:=RegionSession.clock(ecology)
+	var known:=region_known_ids()
+	if not start_wild_lease(RegionTransfer.prepare_leased_dormant.bind(ecology,from,target,uid,known,prior,goal,region_active)):return false
+	region_wild_pending={"uid":uid,"from":from,"id":target,"goal":goal,"lease_started":true}
+	busy=true
+	return true
 func pump_region_migration(delta:float)->void:
 	if ecology==null or busy or dialog_open or ecology.biology_pending() or not region_pending.is_empty() or not region_wild_pending.is_empty():return
 	region_migration_cooldown-=delta
@@ -3232,8 +4143,10 @@ func pump_region_migration(delta:float)->void:
 	if not region_dormant.has(target) or RegionSession.clock(ecology)-int(region_clock_cache.get(target,region_epoch))>REGION_MIGRATION_MAX_SYNC_STEPS:
 		region_migration_priority=target;region_migration_deferrals+=1
 		return
+	if region_dormant.has(target) and start_dormant_wild_lease(region_active,target,uid,region_dormant[target]):return
 	var next:Ecology
-	region_worker.cancel();region_work.clear()
+	if region_worker.active():region_worker.cancel()
+	region_work.clear()
 	if region_dormant.has(target):next=RegionSession.restore_native(target,RegionSession.decode(region_dormant[target]),region_known_ids())
 	else:next=RegionSession.create_at_epoch(target,RegionSession.clock(ecology))
 	if next==null or RegionSession.clock(next)>RegionSession.clock(ecology):return
@@ -3246,20 +4159,28 @@ func start_remote_transition(source_id:String,target:String,uid:String)->bool:
 	if not region_dormant.has(source_id) or RegionAtlas.neighbor(source_id,RegionMigration.delta(source_id,target))!=target:return false
 	if target==region_active:
 		if region_worker.active() or not region_work.is_empty():return false
-		var saved:Variant=RegionSession.decode(region_dormant[source_id])
-		if not saved is Dictionary or not saved.get("animals",{}).has(uid):return false
-		var a:Dictionary=saved.animals[uid]
+		var saved:Variant=region_dormant[source_id]
+		var row:Dictionary=region_remote_departures.get(source_id,{})
+		var departure_clock:int=int(region_clock_cache.get(source_id,-1))
+		var species:Variant=row.get("species",null)
+		# Consume derived fields only for the exact immutable receipt.
+		if species==null or departure_clock<0 or region_departure_source.get(source_id)!=saved or row.get("uid")!=uid or row.get("target")!=target:
+			saved=RegionSession.decode(saved)
+			if not saved is Dictionary or not saved.get("animals",{}).has(uid):return false
+			species=saved.animals[uid].species_id
+			departure_clock=RegionSession.snapshot_clock(saved)
 		# The actual live destination has no available family slot. This
 		# is a rejected admission, not a cross-clock transfer. Cancel just
 		# the source's pending journey in its own authoritative snapshot.
-		if not ecology.PopulationLimit.room(ecology,a.species_id) and region_async_enabled and region_worker.available():
-			var rejection:Dictionary={"kind":"remote_reject","async":true,"uid":uid,"from":source_id,"id":target,"source_prior":region_dormant[source_id],"prior":"","epoch":region_epoch,"base":RegionSession.snapshot_clock(saved),"species":a.species_id,"known":region_known_ids()}
+		if not ecology.PopulationLimit.room(ecology,species) and region_async_enabled and region_worker.available():
+			var rejection:Dictionary={"kind":"remote_reject","async":true,"uid":uid,"from":source_id,"id":target,"source_prior":region_dormant[source_id],"prior":"","epoch":region_epoch,"base":departure_clock,"species":species,"known":region_known_ids()}
 			if region_worker.start(rejection):
 				region_wild_pending=rejection;return true
 			return false
-		if RegionSession.clock(ecology)-RegionSession.snapshot_clock(saved)>REGION_MIGRATION_MAX_SYNC_STEPS:
+		if RegionSession.clock(ecology)-departure_clock>REGION_MIGRATION_MAX_SYNC_STEPS:
 			region_migration_priority=source_id;region_migration_deferrals+=1
 			return false
+		if start_dormant_wild_lease(source_id,target,uid,saved):return true
 	if region_async_enabled and region_worker.available() and target!=region_active:
 		# LongEvent-style isolated job: no map restoration or full native
 		# transaction validation on the main thread. Keep local play alive.
@@ -3276,6 +4197,10 @@ func start_remote_transition(source_id:String,target:String,uid:String)->bool:
 			dest_clock=RegionSession.snapshot_clock(saved);region_clock_cache[target]=dest_clock
 		var goal:=maxi(source_clock,dest_clock)
 		if goal>RegionSession.clock(ecology):return false
+		var lagging:=RegionSession.transfer_lagging(source_id,target,source_clock,dest_clock,region_dormant.has(target))
+		if lagging!="":
+			region_migration_priority=lagging;region_migration_deferrals+=1
+			return false
 		var job:Dictionary={"kind":"remote_transfer","async":true,"uid":uid,"from":source_id,"id":target,"source_prior":region_dormant[source_id],"prior":str(region_dormant.get(target,"")),"epoch":region_epoch,"dest_epoch":goal if not region_dormant.has(target) else region_epoch,"goal":goal,"known":region_known_ids()}
 		if region_worker.start(job):
 			region_wild_pending=job
@@ -3292,7 +4217,8 @@ func start_remote_transition(source_id:String,target:String,uid:String)->bool:
 	if destination==null:return false
 	var goal:=maxi(RegionSession.clock(source),RegionSession.clock(destination))
 	if goal>RegionSession.clock(ecology):return false
-	region_worker.cancel();region_work.clear()
+	if region_worker.active():region_worker.cancel()
+	region_work.clear()
 	region_wild_pending={"uid":uid,"from":source_id,"id":target,"source":source,"model":destination,"goal":goal}
 	busy=true
 	pump_wild_transition()
@@ -3301,6 +4227,10 @@ func start_remote_transition(source_id:String,target:String,uid:String)->bool:
 # Preserve terrain, GPU buffers, camera and neighbors on the same surface.
 # Any uncertain or interactive state uses the original full scene path.
 var wild_scoped_enabled:=true
+var wild_scoped_worker_enabled:=false # Experimental: cold worker stalls the ecological clock.
+var wild_scoped_worker_commits:=0
+var wild_scoped_lease_enabled:=true
+var wild_scoped_lease_commits:=0
 var wild_scoped_commits:=0
 var wild_scene_rebind_enabled:=true
 var wild_scene_rebinds:=0
@@ -3333,7 +4263,7 @@ func rebind_wild_surface(original:Ecology,next:Ecology,avatar_id:String)->bool:
 	return true
 
 func pump_wild_transition()->void:
-	if region_wild_pending.is_empty():return
+	if simulation_owner.active() or region_wild_pending.is_empty():return
 	if region_wild_pending.get("async",false):
 		pump_remote_transfer();return
 	var source:Ecology=region_wild_pending.source;var next:Ecology=region_wild_pending.model
@@ -3344,22 +4274,61 @@ func pump_wild_transition()->void:
 		region_wild_pending.clear();busy=false;live_clock_wall_usec=0;region_migration_cooldown=2.0
 		push_warning("Wild transfer clock exceeded target; original owners retained")
 		return
-	if source==ecology:
-		if not RegionSession.advance_toward(source,goal,4000):return
-	elif not RegionSession.advance_remote_toward(source,goal,4000,2):return
-	if next==ecology:
-		if not RegionSession.advance_toward(next,goal,4000):return
-	elif not RegionSession.advance_remote_toward(next,goal,4000,2):return
+	if not region_wild_pending.has("lease_receipt"):
+		if source==ecology:
+			if not RegionSession.advance_toward(source,goal,4000):return
+		elif not RegionSession.advance_remote_toward(source,goal,4000,2):return
+		if next==ecology:
+			if not RegionSession.advance_toward(next,goal,4000):return
+		elif not RegionSession.advance_remote_toward(next,goal,4000,2):return
 	var uid:String=region_wild_pending.uid;var target:String=region_wild_pending.id;var from:String=region_wild_pending.from
-	var known:=region_known_ids()
-	var batch:=false
-	for a in source.animals.values():
-		if a.uid!=uid and a.get("region_journey",{}).get("to","")==target and RegionMigration.ready(source,a):
-			batch=true;break
 	var tx:Dictionary={}
-	if wild_scoped_enabled and not batch:tx=RegionTransfer.prepare_scoped(source,next,from,target,uid,known)
-	if not tx.get("ok",false):tx=RegionTransfer.prepare(source,next,from,target,"wild",uid,Vector2i.ZERO,cell,known,batch)
-	if batch and not tx.ok:tx=RegionTransfer.prepare(source,next,from,target,"wild",uid,Vector2i.ZERO,cell,known)
+	var packed_rows:Dictionary={}
+	if region_wild_pending.has("lease_receipt"):
+		var reply:Dictionary=region_wild_pending.lease_receipt
+		tx=reply.tx;packed_rows=reply.rows
+		if tx.get("ok",false) and tx.get("in_place",false):wild_scoped_lease_commits+=1
+	elif region_wild_pending.has("scoped_stage"):
+		var result:=region_worker.poll()
+		if result.is_empty():return
+		var staged:Dictionary=region_wild_pending.scoped_stage
+		if not result.get("ok",false) or result.get("kind","")!="scoped_validate" or result.get("uid","")!=uid or result.get("from","")!=from or result.get("id","")!=target or int(result.get("goal",-1))!=goal:
+			# Transport failure is not an ecological rejection. Keep the
+			# original journey, owner and snapshots for a later retry.
+			region_wild_pending.clear();busy=false;region_migration_cooldown=2.0;return
+		if result.validated:
+			packed_rows=result.rows
+			var valid_rows:=true
+			for id in [from,target]:
+				if id==region_active:continue
+				var row:Dictionary=packed_rows.get(id,{})
+				if int(row.get("clock",-1))!=goal or not row.get("snapshot") is String or not row.get("identities") is Dictionary or not row.get("departure") is Dictionary:valid_rows=false
+			if valid_rows:tx=RegionTransfer.commit_scoped(source,next,from,target,uid,staged)
+			if not tx.get("ok",false):
+				region_wild_pending.clear();busy=false;region_migration_cooldown=2.0;return
+			wild_scoped_worker_commits+=1
+		else:
+			tx=RegionTransfer.prepare(source,next,from,target,"wild",uid,Vector2i.ZERO,cell,region_known_ids())
+	else:
+		var known:=region_known_ids()
+		var batch:=false
+		for a in source.animals.values():
+			if a.uid!=uid and a.get("region_journey",{}).get("to","")==target and RegionMigration.ready(source,a):
+				batch=true;break
+		if wild_scoped_enabled:
+			if wild_lease_allowed() and source.get_signal_connection_list("ecology_receipt").is_empty() and next.get_signal_connection_list("ecology_receipt").is_empty():
+				if start_wild_lease(RegionTransfer.prepare_leased.bind(source,next,from,target,uid,known,batch,region_active)):
+					region_wild_pending.lease_started=true;return
+			if not batch and wild_scoped_worker_enabled and region_async_enabled and region_worker.available() and not region_worker.active():
+				var staged:=RegionTransfer.stage_scoped(source,next,from,target,uid,known)
+				if staged.ok:
+					var job:Dictionary={"kind":"scoped_validate","from":from,"id":target,"uid":uid,"goal":goal,"active":region_active}
+					job.merge(staged)
+					if region_worker.start(job):
+						region_wild_pending.scoped_stage=staged;return
+			else:tx=RegionTransfer.prepare_scoped(source,next,from,target,uid,known,batch)
+		if not tx.get("ok",false):tx=RegionTransfer.prepare(source,next,from,target,"wild",uid,Vector2i.ZERO,cell,known,batch)
+		if batch and not tx.ok:tx=RegionTransfer.prepare(source,next,from,target,"wild",uid,Vector2i.ZERO,cell,known)
 	var original:Ecology=ecology;var committed:=false
 	if tx.ok:
 		var active_next:Ecology=tx.source if from==region_active else tx.destination if target==region_active else null
@@ -3385,9 +4354,11 @@ func pump_wild_transition()->void:
 				elif avatar_id!="":native_avatar.attach(self,avatar_id)
 		if admitted:
 			if from!=region_active:
-				publish_local_transfer_snapshot(from,tx.source_snapshot if tx.has("source_snapshot") else tx.source.snapshot(),goal)
+				if packed_rows.has(from):publish_remote_transfer_row(from,packed_rows[from])
+				else:publish_local_transfer_snapshot(from,tx.source_snapshot if tx.has("source_snapshot") else tx.source.snapshot(),goal)
 			if target!=region_active:
-				publish_local_transfer_snapshot(target,tx.destination_snapshot if tx.has("destination_snapshot") else tx.destination.snapshot(),goal)
+				if packed_rows.has(target):publish_remote_transfer_row(target,packed_rows[target])
+				else:publish_local_transfer_snapshot(target,tx.destination_snapshot if tx.has("destination_snapshot") else tx.destination.snapshot(),goal)
 			committed=true;live_save_dirty=true
 			if from!=region_active:region_remote_transfers+=tx.uids.size()
 	if not committed:
@@ -3455,5 +4426,6 @@ func pump_remote_transfer()->void:
 		region_remote_transfers+=wave.size()
 	else:
 		if int(source.get("clock",-1))!=int(region_clock_cache.get(from,-2)) or not source.identities.has(job.uid):return
-		publish_remote_transfer_row(from,source);region_remote_rejections+=1
+		publish_remote_transfer_row(from,source)
+		if result.get("reason","")!="departure_not_ready":region_remote_rejections+=1
 	live_save_dirty=true

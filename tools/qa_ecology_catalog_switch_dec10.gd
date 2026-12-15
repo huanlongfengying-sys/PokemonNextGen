@@ -1,13 +1,14 @@
 extends "res://tools/qa_ecology_native_level_moves_dec10.gd"
 func run()->void:
+	var support:bool="--support-switch" in OS.get_cmdline_user_args()
 	var w:=fixture();w.individual.load_kanto()
-	for move in ["FLIPTURN","UTURN","VOLTSWITCH","PARTINGSHOT"]:
+	for move in (["BATONPASS","HEALINGWISH"] if support else ["FLIPTURN","UTURN","VOLTSWITCH","PARTINGSHOT"]):
 		var p:=P.native_recipe(w,move)
 		check(not p.is_empty() and P.native_valid(w,p) and P.compile(P.graph_for(p))==p,"native volatile graph "+move)
-	for c in [["SQUIRTLE","FLIPTURN",50],["MEOWTH","UTURN",50],["PIKACHU","VOLTSWITCH",50],["MEOWTH","PARTINGSHOT",50]]:test_guard(c[0],c[1],c[2])
-	print("CATALOG_SWITCH_DEC10 ",checks," failures=",failures)
+	for c in ([["EEVEE","BATONPASS",50],["CLEFAIRY","HEALINGWISH",50]] if support else [["SQUIRTLE","FLIPTURN",50],["MEOWTH","UTURN",50],["PIKACHU","VOLTSWITCH",50],["MEOWTH","PARTINGSHOT",50]]):test_guard(c[0],c[1],c[2],support)
+	print("NATIVE_SWITCH_DEC10 " if support else "CATALOG_SWITCH_DEC10 ",checks," failures=",failures)
 	quit(0 if failures.is_empty() else 1)
-func test_guard(species:String,move:String,level:int)->void:
+func test_guard(species:String,move:String,level:int,support:bool=false)->void:
 	var w:=fixture();w.continuous_ground_enabled=true;w.continuous_space_enabled=true;w.individual.load_kanto()
 	var first:=w.spawn(species,point(w),"FEMALE",false,[],true)
 	var second:=w.spawn(species,point(w)+Vector2i(1,0),"FEMALE",false,[],true)
@@ -25,7 +26,7 @@ func test_guard(species:String,move:String,level:int)->void:
 		if Combat.Climate.active(w,a,t) and Combat.Climate.active(w,b,t):w.minute=t;break
 	if not a.moves.any(func(x):return x.id==move):
 		var spec:Dictionary=w.individual.species(a)
-		if move in spec.tutor_moves or move in spec.egg_moves:
+		if move in spec.tutor_moves or (not support and move in spec.egg_moves):
 			var u=w.individual.unit(a);check(u.learn_move(move),"legal tutor "+move);a.merge(u.state,true)
 	if move=="BATONPASS":
 		var u=w.individual.unit(a);check(u.learn_move("DOUBLETEAM"),"learn real boost");a.merge(u.state,true)
@@ -58,7 +59,7 @@ func test_guard(species:String,move:String,level:int)->void:
 	print("OFFER ",w.Trainer.switch_offer(w,s,a,move)," READY ",RT.native_ready(r)," MOBILE ",w.Profiles.mobile(r)," CONTACT ",w.Trainer.contact(w,"trainer:qa",w.pos(a.trainer_anchor),a,6))
 	var row:=cast_move(w,s,a,b,move)
 	if row.is_empty():print("SWITCH EVENTS ",w.events.slice(-8))
-	check(not row.is_empty() and Stamina.valid_cost(row,move) and (row.damage>0 or row.rt.get("secondary",{}).get("applied",false)),"actual paid "+move)
+	check(not row.is_empty() and Stamina.valid_cost(row,move) and (support or row.damage>0 or row.rt.get("secondary",{}).get("applied",false)),"actual paid "+move)
 	if row.is_empty():return
 	var f:Dictionary=row.rt.get("field_condition",{})
 	check(not f.is_empty() and P.EnvironmentSkill.valid_state(f),"valid volatile state")

@@ -12,6 +12,7 @@ func ck(ok:bool,label:String)->void:
  if not ok:fails.append(label)
 func _initialize():call_deferred("run")
 func run():
+ if "--equivalent-icons" in OS.get_cmdline_user_args():equivalent_icons();return
  var data:Dictionary=Identity.source_data("res://runtime/ecology/data/legacy_items.json")
  var legacy:Dictionary=data.items
  var identity:=Identity.new()
@@ -132,3 +133,16 @@ func run():
  print("LEGACY_ITEM_RESULT ",JSON.stringify({"checks":checks,"fails":fails,"items":legacy.size(),"pockets":pockets,"new_total":c.tables.items.size(),"unique_pngs":paths.size(),"machine":machine,"display":DisplayServer.get_name()}))
  quit(0 if fails.is_empty() else 1)
 
+
+func equivalent_icons():
+ var manifest:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://runtime/ecology/data/legacy_item_icons.json"))
+ var count:=0
+ for id in manifest.rows:
+  var row:Dictionary=manifest.rows[id]
+  if row.mode!="shared_equivalent":continue
+  count+=1
+  var original:Dictionary=manifest.rows.get(row.alias,{})
+  var texture=UI.legacy_icon(id);var donor=UI.legacy_icon(row.alias)
+  ck(not original.is_empty() and row.file==original.file and texture!=null and is_same(texture,donor) and row.file!="000.png","actual shared decoded original texture "+id)
+ ck(count>=4 and count==int(manifest.coverage.get("shared_equivalent",0)),"manifest aliases correspond to actual rows")
+ print("EQUIVALENT_ICONS ",checks," ",fails);quit(0 if fails.is_empty() else 1)

@@ -1,13 +1,18 @@
 extends "res://tools/qa_ecology_native_level_moves_dec10.gd"
 func run()->void:
-	var w:=fixture();w.individual.load_kanto()
-	var p:=P.native_recipe(w,"GROWTH")
-	check(not p.is_empty() and P.native_valid(w,p) and P.compile(P.graph_for(p))==p,"native weather boost graph")
-	test_effect("BULBASAUR","GROWTH",20,false)
-	test_effect("BULBASAUR","GROWTH",20,true)
-	print("NATIVE_GROWTH_DEC10 ",checks," failures=",failures)
+	if "--rain" in OS.get_cmdline_user_args():
+		test_effect("PIKACHU","THUNDER",44,false,true)
+		test_effect("PIDGEY","HURRICANE",53,false,true)
+		print("NATIVE_RAIN_DEC10 ",checks," failures=",failures)
+	else:
+		var w:=fixture();w.individual.load_kanto()
+		var p:=P.native_recipe(w,"GROWTH")
+		check(not p.is_empty() and P.native_valid(w,p) and P.compile(P.graph_for(p))==p,"native weather boost graph")
+		test_effect("BULBASAUR","GROWTH",20,false)
+		test_effect("BULBASAUR","GROWTH",20,true)
+		print("NATIVE_GROWTH_DEC10 ",checks," failures=",failures)
 	quit(0 if failures.is_empty() else 1)
-func test_effect(species:String,move:String,level:int,sunny:bool)->void:
+func test_effect(species:String,move:String,level:int,sunny:bool,rain:bool=false)->void:
 	var w:=fixture();w.continuous_ground_enabled=true;w.individual.load_kanto()
 	var first:=w.spawn(species,point(w),"FEMALE",false,[],true)
 	var second:=w.spawn(species,point(w)+Vector2i(1 if move=="FAKEOUT" else 2,0),"FEMALE",false,[],true)
@@ -39,17 +44,31 @@ func test_effect(species:String,move:String,level:int,sunny:bool)->void:
 		var k:String="CAPABILITY_PART_"+str(part).to_upper()
 		if Stamina.COOLDOWNS.has(k):Stamina.ensure(b).cooldowns[k]=Stamina.COOLDOWNS[k]
 	b.status="SLEEP";b.status_turns=3
-	if sunny:
-		var u=w.individual.unit(a);check(u.learn_move("SUNNYDAY"),"legal sunny day tutor");a.merge(u.state,true)
-		var weather:=cast_move(w,s,a,b,"SUNNYDAY")
-		check(not weather.is_empty() and P.EnvironmentSkill.weather(s)=="sun","actual paid weather")
+	if rain:
+		check(RT.Secondary.aim_spread(w,s,a,b,move)>0.0,"dry aim dispersion "+move)
+		var u=w.individual.unit(a);check(u.learn_move("RAINDANCE"),"legal rain dance tutor");a.merge(u.state,true)
+		var weather:=cast_move(w,s,a,b,"RAINDANCE")
+		check(not weather.is_empty() and P.EnvironmentSkill.weather(s)=="rain","actual paid rain")
+		check(RT.Secondary.aim_spread(w,s,a,b,move)==0.0,"rain eliminates aim dispersion "+move)
 		for i in range(45):w.advance_realtime(Motor.DT)
 		b.status="SLEEP";b.status_turns=3
-	var row:=cast_move(w,s,a,b,move)
-	check(not row.is_empty() and Stamina.valid_cost(row,move),"actual paid growth "+move)
-	if row.is_empty():return
-	var expected:float=2.0 if sunny else 1.0
-	check(RT.Boost.stage(s,s.rt.motors[a.uid],"ATTACK")==expected and RT.Boost.stage(s,s.rt.motors[a.uid],"SPECIAL_ATTACK")==expected,"actual weather-scaled growth")
+		var row:=cast_move(w,s,a,b,move)
+		check(not row.is_empty() and Stamina.valid_cost(row,move) and row.damage>0,"actual paid weather attack "+move)
+		if row.is_empty():return
+		if move=="THUNDER":check(row.rt.get("status_effect",{}).get("chance")==30,"native paralysis roll")
+		else:check(row.rt.get("secondary",{}).get("chance")==30,"native confusion roll")
+	else:
+		if sunny:
+			var u=w.individual.unit(a);check(u.learn_move("SUNNYDAY"),"legal sunny day tutor");a.merge(u.state,true)
+			var weather:=cast_move(w,s,a,b,"SUNNYDAY")
+			check(not weather.is_empty() and P.EnvironmentSkill.weather(s)=="sun","actual paid weather")
+			for i in range(45):w.advance_realtime(Motor.DT)
+			b.status="SLEEP";b.status_turns=3
+		var row:=cast_move(w,s,a,b,move)
+		check(not row.is_empty() and Stamina.valid_cost(row,move),"actual paid growth "+move)
+		if row.is_empty():return
+		var expected:float=2.0 if sunny else 1.0
+		check(RT.Boost.stage(s,s.rt.motors[a.uid],"ATTACK")==expected and RT.Boost.stage(s,s.rt.motors[a.uid],"SPECIAL_ATTACK")==expected,"actual weather-scaled growth")
 	var o:=Model.new();o.spatial_motion_enabled=true;o.realtime_combat_enabled=true;o.continuous_ground_enabled=true;o.individual.load_kanto()
 	check(o.restore(JSON.parse_string(JSON.stringify(w.snapshot()))),"canonical restore "+move)
 func cast_move(w:Model,s:Dictionary,a:Dictionary,b:Dictionary,move:String)->Dictionary:

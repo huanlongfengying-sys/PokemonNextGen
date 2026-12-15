@@ -7,7 +7,7 @@ from pathlib import Path
 import json, hashlib, shutil, collections, re, os
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT.parent / "mkxp-z"
+SOURCE = ROOT.parent / "宝可梦超世代"
 OUT = ROOT / "runtime/ecology/data"
 ART = ROOT / "runtime/pokemon_art/items"
 PNG = b"\x89PNG\r\n\x1a\n"
@@ -39,6 +39,99 @@ def write(path,data):
     tmp=path.with_suffix(".tmp")
     tmp.write_text(json.dumps(data,ensure_ascii=False,separators=(",",":")),encoding="utf8")
     tmp.replace(path)
+def reuse_equivalent_icons(items, data):
+    """Share existing artwork only for identical normalized item semantics.
+
+    Prices and redundant registration fields do not change appearance.
+    Keep IDs, behavior, original donor and file hash separate. No new PNG.
+    """
+    import unicodedata
+    def norm(v):
+        return "".join(unicodedata.normalize("NFKC",v or "").casefold().split())
+    def signature(row):
+        return (norm(row.get("real_name")),norm(row.get("real_description")),row.get("pocket"),row.get("field_use"),row.get("battle_use"),row.get("consumable"),row.get("move"),tuple(sorted(row.get("flags",[]))))
+    groups=collections.defaultdict(list)
+    for ident,row in items.items():
+        icon=data["rows"].get(ident,{})
+        if icon.get("mode") not in ("exact_native","exact_local","exact_public"):continue
+        source=data["sources"].get(icon.get("file",""),{})
+        path=ART/icon["file"]
+        if source.get("sha256") and valid_png(path):groups[signature(row)].append(ident)
+    aliases=[]
+    for ident,row in items.items():
+        icon=data["rows"].get(ident,{})
+        if icon.get("mode")!="generic_fallback":continue
+        sig=signature(row)
+        if not sig[0] or not sig[1]:continue
+        candidates=groups.get(sig,[])
+        if len(candidates)!=1:continue
+        alias=candidates[0];file=data["rows"][alias]["file"]
+        if sha(ART/file)!=data["sources"][file]["sha256"]:continue
+        data["rows"][ident]={"file":file,"mode":"shared_equivalent","alias":alias}
+        aliases.append([ident,alias])
+    data["coverage"]=dict(collections.Counter(r["mode"] for r in data["rows"].values()))
+    return aliases
+
+if __name__=="__main__" and "--reuse-equivalent-icons" in __import__("sys").argv:
+    manifest=OUT/"legacy_item_icons.json"
+    data=json.loads(manifest.read_text(encoding="utf8"))
+    items=json.loads((OUT/"legacy_items.json").read_text(encoding="utf8"))["items"]
+    aliases=reuse_equivalent_icons(items,data)
+    if aliases:write(manifest,data)
+    print(json.dumps({"aliases":aliases,"coverage":data["coverage"]},ensure_ascii=True))
+    raise SystemExit(0)
+
+def fill_archive_icons():
+    """Only supplement exact-ID fallback rows; no full database rebuild or archive extraction."""
+    import io, zipfile, subprocess
+    from PIL import Image
+    manifest=OUT/"legacy_item_icons.json"
+    data=json.loads(manifest.read_text(encoding="utf8"))
+    pending={k.upper():k for k,v in data["rows"].items() if v["mode"]=="generic_fallback"}
+    archive_patterns=((SOURCE,"*Overstock*.zip"),(ROOT.parent,"*/Pokemon_Consonancia*.zip"),(ROOT.parent,"*/*3.3*.zip"),(ROOT.parent,"*/Reborn-*.zip"))
+    # Prefer the old project donor, then other local games. Never extract a game tree.
+    added=[]
+    for folder,pattern in archive_patterns:
+        for archive in sorted(folder.glob(pattern)):
+            with zipfile.ZipFile(archive) as z:
+                for info in z.infolist():
+                    name=info.filename.replace(chr(92),"/")
+                    path=Path(name)
+                    key=path.stem.upper()
+                    if key not in pending or path.suffix.lower()!=".png" or path.parent.name.lower() not in ("items","icons") or path.parent.parent.name.lower()!="graphics" or not 0<info.file_size<=8*1024*1024:continue
+                    try:blob=z.read(info)
+                    except (RuntimeError,NotImplementedError):
+                        # A locally supplied archive may declare its password in the filename.
+                        match=re.search(r"[0-9]{6,8}",archive.stem)
+                        seven=Path("D:/7-Zip/7z.exe")
+                        if not match or not seven.is_file():continue
+                        result=subprocess.run([str(seven),"x","-so","-p"+match.group(),"-y",str(archive),info.filename],capture_output=True,creationflags=0x08000000)
+                        if result.returncode!=0:continue
+                        blob=result.stdout
+                    if not blob.startswith(PNG):continue
+                    try:
+                        with Image.open(io.BytesIO(blob)) as im:
+                            if im.format!="PNG" or not 0<im.width<=512 or not 0<im.height<=512:continue
+                            im.verify()
+                        with Image.open(io.BytesIO(blob)) as im:im.load()
+                    except (OSError,ValueError):continue
+                    ident=pending[key]
+                    assert re.fullmatch(r"[A-Za-z0-9_]+",ident)
+                    filename=ident+".png"
+                    dest=ART/filename
+                    if dest.exists() and dest.read_bytes()!=blob:continue
+                    if not dest.exists():dest.write_bytes(blob)
+                    data["rows"][ident]={"file":filename,"mode":"exact_local"}
+                    data["sources"][filename]={"origin":"local_archive","source":str(archive.relative_to(ROOT.parent))+"::"+name,"sha256":hashlib.sha256(blob).hexdigest(),"rights":"local fan-game art; public redistribution rights not verified"}
+                    added.append(ident);del pending[key]
+    data["coverage"]=dict(collections.Counter(r["mode"] for r in data["rows"].values()))
+    write(manifest,data)
+    print(json.dumps({"added":added,"coverage":data["coverage"]},ensure_ascii=True))
+
+if __name__=="__main__" and "--fill-archive-icons" in __import__("sys").argv:
+    fill_archive_icons()
+    raise SystemExit(0)
+
 items, provenance=load("items")
 moves,_=load("moves")
 # Import the data-only portions of active deferred registration modules.
@@ -380,6 +473,9 @@ for ident,row in items.items():
         sources[used[key]]={"origin":origin,"source":str(p.relative_to(ROOT.parent) if p.is_relative_to(ROOT.parent) else p),"sha256":sha(p)}
     result[ident]={"file":used[key],"mode":mode};modes[mode]+=1
 write(OUT/"legacy_items.json",{"schema":1,"source":provenance,"compiled_count":compiled_count,"runtime_sources":runtime_sources,"items":items})
-write(OUT/"legacy_item_icons.json",{"schema":1,"rows":result,"coverage":dict(modes),"sources":sources})
+icon_manifest={"schema":1,"rows":result,"coverage":dict(modes),"sources":sources}
+reuse_equivalent_icons(items,icon_manifest)
+write(OUT/"legacy_item_icons.json",icon_manifest)
+modes=icon_manifest["coverage"]
 print(json.dumps({"native_items":compiled_count,"runtime_items":len(runtime_sources),"total_imported":len(items),"pockets":dict(collections.Counter(r["pocket"] for r in items.values())),"icons":dict(modes),"copied_files":copied,"reused_files":same,"wrapped_imports_removed":removed,"conflicts_preserved":conflicts,"source_sha256":provenance["sha256"]}))
 

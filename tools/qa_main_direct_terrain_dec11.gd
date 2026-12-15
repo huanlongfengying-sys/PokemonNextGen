@@ -3,7 +3,33 @@ func capture(v)->Dictionary:
  var out:Dictionary={}
  for k in v.orbit_mesh.chunks:out[k]=describe(v.orbit_mesh.chunks[k])
  return out
+func packed_top_proof():
+ var g=load("res://runtime/formal_ecology.tscn").instantiate()
+ g.autosave_enabled=false;g.input_enabled=false;g.ecology_clock_enabled=false
+ root.add_child(g);await process_frame
+ var w=g.ecology;w.set_meta("native_packed_top",false)
+ g.orbit_set_pose(0.0,0.74)
+ for i in range(5):await process_frame
+ g.set_process(false);g.set_physics_process(false)
+ var v=g.ecology_view;var mesh=v.orbit_mesh
+ if not is_instance_valid(mesh) or not mesh.native_records:root.remove_child(g);g.free();quit(2);return
+ var state:Dictionary=w.snapshot()
+ var ref:=capture(v);var times:Array=[]
+ for mode in [false,true]:
+  w.set_meta("native_packed_top",mode);mesh.clear_chunks()
+  var started:=Time.get_ticks_usec();mesh.sync(v);times.append(Time.get_ticks_usec()-started)
+  if capture(v)!=ref:ck(false,"exact native packed full region "+str(mode))
+  var exact_signatures:=true
+  for k in mesh.chunks:
+   if mesh.chunk_signatures.get(k,[])!=mesh.chunk_signature(v,k,v.get_node("Terrain").tile_set):exact_signatures=false;break
+  ck(exact_signatures,"inline native chunk signatures identical to independent row scan "+str(mode))
+ var same:bool=state==w.snapshot()
+ ck(same,"authoritative world unchanged")
+ ck(not ref.is_empty() and mesh.top_template_hits>0,"real full region templates reused")
+ print("PACKED_TOP_PROOF ",JSON.stringify({"times_us":times,"chunks":ref.size(),"hits":mesh.top_template_hits,"misses":mesh.top_template_misses,"failures":failures,"snapshot_same":same}))
+ root.remove_child(g);g.free();quit(0 if failures.is_empty() else 1)
 func run():
+ if "--packed-top-proof" in OS.get_cmdline_user_args():await packed_top_proof();return
  var totals:={"chunks":0,"vertices":0,"falls":0,"snow":0,"reference_us":0,"direct_us":0,"flat_cells":0,"native_cells":0}
  for scene in ["fall","snow"]:
   var snow_id:=""

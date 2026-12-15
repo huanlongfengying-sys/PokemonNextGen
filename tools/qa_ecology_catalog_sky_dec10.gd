@@ -1,13 +1,14 @@
 extends "res://tools/qa_ecology_native_level_moves_dec10.gd"
 func run()->void:
+	var below:bool="--subsurface" in OS.get_cmdline_user_args()
 	var w:=fixture();w.individual.load_kanto()
-	for move in ["FLY","BOUNCE"]:
+	for move in (["DIG","DIVE"] if below else ["FLY","BOUNCE"]):
 		var p:=P.native_recipe(w,move)
 		check(not p.is_empty() and P.native_valid(w,p) and P.compile(P.graph_for(p))==p,"native volatile graph "+move)
-	for c in [["PIDGEY","FLY",50],["CLEFAIRY","BOUNCE",50]]:test_guard(c[0],c[1],c[2])
-	print("CATALOG_SKY_DEC10 ",checks," failures=",failures)
+	for c in ([["SANDSHREW","DIG",50],["SEEL","DIVE",50]] if below else [["PIDGEY","FLY",50],["CLEFAIRY","BOUNCE",50]]):test_guard(c[0],c[1],c[2],below)
+	print("NATIVE_MEDIUM_DEC10 " if below else "CATALOG_SKY_DEC10 ",checks," failures=",failures)
 	quit(0 if failures.is_empty() else 1)
-func test_guard(species:String,move:String,level:int)->void:
+func test_guard(species:String,move:String,level:int,below:bool=false)->void:
 	var w:=Model.new();w.spatial_motion_enabled=true;w.size_variation_enabled=true;w.realtime_combat_enabled=true;w.continuous_ground_enabled=true;w.continuous_space_enabled=true;w.environment_enabled=true;w.setup();w.animals.clear();w.tribes.clear();w.activities.clear();w.minute=420;w.individual.load_kanto()
 	for r in w.resources.values():r.occupants.clear()
 	var p:=point(w);var q:=p+Vector2i.RIGHT
@@ -63,16 +64,16 @@ func test_guard(species:String,move:String,level:int)->void:
 	for i in range(350):
 		if not w.duels.has(s.id):break
 		w.advance_realtime(Motor.DT)
-		depth=maxf(depth,Motor.point3(w,a).z)
+		depth=minf(depth,Motor.point3(w,a).z) if below else maxf(depth,Motor.point3(w,a).z)
 		if move=="DIVE" and a.has("rt_space") and i%15==0:print("DIVE DEBUG ",i," ",a.rt_space)
-		if depth>=0.5 and not attempted:
+		if (depth<=-0.5 if below else depth>=0.5) and not attempted:
 			attempted=true
 			var mid:=Model.new();mid.size_variation_enabled=true;mid.spatial_motion_enabled=true;mid.realtime_combat_enabled=true;mid.continuous_ground_enabled=true;mid.continuous_space_enabled=true;mid.environment_enabled=true;mid.individual.load_kanto()
 			check(mid.restore(JSON.parse_string(JSON.stringify(w.snapshot()))),"real subsurface restore "+move)
 		for e in results(w):
 			if e.uid==a.uid and e.data.move==move:row=e.data;break
 		if not row.is_empty():break
-	check(depth>=0.5,"real subsurface travel "+move)
+	check(depth<=-0.5 if below else depth>=0.5,"real subsurface travel "+move)
 	check(not row.is_empty() and Stamina.valid_cost(row,move),"paid native action "+move)
 	if not row.is_empty():print("RESULT ",move," ",row);check(row.damage>0 and row.rt.medium.completed and Motor.point3(w,a).z==0,"actual emergence then hit "+move)
 	var o:=Model.new();o.size_variation_enabled=true;o.spatial_motion_enabled=true;o.realtime_combat_enabled=true;o.continuous_ground_enabled=true;o.continuous_space_enabled=true;o.environment_enabled=true;o.individual.load_kanto()

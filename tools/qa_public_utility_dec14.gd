@@ -1,0 +1,132 @@
+extends "res://tools/qa_world_market_dec13.gd"
+func run():
+ if "--funded-industry" in OS.get_cmdline_user_args():funded_industry();return
+ if "--funded-trace" in OS.get_cmdline_user_args():funded_trace();return
+ var region:="1,9";var w=Session.create_at_epoch(region,0)
+ if not ck(w!=null,"actual native city with public utilities"):done();return
+ var N=w.HumanNPC;var B=w.Entities.Buildings;var T=w.Trainer
+ var worker:Dictionary={}
+ for a in w.animals.values():
+  if a.alive and a.species_id=="HUMAN" and a.human_mind.get("occupation",{}).get("role","")=="medical":
+   worker=a;break
+ if not ck(not worker.is_empty(),"real medical worker from city founding"):done();return
+ var job:Dictionary=worker.human_mind.occupation;var room:Dictionary={}
+ for row in w.totals.kanto_urban_v1:
+  if w.pos(row.door)==w.pos(job.door):room=row;break
+ if not ck(not room.is_empty(),"original medical workplace"):done();return
+ var rect:=Rect2i(int(room.rect[0]),int(room.rect[1]),int(room.rect[2]),int(room.rect[3]))
+ var load_site:Dictionary={}
+ for r in w.resources.values():
+  if r.kind=="structure" and rect.has_point(w.pos(r.cell)) and B.TYPES[B.type_of(r)].get("service","")=="heal":
+   load_site=r;break
+ if not ck(not load_site.is_empty() and B.connected(w,load_site,B.power_connected).size()>1,"actual public healer and connected electrical nodes"):done();return
+ worker.energy=100.0;worker.hunger=0.0;worker.thirst=0.0;worker.stress=0.0;worker.sleep_pressure=0.0
+ var who:=Settlement.owner(worker)
+ stock(w,worker,{"ECO_BUILD_GENERATOR":1,"ECO_CHARCOAL":4,"ECO_METAL_PLATE":1})
+ # Choose real daylight deficit, not edited generation/charge.
+ var found:=false
+ for minute in range(420,1081,60):
+  w.minute=minute
+  if not Settlement.eligible(w,worker):continue
+  var plan:=Settlement.power_plan(w,worker,load_site,B.station_catalog(w,w.pos(worker.cell),24),Settlement.inventory(w,worker))
+  if plan.kind=="place_power":found=true;break
+ if not ck(found,"real solar network insufficient at eligible work time"):done();return
+ print("PUBLIC_GRID_INITIAL ",w.minute," ",worker.cell," ",room.door," ",load_site.cell," ",B.connected(w,load_site,B.power_connected))
+ var initial:int=T.bag(w,who).quantity("ECO_BUILD_GENERATOR")
+ var gen:Dictionary={}
+ for i in range(100):
+  if worker.has("rt_walk"):
+   for tick in range(160):
+    if not worker.has("rt_walk"):break
+    w.Motor.advance_walk(w,worker,2)
+   continue
+  for id in B.connected(w,load_site,B.power_connected):
+   if B.type_of(w.resources[id])=="ECO_BUILD_GENERATOR":
+    gen=w.resources[id];break
+  if not gen.is_empty():break
+  var n:int=N.utility_work(w,worker)
+  if i<10:print("PUBLIC_GRID_STEP ",i," labor=",n," cell=",worker.cell," walk=",worker.get("rt_walk",{}))
+ if not ck(not gen.is_empty() and T.bag(w,who).quantity("ECO_BUILD_GENERATOR")==initial-1 and B.near(w,gen,w.pos(worker.cell)),"worker physically installs paid connected generator for public service"):done();return
+ ck(not B.power_active(w,load_site) and not B.lit(w,gen),"placement alone cannot create power")
+ var state:Dictionary=w.snapshot();var ledger=Macro.Ledger.new(state,region);var budget:Dictionary={worker.uid:4}
+ Macro.human_farm_work(state,ledger,budget)
+ ck(int(state.trainers[who].bag.get("ECO_CHARCOAL",0))==4 and not B.lit(ledger,state.resources[gen.id]),"remote insufficient paid labor cannot fuel")
+ budget[worker.uid]=5
+ Macro.human_farm_work(state,ledger,budget)
+ ck(budget[worker.uid]==0 and state.trainers[who].bag.get("ECO_CHARCOAL",0)==2 and B.lit(ledger,state.resources[gen.id]),"remote utility worker uses existing budget and pays real fuel")
+ ledger.minute+=60;state.minute=ledger.minute;B.power_hourly(ledger)
+ ck(B.power_active(ledger,state.resources[load_site.id]),"remote connected generator actually powers original public healer")
+ ck(Session.restore_native(region,JSON.parse_string(JSON.stringify(state)))!=null,"remote power and worker inventory restore natively")
+ var before:float=worker.energy
+ ck(N.utility_work(w,worker)>0 and T.bag(w,who).quantity("ECO_CHARCOAL")==2 and B.lit(w,gen) and worker.energy<before,"near worker pays fuel and real labor energy")
+ w.minute+=60;B.power_hourly(w)
+ ck(B.power_active(w,load_site),"near identical original power settlement")
+ ck(N.utility_work(w,worker)==0 and T.bag(w,who).quantity("ECO_CHARCOAL")==2,"healthy powered workplace does not repeat fuel")
+ ck(Session.restore_native(region,JSON.parse_string(JSON.stringify(w.snapshot())))!=null,"native public power expansion survives same UID restore")
+ # A live generator with less than one hour of fuel must acquire its
+ # next batch using the existing recipe/collection planner.
+ w.minute=int(gen.building.fuel_until)-30
+ var old_until:int=gen.building.fuel_until
+ var b=T.bag(w,who);b.remove("ECO_CHARCOAL",b.quantity("ECO_CHARCOAL"));w.trainers[who].bag=b.snapshot()
+ var next:=Settlement.power_plan(w,worker,load_site,B.station_catalog(w,w.pos(worker.cell),24),Settlement.inventory(w,worker))
+ ck(next.kind in ["collect","craft","fuel","place"] and B.lit(w,gen),"live fuel reserve planning before expiry")
+ ck(gen.building.fuel_until==old_until and T.bag(w,who).quantity("ECO_CHARCOAL")==0,"planning grants no fuel or extended generation")
+ print("FUEL_RESERVE_PLAN ",next)
+ done()
+
+func funded_industry():
+ var region:="1,9";var w=Session.create_at_epoch(region,0)
+ if not ck(w!=null,"native city"):done();return
+ var N=w.HumanNPC;var B=w.Entities.Buildings;var T=w.Trainer
+ var a:Dictionary={}
+ for body in w.animals.values():
+  if body.alive and body.species_id=="HUMAN" and body.human_mind.get("occupation",{}).get("role","")=="medical":a=body;break
+ if not ck(not a.is_empty(),"native medical resident"):done();return
+ var who:=Settlement.owner(a)
+ var here:=Vector2i(-1,-1)
+ for y in range(90,115):
+  for x in range(90,150):
+   var p:=Vector2i(x,y)
+   if w.walkable(p) and w.SpatialMotion.landing_clear(w,a,p) and B.safe_cell(w,p+Vector2i.RIGHT,"ECO_BUILD_FIRE") and B.safe_cell(w,p+Vector2i.LEFT,"ECO_BUILD_SMELTER"):here=p;break
+  if here.x>=0:break
+ if not ck(here.x>=0,"legal installed production site"):done();return
+ w.minute=600;a.cell=w.xy(here);a.energy=100.0;a.hunger=18.0;a.thirst=10.0;a.sleep_pressure=0.0;a.erase("rt_position")
+ stock(w,a,{"ECO_BUILD_FIRE":1,"ECO_BUILD_SMELTER":1,"ECO_WOOD":15,"ECO_RAW_METAL":5})
+ if not ck(B.place(w,a,"ECO_BUILD_FIRE",here+Vector2i.RIGHT,here,false,who) and B.place(w,a,"ECO_BUILD_SMELTER",here+Vector2i.LEFT,here,false,who),"actual paid private facilities"):done();return
+ var state:Dictionary=JSON.parse_string(JSON.stringify(w.snapshot()));var ledger=Macro.Ledger.new(state,region)
+ if not ck(ledger.load_identity(),"canonical remote ledger"):done();return
+ var actor:Dictionary=state.animals[a.uid]
+ ck(N.funded_industry(ledger,actor,4)==0,"less than one labor slice denied")
+ var work:int=N.funded_industry(ledger,actor,5)
+ if not ck(work==5 and int(state.trainers[who].bag.get("ECO_WOOD",0))==13,"eligible resident above old fifteen threshold pays fire fuel"):done();return
+ # This isolated fixture supplies elapsed paid time; no stock injections
+ # after setup. The ordinary recipe planner chooses each prerequisite.
+ for i in range(20):
+  ledger.minute+=5;state.minute=ledger.minute
+  if actor.human_mind.has("personal_work"):work=N.continue_personal_craft(ledger,actor,5)
+  else:work=N.funded_industry(ledger,actor,5)
+  if int(state.trainers[who].bag.get("ECO_REFINED_METAL",0))>=2:break
+  if work<=0:break
+ var bag:Dictionary=state.trainers[who].bag
+ ck(int(bag.get("ECO_WOOD",0))==9 and int(bag.get("ECO_CHARCOAL",0))==0 and int(bag.get("ECO_RAW_METAL",0))==2 and int(bag.get("ECO_REFINED_METAL",0))==2,"funded full chain pays wood charcoal raw ore and output")
+ ck(actor.energy<100.0 and not actor.human_mind.has("personal_work"),"real labor paid and completed")
+ ck(Session.restore_native(region,JSON.parse_string(JSON.stringify(state)))!=null,"funded industrial chain native restore")
+ done()
+
+# Read-only trace of the sole real city checkpoint. No grants, moves,
+# clock advance or checkpoint writes. Report the actual planner gates.
+func funded_trace():
+ var doc:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://qa_reports/urban_soak_checkpoint_dec14.json"))
+ var state:Dictionary=doc.snapshot.ecology;var region:String=doc.snapshot.regional_world.active
+ var ledger=Macro.Ledger.new(state,region)
+ if not ck(ledger.load_identity(),"actual checkpoint ledger"):done();return
+ var N=ledger.HumanNPC;var B=ledger.Entities.Buildings
+ for a in state.animals.values():
+  if not a.alive or a.species_id!="HUMAN" or not a.human_mind.get("occupation",{}).get("role","") in ["medical","merchant"]:continue
+  var bag:Dictionary=Settlement.inventory(ledger,a);var here:Vector2i=ledger.pos(a.cell)
+  var observed:Dictionary=B.station_catalog(ledger,here,48)
+  var step:=Settlement.next_step(ledger,a,"ECO_REFINED_METAL",{},48,3,{},observed)
+  var station:String=step.get("station",step.item if step.kind=="fuel" else "")
+  var site:Dictionary=ledger.resources.get(observed.get(station,{}).get("uid",""),{})
+  print("FUNDED_TRACE ",JSON.stringify({"uid":a.uid,"minute":ledger.minute,"cell":a.cell,"eligible":Settlement.eligible(ledger,a),"needs":[a.hunger,a.thirst,a.energy,a.sleep_pressure],"human_due":a.human_due,"work":a.human_mind.get("personal_work",{}),"bag":bag,"step":step,"site":site.get("id",""),"site_cell":site.get("cell",[]),"station":observed.get("ECO_BUILD_SMELTER",{}),"fire":observed.get("ECO_BUILD_FIRE",{}),"local_step":N.local_utility_step(ledger,a,step,observed,bag,5,48,false),"provision":N.provision_blocked(ledger,a),"travel":N.Brain.travel_deficit(ledger,a,N.Brain.food_budget(ledger,a,bag,N.E.GOODS),ledger.distance(here,ledger.pos(site.cell))) if not site.is_empty() else {}}))
+ done()

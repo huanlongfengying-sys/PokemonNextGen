@@ -30,7 +30,16 @@ static func volume(a:Dictionary)->Vector3:
 	# Half extents: x span, y depth, vertical body clearance in pixels.
 	return Body.collision_volume(a)
 static func airborne(a:Dictionary)->bool:
-	return Profiles.air_support(a) and a.alive and a.hp>0 and a.attached=="" and bool(a.get("space_airborne",false))
+	return bool(a.get("space_airborne",false)) and a.alive and a.hp>0 and a.attached=="" and Profiles.air_support(a)
+static func current_point(w,a:Dictionary)->Vector3:
+	# Exact current position. Hypothetical movement still uses location().
+	if a.has("rt_air"):return w.Motor.unpack3(a.rt_air)
+	if not a.get("alive",true) and a.has("corpse_height"):return location(w,a,w.pos(a.cell),0,false)
+	if a.has("rt_space"):return w.Motor.unpack3(a.rt_space.point)
+	if a.attached!="":return location(w,a,w.pos(a.cell),int(a.get("flight_level",0)),false)
+	if airborne(a):return Vector3(int(a.cell[0])*32.0,int(a.cell[1])*32.0,36.0+int(a.get("flight_level",0))*HEIGHT_PX)
+	if a.has("rt_position"):return Vector3(float(a.rt_position[0]),float(a.rt_position[1]),0)
+	return Vector3(int(a.cell[0])*32.0,int(a.cell[1])*32.0,0)
 static func location(w,a:Dictionary,cell:Vector2i,band:int,air:bool)->Vector3:
 	var z:float=0.0
 	if a.has("rt_air") and cell==w.pos(a.cell): return w.Motor.unpack3(a.rt_air)
@@ -271,7 +280,7 @@ static func swept_overlap(from:Vector3,to:Vector3,center:Vector3,extent:Vector3)
 static func reserve(w,a:Dictionary,from:Vector3,to:Vector3,voluntary:bool=true)->void:
 	# An arrival can change the body coordinate later in this same decision.
 	# Rebuild the derived biological view at the next admission query.
-	if w.get_meta("biology_packed_admission",false) and not w.biological_admission_rows.is_empty():w.biological_admission_rows.clear()
+	if w.biological_admission_allowed and not w.biological_admission_rows.is_empty():w.biological_admission_rows.clear()
 	var prior:Dictionary=w.space_segments.get(a.uid,{})
 	w.space_segments[a.uid]={"minute":w.minute,"from":prior.from if prior.get("minute",-1)==w.minute else from,"to":to}
 	if voluntary and w.size_variation_enabled and Profiles.mobile(a):
@@ -332,6 +341,22 @@ static func core_volume(a:Dictionary)->Vector3:
 	var v:=volume(a)
 	if Profiles.flies(a): v.x=minf(v.x,10.0*Profiles.Size.scale(a)); v.y=minf(v.y,10.0*Profiles.Size.scale(a))
 	return v
+# Only expanded bodies need this additional water-footprint check.
+# Reuse the same conservative swept core extents as collision admission.
+static func expanded_water_clear(w,a:Dictionary,from:Vector3,to:Vector3,ext:Vector3)->bool:
+	if not a.has("dynamax_scale") and not a.has("special_form_id"):return true
+	var here:=Vector2i(roundi(to.x/32.0),roundi(to.y/32.0))
+	if to.z>=0.0 and (to.z>0.001 or not Entities.liquid_at(w,here)):return true
+	if to.z<0.0 and a.get("rt_space",{}).get("action")!="water_dive":return true
+	var low:=Vector2(from.x,from.y).min(Vector2(to.x,to.y))-Vector2(ext.x,ext.y)
+	var high:=Vector2(from.x,from.y).max(Vector2(to.x,to.y))+Vector2(ext.x,ext.y)
+	var required_depth:=maxf(0.0,-minf(from.z,to.z)+ext.z) if minf(from.z,to.z)<0.0 else 0.0
+	for y in range(floori((low.y+16.01)/32.0),floori((high.y+15.99)/32.0)+1):
+		for x in range(floori((low.x+16.01)/32.0),floori((high.x+15.99)/32.0)+1):
+			var p:=Vector2i(x,y)
+			if not w.inside(p) or not Entities.liquid_at(w,p) or float(Entities.water_column(w,p))<required_depth:return false
+	return true
+
 static func solid_clear(w,a:Dictionary,from:Vector3,to:Vector3,known_shape:Array=[])->bool:
 	if not w.get_meta("detailed_perf",false):
 		return _perf_impl_solid_clear(w, a, from, to, known_shape)
@@ -358,19 +383,39 @@ static func _perf_impl_solid_clear(w,a:Dictionary,from:Vector3,to:Vector3,known_
 		if job.get("action")=="skill_medium" and job.host=="DIG":
 			if not w.Entities.can_dig(w,wet_cell) or to.z< -w.Motor.medium_depth(a,"DIG") or Vector2(to.x,to.y).distance_to(Vector2(from.x,from.y))>0.001:return false
 		elif not w.environment_enabled or (job.get("action")!="water_dive" and not (job.get("action")=="skill_medium" and job.host=="DIVE")) or to.z< -Profiles.dive_depth(a) or w.Entities.water_depth(w,wet_cell)<2 or to.z< -float(w.Entities.water_column(w,wet_cell)) or not w.Entities.liquid_at(w,wet_cell): return false
+	if not expanded_water_clear(w,a,from,to,full):return false
 	var radius:=16.0 if w.environment_enabled else 8.0
 	var H=Entities.Heightfield
-	var base:PackedByteArray=H.base_grid(w) if H.enabled(w) else PackedByteArray()
+	# The exact heightfield sweep itself returns true within one rounded cell.
+	# Defer even its grid lookup until a real horizontal obstacle requires Z.
+	var lazy:bool=w.get_meta("exact_lazy_solid_support",true)
+	var height_enabled:bool=H.enabled(w)
+	var deferred:bool=height_enabled and lazy and w.get_meta("exact_deferred_height_support",true) and H.cell(Vector2(from.x,from.y))==H.cell(Vector2(to.x,to.y))
+	var base:PackedByteArray=H.base_grid(w) if height_enabled and not deferred else PackedByteArray()
 	var edits:Dictionary=w.totals.get("surface_height_edits",{}) if not base.is_empty() else {}
 	var absolute_from:=from;var absolute_to:=to
-	if not base.is_empty():
+	var resolved:=base.is_empty() and not deferred
+	if not resolved and not lazy:
 		absolute_from+=Vector3(0,0,H.sample_grid(w,Vector2(from.x,from.y),base,edits))
 		absolute_to=absolute_from if from==to else to+Vector3(0,0,H.sample_grid(w,Vector2(to.x,to.y),base,edits))
-		if not H.clear_segment_grid(w,from,to,base,edits,absolute_from,absolute_to):return false
+		resolved=true
+	if not base.is_empty():
+		if not H.clear_segment_grid(w,from,to,base,edits,absolute_from if resolved else Vector3.INF,absolute_to if resolved else Vector3.INF):return false
+	var horizontal_min:=Vector2(from.x,from.y).min(Vector2(to.x,to.y))
+	var horizontal_max:=Vector2(from.x,from.y).max(Vector2(to.x,to.y))
+	# Only candidates intersecting the conservative horizontal sweep can
+	# require an exact 3D support sample. No collision result is cached.
 	var minx:=floori((minf(from.x,to.x)-ext.x-radius)/32.0); var maxx:=ceili((maxf(from.x,to.x)+ext.x+radius)/32.0)
 	var miny:=floori((minf(from.y,to.y)-ext.y-radius)/32.0); var maxy:=ceili((maxf(from.y,to.y)+ext.y+radius)/32.0)
 	if minf(from.z,to.z)-ext.z<32.0 and maxf(from.z,to.z)+ext.z>30.0:
 		for p:Vector2i in Entities.Buildings.platform_cells(w,Rect2i(minx,miny,maxx-minx+1,maxy-miny+1)):
+			if lazy and not horizontal_candidate(horizontal_min,horizontal_max,Vector2(p)*32.0,ext+Vector3(16,16,1)):continue
+			if not resolved:
+				if deferred:
+					base=H.base_grid(w);edits=w.totals.get("surface_height_edits",{});deferred=false
+				absolute_from=from+Vector3(0,0,H.sample_grid(w,Vector2(from.x,from.y),base,edits))
+				absolute_to=absolute_from if from==to else to+Vector3(0,0,H.sample_grid(w,Vector2(to.x,to.y),base,edits))
+				resolved=true
 			if swept_overlap(absolute_from,absolute_to,Vector3(p.x*32,p.y*32,31+(H.read_height(w,p,base,edits) if not base.is_empty() else 0)),ext+Vector3(16,16,1)):return false
 	if minf(from.z,to.z)-ext.z<(120.0 if w.environment_enabled else 60.0):
 		var climbing:bool=false
@@ -391,11 +436,28 @@ static func _perf_impl_solid_clear(w,a:Dictionary,from:Vector3,to:Vector3,known_
 				for slot in range(Entities.tree_slots(resource)) if resource.kind=="tree" else []:
 					if to.is_equal_approx(branch_position(w,resource,slot)): on_branch=true; break
 				if on_branch: continue
+			if lazy and not horizontal_candidate(horizontal_min,horizontal_max,Vector2(p.x,p.y),span):continue
+			if not resolved:
+				if deferred:
+					base=H.base_grid(w);edits=w.totals.get("surface_height_edits",{});deferred=false
+				absolute_from=from+Vector3(0,0,H.sample_grid(w,Vector2(from.x,from.y),base,edits))
+				absolute_to=absolute_from if from==to else to+Vector3(0,0,H.sample_grid(w,Vector2(to.x,to.y),base,edits))
+				resolved=true
 			if swept_overlap(absolute_from,absolute_to,p+Vector3(0,0,(H.read_height(w,cell,base,edits) if not base.is_empty() else 0)),span): return false
 	for cell in player_collision_cells(w):
 		if not w.inside(cell): continue
+		if lazy and not horizontal_candidate(horizontal_min,horizontal_max,Vector2(cell)*32.0,full+Vector3(10,10,24)):continue
+		if not resolved:
+			if deferred:
+				base=H.base_grid(w);edits=w.totals.get("surface_height_edits",{});deferred=false
+			absolute_from=from+Vector3(0,0,H.sample_grid(w,Vector2(from.x,from.y),base,edits))
+			absolute_to=absolute_from if from==to else to+Vector3(0,0,H.sample_grid(w,Vector2(to.x,to.y),base,edits))
+			resolved=true
 		if swept_overlap(absolute_from,absolute_to,Vector3(cell.x*32.0,cell.y*32.0,(H.read_height(w,cell,base,edits) if not base.is_empty() else 0)),full+Vector3(10,10,24)): return false
 	return true
+# A conservative AABB rejection before the original open-interior slab.
+static func horizontal_candidate(lo:Vector2,hi:Vector2,center:Vector2,extent:Vector3)->bool:
+	return not (hi.x<center.x-extent.x-0.001 or lo.x>center.x+extent.x+0.001 or hi.y<center.y-extent.y-0.001 or lo.y>center.y+extent.y+0.001)
 static func player_clear(w,from:Vector2i,to:Vector2i)->bool:
 	if not w.size_variation_enabled: return true
 	var f:=Vector3(from.x*32.0,from.y*32.0,0); var t:=Vector3(to.x*32.0,to.y*32.0,0)
@@ -427,29 +489,45 @@ static func cached_shape(w,a:Dictionary)->Array:
 	if not w.kanto_test_profile or not a.has("uid"): return [volume(a),projection_body(a),core_volume(a),Profiles.Size.inertia(a,Profiles.get_profile(a))]
 	var c:Dictionary=w.geometry_shape_cache.get(a.uid,{})
 	var sig:Array=c.get("sig",[])
-	if sig.size()!=5 or sig[0]!=a.species_id or sig[1]!=a.get("battle_transform",{}).get("species","") or sig[2]!=a.is_egg or sig[3]!=a.get("size_value",0.5) or sig[4]!=a.get("body_shape",{}).get("factor",100):
-		sig=[a.species_id,a.get("battle_transform",{}).get("species",""),a.is_egg,a.get("size_value",0.5),a.get("body_shape",{}).get("factor",100)]
+	var growth:=Profiles.HumanSpecies.growth(a)
+	if sig.size()!=7 or sig[0]!=a.species_id or sig[1]!=Profiles.form_shape(a) or sig[2]!=a.is_egg or sig[3]!=a.get("size_value",0.5) or sig[4]!=a.get("body_shape",{}).get("factor",100) or sig[5]!=a.get("dynamax_scale",1.0) or sig[6]!=growth:
+		sig=[a.species_id,Profiles.form_shape(a),a.is_egg,a.get("size_value",0.5),a.get("body_shape",{}).get("factor",100),a.get("dynamax_scale",1.0),growth]
 		c={"sig":sig,"shape":[volume(a),projection_body(a),core_volume(a),Profiles.Size.inertia(a,Profiles.get_profile(a))]}; w.geometry_shape_cache[a.uid]=c
 	return c.shape
 static func projected_bounds(body:Vector3,f:Vector3,t:Vector3)->Rect2:
 	var a:=projection_center(f,body); var b:=projection_center(t,body); var half:=Vector2(body.x,body.y)*0.5
 	return Rect2(a.min(b)-half,a.max(b)-a.min(b)+half*2.0)
-static func local_context(a:Dictionary,from:Vector3,to:Vector3,rows:Array)->Array:
-	var own:=projection_body(a); var own_box:=projected_bounds(own,from,to)
-	var selected:Dictionary={}; var boxes:Array=[]
+# Immutable broadphase geometry for a single synchronous route decision.
+# It is never retained across a movement commit or actor mutation.
+static func prepare_local_context(rows:Array)->Array:
+	var boxes:Array=[];var lows:Array=[];var highs:Array=[]
+	for e in rows:
+		var bp:Vector3=e[0];var f:Vector3=e[1];var t:Vector3=e[2];var ext:Vector3=e[3]
+		boxes.append(projected_bounds(e[4],f,t).merge(projected_bounds(e[4],bp,bp)))
+		lows.append(f.min(t).min(bp)-ext);highs.append(f.max(t).max(bp)+ext)
+	return [boxes,lows,highs]
+static func local_context(a:Dictionary,from:Vector3,to:Vector3,rows:Array,prepared:Array=[])->Array:
+	var own:=projection_body(a);var own_box:=projected_bounds(own,from,to)
+	var reuse:=not prepared.is_empty()
+	var boxes:Array=prepared[0] if reuse else []
+	var selected:Dictionary={}
+	var own_lo:=from.min(to);var own_hi:=from.max(to)
 	for i in range(rows.size()):
-		var e:Array=rows[i]; var bp:Vector3=e[0]; var f:Vector3=e[1]; var t:Vector3=e[2]; var ext:Vector3=e[3]
-		var box:=projected_bounds(e[4],f,t).merge(projected_bounds(e[4],bp,bp)); boxes.append(box)
-		var lo:Vector3=f.min(t).min(bp)-ext; var hi:Vector3=f.max(t).max(bp)+ext
-		var own_lo:=from.min(to); var own_hi:=from.max(to)
-		if (own_lo.x<=hi.x and own_hi.x>=lo.x and own_lo.y<=hi.y and own_hi.y>=lo.y and own_lo.z<=hi.z and own_hi.z>=lo.z) or own_box.intersects(box,true): selected[i]=true
+		var lo:Vector3;var hi:Vector3
+		if reuse:
+			lo=prepared[1][i];hi=prepared[2][i]
+		else:
+			var e:Array=rows[i];var bp:Vector3=e[0];var f:Vector3=e[1];var t:Vector3=e[2];var ext:Vector3=e[3]
+			boxes.append(projected_bounds(e[4],f,t).merge(projected_bounds(e[4],bp,bp)))
+			lo=f.min(t).min(bp)-ext;hi=f.max(t).max(bp)+ext
+		if (own_lo.x<=hi.x and own_hi.x>=lo.x and own_lo.y<=hi.y and own_hi.y>=lo.y and own_lo.z<=hi.z and own_hi.z>=lo.z) or own_box.intersects(boxes[i],true):selected[i]=true
 	var direct:Array=selected.keys()
 	for i in direct:
 		for j in range(rows.size()):
-			if not selected.has(j) and boxes[i].intersects(boxes[j],true): selected[j]=true
+			if not selected.has(j) and boxes[i].intersects(boxes[j],true):selected[j]=true
 	var out:Array=[]
 	for i in range(rows.size()):
-		if selected.has(i): out.append(rows[i])
+		if selected.has(i):out.append(rows[i])
 	return out
 # A phase-local spatial grid indexes both physical and projected sweeps.
 # Only the ordinary movement phase uses it. Combat and biological mutation
@@ -497,17 +575,21 @@ static func publish_walk_point(w,index:Dictionary,a:Dictionary,bp:Vector3,shape:
 static func grid_update(w,index:Dictionary,a:Dictionary,known_point:Variant=null,known_shape:Array=[])->void:
 	if not w.visible_body(a):
 		grid_remove(index,a.uid); return
-	var bp:Vector3=known_point if known_point is Vector3 else location(w,a,w.pos(a.cell),int(a.get("flight_level",0)),airborne(a))
+	var bp:Vector3=known_point if known_point is Vector3 else current_point(w,a)
 	var segment:Dictionary=w.space_segments.get(a.uid,{})
 	var moving:bool=segment.get("minute",-1)==w.minute
 	var bf:Vector3=segment.from if moving else bp; var bt:Vector3=segment.to if moving else bp
 	var shape:=cached_shape(w,a) if known_shape.is_empty() else known_shape
 	var previous:Dictionary=index.rows.get(a.uid,{})
 	var dirty:bool=index.get("dirty_proxies",{}).has(a.uid)
-	if not dirty and not previous.is_empty():
+	var unchanged:=false
+	if not previous.is_empty():
 		var prior:Array=previous.body
-		if prior[0]==bp and prior[1]==bf and prior[2]==bt and prior[3]==shape[0] and prior[4]==shape[1] and prior[5]==moving:return
-	if index.has("native_rows"):
+		unchanged=prior[0]==bp and prior[1]==bf and prior[2]==bt and prior[3]==shape[0] and prior[4]==shape[1] and prior[5]==moving
+		if unchanged and not dirty:return
+	# A deferred proxy already published the native slot. Only the
+	# script buckets need repair if the exact body is still identical.
+	if not unchanged and index.has("native_rows"):
 		if not index.native_slots.has(a.uid): index.erase("native_rows"); index.erase("native_slots"); index.erase("native_context")
 		else:
 			var slot:int=index.native_slots[a.uid]*3
@@ -621,19 +703,34 @@ static func native_index_permits(w,a:Dictionary,f:Vector3,t:Vector3,known_shape:
 		w.native_index_queries+=1
 		return answer
 	return null
+static func grid_members(bins:Dictionary,rect:Rect2)->Dictionary:
+	var ids:Dictionary={}
+	if bins.is_empty():return ids
+	var lo:=Vector2i(floori(rect.position.x/GRID_PX),floori(rect.position.y/GRID_PX))
+	var hi:=Vector2i(floori(rect.end.x/GRID_PX),floori(rect.end.y/GRID_PX))
+	# Preserve row-major order even when a sparse query skips empty bins.
+	if (hi.x-lo.x+1)*(hi.y-lo.y+1)>bins.size()*2:
+		var occupied:Array=[]
+		for k:Vector2i in bins:
+			if k.x>=lo.x and k.x<=hi.x and k.y>=lo.y and k.y<=hi.y:occupied.append(k)
+		occupied.sort_custom(func(x:Vector2i,y:Vector2i):return x.y<y.y if x.y!=y.y else x.x<y.x)
+		for k in occupied:ids.merge(bins[k],true)
+	else:
+		for y in range(lo.y,hi.y+1):
+			for x in range(lo.x,hi.x+1):
+				var key:=Vector2i(x,y)
+				if bins.has(key):ids.merge(bins[key],true)
+	return ids
 static func grid_query(index:Dictionary,a:Dictionary,from:Vector3,to:Vector3,own:Vector3)->Array:
-	var selected:Dictionary={}
-	for key in grid_keys(ground_box(from,to,from,own)):
-		selected.merge(index.physical.get(key,{}),true)
-	var direct:Dictionary={}
-	for key in grid_keys(projected_bounds(projection_body(a),from,to)):
-		direct.merge(index.projected.get(key,{}),true)
+	var selected:=grid_members(index.physical,ground_box(from,to,from,own))
+	var direct:=grid_members(index.projected,projected_bounds(projection_body(a),from,to))
 	# Include neighbours of every potential covered body, since the
 	# existing summed occlusion rule also checks their mutual coverage.
 	selected.merge(direct,true)
 	for uid in direct:
 		if uid==a.uid: continue
-		for key in index.rows[uid].projected: selected.merge(index.projected.get(key,{}),true)
+		for key in index.rows[uid].projected:
+			if index.projected.has(key):selected.merge(index.projected[key],true)
 	selected.erase(a.uid)
 	var out:Array=[]
 	var ids:=selected.keys(); ids.sort()
@@ -779,11 +876,10 @@ static func _perf_impl_landing_context(w,a:Dictionary,with_blockers:bool=false)-
 	# The biological actor pass owns one packed, ordered view. The owner
 	# publishes dirty actors after each decision and discards it at the
 	# phase boundary. No separate world state is stored here.
-	var enabled:bool=w.get_meta("biology_packed_admission",false)
-	var bio:Dictionary=w.biological_admission_rows if enabled else {}
-	if enabled and w.biological_admission_allowed and w.bio_stage==14 and bio.is_empty() and w.world_fields.is_empty() and w.field_runners.is_empty() and w.rampage_ids.is_empty():
+	var bio:Dictionary=w.biological_admission_rows
+	if w.biological_admission_allowed and w.bio_stage==14 and bio.is_empty() and w.world_fields.is_empty() and w.field_runners.is_empty() and w.rampage_ids.is_empty():
 		bio=biology_pack(w);w.biological_admission_rows=bio
-	if enabled and w.biological_admission_allowed and w.bio_stage==14 and not bio.is_empty() and bio.get("count",-1)==w.animals.size() and bio.slots.has(a.uid) and w.visible_body(a) and w.world_fields.is_empty() and w.field_runners.is_empty() and w.rampage_ids.is_empty():
+	if w.biological_admission_allowed and w.bio_stage==14 and not bio.is_empty() and bio.get("count",-1)==w.animals.size() and bio.slots.has(a.uid) and w.visible_body(a) and w.world_fields.is_empty() and w.field_runners.is_empty() and w.rampage_ids.is_empty():
 		var packed:Dictionary={"rows":bio.rows,"slot":int(bio.slots[a.uid])}
 		if with_blockers:
 			var blockers:Dictionary=bio.blockers.duplicate()
@@ -836,16 +932,17 @@ static func _perf_impl_landing_context(w,a:Dictionary,with_blockers:bool=false)-
 	return result
 static func biology_pack(w)->Dictionary:
 	var ids:Array=[];var slots:Dictionary={};var ground:Dictionary={};var counts:Dictionary={}
-	var rows:=PackedVector3Array()
+	var rows:=PackedVector3Array();rows.resize(3*w.animals.size())
 	for b in w.animals.values():
 		if not w.visible_body(b):continue
 		var slot:int=ids.size();ids.append(b.uid);slots[b.uid]=slot
 		var shape:Array=cached_shape(w,b)
 		var cell:Vector2i=w.pos(b.cell)
-		var point:Vector3=Vector3(float(b.rt_position[0]),float(b.rt_position[1]),0.0) if b.attached=="" and not b.has("rt_air") and not b.has("rt_space") and not b.has("corpse_height") and not b.get("space_airborne",false) and b.has("rt_position") else Vector3(cell.x*32.0,cell.y*32.0,0.0) if b.attached=="" and not b.has("rt_air") and not b.has("rt_space") and not b.has("corpse_height") and not b.get("space_airborne",false) else location(w,b,cell,int(b.get("flight_level",0)),airborne(b))
-		rows.append_array(PackedVector3Array([point,shape[0],shape[1]]))
+		var point:Vector3=current_point(w,b)
+		rows[slot*3]=point;rows[slot*3+1]=shape[0];rows[slot*3+2]=shape[1]
 		if b.attached=="" and not Profiles.airborne(b):
 			var key:String=w.key(cell);ground[b.uid]=key;counts[key]=int(counts.get(key,0))+1
+	rows.resize(ids.size()*3)
 	var blockers:Dictionary={}
 	for key in counts:blockers[key]=true
 	return {"ids":ids,"slots":slots,"rows":rows,"ground":ground,"counts":counts,"blockers":blockers,"count":w.animals.size()}
@@ -859,7 +956,7 @@ static func biology_publish(w,cache:Dictionary,uid:String)->void:
 		cache.clear();return
 	var slot:int=int(cache.slots[uid])*3
 	var shape:Array=cached_shape(w,b);var cell:Vector2i=w.pos(b.cell)
-	var point:Vector3=Vector3(float(b.rt_position[0]),float(b.rt_position[1]),0.0) if b.attached=="" and not b.has("rt_air") and not b.has("rt_space") and not b.has("corpse_height") and not b.get("space_airborne",false) and b.has("rt_position") else Vector3(cell.x*32.0,cell.y*32.0,0.0) if b.attached=="" and not b.has("rt_air") and not b.has("rt_space") and not b.has("corpse_height") and not b.get("space_airborne",false) else location(w,b,cell,int(b.get("flight_level",0)),airborne(b))
+	var point:Vector3=current_point(w,b)
 	cache.rows[slot]=point;cache.rows[slot+1]=shape[0];cache.rows[slot+2]=shape[1]
 	var old_key:String=cache.ground.get(uid,"")
 	var new_key:String=w.key(cell) if b.attached=="" and not Profiles.airborne(b) else ""
@@ -943,6 +1040,72 @@ static func stage_clear(w,a:Dictionary,species:String,egg:bool)->bool:
 	var p:=location(w,a,w.pos(a.cell),int(a.get("flight_level",0)),airborne(a))
 	if a.attached!="" and w.resources.has(a.attached) and not branch_load_clear(w,next,w.resources[a.attached],w.branch_slot(a)): return false
 	return solid_clear(w,next,p,p) and collision_count(w,next,p,true)==0
+## Surface nursery capacity is decided at laying, not by moving a
+## sibling out of the way at hatching. Compare future body envelopes
+## with the same physical/projection predicates used by normal movement.
+static func future_eggs_clear(w,grown:Dictionary,p:Vector3,extra:Dictionary={})->bool:
+	for table in [w.animals,extra]:
+		for b in table.values():
+			if b.uid==grown.uid or not b.is_egg or not b.alive or b.attached!="" or b.has("underground") or not w.visible_body(b):continue
+			var future:Dictionary=b.duplicate(false);future.is_egg=false
+			var bp:=location(w,b,w.pos(b.cell),0,false)
+			if overlaps(grown,p,future,bp) or projected_overlap(grown,p,future,bp):return false
+	return true
+# A due life-stage change requests space, not a forced position change.
+# The future envelope is derived from the same body geometry as hatching.
+# Cache only the candidate list for the current biological boundary.
+static func waiting_eggs(w)->Array:
+	var cached:Dictionary=w.get_meta("stage_waiting_cache",{})
+	if int(cached.get("minute",-1))==w.minute:return cached.rows
+	var rows:Array=[]
+	var tables:Array=[w.animals]
+	if "habitat_records" in w:tables.append(w.habitat_records)
+	if "detailed_records" in w:tables.append(w.detailed_records)
+	for table in tables:
+		for egg in table.values():
+			if not egg.alive or not egg.is_egg or egg.attached!="" or egg.has("underground") or int(egg.stage_age)<w.Reproduction.incubation(egg):continue
+			var grown:Dictionary=egg.duplicate(false);grown.is_egg=false
+			rows.append({"egg":egg,"grown":grown,"at":current_point(w,egg)})
+	w.set_meta("stage_waiting_cache",{"minute":w.minute,"rows":rows})
+	return rows
+static func stage_overlap_score(a:Dictionary,p:Vector3,b:Dictionary,q:Vector3)->float:
+	var extent:=volume(a)+volume(b);var d:Vector3=(p-q).abs()
+	var penetration:=maxf(0.0,1.0-d.x/maxf(0.01,extent.x))*maxf(0.0,1.0-d.y/maxf(0.01,extent.y))*maxf(0.0,1.0-d.z/maxf(0.01,extent.z))
+	var aa:=projection_body(a);var bb:=projection_body(b)
+	var cover:=projection_area(aa,p,bb,q)/maxf(0.01,minf(aa.z,bb.z))
+	return penetration+maxf(0.0,cover-MAX_BODY_OCCLUSION)
+static func stage_yield_goal(w,a:Dictionary)->Dictionary:
+	if not a.alive or a.is_egg or a.hp<=0 or a.get("custody","wild")!="wild" or not Profiles.mobile(a) or not w.Motor.ground_actor(a) or a.attached!="" or a.has("underground") or a.has("rt_walk") or a.has("rt_space") or a.has("rt_air") or airborne(a) or a.energy<20.0 or a.hunger>=60.0 or a.thirst>=65.0 or w.duel_of(a.uid)!="" or w.Defense.active(a) or a.has("region_journey") or not a.courtship.is_empty() or a.leisure_id!="" or a.play_partner!="":return {}
+	var here:Vector2i=w.pos(a.cell);var from:=current_point(w,a)
+	var nearby:Array=[];var score:=0.0;var waiting:Array=[]
+	for row in waiting_eggs(w):
+		if not row.egg.alive or not row.egg.is_egg or w.distance(here,w.pos(row.egg.cell))>12:continue
+		var value:=stage_overlap_score(a,from,row.grown,row.at)
+		nearby.append([row,value]);score+=value
+		if value>0.0:waiting.append(row.egg.uid)
+	if score<=0.000001:return {}
+	# Dormant cohorts may share a tile with the detailed live surface.
+	# Reuse the ordinary swept-body kernel for those extra occupants too.
+	var detailed:Array=[]
+	if "detailed_records" in w:
+		var own:Vector3=cached_shape(w,a)[0]
+		for b in w.detailed_records.values():
+			if b.uid==a.uid or not w.visible_body(b):continue
+			var bp:=current_point(w,b);var shape:=cached_shape(w,b)
+			detailed.append([bp,bp,bp,own+Vector3(shape[0]),shape[1],false])
+	var best:Dictionary={};var merit:=score
+	for d in w.DIRS:
+		var q:Vector2i=here+d
+		if not Entities.surface_passable(w,a,q) or not Entities.Heightfield.edge_allowed(w,here,q) or q==w.player_obstacle:continue
+		var to:=Vector3(q.x*32.0,q.y*32.0,0.0);var after:=0.0;var legal:=true
+		for pair in nearby:
+			var value:=stage_overlap_score(a,to,pair[0].grown,pair[0].at)
+			if value>float(pair[1])+0.000001:legal=false;break
+			after+=value
+		if not legal or after>=merit-0.000001:continue
+		if not permits(w,a,from,to) or not script_body_permits(a,from,to,detailed):continue
+		best={"goal":q,"waiting":waiting.duplicate(),"before":score,"after":after};merit=after
+	return best
 # Exact obstacle mask equivalence classes: radii change only where
 # ceil((body_core + actual_trunk_extent) / tile_size) changes. Cache the
 # resulting geometry, never a resource owner or a simulation outcome.

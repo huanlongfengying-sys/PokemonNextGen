@@ -13,9 +13,7 @@ func ck(ok:bool,label:String):
 func run():
 	var from:="7,5";var w:=S.create_at_epoch(from,0)
 	if w==null:quit(2);return
-	var s:Dictionary=w.snapshot();var uid:=""
-	for a in s.animals.values():
-		if a.species_id=="KANGASKHAN" and a.hp>0:uid=a.uid;break
+	var s:Dictionary=w.snapshot();var uid:=preload("res://tools/qa_habitat_migration_dec09.gd").migration_founder(w,s)
 	if uid=="":quit(2);return
 	# Native KO and actual corpse. The fixture only changes current health
 	# and hunger; no new population, meat, food, or water is injected.
@@ -49,6 +47,29 @@ func run():
 	ck(start.x>=0,"real reachable border approach fixture")
 	if start.x<0:quit(1);return
 	a.cell=ledger.xy(start);a.erase("rt_position");a.hunger=85.0;a.thirst=5.0;a.energy=90.0
+	# Query-local reuse must reproduce the original exact per-edge context,
+	# including projection and second-order neighbouring bodies.
+	var all_rows:=C.Space.sweep_context(ledger,a)
+	var prepared:=C.Space.prepare_local_context(all_rows)
+	var old_us:=0;var new_us:=0
+	var parity:=true;var edges:=0
+	for q in C.Reach.distances(ledger,start,8,{}):
+		var fp:=Vector3(q.x*32.0,q.y*32.0,0.0)
+		for dir in ledger.DIRS:
+			var tp:=fp+Vector3(dir.x*32.0,dir.y*32.0,0.0)
+			var base_context:=C.Space.sweep_context(ledger,a,fp,tp)
+			var tick:=Time.get_ticks_usec()
+			var reused:=C.Space.local_context(a,fp,tp,all_rows)
+			old_us+=Time.get_ticks_usec()-tick
+			tick=Time.get_ticks_usec()
+			var indexed:=C.Space.local_context(a,fp,tp,all_rows,prepared)
+			new_us+=Time.get_ticks_usec()-tick
+			parity=parity and indexed==reused
+			parity=parity and base_context==reused
+			if edges%11==0:parity=parity and C.Space.permits(ledger,a,fp,tp)==C.Space.permits(ledger,a,fp,tp,reused)
+			edges+=1
+	ck(parity and edges>0,"unchanged-body migration sweep exact across "+str(edges)+" edges")
+	print("SWEEP_PREPARED ",edges," reference_us=",old_us," prepared_us=",new_us)
 	var identity:int=a.personal_id;var old_energy:float=a.energy;var old_steps:int=s.totals.steps
 	var frozen:=JSON.stringify(s).sha256_text();ck(not C.migrate(s,ledger,a,1) and JSON.stringify(s).sha256_text()==frozen,"insufficient time cannot start movement")
 	ledger.minute=10;s.minute=10
@@ -80,6 +101,15 @@ func run():
 	if result.get("accepted",false):
 		var sa:Dictionary=S.decode(result.source.snapshot);var sb:Dictionary=S.decode(result.destination.snapshot)
 		ck(not sa.animals.has(uid) and sb.animals.has(uid) and sb.animals[uid].personal_id==identity and sa.regional_history.has(uid),"one living owner, same identity and migration history")
+		var before:Dictionary=JSON.parse_string(JSON.stringify(s.animals[uid]))
+		var after:Dictionary=sb.animals[uid]
+		var stable_fields:=["uid","personal_id","species_id","iv","ev","nature","stat_nature","birth_aptitude","birth_acclimation","size_value","alive","hp","hp_residual","custody","trainer_id","held_item","relationships","digestive_residue"]
+		var changed_fields:Array=[]
+		for field in stable_fields:
+			if before.has(field)!=after.has(field) or before.get(field)!=after.get(field):changed_fields.append(field)
+		ck(changed_fields.is_empty(),"cross-region unchanged identity/genetics/ownership/vitality "+str(changed_fields))
+		ck(sa.regional_history[uid].actor==before,"source history retains exact canonical departure actor")
+		ck(after.memories.any(func(e):return e.kind=="regional_transfer_in" and e.data.from==from and e.data.to==target),"destination records actual journey memory")
 		ck(S.identity_directory({from:sa,target:sb}).get("ok",false) and S.restore_native(from,sa,known)!=null and S.restore_native(target,sb,known)!=null,"joint ownership and native restoration")
 	else:print("TRANSFER_DIAG ",result.get("reason",result.get("error","unknown")))
 	print("REMOTE_MIGRATION_RESULT ",JSON.stringify({"checks":checks,"failures":failures,"target":target,"steps":int(s.totals.steps)-old_steps,"corpse_g":meat.get("initial_g",0),"transfer_ms":float(Time.get_ticks_usec()-t)/1000.0}))

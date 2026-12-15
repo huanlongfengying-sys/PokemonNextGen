@@ -3,7 +3,7 @@ const RT=preload("res://runtime/ecology/ecology_realtime_combat.gd")
 const Stamina=preload("res://runtime/ecology/ecology_combat_stamina.gd")
 func run()->void:
 	for move in ["CAPABILITY_CAST","CAPABILITY_PART_BEAK","CAPABILITY_PART_WING"]: test_move(move)
-	print("SCOPE1_AIR_QA ",checks," failed=",failures)
+	print("SCOPE2_AIR_QA " if "--registers" in OS.get_cmdline_user_args() else "SCOPE1_AIR_QA ",checks," failed=",failures)
 	quit(0 if failures.is_empty() else 1)
 func test_move(move:String)->void:
 	var w:=fixture(); w.minute=420
@@ -28,6 +28,13 @@ func test_move(move:String)->void:
 		check(v.moves.is_empty(),"no original move")
 		var row:Dictionary={"type":"FLYING"}
 		var plan:Dictionary={"base":move,"carrier":RT.Program.FORMS[move],"mix":{row.type:100},"materialize":true,"vm":[{"op":"contact_off"},{"op":"wait","ticks":2},{"op":"if","when":{"op":"all","items":[{"op":"gte","metric":"self_energy","value":15},{"op":"gte","metric":"material_heat","value":10}]},"then":[{"op":"contact_on"},{"op":"track","rate":5}],"else":[{"op":"anchor"}]}],"payload":[{"kind":"damage","share":100,"when":{"op":"gte","metric":"self_energy","value":10}}]}
+		if "--registers" in OS.get_cmdline_user_args():
+			plan.vm.insert(0,{"op":"remember","slot":"r0","value":{"op":"max","left":{"metric":"material_heat"},"right":{"metric":"self_energy"}}})
+			plan.vm[3].then.append({"op":"aim","vector":{"x":{"metric":"target_dx"},"y":{"metric":"target_dy"},"z":{"metric":"target_dz"}}})
+			if RT.Program.melee(move):
+				plan.vm[3].then.append({"op":"actuate","part":"wing" if move=="CAPABILITY_PART_BEAK" else "beak"})
+				plan.vm[3].then.append({"op":"motion","param":"extension","value":{"metric":"r0"}})
+			plan.payload[0].when={"op":"all","items":[plan.payload[0].when,{"op":"gte","metric":"r0","value":20}]}
 		check(RT.Program.configure(w,v,RT.Program.Capability.invention(plan)),move+" live/material recipe")
 		var p:=w.pos(v.cell)
 		Space.step(w,v,p,p,"fly",true,0)
