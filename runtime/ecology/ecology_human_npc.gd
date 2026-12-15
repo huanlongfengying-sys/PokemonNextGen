@@ -425,6 +425,8 @@ static func livelihood_work(w,a:Dictionary,budget:int=-1,budgets:Variant=null)->
 				budgets[seller]=int(budgets.get(seller,0))-5
 				if w.changed_record.is_valid():w.changed_record.call(seller)
 			return 5
+	# Use the existing physical shelf transaction for both native and archived work.
+	if reserve.food>=20.0 and reserve.water>=5.0 and retail_production(w,a):return 5
 	# Elective purchases require actual provision reserves.
 	if reserve.food>=20.0 and reserve.water>=5.0 and w.minute%60<15 and a.hunger<15 and a.thirst<15:
 		duration=utility_work(w,a,budget,budgets)
@@ -2342,14 +2344,30 @@ static func funded_industry(w,a:Dictionary,budget:int=-1,budgets:Variant=null)->
 	var goal:String=recipe.out
 	var wanted:int=int(E.RECIPES["build_generator"]["in"].get(goal,0))
 	if int(bag.get(goal,0))>=wanted:return 0
-	for item in recipe["in"]:
-		if int(bag.get(item,0))<int(recipe["in"][item]):return 0
 	var B=w.Entities.Buildings;var here:Vector2i=w.pos(a.cell)
 	var radius:=48
 	var observed:Dictionary=B.station_catalog(w,here,radius)
 	var station:Dictionary=w.resources.get(observed.get(recipe.station,{}).get("uid",""),{})
 	if not B.live(w,station) or station.building.get("builder","") not in [owner(a),"trainer:public_works"]:return 0
+	# Continue the actual installed production chain when a previous batch
+	# consumed its last affordable input. Procurement still needs real
+	# nearby material, a paid route and sufficient food/water/energy.
+	for item in recipe["in"]:
+		var missing:int=int(recipe["in"][item])-int(bag.get(item,0))
+		if missing>0:return funded_material(w,a,item,missing,radius,budget,budgets)
 	var step:=Settlement.next_step(w,a,goal,{},radius,wanted,{},observed)
+	if step.kind=="collect":return funded_material(w,a,step.item,maxi(1,int(step.get("quantity",1))),radius,budget,budgets)
+	# A cold station may have enough ignition fuel but not enough stock
+	# for the ensuing batch. Acquire the combined requirement before lighting.
+	if step.kind=="fuel":
+		var fuel_recipe:Dictionary=E.RECIPES.get(step.get("recipe",""),{})
+		if not fuel_recipe.is_empty():
+			var spec:Dictionary=B.TYPES[step.item]
+			var fuel:String=spec.get("fuel_item","ECO_WOOD")
+			var missing:int=int(fuel_recipe["in"].get(fuel,0))+int(spec.get("fuel",2))-int(bag.get(fuel,0))
+			if missing>0:
+				var prerequisite:=Settlement.next_step(w,a,fuel,{},radius,int(bag.get(fuel,0))+missing,{},observed)
+				if prerequisite.kind=="collect":return funded_material(w,a,prerequisite.item,maxi(1,int(prerequisite.get("quantity",1))),radius,budget,budgets)
 	if not local_utility_step(w,a,step,observed,bag,budget,radius,false):return 0
 	var target_type:String=step.item if step.kind=="fuel" else step.station
 	var target:Dictionary=w.resources.get(observed.get(target_type,{}).get("uid",""),{})
@@ -2357,6 +2375,20 @@ static func funded_industry(w,a:Dictionary,budget:int=-1,budgets:Variant=null)->
 		var distance:int=w.distance(here,w.pos(target.cell))
 		if not B.near(w,target,here) and not Brain.travel_ready(w,a,Brain.food_budget(w,a,bag,E.GOODS),distance):return prepare_trip(w,a,distance,budget)
 	return supply_step(w,a,step,budget,budgets,radius)
+
+static func funded_material(w,a:Dictionary,item:String,missing:int,radius:int,budget:int,budgets:Variant)->int:
+	if not work_horizon(w,a,5):return 0
+	var reserve:=Brain.food_budget(w,a,E.counts(w,owner(a)),E.GOODS)
+	for entry in target_resource(w,a,item,radius):
+		if not Brain.travel_ready(w,a,reserve,int(entry.distance)):
+			var prepared:=prepare_trip(w,a,int(entry.distance),budget)
+			if prepared>0:return prepared
+			# A source without affordable travel supplies does not invalidate
+			# a different, nearer source. No journey or inventory was paid.
+			continue
+		if collect_from(w,a,item,w.resources[entry.uid],radius):return 5
+		if entry.distance>1:w.FoodSearch.reject(w,a,entry.uid,w.pos(w.resources[entry.uid].cell),"human_material_route")
+	return paid_commercial_work(w,a,budget,budgets,item,missing)
 
 static func utility_work(w,a:Dictionary,budget:int=-1,budgets:Variant=null,local_fuel_only:bool=false)->int:
 	if budget>=0 and budget<5 or not Settlement.eligible(w,a) or not a.human_job.is_empty() or a.human_mind.has("employment") or a.human_mind.has("procurement"):return 0
@@ -2410,7 +2442,19 @@ static func utility_work(w,a:Dictionary,budget:int=-1,budgets:Variant=null,local
 				if step.kind not in ["collect","blocked","craft","fuel"] or int(bag.get("ECO_BUILD_GENERATOR",0))>0 or component.keys().any(func(id):return B.power_role(w.resources[id])=="source" and B.TYPES[B.type_of(w.resources[id])].has("fuel_item")):continue
 				var prepared:=false
 				var inputs:Dictionary=E.RECIPES["build_generator"]["in"]
+				# A fully paid refined-metal investment is ready for assembly, not
+				# another smelting batch. On an actual deficient public component,
+				# finish its finite remaining recipe dependencies with the same
+				# material/provision owner; never collect against a powered hour.
+				if int(bag.get("ECO_REFINED_METAL",0))>=int(inputs.ECO_REFINED_METAL):
+					var assembly:=Settlement.next_step(w,a,"ECO_BUILD_GENERATOR",{},48,1,{},B.station_catalog(w,here,48))
+					if assembly.kind=="collect":
+						var acquired:=funded_material(w,a,assembly.item,maxi(1,int(assembly.get("quantity",1))),48,budget,budgets)
+						if acquired>0:return acquired
+					elif local_utility_step(w,a,assembly,observed,bag,budget):
+						step=assembly;prepared=true
 				for item in inputs:
+					if prepared:break
 					if int(bag.get(item,0))>=int(inputs[item]):continue
 					var candidate:=Settlement.next_step(w,a,item,{},24,int(inputs[item]),{},observed)
 					if local_utility_step(w,a,candidate,observed,bag,budget):

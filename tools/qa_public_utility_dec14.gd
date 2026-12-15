@@ -1,6 +1,6 @@
 extends "res://tools/qa_world_market_dec13.gd"
 func run():
- if "--funded-industry" in OS.get_cmdline_user_args():funded_industry();return
+ if "--funded-industry" in OS.get_cmdline_user_args() or "--funded-material" in OS.get_cmdline_user_args():funded_industry();return
  if "--funded-trace" in OS.get_cmdline_user_args():funded_trace();return
  var region:="1,9";var w=Session.create_at_epoch(region,0)
  if not ck(w!=null,"actual native city with public utilities"):done();return
@@ -32,6 +32,24 @@ func run():
   if plan.kind=="place_power":found=true;break
  if not ck(found,"real solar network insufficient at eligible work time"):done();return
  print("PUBLIC_GRID_INITIAL ",w.minute," ",worker.cell," ",room.door," ",load_site.cell," ",B.connected(w,load_site,B.power_connected))
+ if "--assembly-ready" in OS.get_cmdline_user_args():
+  # Independent controlled recipe fixture; no grant to the ongoing city.
+  var carried=T.bag(w,who);carried.remove("ECO_BUILD_GENERATOR",carried.quantity("ECO_BUILD_GENERATOR"));w.trainers[who].bag=carried.snapshot()
+  stock(w,worker,{"ECO_REFINED_METAL":6,"ECO_RAW_METAL":8,"ECO_PLANK":2})
+  var state:Dictionary=w.snapshot();var ledger=Macro.Ledger.new(state,region)
+  if not ck(ledger.load_identity(),"native funded assembly ledger"):done();return
+  var actor:Dictionary=state.animals[worker.uid];var bag_before:Dictionary=state.trainers[who].bag.duplicate(true)
+  ck(N.utility_work(ledger,actor,4,{},true)==0 and state.trainers[who].bag==bag_before,"unpaid generator assembly denied")
+  for i in range(12):
+   var budget:Dictionary={actor.uid:5}
+   var spent:int=N.continue_personal_craft(ledger,actor,5) if actor.human_mind.has("personal_work") else N.utility_work(ledger,actor,5,budget,true)
+   if spent<=0:break
+   ledger.minute+=5;state.minute=ledger.minute
+   if int(state.trainers[who].bag.get("ECO_BUILD_GENERATOR",0))==1:break
+  ck(int(state.trainers[who].bag.get("ECO_BUILD_GENERATOR",0))==1,"funded original generator assembled by paid labor")
+  ck(int(state.trainers[who].bag.get("ECO_REFINED_METAL",0))==0 and int(state.trainers[who].bag.get("ECO_RAW_METAL",0))==0 and int(state.trainers[who].bag.get("ECO_PLANK",0))==0,"original recipe exactly consumed")
+  ck(Session.restore_native(region,JSON.parse_string(JSON.stringify(state)))!=null,"native assembled generator and costs restore")
+  done();return
  var initial:int=T.bag(w,who).quantity("ECO_BUILD_GENERATOR")
  var gen:Dictionary={}
  for i in range(100):
@@ -91,12 +109,39 @@ func funded_industry():
   if here.x>=0:break
  if not ck(here.x>=0,"legal installed production site"):done();return
  w.minute=600;a.cell=w.xy(here);a.energy=100.0;a.hunger=18.0;a.thirst=10.0;a.sleep_pressure=0.0;a.erase("rt_position")
- stock(w,a,{"ECO_BUILD_FIRE":1,"ECO_BUILD_SMELTER":1,"ECO_WOOD":15,"ECO_RAW_METAL":5})
+ var scarce:bool="--funded-material" in OS.get_cmdline_user_args()
+ stock(w,a,{"ECO_BUILD_FIRE":1,"ECO_BUILD_SMELTER":1,"ECO_WOOD":2 if scarce else 15,"ECO_RAW_METAL":5})
  if not ck(B.place(w,a,"ECO_BUILD_FIRE",here+Vector2i.RIGHT,here,false,who) and B.place(w,a,"ECO_BUILD_SMELTER",here+Vector2i.LEFT,here,false,who),"actual paid private facilities"):done();return
  var state:Dictionary=JSON.parse_string(JSON.stringify(w.snapshot()));var ledger=Macro.Ledger.new(state,region)
  if not ck(ledger.load_identity(),"canonical remote ledger"):done();return
  var actor:Dictionary=state.animals[a.uid]
  ck(N.funded_industry(ledger,actor,4)==0,"less than one labor slice denied")
+ if scarce:
+  var initial_fires:Dictionary={}
+  for r in state.resources.values():
+   if B.type_of(r)=="ECO_BUILD_FIRE":initial_fires[r.id]=int(r.building.fuel_until)
+  var sourced:=false
+  var moved:=false
+  var budgets:Dictionary={actor.uid:5}
+  ledger.human_move=func(body,goal,radius):return Macro.human_paid_move(state,ledger,body,goal,radius,budgets)
+  for i in range(120):
+   budgets[actor.uid]=5
+   var before_cell:Vector2i=ledger.pos(actor.cell)
+   var work_slice:int=N.funded_industry(ledger,actor,5,budgets)
+   if ledger.pos(actor.cell)!=before_cell:
+    moved=true
+    if int(budgets[actor.uid])!=0:ck(false,"paid five-minute movement consumes its full slice")
+   ledger.minute+=5;state.minute=ledger.minute
+   if int(state.trainers[who].bag.get("ECO_WOOD",0))>2:sourced=true;break
+   if work_slice<=0:
+    print("SCARCE_TRACE ",JSON.stringify({"minute":ledger.minute,"cell":actor.cell,"needs":[actor.energy,actor.hunger,actor.thirst],"bag":Settlement.inventory(ledger,actor),"targets":N.target_resource(ledger,actor,"ECO_WOOD",48),"plan":Settlement.next_step(ledger,actor,"ECO_REFINED_METAL",{},48,6)}));break
+  ledger.human_move=Callable()
+  ck(moved,"actual remote movement with finite paid budget")
+  ck(sourced,"scarce wood acquired by actual finite material collection")
+  ck(initial_fires.keys().all(func(id):return int(state.resources[id].building.fuel_until)==initial_fires[id]),"no premature ignition before funded charcoal batch")
+  ck(int(state.trainers[who].bag.get("ECO_RAW_METAL",0))==5 and int(state.trainers[who].bag.get("ECO_REFINED_METAL",0))==0,"no invented smelt output")
+  ck(Session.restore_native(region,JSON.parse_string(JSON.stringify(state)))!=null,"native replenishment restore")
+  done();return
  var work:int=N.funded_industry(ledger,actor,5)
  if not ck(work==5 and int(state.trainers[who].bag.get("ECO_WOOD",0))==13,"eligible resident above old fifteen threshold pays fire fuel"):done();return
  # This isolated fixture supplies elapsed paid time; no stock injections

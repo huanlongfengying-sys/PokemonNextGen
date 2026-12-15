@@ -1312,22 +1312,29 @@ static func strategic_move(s:Dictionary,w:Ledger,ids:Array,root:Dictionary,goal:
 # One production decision per established settlement at an ecological
 # deadline. Members are only payment/identity records. Use the native
 # recipe, inventory, resource, building and movement owners.
-static func human_paid_move(s:Dictionary,w:Ledger,a:Dictionary,goal:Vector2i,radius:int,budgets:Dictionary)->bool:
+static func human_paid_move(s:Dictionary,w:Ledger,a:Dictionary,goal:Vector2i,radius:int,budgets:Dictionary,urgent:bool=false,query:Dictionary={})->bool:
 	var remaining:int=int(budgets.get(a.uid,0))
 	var here:=cell(a.cell)
-	var allowed:=Settlement.eligible(w,a)
+	var survival:bool=urgent and HumanNPC.available(w,a) and not a.has("region_journey") and HumanNPC.Brain.need_goal(a)!=""
+	var allowed:=Settlement.eligible(w,a) or survival
 	if not allowed and Profiles.HumanSpecies.child(a):
 		var Family=load("res://runtime/ecology/ecology_human_family.gd")
 		var parent:Dictionary=Family.caregiver(w,a)
 		allowed=not parent.is_empty() and Family.settled(w,a) and a.hunger<35 and a.thirst<30 and a.energy>=50 and w.distance(goal,cell(parent.cell))<=1
 	if remaining<5 or here==goal or not allowed or not w.walkable(goal) or w.distance(here,goal)>radius:return false
-	var dist:=Reach.routes_to(w,here,[goal],mini(radius,w.map_width+w.map_height),false)
+	# Static path search may be shared only within a synchronous decision
+	# at the same origin, for the same actor and geometry revision.
+	var use_query:bool=urgent or w.get_meta("human_route_query_reuse",true)
+	if use_query and (query.get("origin",Vector2i(-1,-1))!=here or query.get("uid","")!=a.uid or query.get("epoch",-1)!=w.native_ground_static_epoch):
+		query.clear();query.origin=here;query.uid=a.uid;query.epoch=w.native_ground_static_epoch;query.routes={}
+	var dist:=Reach.routes_to(w,here,[goal],mini(radius,w.map_width+w.map_height),false,{},query.routes if use_query else null)
 	var path:=route_to(dist,here,goal,false)
 	if path.is_empty():return false
 	var maximum:=mini(path.size(),int(remaining/2))
 	if maximum<=0:return false
 	path=path.slice(0,maximum)
-	var motion:=movement_context(w,a)
+	var motion:Array=query.get("motion",[]) if urgent and query.has("motion") else movement_context(w,a)
+	if urgent:query.motion=motion
 	var n:=swept_prefix(w,a,path,motion)
 	if n<=0 and maximum<=12 and w.distance(here,goal)<=maximum:
 		path=physical_supply_path(w,a,[goal],maximum,motion);n=path.size()
@@ -1335,7 +1342,7 @@ static func human_paid_move(s:Dictionary,w:Ledger,a:Dictionary,goal:Vector2i,rad
 	while n>0:
 		var dest:Vector2i=path[n-1]
 		var cost:float=unit*n
-		if a.energy>=50.0+cost and stage_site(w,a,dest,true):
+		if a.energy>=(8.0 if survival else 50.0)+cost and stage_site(w,a,dest,true):
 			var minutes:=maxi(5,n*2)
 			Size.pay_energy(a,float(a.energy)-cost);a.cell=w.xy(dest);a.erase("rt_position");a.target="";a.activity="rest"
 			Entity.Next.step(w,a)
@@ -1344,9 +1351,45 @@ static func human_paid_move(s:Dictionary,w:Ledger,a:Dictionary,goal:Vector2i,rad
 			if w.changed_record.is_valid():w.changed_record.call(a.uid)
 			inc(s,"steps",n)
 			receipt(s,a.uid,"remote_human_commute",{"from":w.xy(here),"to":a.cell,"path_cells":n,"minutes":minutes,"energy":cost})
+			query.clear()
 			return true
 		n-=1
 	return false
+
+# Shared human inventory / physical supply owner for archived humans.
+# Only an actual physiological deadline authorizes the survival movement
+# exception. Every edge and intake consumes the same elapsed budget.
+static func human_survival_work(s:Dictionary,w:Ledger,a:Dictionary,minutes:int)->int:
+	if minutes<5 or not HumanNPC.available(w,a) or a.has("region_journey") or HumanNPC.Brain.need_goal(a)=="" or not w.load_identity():return 0
+	var budgets:Dictionary={a.uid:minutes}
+	var prior:Callable=w.human_move
+	var query:Dictionary={}
+	w.human_move=func(actor,goal,radius):return human_paid_move(s,w,actor,goal,radius,budgets,true,query)
+	while int(budgets[a.uid])>=5:
+		var need:String=HumanNPC.Brain.need_goal(a)
+		if need=="":break
+		var before:int=budgets[a.uid]
+		var carried:=Settlement.carried_supply(w,a,before)
+		if carried>0:
+			budgets[a.uid]=before-carried;continue
+		var ok:bool=HumanNPC.retail_need(w,a,need=="water")
+		if not ok:ok=HumanNPC.water_source(w,a,false) if need=="water" else HumanNPC.food_source(w,a)
+		if not ok:
+			if need=="water" and a.hunger>=35:ok=HumanNPC.food_source(w,a)
+			elif need=="food" and a.thirst>=30:ok=HumanNPC.water_source(w,a,false)
+		if not ok:break
+		if int(budgets[a.uid])==before:budgets[a.uid]=before-5
+		query.clear()
+		# Partial movement is paid once. Re-evaluate only after the next
+		# genuine event rather than searching the same distant source again.
+		if int(budgets[a.uid])<before-5:break
+	w.human_move=prior
+	var spent:int=minutes-int(budgets[a.uid])
+	if spent>0:
+		a.human_due=maxi(int(a.human_due),w.minute+5)
+		Needs.normalize(a)
+		if w.changed_record.is_valid():w.changed_record.call(a.uid)
+	return spent
 
 static func human_need_work(w:Ledger,budgets:Dictionary)->void:
 	# Only humans whose original remaining ecological labor budget is due.
@@ -1383,7 +1426,8 @@ static func human_settlement_work(s:Dictionary,w:Ledger,budgets:Dictionary)->voi
 	if budgets.is_empty():return
 	human_need_work(w,budgets)
 	if w.minute%60==0 and w.load_identity():
-		w.human_move=func(a,p,radius):return human_paid_move(s,w,a,p,radius,budgets)
+		var family_query:Dictionary={}
+		w.human_move=func(a,p,radius):return human_paid_move(s,w,a,p,radius,budgets,false,family_query)
 		var Family=load("res://runtime/ecology/ecology_human_family.gd")
 		Family.tick(w,budgets,func(a,b,site):
 			var uid:="wild:caterpie:%06d"%int(s.next_uid)
@@ -1392,7 +1436,8 @@ static func human_settlement_work(s:Dictionary,w:Ledger,budgets:Dictionary)->voi
 	if not w.tribes.values().any(func(g):return g.family=="human") or not w.load_identity():
 		human_farm_work(s,w,budgets)
 		return
-	w.human_move=func(a,p,radius):return human_paid_move(s,w,a,p,radius,budgets)
+	var project_query:Dictionary={}
+	w.human_move=func(a,p,radius):return human_paid_move(s,w,a,p,radius,budgets,false,project_query)
 	var groups:Array=w.tribes.keys();groups.sort()
 	for id in groups:
 		var g:Dictionary=w.tribes[id]
@@ -1475,13 +1520,15 @@ static func human_farm_work(s:Dictionary,w:Ledger,budgets:Dictionary)->void:
 	for g in w.tribes.values():
 		var worker:String=g.get("human_work",{}).get("worker","")
 		if worker!="" and g.get("human_work",{}).has("progress"):assigned[worker]=true
-	w.human_move=func(a,p,radius):return human_paid_move(s,w,a,p,radius,budgets)
+	var work_query:Dictionary={}
+	w.human_move=func(a,p,radius):return human_paid_move(s,w,a,p,radius,budgets,false,work_query)
 	var owners:Array=w.trainers.keys();owners.sort()
 	for who in owners:
 		if not who.begins_with("trainer:human:"):continue
 		var uid:String=who.trim_prefix("trainer:human:")
 		if int(budgets.get(uid,0))<5 or not w.animals.has(uid):continue
 		var a:Dictionary=w.animals[uid]
+		work_query.clear()
 		if w.minute<int(a.human_due) or not Settlement.eligible(w,a) or not a.human_job.is_empty() or not w.load_identity():continue
 		if assigned.has(uid) and not HumanNPC.provision_blocked(w,a):continue
 		var lesson:Dictionary={} if HumanNPC.provision_blocked(w,a) else HumanNPC.study_offer(w,a,budgets)
@@ -2826,7 +2873,7 @@ static func advance(s:Dictionary,goal:int,id:String="7,5")->Dictionary:
 			if Climate.rest_window(ledger,a) and not a.has("region_journey") and not a.has("bird_carry") and not a.has("underground") and (not Profiles.bird(a) or a.attached==""):
 				Needs.normalize(a);budgets[uid]=0;continue
 			if g.species=="HUMAN" and ledger.load_identity():
-				remaining-=Settlement.carried_supply(ledger,a,remaining)
+				remaining-=human_survival_work(out,ledger,a,remaining)
 				if remaining<5:Needs.normalize(a);budgets[uid]=0;continue
 			if a.attached!="" and Birds.dependent(a):Needs.normalize(a);budgets[uid]=0;continue
 			if a.hunger<70 and a.thirst<75 and Profiles.larva_ready(a) and pupate(ledger,a,minutes):Needs.normalize(a);continue

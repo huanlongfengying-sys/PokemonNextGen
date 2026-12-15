@@ -5,6 +5,7 @@ const R=preload("res://runtime/ecology/ecology_local_reach.gd")
 const Ref=preload("res://tools/qa_reach_reference_dec11.gd")
 func _initialize():call_deferred("run")
 func run():
+ if "--route-reuse" in OS.get_cmdline_user_args():route_reuse();return
  var w:=S.create_at_epoch("7,5",360*96)
  if w==null:quit(2);return
  var l:=O.Macro.Ledger.new(O.ledger_state(w),"7,5",w)
@@ -50,3 +51,31 @@ func run():
  print("TARGET_REACH_RESULT ",JSON.stringify({"full_queries":96,"full_bad":full_bad,"path_bad":path_bad,"goals":goals_checked,"nonempty":nonempty,"old_us":old_us,"new_us":new_us,"old_cells":old_cells,"new_cells":new_cells,"snapshot_same":same}))
  quit(0 if full_bad==0 and path_bad==0 and nonempty>0 and same else 1)
 
+
+func route_reuse():
+ var w:=S.create_at_epoch("1,9",360*96)
+ if w==null:quit(2);return
+ var ledger:=O.Macro.Ledger.new(O.ledger_state(w),"1,9",w)
+ var snap:Dictionary=w.snapshot();var tested:=0;var bad:=0;var before_us:=0;var after_us:=0;var cached:=0
+ var starts:Array=[]
+ for a in w.animals.values():
+  if a.species_id=="HUMAN":starts.append(w.pos(a.cell))
+ for world in [w,ledger]:
+  for origin in starts.slice(0,4):
+   var query:Dictionary={}
+   for x in range(-12,13,3):
+    for y in range(-12,13,3):
+     var target:Vector2i=origin+Vector2i(x,y)
+     if not w.inside(target) or not w.walkable(target) or target==origin:continue
+     var t:=Time.get_ticks_usec()
+     var reference:=R.routes_to(world,origin,[target],24,false)
+     before_us+=Time.get_ticks_usec()-t
+     t=Time.get_ticks_usec()
+     var current:=R.routes_to(world,origin,[target],24,false,{},query)
+     after_us+=Time.get_ticks_usec()-t
+     if O.Macro.route_to(reference,origin,target,false)!=O.Macro.route_to(current,origin,target,false) or reference.has(target)!=current.has(target):bad+=1
+     tested+=1
+   cached+=query.size()
+ var same:bool=snap==w.snapshot()
+ print("ROUTE_REUSE_RESULT ",JSON.stringify({"tested":tested,"bad":bad,"before_us":before_us,"after_us":after_us,"cached":cached,"same":same}))
+ quit(0 if tested>0 and cached>0 and bad==0 and same else 1)
