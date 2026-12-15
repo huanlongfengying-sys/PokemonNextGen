@@ -855,6 +855,7 @@ func tick_trainer_ball(delta:float)->void:
 # Right-click travel retains the original native movement and collision owner.
 const PlayerUI=preload("res://runtime/ecology/ecology_player_ui.gd")
 var player_nav_goal:=Vector2i(-1,-1)
+var player_regional_incident:Dictionary={}
 var player_nav_path:Array[Vector2i]=[]
 var player_nav_world:=0
 var player_nav_map:=0
@@ -1048,17 +1049,9 @@ func building_action(r:Dictionary,action:String,automatic:bool=false)->bool:
 		var report:Dictionary=Buildings.radio_incidents(ecology,r)
 		var at:=Vector2i(int(parts[3]),int(parts[4]))
 		if report.is_empty() or not report.rows.any(func(row):return row.kind==parts[1] and row.minute==int(parts[2]) and ecology.pos(row.cell)==at):return false
-		# Old evidence is a destination only. Normal travel, fieldwork and
-		# the actual world's encounter rules determine what happens there.
-		player_auto_manual();player_nav_cancel()
-		player_nav_goal=player_nav_choose(at)
-		player_nav_world=ecology.get_instance_id();player_nav_map=map_id
-		if player_nav_goal.x<0:
-			player_feedback("旧址无法到达");return false
-		if is_instance_valid(player_click_fx):player_click_fx.queue_free()
-		player_click_fx=PlayerUI.pulse(actor_layer,OrbitProjection.project_cell(ecology,at,Vector2(TILE*0.5,TILE*0.7)),true)
-		player_feedback("前往历史现场，抵达后按 F 实地调查（非实时追踪）")
-		return true
+		return incident_destination(at)
+	if action.begins_with("investigate_remote:"):
+		return investigate_remote_incident(r,action.trim_prefix("investigate_remote:"))
 	if action=="radio_incidents" or action.begins_with("remote_incidents:"):
 		if not Buildings.near(ecology,r,cell):return false
 		var local:Dictionary=Buildings.radio_incidents(ecology,r)
@@ -1917,7 +1910,52 @@ func refresh_player_hud(delta:float)->void:
 		player_hud_notice.text=notice
 		player_hud_notice_panel.reset_size()
 	player_hud_notice_panel.visible=notice!="" and (player_hud_timeout>0.0 or dialog_open or autosave_suspended)
+func incident_destination(at:Vector2i)->bool:
+	player_auto_manual();player_nav_cancel()
+	player_nav_goal=player_nav_choose(at)
+	player_nav_world=ecology.get_instance_id();player_nav_map=map_id
+	if player_nav_goal.x<0:
+		player_feedback("旧址无法到达");return false
+	if is_instance_valid(player_click_fx):player_click_fx.queue_free()
+	player_click_fx=PlayerUI.pulse(actor_layer,OrbitProjection.project_cell(ecology,at,Vector2(TILE*0.5,TILE*0.7)),true)
+	player_feedback("前往历史现场，抵达后按 F 实地调查（非实时追踪）")
+	return true
+
+# Historical report is read from a real dormant checkpoint, never a
+# fabricated quest or a remote live actor. Native movement pays the trip.
+func investigate_remote_incident(r:Dictionary,target:String)->bool:
+	if busy or ecology.biology_pending() or not native_avatar.active() or not player_nav_full_region() or not Buildings.near(ecology,r,cell) or Buildings.radio_incidents(ecology,r).is_empty() or not region_dormant.has(target):return false
+	var delta:=RegionAtlas.point(target)-RegionAtlas.point(region_active)
+	if absi(delta.x)+absi(delta.y)!=1:return false
+	var state:Variant=RegionSession.decode(region_dormant[target])
+	if not state is Dictionary:return false
+	var report:=Buildings.radio_incidents_from_snapshot(state,RegionSession.Atlas.dimensions(target))
+	if report.get("rows",[]).is_empty():player_feedback("邻区暂无已核实奇遇");return false
+	var row:Dictionary=report.rows[0]
+	var a:Dictionary=native_avatar.body(self)
+	var heading:int=-1
+	for d in STEPS:
+		if STEPS[d]==delta:heading=d;break
+	if heading<0:return false
+	player_auto_manual();player_nav_cancel()
+	var along:int=cell.y if delta.x!=0 else cell.x
+	var limit:int=ecology.map_height if delta.x!=0 else ecology.map_width
+	for offset in [0,1,-1,2,-2,4,-4,8,-8,16,-16,32,-32]:
+		var v:int=along+offset
+		if v<0 or v>=limit:continue
+		var p:Vector2i=ecology.RegionalMigration.edge_cell(ecology,a,delta,v)
+		if not player_nav_candidate(p):continue
+		var route:=player_nav_route(p)
+		if p!=cell and route.is_empty():continue
+		player_nav_goal=p;player_nav_path=route
+		player_nav_world=ecology.get_instance_id();player_nav_map=map_id
+		player_regional_incident={"region":target,"cell":row.cell.duplicate(),"kind":row.kind,"minute":row.minute,"direction":heading}
+		player_feedback("步行前往邻区 "+target+" 的历史现场")
+		return true
+	player_feedback("邻区边界暂不可达");return false
+
 func player_nav_cancel()->void:
+	player_regional_incident.clear()
 	fieldwork.focus={}
 	player_intent.clear();player_nav_path.clear();player_nav_goal=Vector2i(-1,-1);player_nav_failures=0;player_nav_retry=0.0
 func player_nav_mask()->Dictionary:
@@ -2008,6 +2046,10 @@ func player_nav_step(delta:float)->void:
 	# Waiting for publication is not a physical path failure.
 	if ecology.biology_pending():return
 	if cell==player_nav_goal:
+		if not player_regional_incident.is_empty():
+			if not begin_region_travel(int(player_regional_incident.direction)):
+				player_nav_cancel();region_notice("越界受阻，已停止调查路线")
+			return
 		player_nav_goal=Vector2i(-1,-1);player_nav_path.clear();return
 	player_nav_retry=maxf(0.0,player_nav_retry-delta)
 	if player_nav_retry>0:return
@@ -2548,6 +2590,8 @@ func player_resource_menu(screen:Vector2)->bool:
 			for target in region_dormant:
 				trainer_menu_item("读取地区检查点 "+target,"resource","resource_build_remote_radio:"+target)
 				trainer_menu_item("地区奇遇旧闻 "+target,"resource","resource_build_remote_incidents:"+target)
+				var delta:=RegionAtlas.point(target)-RegionAtlas.point(region_active)
+				if absi(delta.x)+absi(delta.y)==1:trainer_menu_item("前往邻区最新旧址 "+target,"resource","resource_build_investigate_remote:"+target)
 		if spec.get("service","")=="teleport":
 			for target in region_dormant:trainer_menu_item("跨地区传送 "+target,"resource","resource_build_remote_portal:"+target)
 			for target in Buildings.teleport_options(ecology,building):
@@ -3805,6 +3849,7 @@ func pump_region_travel()->void:
 		ecology_view.notice_until=ecology.minute+10;ecology_view.update_hud()
 func cancel_region_travel(message:String)->void:
 	if region_pending.get("phase","") in ["worker_wait","worker_running"]:region_worker.cancel()
+	player_nav_cancel()
 	region_pending.clear();busy=false;live_clock_wall_usec=0;region_notice(message)
 func finish_region_travel()->bool:
 	fieldwork.consume(self)
@@ -3825,6 +3870,7 @@ func finish_region_travel()->bool:
 	# An explored map must receive the same conserved migration as a resumed
 	# active journal. Protect the real player arrival before changing topology.
 	if region_dormant.has(target):next=RegionSession.upgrade_rivers(next,entry)
+	var incident:Dictionary=player_regional_incident.duplicate(true) if player_regional_incident.get("region","")==target else {}
 	var original:Ecology=ecology;var prior:Ecology=ecology;var prior_id:=region_active
 	if prior.trainers.has(prior.Trainer.PLAYER):
 		var tx:=RegionTransfer.prepare(prior,next,prior_id,target,"trainer",native_avatar.uid if native_avatar.active() else "",entry,cell,region_known_ids(),false,portal)
@@ -3847,6 +3893,7 @@ func finish_region_travel()->bool:
 	region_pending.clear();busy=false;live_clock_wall_usec=0
 	trainer_cursor=-1;trainer_panel_key=""
 	region_notice("关都 "+region_active+" · "+region_label()+" · Ctrl+M 查看大地图")
+	if not incident.is_empty():incident_destination(ecology.pos(incident.cell))
 	_commit_autosave()
 	return true
 var region_atlas_overview:=true

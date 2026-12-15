@@ -3,6 +3,7 @@ const RS=preload("res://runtime/ecology/ecology_kanto_region_session.gd")
 func native_restore(w)->bool:
 	return RS.restore_native(str(w.get_meta("region_id","0,0")),w.snapshot(),w.get_meta("regional_known_ids",{}))!=null
 func run()->void:
+	if "--remote-incident" in OS.get_cmdline_user_args():await remote_incident_route();return
 	if "--ore-route" in OS.get_cmdline_user_args():await ore_route();return
 	var g=load("res://runtime/formal_ecology.tscn").instantiate()
 	g.autosave_enabled=false;g.ecology_clock_enabled=false
@@ -243,3 +244,118 @@ func ore_route()->void:
 	check(g.apply_snapshot(JSON.parse_string(JSON.stringify(g.snapshot()))),"formal native save recovery")
 	if with_partner:check(witness_uid!="" and g.ecology.animals.has(witness_uid) and P.count(g.ecology.animals[witness_uid],T.PLAYER,"company")==1,"same companion and mining experience survive formal restore")
 	g.queue_free();result()
+
+# Controlled native two-region fixture: build and fuel actual radio
+# components, then create a historical receipt by real finite extraction.
+# After setup the player walks through the production boundary owner.
+func remote_incident_route()->void:
+	var g=load("res://runtime/formal_ecology.tscn").instantiate()
+	g.autosave_enabled=false;g.ecology_clock_enabled=false
+	root.add_child(g);await process_frame
+	var w=g.ecology
+	if not g.native_avatar.active():g.native_avatar.activate(g)
+	var hero:Dictionary=g.native_avatar.body(g)
+	var uid:String=hero.uid
+	var from:String=g.region_active
+	var delta:=Vector2i.RIGHT
+	var target:String=RS.Atlas.neighbor(from,delta)
+	var next:=RS.create_at_epoch(target,RS.clock(w))
+	check(next!=null,"native neighbor fixture")
+	if next==null:result();return
+	var edge:=Vector2i(-1,-1);var start:=Vector2i(-1,-1);var radio_at:=Vector2i(-1,-1);var gen_at:=Vector2i(-1,-1)
+	for y in range(8,w.map_height-8):
+		var q:Vector2i=w.RegionalMigration.edge_cell(w,hero,delta,y)
+		if not w.walkable(q) or next.RegionalMigration.arrival(next,hero,delta,float(y)/(w.map_height-1)).x<0:continue
+		var p:Vector2i=q-Vector2i(2,0)
+		if not B.safe_cell(w,p+Vector2i.UP,"ECO_BUILD_RADIO") or not B.safe_cell(w,p+Vector2i.UP+Vector2i.LEFT,"ECO_BUILD_GENERATOR"):continue
+		if stand(g,p):
+			edge=q;start=p;radio_at=p+Vector2i.UP;gen_at=radio_at+Vector2i.LEFT;break
+	check(start.x>=0,"legal radio site near admitted departure")
+	if start.x<0:result();return
+	var bag=T.bag(w,T.PLAYER)
+	for item in ["ECO_BUILD_RADIO","ECO_BUILD_GENERATOR"]:bag.add(item,1)
+	bag.add("ECO_CHARCOAL",8);w.trainers[T.PLAYER].bag=bag.snapshot()
+	var local_gen:=install(g,"GENERATOR",gen_at,gen_at+Vector2i.DOWN)
+	var radio:=install(g,"RADIO",radio_at,start)
+	check(not radio.is_empty() and not local_gen.is_empty(),"actual local radio and generator")
+	if radio.is_empty() or local_gen.is_empty():result();return
+	check(stand(g,gen_at+Vector2i.DOWN) and g.building_action(local_gen,"fuel"),"paid local fuel")
+	# A remote builder is a fixture owner, never the actual player UID.
+	var owner:="trainer:qa_radio_builder"
+	T.register(next,owner)
+	var rb=T.bag(next,owner)
+	for item in ["ECO_BUILD_RADIO","ECO_BUILD_GENERATOR"]:rb.add(item,1)
+	rb.add("ECO_CHARCOAL",8);next.trainers[owner].bag=rb.snapshot()
+	var site:=Vector2i(-1,-1)
+	for y in range(8,next.map_height-8):
+		for x in range(3,mini(24,next.map_width-3)):
+			var q:=Vector2i(x,y)
+			if next.walkable(q) and B.safe_cell(next,q+Vector2i.UP,"ECO_BUILD_RADIO") and B.safe_cell(next,q+Vector2i.UP+Vector2i.LEFT,"ECO_BUILD_GENERATOR") and next.walkable(q+Vector2i.LEFT):
+				site=q;break
+		if site.x>=0:break
+	check(site.x>=0,"legal remote radio site")
+	if site.x<0:result();return
+	var needs:Dictionary=g.Survival.fresh()
+	check(B.place(next,needs,"ECO_BUILD_RADIO",site+Vector2i.UP,site,false,owner),"paid remote radio")
+	check(B.place(next,needs,"ECO_BUILD_GENERATOR",site+Vector2i.UP+Vector2i.LEFT,site+Vector2i.LEFT,false,owner),"paid remote generator")
+	var rr:Dictionary=B.layer_at(next,site+Vector2i.UP,B.layer("ECO_BUILD_RADIO"))
+	var rg:Dictionary=B.layer_at(next,site+Vector2i.UP+Vector2i.LEFT,B.layer("ECO_BUILD_GENERATOR"))
+	if rr.is_empty() or rg.is_empty():result();return
+	check(B.operate(next,needs,rg,site+Vector2i.LEFT,"fuel",owner),"paid remote fuel")
+	var relic:Dictionary={}
+	for r in next.resources.values():
+		if r.get("building",{}).get("builder","")==next.LegacyWorld.CACHE_BUILDER and not r.building.storage.is_empty():relic=r;break
+	if relic.is_empty():
+		next.totals.erase(next.LegacyWorld.CACHE_KEY)
+		relic=next.resources.get(next.LegacyWorld.install_relic(next,true),{})
+	check(not relic.is_empty(),"real finite remote relic")
+	if relic.is_empty():result();return
+	var at:Vector2i=next.pos(relic.cell)
+	var prize:String=relic.building.storage.keys()[0]
+	var paid:=false
+	for d in next.DIRS:
+		if next.walkable(at+d) and B.transfer(next,relic,at+d,prize,1,false,owner):paid=true;break
+	check(paid and relic.building.storage.is_empty(),"native historical receipt from paid storage transfer")
+	if not paid:result();return
+	# Settle the first real powered hour in both isolated models.
+	w.minute+=60;next.minute=w.minute
+	B.facility_hourly(w);B.facility_hourly(next)
+	check(B.power_active(w,radio) and B.power_active(next,rr),"real powered local and remote receiver")
+	var report:Dictionary=B.radio_incidents_from_snapshot(next.snapshot(),Vector2i(next.map_width,next.map_height))
+	check(report.get("rows",[]).any(func(row):return row.kind=="relic_recovered" and next.pos(row.cell)==at),"remote report derives actual receipt")
+	var saved:=RS.encode(next.snapshot())
+	g.region_dormant[target]=saved;g.region_clock_cache[target]=RS.clock(next)
+	g.region_epoch=RS.clock(w);g.region_visited[from]=true
+	g.region_async_enabled=false
+	g.region_travel_worker_enabled=false
+	check(stand(g,start),"player at local radio")
+	var before:Dictionary=T.bag(w,T.PLAYER).snapshot()
+	check(not g.building_action(radio,"investigate_remote:99,99"),"reject invented distant target")
+	g.input_enabled=true
+	check(g.building_action(radio,"investigate_remote:"+target),"formal neighboring incident route")
+	check(g.player_nav_goal.x>=0 and g.player_regional_incident.get("region","")==target,"actual boundary navigation selected")
+	check(T.bag(w,T.PLAYER).snapshot()==before and g.region_dormant[target]==saved,"planning does not move inventory or checkpoint")
+	g.set_ecology_speed(3.0);g.ecology_clock_enabled=true
+	var deadline:=Time.get_ticks_msec()+60000
+	while Time.get_ticks_msec()<deadline and g.region_active==from:
+		await process_frame
+		if g.player_nav_goal.x<0 and not g.busy and g.region_pending.is_empty():break
+	print("REMOTE_BORDER ",JSON.stringify({"region":g.region_active,"cell":g.ecology.xy(g.cell),"goal":g.ecology.xy(g.player_nav_goal),"intent":g.player_regional_incident,"busy":g.busy,"pending":g.region_pending.get("phase",""),"notice":g.ecology_view.interaction_notice,"body":g.native_avatar.body(g).get("rt_position"),"quiet":g.ecology.Trainer.quiet(g.ecology,g.native_avatar.body(g)),"grid":g.orbit_grid_intent,"clock":RS.clock(g.ecology)}))
+	check(g.region_active==target,"physical player walks and crosses actual border")
+	if g.region_active==target:
+		var arrived:=false
+		check(g.native_avatar.uid==uid and g.region_dormant.has(from),"same UID and prior region persisted")
+		check(g.player_nav_goal.x>=0 and g.ecology.distance(g.player_nav_goal,at)<=2,"real destination route after transfer")
+		var last:=Time.get_ticks_msec()+60000
+		while Time.get_ticks_msec()<last:
+			await process_frame
+			if g.player_nav_goal.x<0 and not g.busy:
+				arrived=g.ecology.distance(g.cell,at)<=2;break
+		check(arrived,"actual arrival at historical site")
+		check(T.bag(g.ecology,T.PLAYER).quantity(prize)==0,"no invented prize for historical arrival")
+		check(g.ecology.resources.get(relic.id,{}).get("building",{}).get("storage",{}).is_empty(),"depleted site stays depleted")
+	g.ecology_clock_enabled=false;g.simulation_finish()
+	var envelope:Dictionary=g.snapshot()
+	check(RS.validate_envelope(envelope.regional_world,envelope.ecology) and g.apply_snapshot(envelope),"native cross-region identity and history restore")
+	print("REMOTE_INCIDENT_RESULT ",g.region_active," ",g.cell," ",at)
+	result()
