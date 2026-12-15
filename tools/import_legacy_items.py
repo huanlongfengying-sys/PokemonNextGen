@@ -39,6 +39,30 @@ def write(path,data):
     tmp=path.with_suffix(".tmp")
     tmp.write_text(json.dumps(data,ensure_ascii=False,separators=(",",":")),encoding="utf8")
     tmp.replace(path)
+def retain_verified_icons(previous, data):
+    """Keep accepted source provenance and source-backed aliases across reimport."""
+    modes={"exact_public","exact_local","shared_source_art","shared_equivalent"}
+    restored=[]
+    for ident,row in previous.get("rows",{}).items():
+        if ident not in data["rows"] or row.get("mode") not in modes:continue
+        file=row.get("file","")
+        if not file or Path(file).name.lower()=="000.png":continue
+        path=(ART/file).resolve()
+        source=previous.get("sources",{}).get(file,{})
+        if not path.is_relative_to(ART.resolve()) or not valid_png(path) or sha(path)!=source.get("sha256"):continue
+        current=data["rows"][ident]
+        if row["mode"] in ("exact_public","exact_local"):
+            if current.get("file")!=file:continue
+        else:
+            if current.get("mode")!="missing":continue
+            donor=data["rows"].get(row.get("alias"),{})
+            if donor.get("file")!=file:continue
+        data["rows"][ident]=dict(row)
+        data["sources"][file]=dict(source)
+        restored.append(ident)
+    data["coverage"]=dict(collections.Counter(r["mode"] for r in data["rows"].values()))
+    return restored
+
 def reuse_equivalent_icons(items, data):
     """Share existing artwork only for identical normalized item semantics.
 
@@ -60,7 +84,7 @@ def reuse_equivalent_icons(items, data):
     aliases=[]
     for ident,row in items.items():
         icon=data["rows"].get(ident,{})
-        if icon.get("mode")!="generic_fallback":continue
+        if icon.get("mode") not in ("generic_fallback","missing"):continue
         sig=signature(row)
         if not sig[0] or not sig[1]:continue
         candidates=groups.get(sig,[])
@@ -71,6 +95,53 @@ def reuse_equivalent_icons(items, data):
         aliases.append([ident,alias])
     data["coverage"]=dict(collections.Counter(r["mode"] for r in data["rows"].values()))
     return aliases
+
+# Art is not a substitute for item semantics. Only the same object with
+# explicit old-project art declaration or identical same-source description
+# may share its original sprite. Unresolved rows remain missing.
+SOURCE_ART_ALIASES={
+    "DM_LIFE_APPLE":("SWEETAPPLE","life_industries.rb"),
+    "DM_LIFE_FRESHMILK":("MOOMOOMILK","life_industries.rb"),
+    "DM_LIFE_TABLEHONEY":("HONEY","life_industries.rb"),
+    "DM_LIFE_TAIL":("SLOWPOKETAIL","resident_husbandry.rb"),
+    "XZ_ITEM596":("XZ_HYPNOITE","same_source_description"),
+    "XZ_NULLX":("XZ_ITEM556","same_source_description"),
+}
+def reject_placeholder_icons(items,data):
+    added=[]
+    for ident,(alias,proof) in SOURCE_ART_ALIASES.items():
+        row=data["rows"].get(ident,{})
+        if row.get("mode") not in ("generic_fallback","missing"):continue
+        donor=data["rows"].get(alias,{})
+        file=donor.get("file","")
+        if donor.get("mode") not in ("exact_native","exact_local","exact_public") or not file or Path(file).name.lower()=="000.png":continue
+        source=data["sources"].get(file,{})
+        path=ART/file
+        if not valid_png(path) or sha(path)!=source.get("sha256"):continue
+        if proof=="same_source_description":
+            left,right=items[ident],items[alias]
+            if left["real_name"]!=right["real_name"] or left["real_description"]!=right["real_description"] or "XenoOriginal" not in left["flags"] or "XenoOriginal" not in right["flags"]:continue
+        else:
+            original=(SOURCE/"dm_traits/lib"/proof).read_text(encoding="utf8")
+            if not re.search(r"\b"+ident+r":\[[^\]\n]*['\"]"+alias+r"['\"]\]",original):continue
+        data["rows"][ident]={"file":file,"mode":"shared_source_art","alias":alias,"proof":proof}
+        added.append(ident)
+    for ident,row in data["rows"].items():
+        if row.get("mode")=="generic_fallback" or Path(row.get("file","")).name.lower()=="000.png":
+            data["rows"][ident]={"file":"","mode":"missing"}
+    used={r.get("file","") for r in data["rows"].values()}
+    if "000.png" not in used:data["sources"].pop("000.png",None)
+    data["coverage"]=dict(collections.Counter(r["mode"] for r in data["rows"].values()))
+    return added
+
+if __name__=="__main__" and "--reject-placeholder-icons" in __import__("sys").argv:
+    manifest=OUT/"legacy_item_icons.json"
+    data=json.loads(manifest.read_text(encoding="utf8"))
+    items=json.loads((OUT/"legacy_items.json").read_text(encoding="utf8"))["items"]
+    aliases=reject_placeholder_icons(items,data)
+    write(manifest,data)
+    print(json.dumps({"source_art_aliases":aliases,"coverage":data["coverage"]},ensure_ascii=True))
+    raise SystemExit(0)
 
 if __name__=="__main__" and "--reuse-equivalent-icons" in __import__("sys").argv:
     manifest=OUT/"legacy_item_icons.json"
@@ -87,7 +158,7 @@ def fill_archive_icons():
     from PIL import Image
     manifest=OUT/"legacy_item_icons.json"
     data=json.loads(manifest.read_text(encoding="utf8"))
-    pending={k.upper():k for k,v in data["rows"].items() if v["mode"]=="generic_fallback"}
+    pending={k.upper():k for k,v in data["rows"].items() if v["mode"] in ("generic_fallback","missing")}
     archive_patterns=((SOURCE,"*Overstock*.zip"),(ROOT.parent,"*/Pokemon_Consonancia*.zip"),(ROOT.parent,"*/*3.3*.zip"),(ROOT.parent,"*/Reborn-*.zip"))
     # Prefer the old project donor, then other local games. Never extract a game tree.
     added=[]
@@ -390,6 +461,7 @@ assets={p.stem.upper():p for p in src.glob("*.png")}
 # wrapped source, proven by the previous manifest and exact byte hash.
 removed=0
 old_manifest=OUT/"legacy_item_icons.json"
+old={}
 if old_manifest.exists():
     old=json.loads(old_manifest.read_text(encoding="utf8"))
     for rel in {v["file"] for v in old["rows"].values() if v.get("file")}:
@@ -464,8 +536,6 @@ for ident,row in items.items():
         if p is None and prefix!="machine_":p,origin=find("machine_"+typ)
         mode="shared_machine"
     if p is None:
-        p,origin=find("000");mode="generic_fallback"
-    if p is None:
         result[ident]={"file":"","mode":"missing"};modes["missing"]+=1;continue
     key=str(p)
     if key not in used:
@@ -474,7 +544,9 @@ for ident,row in items.items():
     result[ident]={"file":used[key],"mode":mode};modes[mode]+=1
 write(OUT/"legacy_items.json",{"schema":1,"source":provenance,"compiled_count":compiled_count,"runtime_sources":runtime_sources,"items":items})
 icon_manifest={"schema":1,"rows":result,"coverage":dict(modes),"sources":sources}
+retain_verified_icons(old,icon_manifest)
 reuse_equivalent_icons(items,icon_manifest)
+reject_placeholder_icons(items,icon_manifest)
 write(OUT/"legacy_item_icons.json",icon_manifest)
 modes=icon_manifest["coverage"]
 print(json.dumps({"native_items":compiled_count,"runtime_items":len(runtime_sources),"total_imported":len(items),"pockets":dict(collections.Counter(r["pocket"] for r in items.values())),"icons":dict(modes),"copied_files":copied,"reused_files":same,"wrapped_imports_removed":removed,"conflicts_preserved":conflicts,"source_sha256":provenance["sha256"]}))

@@ -55,6 +55,22 @@ func test_guard(species:String,move:String,level:int)->void:
 	check(w.Trainer.money(w,"trainer:qa")==100 and w.recent_events("skill_payday_settled").size()==1,"BUG052 repeated settlement cannot mint funds")
 	var o:=Model.new();o.spatial_motion_enabled=true;o.realtime_combat_enabled=true;o.continuous_ground_enabled=true;o.individual.load_kanto()
 	check(o.restore(JSON.parse_string(JSON.stringify(w.snapshot()))),"canonical volatile restore "+move)
+	if "--tail" in OS.get_cmdline_user_args():
+		var index:int=w.events.find_custom(func(e):return e.kind=="skill_payday")
+		check(index>=0,"real historical payout funding")
+		while w.biology_pending():w.advance_realtime(Motor.DT)
+		if index>=0:
+			var count:=500-w.events.size()+index
+			for i in range(count):w.Trainer.set_mode(w,"trainer:qa",a.uid,"stay" if i%2==0 else "free")
+			check(w.events.size()==500 and w.events[0].kind=="skill_payday","actual event tail retains funding but prunes earlier hit")
+			var partial:=Model.new();partial.spatial_motion_enabled=true;partial.realtime_combat_enabled=true;partial.continuous_ground_enabled=true;partial.individual.load_kanto()
+			var hit_trim_ok:=partial.restore(JSON.parse_string(JSON.stringify(w.snapshot())))
+			w.Trainer.set_mode(w,"trainer:qa",a.uid,"follow")
+			check(w.recent_events("skill_payday").is_empty() and w.recent_events("skill_payday_settled").size()==1,"actual event tail retains settlement after funding pruned")
+			var tail:=Model.new();tail.spatial_motion_enabled=true;tail.realtime_combat_enabled=true;tail.continuous_ground_enabled=true;tail.individual.load_kanto()
+			var fund_trim_ok:=tail.restore(JSON.parse_string(JSON.stringify(w.snapshot())))
+			check(hit_trim_ok and fund_trim_ok and tail.Trainer.money(tail,"trainer:qa")==100,"BUG053 bounded history cannot invalidate legitimate earned money")
+
 func cast_move(w:Model,s:Dictionary,a:Dictionary,b:Dictionary,move:String)->Dictionary:
 	while w.biology_pending():w.advance_realtime(Motor.DT)
 	if not RT.Command.issue_direct(w,a.uid,"move",move,b.uid).ok:return {}

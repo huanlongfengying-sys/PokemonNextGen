@@ -12,6 +12,7 @@ func ck(ok:bool,label:String)->void:
  if not ok:fails.append(label)
 func _initialize():call_deferred("run")
 func run():
+ if "--no-placeholder-art" in OS.get_cmdline_user_args() or "--art-complete" in OS.get_cmdline_user_args():art_coverage();return
  if "--equivalent-icons" in OS.get_cmdline_user_args():equivalent_icons();return
  var data:Dictionary=Identity.source_data("res://runtime/ecology/data/legacy_items.json")
  var legacy:Dictionary=data.items
@@ -146,3 +147,43 @@ func equivalent_icons():
   ck(not original.is_empty() and row.file==original.file and texture!=null and is_same(texture,donor) and row.file!="000.png","actual shared decoded original texture "+id)
  ck(count>=4 and count==int(manifest.coverage.get("shared_equivalent",0)),"manifest aliases correspond to actual rows")
  print("EQUIVALENT_ICONS ",checks," ",fails);quit(0 if fails.is_empty() else 1)
+
+# Distinguish no misleading fallback from actual complete artwork.
+# A missing PNG never counts as a successful art result.
+func art_coverage():
+ var manifest:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://runtime/ecology/data/legacy_item_icons.json"))
+ var missing:Array=[];var fake:Array=[];var bad:Array=[];var alias_bad:Array=[];var decoded:Dictionary={}
+ for id in manifest.rows:
+  var row:Dictionary=manifest.rows[id]
+  var file:String=row.get("file","")
+  if row.mode=="generic_fallback" or file.get_file().to_lower()=="000.png":fake.append(id)
+  if row.mode=="missing":
+   missing.append(id)
+   if file!="" or UI.item_icon(id)!=null:bad.append(id)
+   continue
+  if file=="" or not manifest.sources.has(file):bad.append(id);continue
+  if not decoded.has(file):
+   var image:=Image.load_from_file(ProjectSettings.globalize_path("res://runtime/pokemon_art/items/"+file))
+   decoded[file]=image!=null and not image.is_empty()
+  if not decoded[file]:bad.append(id)
+  if row.mode=="shared_source_art":
+   if UI.legacy_icon(id)==null or not is_same(UI.legacy_icon(id),UI.legacy_icon(row.alias)):alias_bad.append(id)
+ ck(fake.is_empty(),"zero generic placeholder routes")
+ ck(bad.is_empty(),"all declared art decodes; missing rows return no false texture")
+ ck(alias_bad.is_empty(),"source-declared shared art uses the same original image")
+ ck(UI.item_icon("NOT_A_REAL_ITEM_ICON")==null,"unknown item cannot turn into a Pokeball")
+ for id in ["BADGECASE","ENCOUNTERS","HEALMACHINE","IN_DUGTRINITE","IN_GOLURKITE2","IN_EXTERMINATORLICENSE"]:
+  var icon:=UI.item_icon(id)
+  var original:=Image.load_from_file(ProjectSettings.globalize_path("res://runtime/pokemon_art/items/"+str(manifest.rows[id].file)))
+  var rendered:Image=icon.get_image() if icon!=null else null
+  ck(rendered!=null and not rendered.is_empty() and original!=null and rendered.get_size()==original.get_size() and rendered.get_data()==original.get_data(),"verified source native UI pixels "+id)
+  if rendered!=null and not rendered.is_empty():
+   var first:=rendered.get_pixel(0,0);var distinct:=false
+   for y in range(rendered.get_height()):
+    for x in range(rendered.get_width()):
+     if rendered.get_pixel(x,y)!=first and rendered.get_pixel(x,y).a>0:distinct=true;break
+    if distinct:break
+   ck(distinct,"nonblank source art "+id)
+ print("ART_COVERAGE ",JSON.stringify({"total":manifest.rows.size(),"missing":missing.size(),"fake":fake.size(),"bad":bad,"alias_bad":alias_bad,"unique_decoded":decoded.size()}))
+ if "--art-complete" in OS.get_cmdline_user_args():ck(missing.is_empty(),"complete artwork for every admitted legacy item")
+ quit(0 if fails.is_empty() else 1)

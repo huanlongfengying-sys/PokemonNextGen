@@ -14,7 +14,7 @@ static func legacy_icon_row(id:String)->Dictionary:
 static func legacy_icon(id:String)->Texture2D:
 	var row:=legacy_icon_row(id)
 	var file:String=row.get("file","")
-	if file=="":return null
+	if file=="" or file.get_file().to_lower()=="000.png" or row.get("mode","") in ["generic_fallback","missing"]:return null
 	var key:="legacyitem:"+file
 	if not textures.has(key):
 		var im:=Image.load_from_file(ProjectSettings.globalize_path("res://runtime/pokemon_art/items/"+file))
@@ -239,8 +239,7 @@ static func item_icon(id:String)->Texture2D:
 			var im:=Image.load_from_file(ProjectSettings.globalize_path(local))
 			if im!=null and not im.is_empty():textures[id]=ImageTexture.create_from_image(im)
 		if textures.has(id):return textures[id]
-	var base:=texture("items/"+id)
-	return base if base!=null else texture("ball_icon")
+	return texture("items/"+id) if FileAccess.file_exists(ROOT+"items/"+id+".png") else null
 static func stamina_texture()->Texture2D:
 	if not textures.has("stamina_tinted"):
 		var im:=texture("hp").get_image().get_region(Rect2i(0,0,96,6))
