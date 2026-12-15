@@ -2822,10 +2822,29 @@ func field_site_action(kind:String,uid:String)->bool:
 	var stock:int=int(ecology.resources[uid].stock)
 	player_intent_clock=0.0;player_intent_tick(0.0)
 	return not player_intent.is_empty() or (kind=="field_relic" and is_instance_valid(storage_view) and storage_view.visible) or (kind=="field_ore" and int(ecology.resources.get(uid,{}).get("stock",0))<stock)
+func field_study(token:String)->bool:
+	if not trainer_input_ready() or not is_ecology_map(map_id) or busy or ecology.biology_pending() or human_fight.active() or not native_avatar.active():return false
+	var hero:Dictionary=native_avatar.body(self)
+	if not Survival.surface_owner_at(ecology,hero,Training.PLAYER,cell) or hero.energy<4.0 or ecology.duel_of(hero.uid)!="":return false
+	for row in ecology.LegacyWorld.study_sites(ecology,cell):
+		if row.id!=token:continue
+		var credit:String=region_active+"|"+token
+		if credit.length()>246 or not fieldwork.mark_credit(ecology,"trail",credit,0):return false
+		ecology.Profiles.Size.pay_energy(hero,hero.energy-4.0)
+		var xp:int=ecology.Experience.grant(ecology,hero,hero.level,5.0,"fieldwork",false,{"site":row.resource})
+		ecology.event("field_site_studied",hero.uid,{"owner":Training.PLAYER,"id":token,"resource":row.resource,"item":row.item,"cell":ecology.xy(row.p)})
+		var witnesses:Array[String]=ecology.Experience.shared_observation(ecology,Training.PLAYER,cell,{},"field study "+row.kind,row.p,row.resource)
+		native_avatar.publish(self);player_gesture("","work");live_save_dirty=true;live_view_dirty=true
+		player_feedback(ecology.LegacyWorld.KINDS[row.kind]+" \u00b7 \u8ffd\u8e2a+1 \u00b7 "+str(xp)+" EXP \u00b7 "+str(witnesses.size())+"\u4f4d\u4f19\u4f34\u7559\u4e0b\u7ecf\u5386")
+		_commit_autosave();return true
+	return false
 func field_open()->void:
 	fieldwork.open(self)
 	if not is_instance_valid(trainer_menu) or not trainer_menu.visible:return
 	var added:=false
+	if is_ecology_map(map_id):
+		for study in ecology.LegacyWorld.study_sites(ecology,cell):
+			trainer_menu_item("\u5b9e\u5730\u8003\u5bdf \u00b7 "+ecology.LegacyWorld.KINDS[study.kind]+" \u00b7 -4\u4f53\u529b","field_study",study.id);added=true
 	var relic:Dictionary=ecology.LegacyWorld.relic_clue(ecology,cell) if is_ecology_map(map_id) else {}
 	if not relic.is_empty():
 		trainer_menu_item("前往废弃储物箱并打开","field_relic",str(relic.id));added=true
@@ -2913,6 +2932,9 @@ func trainer_context_selected(index:int)->void:
 		live_save_dirty=true;live_view_dirty=true
 		player_feedback("已用极巨汤取消超极巨资质" if not soup.get("factor",false) else "已用极巨汤培养超极巨资质，战斗中仍需合法极巨化")
 		if is_instance_valid(player_bag_view) and player_bag_view.visible:player_bag_view.refresh(true)
+		return
+	if item.kind=="field_study":
+		if not field_study(str(item.value)):player_feedback("\u73b0\u5730\u8bc1\u636e\u6216\u4f53\u529b\u4e0d\u8db3")
 		return
 	if item.kind in ["field_relic","field_ore"]:
 		field_site_action(item.kind,str(item.value));return
@@ -3273,6 +3295,12 @@ func _process(delta:float)->void:
 		# Admit manual or queued navigation at the same complete publication
 		# boundary as the other gameplay writes, before another tick starts.
 		if motion_due and not ecology.biology_pending():_physics_process(0.0)
+		# Navigation can start a transfer inside this frame, after the
+		# earlier region_pending gate. Do not advance the source again
+		# after the destination's catch-up clock has been captured.
+		if not region_pending.is_empty():
+			live_clock_wall_usec=0
+			return
 		if native_avatar.active():
 			if auto_player.enabled:
 				var a:Dictionary=native_avatar.body(self)
@@ -3280,6 +3308,9 @@ func _process(delta:float)->void:
 		elif build_mode=="" and not (is_instance_valid(storage_view) and storage_view.visible) and not (is_instance_valid(pc_view) and pc_view.visible):auto_player.tick(self,delta)
 		# Submit UI transaction deltas before the native world consumes its tick.
 		if native_avatar.active():native_avatar.push_ui(self)
+	if not region_pending.is_empty():
+		live_clock_wall_usec=0
+		return
 	live_clock_deferred=defer_tick
 	super._process(delta)
 	live_clock_deferred=false

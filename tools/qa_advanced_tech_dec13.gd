@@ -354,6 +354,24 @@ func remote_incident_route()->void:
 		check(arrived,"actual arrival at historical site")
 		check(T.bag(g.ecology,T.PLAYER).quantity(prize)==0,"no invented prize for historical arrival")
 		check(g.ecology.resources.get(relic.id,{}).get("building",{}).get("storage",{}).is_empty(),"depleted site stays depleted")
+		g.ecology_clock_enabled=false;g.simulation_finish()
+		var local=g.ecology
+		var discoveries:Array=local.LegacyWorld.study_sites(local,g.cell)
+		check(not discoveries.is_empty(),"actual remnant offers new research after arrival")
+		if not discoveries.is_empty():
+			var token:String=discoveries[0].id
+			var old_practice:int=g.fieldwork.state.practice[0]
+			var old_energy:float=g.native_avatar.body(g).energy
+			var inventory:Dictionary=T.bag(local,T.PLAYER).snapshot()
+			check(not g.field_study("invented|0|site"),"forged study denied")
+			check(g.field_study(token),"paid real site study through formal action")
+			check(g.fieldwork.state.practice[0]==old_practice+1 and is_equal_approx(g.native_avatar.body(g).energy,old_energy-4.0),"existing tracking practice and actual energy debit")
+			check(T.bag(local,T.PLAYER).snapshot()==inventory,"site research mints no inventory")
+			check(not g.field_study(token),"same physical historical receipt cannot be studied twice")
+			var journal:Dictionary=g.snapshot()
+			check(g.apply_snapshot(journal),"native study restore")
+			check(g.fieldwork.state.practice[0]==old_practice+1 and not g.field_study(token),"research persists and no reload duplicate")
+
 	g.ecology_clock_enabled=false;g.simulation_finish()
 	var envelope:Dictionary=g.snapshot()
 	check(RS.validate_envelope(envelope.regional_world,envelope.ecology) and g.apply_snapshot(envelope),"native cross-region identity and history restore")

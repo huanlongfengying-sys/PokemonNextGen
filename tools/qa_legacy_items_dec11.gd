@@ -172,7 +172,7 @@ func art_coverage():
  ck(bad.is_empty(),"all declared art decodes; missing rows return no false texture")
  ck(alias_bad.is_empty(),"source-declared shared art uses the same original image")
  ck(UI.item_icon("NOT_A_REAL_ITEM_ICON")==null,"unknown item cannot turn into a Pokeball")
- for id in ["BADGECASE","ENCOUNTERS","HEALMACHINE","IN_DUGTRINITE","IN_GOLURKITE2","IN_EXTERMINATORLICENSE"]:
+ for id in ["BADGECASE","ENCOUNTERS","HEALMACHINE","IN_DUGTRINITE","IN_GOLURKITE2","IN_EXTERMINATORLICENSE","DM_LIFE_CRYSTAL"]:
   var icon:=UI.item_icon(id)
   var original:=Image.load_from_file(ProjectSettings.globalize_path("res://runtime/pokemon_art/items/"+str(manifest.rows[id].file)))
   var rendered:Image=icon.get_image() if icon!=null else null
@@ -184,6 +184,12 @@ func art_coverage():
      if rendered.get_pixel(x,y)!=first and rendered.get_pixel(x,y).a>0:distinct=true;break
     if distinct:break
    ck(distinct,"nonblank source art "+id)
+   if id=="DM_LIFE_CRYSTAL":
+    var clear:=false;var visible_pixel:=false
+    for y in range(rendered.get_height()):
+     for x in range(rendered.get_width()):
+      var alpha:=rendered.get_pixel(x,y).a;clear=clear or alpha==0.0;visible_pixel=visible_pixel or alpha>0.5
+    ck(clear and visible_pixel and rendered.get_size()==Vector2i(32,32),"licensed crystal has transparent background and actual visible pixels")
  print("ART_COVERAGE ",JSON.stringify({"total":manifest.rows.size(),"missing":missing.size(),"fake":fake.size(),"bad":bad,"alias_bad":alias_bad,"unique_decoded":decoded.size()}))
  if "--art-complete" in OS.get_cmdline_user_args():ck(missing.is_empty(),"complete artwork for every admitted legacy item")
  quit(0 if fails.is_empty() else 1)
