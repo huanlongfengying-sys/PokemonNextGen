@@ -50,7 +50,10 @@ static func capture_virgin(w,requested:Array)->Dictionary:
 	var gen=preload("res://runtime/ecology/ecology_kanto_region_generation.gd")
 	var spec:Dictionary=w.get_meta("regional_climate",{})
 	if not spec.get("geography",false):return {}
-	w.totals[H.Atlas.GEOGRAPHY]=true;H.activate_fresh(w);w.rng.seed=int(spec.seed)
+	w.totals[H.Atlas.GEOGRAPHY]=true
+	if spec.get(H.Atlas.PlanGeo.VERSION,false):w.totals[H.Atlas.PlanGeo.VERSION]=true
+	if spec.get(H.Atlas.PlanGeo.COAST_REVISION,false):w.totals[H.Atlas.PlanGeo.COAST_REVISION]=true
+	H.activate_fresh(w);w.rng.seed=int(spec.seed)
 	var n:=H.Atlas.noise(int(spec.seed)+53,0.032)
 	var rng:=RandomNumberGenerator.new();rng.seed=int(spec.seed)+1129
 	if not gen.install_geography_terrain(w,spec,n,rng,false):return {}
@@ -71,14 +74,15 @@ static func capture(w,requested:Array)->Dictionary:
 	if not area.has_area() or area.get_area()>32768:return {}
 	var bytes:=PackedByteArray();bytes.resize(area.get_area()*5)
 	var flags:Dictionary={}
-	for flag in [H.VERSION,H.LANDFORMS,H.ESCARPMENTS,H.RIDGE_RELIEF,H.Atlas.GEOGRAPHY]:flags[flag]=bool(w.totals.get(flag,false))
+	for flag in [H.VERSION,H.LANDFORMS,H.ESCARPMENTS,H.RIDGE_RELIEF,H.Atlas.GEOGRAPHY,H.Atlas.PlanGeo.VERSION,H.Atlas.PlanGeo.COAST_REVISION]:flags[flag]=bool(w.totals.get(flag,false))
 	# Presentation direction is not an ecological field and is never saved.
 	var was_continuous:bool=H.continuous_view(w);w.set_meta("presentation_continuous",true)
 	var base:=H.base_grid(w) if H.enabled(w) else PackedByteArray();var edits:Dictionary=w.totals.get("surface_height_edits",{})
+	var read:Dictionary=Terrain.ground_read(w,flags[H.Atlas.GEOGRAPHY]) if area.get_area()>=8192 else {}
 	for y in range(area.position.y,area.end.y):
 		for x in range(area.position.x,area.end.x):
 			var p:=Vector2i(x,y);var at:=((y-area.position.y)*area.size.x+x-area.position.x)*5
-			var material:=Terrain.ground_spec(w,p,flags[H.LANDFORMS],flags[H.Atlas.GEOGRAPHY],true,base,edits)
+			var material:=Terrain.ground_spec(w,p,flags[H.LANDFORMS],flags[H.Atlas.GEOGRAPHY],true,base,edits,read)
 			for i in range(4):bytes[at+i]=int(material[i])
 			if w.water_cells.has(w.key(p)):
 				var d:=Terrain.fall_direction(w,p)
@@ -125,7 +129,7 @@ func initialize(view:Node2D,payload:Dictionary,offset:Vector2,scale:Vector2)->bo
 	specs=Marshalls.base64_to_raw(payload.specs).decompress_dynamic(render_region.get_area()*5,FileAccess.COMPRESSION_GZIP)
 	if h.size()!=world.map_width*world.map_height or specs.size()!=render_region.get_area()*5:return false
 	world.set_meta("region_id",payload.id);world.set_meta("presentation_continuous",true)
-	var signature:=[payload.id,world.map_width,world.map_height,world.totals[H.LANDFORMS],world.totals[H.Atlas.GEOGRAPHY],world.totals[H.ESCARPMENTS],world.totals[H.RIDGE_RELIEF]]
+	var signature:=[payload.id,world.map_width,world.map_height,world.totals[H.LANDFORMS],world.totals[H.Atlas.GEOGRAPHY],world.totals[H.ESCARPMENTS],world.totals[H.RIDGE_RELIEF],world.totals.get(H.Atlas.PlanGeo.VERSION,false),false,world.totals.get(H.Atlas.PlanGeo.COAST_REVISION,false)]
 	world.set_meta("surface_height_cache",{"signature":signature,"values":h})
 	var art:Dictionary=owner_view.region_terrain_art(world.totals[H.Atlas.GEOGRAPHY],payload.biome,world.environment_enabled,world.totals[H.LANDFORMS])
 	tileset=art.tileset

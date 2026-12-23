@@ -103,13 +103,18 @@ static func daily_growth_factor(w)->float:
 	var temperature:=clampf(1.0+(float(row.temperature)-20.0)*0.018,0.0 if float(row.temperature)<=0 else 0.25,1.05)
 	if float(row.temperature)<=0.0:temperature=0.0
 	return temperature*(0.65+0.70*float(row.dusk-row.dawn)/DAY*2.0/PI*float(row.cloud))
+static func cave_temperature(w,id:String,at:int=-1)->float:
+	var air:=lerpf(21.0,float(daily(w,at).temperature),0.20)
+	if w.caves.get(id,{}).get("kind")=="interior":return lerpf(21.0,float(daily(w,at).temperature),0.10)
+	if w.totals.get("kanto_landmarks_v1",{}).get("seafoam",{}).get("cave","")==id:return lerpf(3.0,float(daily(w,at).temperature),0.06)
+	return air
 static func coarse_thermal(w,a:Dictionary,ticks:int,at:int=-1)->float:
 	if ticks<=0 or not a.get("alive",true) or a.get("is_egg",false):return 0.0
 	var row:=daily(w,at)
 	var p:=Profiles.get_profile(a);var t:Dictionary=p.get("thermal",{})
 	if t.is_empty():return 0.0
 	var air:=air_temperature(w,at)
-	if a.has("underground"):air=lerpf(21.0,float(row.temperature),0.20)
+	if a.has("underground"):air=cave_temperature(w,a.underground.cave,at)
 	elif Profiles.aquatic_resident(a):air=lerpf(17.0,float(row.temperature),0.35)
 	elif a.get("attached","")!="":air=lerpf(air,22.0,0.45)
 	else:air=w.Entities.Buildings.local_temperature(w,w.pos(a.cell),air,at)
@@ -119,22 +124,26 @@ static func coarse_thermal(w,a:Dictionary,ticks:int,at:int=-1)->float:
 	var exchange:float=t.exchange
 	var body:=lerpf(target,initial,pow(1.0-exchange,float(ticks)))
 	a.body_temperature=snappedf(clampf(body,0.0,55.0),0.001)
-	var exposed:=0;var harmful:=0
+	var harmful:=0
 	if maxf(absf(initial-ideal),absf(body-ideal))>float(t.tolerance):
 		# Only a thermally endangered record needs this tiny interval
 		# count; healthy bodies keep the analytical group formula.
 		for i in range(1,ticks+1):
-			var dev:=absf(clampf(lerpf(target,initial,pow(1.0-exchange,float(i))),0.0,55.0)-ideal)
-			exposed+=int(dev>float(t.tolerance));harmful+=int(dev>float(t.tolerance)+7.0)
-	if exposed>0:
-		Profiles.Size.pay_energy(a,maxf(0.0,float(a.energy)-0.1*exposed))
-		a.stress=minf(100.0,float(a.stress)+0.1*exposed)
+			var signed_dev:=clampf(lerpf(target,initial,pow(1.0-exchange,float(i))),0.0,55.0)-ideal
+			var limit:float=w.Combat.Traits.thermal_exposure(a,signed_dev,float(t.tolerance))
+			var dev:=absf(signed_dev)
+			if dev>limit:
+				Profiles.Size.pay_energy(a,maxf(0.0,float(a.energy)-0.1))
+				a.stress=minf(100.0,float(a.stress)+0.1)
+			harmful+=int(dev>limit+7.0)
 	return 0.1*harmful
 static func thermal_risk(w,a:Dictionary)->bool:
 	var t:Dictionary=Profiles.get_profile(a).get("thermal",{})
 	if t.is_empty():return false
 	var row:=daily(w);var ideal:float=t.optimum
-	return absf(float(a.get("body_temperature",ideal))-ideal)>float(t.tolerance) or (absf(float(row.temperature)-ideal)+10.0)*float(t.ambient_weight)>float(t.tolerance)
+	var signed_dev:=float(a.get("body_temperature",ideal))-ideal
+	var ambient_dev:=float(row.temperature)-ideal
+	return absf(signed_dev)>float(t.tolerance)+w.Combat.Traits.thermal_bonus(a,signed_dev) or (absf(ambient_dev)+10.0)*float(t.ambient_weight)>float(t.tolerance)+w.Combat.Traits.thermal_bonus(a,ambient_dev)
 static func dawn_window(w,duration:int)->bool:
 	var row:=daily(w);var t:int=posmod(int(w.minute),DAY)
 	return t>=int(row.dawn) and t<int(row.dawn)+duration
@@ -217,6 +226,7 @@ static func freeze_hourly(w)->void:
 			if not shore_can_freeze(w,p):continue
 			# Publish each change before the next connectivity query.
 			frozen[key]=w.minute+65;r.environment.frozen=frozen;added+=1
+			if w.has_method("surface_ice_changed"):w.surface_ice_changed(p)
 			if added>=16:break
 		if added>0:w.event("climate_shore_ice","",{"basin":r.id,"cells":added,"until":w.minute+65})
 static func fertility_factor(w,a:Dictionary,b:Dictionary)->float:

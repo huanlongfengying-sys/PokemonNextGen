@@ -5,9 +5,10 @@ func learn(w:Model,a:Dictionary)->void:
 func wait_program()->Dictionary:
 	return {"base":"SHADOWBALL","carrier":"ball","mix":{"BUG":100},"vm":[{"op":"anchor"},{"op":"wait","ticks":50},{"op":"resume"}]}
 func run()->void:
-	field_case()
-	pierce_case()
-	print("SKILL095_DELIVERY_QA ",checks," failed=",failures)
+	var compound:bool="--compound-pierce" in OS.get_cmdline_user_args()
+	if not compound:field_case()
+	pierce_case(compound)
+	print("SCOPE234_COMPOUND_PIERCE " if compound else "SKILL095_DELIVERY_QA ",checks," failed=",failures)
 	quit(0 if failures.is_empty() else 1)
 func field_case()->void:
 	var w:=fixture(); var actors:=pair(w,0.0,0.0); var a:Dictionary=actors[0]; var b:Dictionary=actors[1]
@@ -50,11 +51,12 @@ func field_case()->void:
 				e.data.rt.carrier.life_slot=2; break
 		check(not Model.new().restore(bad),"forged pulse timing rejected")
 	check(copy!=null and norm(copy.snapshot())==norm(w.snapshot()) and clone(w)!=null,"field deterministic replay")
-func pierce_case()->void:
+func pierce_case(compound:bool=false)->void:
 	var w:=fixture(); var actors:=pair(w,0.0,0.0); var a:Dictionary=actors[0]; var b:Dictionary=actors[1]
 	var c:=add_actor(w,w.pos(a.cell)+Vector2i(2,0),0.0); actors.append(c)
 	var ids:Array=[]
 	var recipe:Dictionary={"base":"SHADOWBALL","carrier":"line","mix":{"NORMAL":100},"payload":[{"kind":"damage","share":100}],"delivery":{"mode":"pierce","count":2},"multi":true}
+	if compound:recipe={"carrier":"compound","mix":{"BUG":100},"split":[{"carrier":"net","angle":0,"share":80,"vm":[{"op":"velocity","percent":100}],"delivery":{"mode":"pierce","count":2}},{"carrier":"part_contact","part":"mouth","angle":180,"share":20,"vm":[{"op":"contact_off"}]}]}
 	var hold:Dictionary={"base":"SHADOWBALL","carrier":"ball","mix":{"NORMAL":100},"multi":true,"payload":[{"kind":"damage","share":100}],"split":[{"angle":0,"share":50},{"angle":5,"share":50}],"vm":[{"op":"anchor"},{"op":"wait","ticks":50},{"op":"resume"}]}
 	for p in actors:
 		ids.append(p.uid); learn(w,p)

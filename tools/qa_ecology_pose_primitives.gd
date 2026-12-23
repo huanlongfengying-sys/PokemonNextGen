@@ -22,13 +22,13 @@ func run()->void:
 	check(ids.size()>=93 and "eat_seed" in ids and "feed_chick" in ids and "search_failed" in ids and recipes.size()==ids.size() and ids.all(func(id):return ids.count(id)==1 and recipes.get(id,0)==1),"all current actions map exactly once to shared primitives, including bird feeding and failed search")
 	var catalog:Dictionary={}
 	check(w.individual.load_rodents(),"native rodent catalog loads for isolated pose audit")
-	for species in Gallery.FAMILY:
+	for species in gallery.FAMILY:
 		var uid:=w.spawn(species,Vector2i(12,35),"FEMALE")
 		if uid=="": check(false,"native sample "+species); quit(1); return
 		catalog[species]=w.animals[uid].duplicate(true); w.animals.erase(uid)
 	for id in ids:
 		var valid:=true; var count:=0
-		for species in Gallery.FAMILY:
+		for species in gallery.FAMILY:
 			if not gallery.allowed(species,id): continue
 			var a:Dictionary=catalog[species].duplicate(true); a.activity=id
 			for d in [2,4,6,8]:

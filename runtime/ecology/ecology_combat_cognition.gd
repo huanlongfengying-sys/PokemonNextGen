@@ -101,19 +101,22 @@ static func judgment_seconds(a:Dictionary,move:String)->float:
 	return lerpf(0.18,0.045,clampf(0.50*Traits.contest(a,"smart")+0.50*familiar,0.0,1.0))*(1.0+float(a.stress)*0.003)
 static func visible(w,a:Dictionary,b:Dictionary)->bool:
 	if w.Realtime.SpaceSkill.phased(w,b): return false
-	if int(perception(w,a,b).get("mask",0))>=50:return false
+	var grant:=perception(w,a,b)
+	if int(grant.get("mask",0))>=50:return false
 	if a.has("underground") or b.has("underground"):
 		return w.Caves.combat_visible(w,a,b)
 	var at:=Motor.point3(w,a); var source:=Motor.point3(w,b); var delta:=source-at
-	var range_px:float=w.Birds.Life.Perception.detection_range(w,a) if w.expanded_formal_kanto else PERCEPTION_RANGE
+	var shared:bool=w.expanded_formal_kanto and w.get_meta("exact_combat_sense_reuse",true)
+	var sample:Array=w.Birds.Life.Perception.direct_sample(w,a,at) if shared else []
+	var range_px:float=maxf(sample[2],maxf(sample[3],maxf(sample[4],sample[5]))) if shared else w.Birds.Life.Perception.detection_range(w,a) if w.expanded_formal_kanto else PERCEPTION_RANGE
 	if at.z<0 or source.z<0: return delta.length()<=range_px and b.alive and b.hp>0 and w.Realtime.AirSkill.Water.open_segment(w,at,source)
 	if delta.length()>range_px or not b.alive or b.hp<=0 or w.Defense.concealed(w,b): return false
 	var forward:Vector2={2:Vector2.DOWN,4:Vector2.LEFT,6:Vector2.RIGHT,8:Vector2.UP}.get(int(a.direction),Vector2.DOWN)
-	var perceived:=perceived_point(w,a,b)-at
+	var perceived:Vector3=(w.Birds.Life.Perception.distort(w,a,source,grant) if shared else perceived_point(w,a,b))-at
 	var flat:=Vector2(perceived.x,perceived.y)
-	var echo:bool=w.expanded_formal_kanto and delta.length()<=w.Birds.Life.Perception.range_px(w,a,"echo")
+	var echo:bool=w.expanded_formal_kanto and delta.length()<=(float(sample[3]) if shared else w.Birds.Life.Perception.range_px(w,a,"echo"))
 	if not echo and flat.length()>32.0 and forward.dot(flat.normalized())< -0.35: return false
-	return w.Birds.Life.Perception.direct(w,a,b) if w.expanded_formal_kanto else w.Habitat.sight_clear(w,at+Vector3(0,0,8),source+Vector3(0,0,8))
+	return w.Birds.Life.Perception.direct(w,a,b,-1.0,[at,source,sample] if shared else []) if w.expanded_formal_kanto else w.Habitat.sight_clear(w,at+Vector3(0,0,8),source+Vector3(0,0,8))
 # Paid lunge emits a short positional sound, not an exact move prediction.
 const HEARING_RANGE:=128.0
 const HEARING_OCCLUDED_RANGE:=56.0
@@ -175,16 +178,19 @@ static func observe(w,s:Dictionary,a:Dictionary,b:Dictionary)->void:
 		var identify:=now+(ceili(lerpf(8.0,0.0,recognition)) if foe.phase=="windup" else 0)
 		var react:=now+ceili(reaction_seconds(w,a)*Motor.HZ)
 		t={"intent":intent,"first":now,"last":now,"identify":identify,"react":react,"decide":maxi(react,identify)+ceili(judgment_seconds(thinker,move)*Motor.HZ),"origin":Motor.pack3(perceived_point(w,a,b)),"heading":Motor.pack3(direction),"ended":false}
-		t.cautious=float(Traits.traits(thinker).courage)<0.50+0.20*Traits.contest(thinker,"smart") or not w.Realtime.Program.native_attack_ready(w,s,a) or Vitals.percent(a)<65.0
+		t.cautious=float(Traits.traits(thinker).courage)<0.50+0.20*Traits.contest(thinker,"smart") or not w.Realtime.Program.native_attack_ready(w,s,a) or Vitals.percent(a)<65.0 or w.Realtime.Program.Partner.learned_caution(a,move)
 		m.threat=t
 	t.last=now; t.origin=Motor.pack3(perceived_point(w,a,b)); t.heading=Motor.pack3(direction); t.ended=false
 # A known nearby encounter can be searched without seeing through solids.
 # Turn the head/body at the normal reaction cadence; visibility is checked
 # again by the actual directional sensor before an attack may arm.
 static func reacquire(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->void:
-	if m.phase!="ready" or visible(w,a,b): return
+	if m.phase!="ready":return
+	var shared:bool=w.get_meta("exact_combat_sense_reuse",true)
+	if not shared and visible(w,a,b):return
 	var period:=maxi(6,ceili(reaction_seconds(w,a)*Motor.HZ))
-	if int(m.age)%period!=0: return
+	if int(m.age)%period!=0:return
+	if shared and visible(w,a,b):return
 	var directions:=[2,4,8,6]
 	var index:=directions.find(int(a.direction))
 	a.direction=directions[posmod(index+(1 if hash(a.uid)%2==0 else -1),4)]

@@ -18,7 +18,7 @@ func run()->void:
 			var raw:=Vector2(81.0,47.0);max_inverse=maxf(max_inverse,H.plane_unproject(w,H.plane_project(w,raw)).distance_to(raw))
 			var d=g.native_orbit_depth
 			check(is_equal_approx(H.view_pitch(w),pitch) and is_instance_valid(d) and d.active and d.camera.far>16000.0,"shared projection and depth at pitch %.2f yaw %.2f"%[pitch,yaw])
-			var n:=volume(g,wall);var aligned:=true
+			var n:=volume(g,wall);V.project_faces(w,n);var aligned:bool=n.get_child_count()>0
 			for f in n.get_children():
 				if not f.visible:continue
 				var points:Array=f.get_meta("world_face")

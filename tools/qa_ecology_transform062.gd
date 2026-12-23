@@ -52,6 +52,7 @@ func run()->void:
 			check(not Model.new().restore(forged),"forged form stats rejected")
 		if not w.duels.has(id): break
 	check(seen,"actual transform resolved")
+	if "--trace" in OS.get_cmdline_user_args():print("FULL ",w.events.filter(func(e):return e.kind=="battle_action" and e.uid==a.uid).map(func(e):return e.data)); print("DEBUG ",w.events.filter(func(e):return e.kind in ["battle_action","rt_move_released","spar_finished"] and e.uid in [a.uid,b.uid]).map(func(e):return [e.uid,e.kind,e.data.get("move"),e.data.get("effect"),e.data.get("rt",{}).get("reason"),e.data.get("damage"),e.data.get("result"),e.data.get("program",{})]))
 	var uses:=w.events.filter(func(e):return e.kind=="battle_action" and e.uid==a.uid and e.data.has("transform_origin") and e.data.damage>0)
 	check(not uses.is_empty() and Stamina.valid_cost(uses[0].data,uses[0].data.move),"actual borrowed technique pays own SP")
 	check(not a.has("battle_transform") and w.Profiles.asset(a)==old_asset and Body.collision_volume(a)==old_vol,"reverted form on duel end")

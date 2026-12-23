@@ -175,13 +175,13 @@ func finish(reason:String,code:int)->void:
  game.ecology_clock_enabled=false
  var clock:int=S.clock(game.ecology)
  var speed:Dictionary=sample_speed(Time.get_ticks_usec(),clock)
- var result:Dictionary={"reason":reason,"days":float(clock-base)/DAY_STEPS,"complete":reason=="100_days","sampled_lag_fail_days":sampled_lag_fail_days,"worst_daily_lag_minutes":worst_daily_lag,"remote_daily_lag_pass":sampled_lag_fail_days==0,"identity_ok":all_identity,"checkpoints":checkpoints,"speed":speed,"performance_pass":not mixed_speed and speed.actual>=9.8 and speed.p95_ms_upper<=33.3 and long_frames==0,"active_total_severe":total_severe,"active_total_observed":total_observed}
+ var result:Dictionary={"display":DisplayServer.get_name(),"reason":reason,"days":float(clock-base)/DAY_STEPS,"complete":reason=="100_days","sampled_lag_fail_days":sampled_lag_fail_days,"worst_daily_lag_minutes":worst_daily_lag,"remote_daily_lag_pass":sampled_lag_fail_days==0,"identity_ok":all_identity,"checkpoints":checkpoints,"speed":speed,"performance_pass":DisplayServer.get_name()!="headless" and not mixed_speed and speed.actual>=9.8 and speed.p95_ms_upper<=33.3 and long_frames==0,"active_total_severe":total_severe,"active_total_observed":total_observed}
  result["player"]={"needs":game.player_survival.duplicate(),"auto":game.auto_player.enabled,"min_hp":player_min_hp,"max_thirst":player_max_thirst,"max_hunger":player_max_hunger,"critical_hours":player_critical_hours,"observed_hours":player_observed_hours,"auto_lost":player_auto_lost};write_json("result.json",result);print("FORMAL10_RESULT ",JSON.stringify(result))
  if daily!=null:daily.close()
  root.remove_child(game);game.free()
  quit(code)
 func run()->void:
- if DisplayServer.get_name()=="headless":quit(2);return
+ if DisplayServer.get_name()=="headless" and not "--ecology-only" in OS.get_cmdline_user_args():quit(2);return
  game=load("res://runtime/formal_ecology.tscn").instantiate()
  game.autosave_enabled=false;game.input_enabled=true;game.ecology_clock_enabled=false
  root.add_child(game);await process_frame
@@ -191,6 +191,10 @@ func run()->void:
  if switch_smoke:
   output_dir="res://.motion-unification/formal-speed-switch-smoke-dec09/"
   DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(output_dir))
+ if not switch_smoke:
+  output_dir="res://qa_reports/auto100_"+str(OS.get_process_id())+"_"+str(int(Time.get_unix_time_from_system()))+"/"
+  DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(output_dir))
+ game.orbit_set_pose(0.0,0.74)
  hist.resize(5001);hist.fill(0)
  daily=FileAccess.open(output_dir+"daily.jsonl",FileAccess.WRITE)
  if daily==null:quit(2);return
@@ -203,12 +207,20 @@ func run()->void:
  game.auto_button.pressed.emit()
  if not game.auto_player.enabled:print("FORMAL10_BLOCKER autopilot not enabled");quit(2);return
  game.set_ecology_speed(10.0);game.ecology_clock_enabled=true
- print("FORMAL10_START ",JSON.stringify({"pid":OS.get_process_id(),"autopilot":game.auto_player.enabled,"target":10,"days":DAYS,"base_clock":base,"founders":w.total_population(),"region":game.region_active,"autosave":game.autosave_enabled,"native_remote":game.region_offscreen_enabled,"habitat_owner":game.habitat_owner_mode_enabled}))
+ print("FORMAL10_START ",JSON.stringify({"display":DisplayServer.get_name(),"pid":OS.get_process_id(),"autopilot":game.auto_player.enabled,"target":10,"days":DAYS,"base_clock":base,"founders":w.total_population(),"region":game.region_active,"autosave":game.autosave_enabled,"native_remote":game.region_offscreen_enabled,"habitat_owner":game.habitat_owner_mode_enabled}))
+ var last_probe:=first
  while true:
   await process_frame
   var now:=Time.get_ticks_usec()
   var elapsed_usec:=now-last
   var ms:=float(elapsed_usec)/1000.0;last=now
+  if game.simulation_owner.active():
+   if (now-last_probe<100000 and game.ecology_time_multiplier==previous_target) or not game.simulation_try_acquire():
+    if previous_target==10.0:
+     ten_wall_usec+=elapsed_usec
+     frames+=1;hist[clampi(ceili(ms),0,5000)]+=1;worst=maxf(worst,ms);slow_frames+=int(ms>100);long_frames+=int(ms>500)
+    continue
+   last_probe=now
   w=game.ecology
   var clock:int=S.clock(w)
   var target:float=game.ecology_time_multiplier

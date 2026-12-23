@@ -1,6 +1,8 @@
 extends "res://tools/qa_components24_dec10.gd"
 const Remote=preload("res://runtime/ecology/ecology_snapshot_cohorts.gd")
 func run()->void:
+	if "--structure-geometry-proof" in OS.get_cmdline_user_args():structure_geometry_proof();return
+	if "--city-due-proof" in OS.get_cmdline_user_args():city_due_proof();return
 	var g=load("res://runtime/formal_ecology.tscn").instantiate()
 	g.autosave_enabled=false;g.ecology_clock_enabled=false
 	root.add_child(g);await process_frame
@@ -89,3 +91,84 @@ func run()->void:
 			check(saved.resources[pump.id].building.water==water and saved.resources[spring.id].stock==after,"restore cannot replay paid pumping")
 	check(clone(w)!=null,"canonical final restore")
 	result()
+
+func structure_geometry_proof()->void:
+	var S=preload("res://runtime/ecology/ecology_kanto_region_session.gd")
+	var prior:Variant=JSON.parse_string(FileAccess.get_file_as_string("res://qa_reports/urban_soak_checkpoint_dec14.json"))
+	if not prior is Dictionary:quit(2);return
+	var id:String=prior.snapshot.regional_world.active
+	var a=S.restore_native(id,prior.snapshot.ecology.duplicate(true));var b=S.restore_native(id,prior.snapshot.ecology.duplicate(true))
+	if a==null or b==null:quit(2);return
+	a.set_meta("local_structure_geometry",false)
+	var points:Array=[]
+	for y in range(3,a.map_height-3):
+		for x in range(3,a.map_width-3):
+			var p:=Vector2i(x,y)
+			if a.resource_at(p)=="" and a.walkable(p+Vector2i.DOWN) and B.safe_cell(a,p,"ECO_BUILD_DOOR") and B.safe_cell(a,p,"ECO_BUILD_FLOOR") and B.safe_cell(a,p,"ECO_BUILD_TANK") and B.safe_cell(a,p,"ECO_BUILD_CHEST") and points.all(func(q):return a.distance(q,p)>4):points.append(p)
+			if points.size()>=8:break
+		if points.size()>=8:break
+	var survival=preload("res://runtime/ecology/ecology_player_survival.gd")
+	var needs:=[survival.fresh(),survival.fresh()]
+	for w in [a,b]:
+		T.register(w,T.PLAYER,10)
+		var bag=T.bag(w,T.PLAYER)
+		for k in ["ECO_BUILD_DOOR","ECO_BUILD_FLOOR","ECO_BUILD_TANK","ECO_BUILD_CHEST","ECO_PLANK"]:bag.add(k,16)
+		w.trainers[T.PLAYER].bag=bag.snapshot()
+	var times:=[0,0];var ops:=0;var bad:=0;var grid_checks:=0
+	for p in points:
+		var at:Vector2i=p+Vector2i.DOWN
+		for action in ["floor","door","open","close","pack","pack_floor","tank","pack","chest","pack"]:
+			var outcomes:Array=[]
+			for i in range(2):
+				var w=a if i==0 else b;needs[i].energy=100.0
+				var start:=Time.get_ticks_usec();var ok:=false
+				match action:
+					"floor":ok=B.place(w,needs[i],"ECO_BUILD_FLOOR",p,at)
+					"door":ok=B.place(w,needs[i],"ECO_BUILD_DOOR",p,at)
+					"tank":ok=B.place(w,needs[i],"ECO_BUILD_TANK",p,at)
+					"chest":ok=B.place(w,needs[i],"ECO_BUILD_CHEST",p,at)
+					"open","close":ok=B.control(w,B.layer_at(w,p,2),"gate",action=="open",at)
+					"pack","pack_floor":ok=B.operate(w,needs[i],B.layer_at(w,p,2 if action=="pack" else 1),at,"pack")
+				times[i]+=Time.get_ticks_usec()-start;outcomes.append(ok)
+			ops+=1
+			if outcomes!=[true,true] or a.resources!=b.resources or a.cell_index!=b.cell_index or a.resource_kind_index!=b.resource_kind_index or a.facility_calendar!=b.facility_calendar or a.facility_membership!=b.facility_membership or a.resource_sections!=b.resource_sections or a.resource_topology_cells!=b.resource_topology_cells or a.banks!=b.banks or a.bank_sections!=b.bank_sections or a.growth_buckets!=b.growth_buckets or a.snapshot()!=b.snapshot():
+				bad+=1;print("STRUCTURE_TRANSACTION_DIFF ",p," ",action," ",outcomes," cells=",a.cell_index==b.cell_index," kinds=",a.resource_kind_index==b.resource_kind_index," sections=",a.resource_sections==b.resource_sections," topology=",a.resource_topology_cells==b.resource_topology_cells);break
+			for y in range(a.map_height):
+				for x in range(a.map_width):
+					var q:=Vector2i(x,y);grid_checks+=1
+					if a.ground_path.is_point_solid(q)!=b.ground_path.is_point_solid(q):bad+=1
+			if bad>0:break
+		if bad>0:break
+	print("STRUCTURE_TRANSACTION_PROOF ",JSON.stringify({"sites":points.size(),"operations":ops,"bad":bad,"grid_checks":grid_checks,"times_us":times,"local_transactions":b.structure_geometry_transactions,"cells":b.structure_geometry_cells,"restore":S.restore_native(id,JSON.parse_string(JSON.stringify(b.snapshot())))!=null}))
+	quit(0 if points.size()==8 and ops==80 and bad==0 and b.structure_geometry_transactions==ops else 1)
+
+func city_due_proof()->void:
+	var S=preload("res://runtime/ecology/ecology_kanto_region_session.gd")
+	var prior:Variant=JSON.parse_string(FileAccess.get_file_as_string("res://qa_reports/urban_soak_checkpoint_dec14.json"))
+	if not prior is Dictionary:quit(2);return
+	var id:String=prior.snapshot.regional_world.active
+	var a=S.restore_native(id,prior.snapshot.ecology.duplicate(true))
+	var b=S.restore_native(id,prior.snapshot.ecology.duplicate(true))
+	if a==null or b==null:quit(2);return
+	var times:Array=[0,0];var visits:Array=[0,0];var bad:=0;var due_min:=2147483647;var due_max:=0
+	for i in range(24):
+		for w in [a,b]:w.minute+=60
+		var due:Array=B.facility_due_ids(b)
+		var reference:Array=[]
+		for rid in b.resource_kind_index.get("structure",[]):
+			var t:String=B.type_of(b.resources.get(rid,{}))
+			var spec:Dictionary=B.TYPES.get(t,{})
+			if spec.get("water_capacity",0)>0 or spec.get("power","")!="" or B.hourly_state(t) or B.scheduled_facility(t) or (spec.get("storage_capacity",0)>0 and (b.minute%1440==0 or (b.minute%360==0 and B.periodic_production(t)))):reference.append(rid)
+		if due!=reference:bad+=1;print("CITY_CALENDAR_ORDER_DIFF ",i);break
+		var count:int=due.size()
+		due_min=mini(due_min,count);due_max=maxi(due_max,count)
+		for mode in ([false,true] if i%2==0 else [true,false]):
+			var w=b if mode else a
+			var start:=Time.get_ticks_usec()
+			if mode:B.flow_hourly(w)
+			else:B.flow_hourly(w,w.resource_kind_index.get("structure",[]))
+			times[int(mode)]+=Time.get_ticks_usec()-start
+			visits[int(mode)]+=count if mode else w.resource_kind_index.get("structure",[]).size()
+		if a.snapshot()!=b.snapshot():bad+=1;print("CITY_DUE_DIFF hour=",i);break
+	print("CITY_DUE_PROOF ",JSON.stringify({"hours":24,"bad":bad,"visits":visits,"due_min":due_min,"due_max":due_max,"times_us":times,"structures":a.resource_kind_index.get("structure",[]).size()}))
+	quit(0 if bad==0 and visits[1]<visits[0] else 1)

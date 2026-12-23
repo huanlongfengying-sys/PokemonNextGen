@@ -42,7 +42,7 @@ func run()->void:
 	var gallery:=Gallery.new(); var tested:Dictionary={}; var failures:Array=[]; var samples:=0; var worst:=0.0; var positive:=0
 	for action in Actions.action_ids():
 		var action_worst:=0.0; var count:=0; var bad:Dictionary={}
-		for species in Gallery.FAMILY:
+		for species in gallery.FAMILY:
 			if not gallery.allowed(species,action): continue
 			for q in [0.0,0.5,1.0]:
 				var a:=body(w,species,q,action,"subject")

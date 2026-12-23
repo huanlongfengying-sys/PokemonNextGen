@@ -64,7 +64,7 @@ func run()->void:
 	if w==null:print("NATURAL_GENERATIONS_SETUP_FAILED");quit(2);return
 	var initial:int=w.animals.size();var start:=Time.get_ticks_msec();var last:=0;var last_sample:=0
 	model=w
-	w.set_meta("remote_event_span",0 if tier==0 else 4 if tier==1 else 8)
+	if tier>0:S.configure_remote_habitat(w)
 	w.ecology_receipt.connect(receipt)
 	print("NATURAL_GENERATIONS_START ",id," pop=",initial," mature=",w.animals.values().filter(func(a):return w.Profiles.stage(a,"adult") and a.age>=w.Reproduction.ready_age(a)).size())
 	while w.minute<1440*12 and Time.get_ticks_msec()-start<seconds*1000:

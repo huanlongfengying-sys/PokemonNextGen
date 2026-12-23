@@ -45,7 +45,18 @@ static func soil_default(w,p:Vector2i)->Dictionary:
 		if climate.get("geography",false):
 			var moisture:=clampi(roundi(float(climate.moisture)*100.0)+h%17-8,4,98)
 			var fertility:=clampi(int(climate.fertility)+(h/7)%21-10,4,95)
-			return {"type":"sand" if climate.biome in ["desert","coast","savanna"] else "clay" if climate.biome=="wetland" else "loam","moisture":moisture,"fertility":fertility,"compaction":15+h%18,"disturbed":0}
+			var kind:="sand" if climate.biome in ["desert","coast","savanna"] else "clay" if climate.biome=="wetland" else "loam"
+			if w.totals.get("kanto_regional_ecology_v1",false):
+				var elevation:=Heightfield.height(w,p)
+				var wet:=0
+				for d in w.DIRS:
+					if w.water_cells.has(w.key(p+d)) or w.water_cells.has(w.key(p+d*2)):wet+=1
+				if climate.biome=="coast":kind="sand" if elevation<=8 and wet>0 else "loam"
+				if climate.biome=="volcanic":kind="sand" if elevation>=32 else "loam"
+				if climate.biome=="wetland":kind="clay" if wet>0 else "loam"
+				moisture=clampi(moisture+wet*5-elevation/6,4,98)
+				fertility=clampi(fertility+wet*3-elevation/5-(12 if kind=="sand" else 0),4,95)
+			return {"type":kind,"moisture":moisture,"fertility":fertility,"compaction":15+h%18,"disturbed":0}
 		var moisture:=clampi(roundi(30.0+60.0*float(climate.moisture))+h%21-10,15,95)
 		var fertility:=clampi(int(climate.fertility)+(h/7)%21-10,10,95)
 		return {"type":"clay" if climate.biome=="wetland" and h%4<2 else "sand" if climate.biome in ["highland","grassland"] and h%4<2 else "loam","moisture":moisture,"fertility":fertility,"compaction":15+h%18,"disturbed":0}
@@ -53,7 +64,9 @@ static func soil_default(w,p:Vector2i)->Dictionary:
 static func soil_at(w,p:Vector2i)->Dictionary:
 	if not w.inside(p) or w.water_cells.has(w.key(p)): return {}
 	var k:String=w.key(p)
-	if not w.soil.has(k): w.soil[k]=soil_default(w,p)
+	if not w.soil.has(k):
+		w.soil[k]=soil_default(w,p)
+		if w.has_method("presentation_soil_added"):w.presentation_soil_added(p,k)
 	return w.soil[k]
 static func can_dig(w,p:Vector2i)->bool:
 	if not w.environment_enabled: return true
@@ -109,7 +122,8 @@ static func trunk(r:Dictionary)->Vector3:
 	if r.kind in More.SOLID: return More.trunk(r)
 	if r.kind=="rock": return Vector3(10,10,10)*float(r.get("environment",{}).get("size",1.0))
 	if not r.has("environment") or r.environment.get("legacy_geometry",false): return Vector3(8,8,30)
-	return Vector3(8,8,30)*Vector3(tree_size(r),tree_size(r),tree_size(r))
+	var size:=tree_size(r)
+	return Vector3(8,8,30)*Vector3(size,size,size)
 static func solid(r:Dictionary)->bool:
 	if r.get("kind")=="structure":return Buildings.solid(r)
 	if r.get("kind") in Next.KINDS: return Next.solid(r)
@@ -451,12 +465,14 @@ static func advance_hourly(w,state:Dictionary)->bool:
 				var id:Variant=state.ids[int(state.cursor)];state.cursor=int(state.cursor)+1
 				plant_hourly_one(w,w.resources[id])
 		3:
+			Berries.retire_offerings(w)
 			if w.minute%1440==0:germinate(w)
 			Buildings.flow_hourly(w)
 			state.phase=4
 	return int(state.phase)>=4
 static func soil_hourly_one(w,k:Variant)->void:
 	var s:Dictionary=w.soil[k]
+	var prior_snow:int=int(s.get("snowpack",0))
 	var p:=Vector2i(int(str(k).get_slice(",",0)),int(str(k).get_slice(",",1)))
 	# The temperate forest receives a finite, deterministic daily
 	# precipitation pulse. No animal drinks from this external input.
@@ -477,6 +493,7 @@ static func soil_hourly_one(w,k:Variant)->void:
 		s.snowpack-=melt;s.moisture+=melt
 		w.totals.soil_snow_melt=int(w.totals.get("soil_snow_melt",0))+melt
 		if s.snowpack==0:s.erase("snowpack")
+	if prior_snow!=int(s.get("snowpack",0)) and w.has_method("presentation_snow_changed"):w.presentation_snow_changed(str(k),s)
 	if int(s.moisture)<78:
 		var body:Dictionary={}
 		for d in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
@@ -525,7 +542,7 @@ static func plant_hourly_one(w,r:Dictionary)->void:
 		if w.minute%1440==0 and int(e.products.wood)>0 and int(s.get("fertility",100))<100:
 			e.products.wood-=1;s.fertility+=1
 			w.totals.dead_wood_decayed=int(w.totals.get("dead_wood_decayed",0))+1
-			if e.products.wood==0 and e.get("natural_dead",false):w._rebuild_geometry()
+			if e.products.wood==0 and e.get("natural_dead",false):refresh_resource_geometry(w,r)
 		return
 	if w.minute%1440==0 and r.kind in ["tree","shrub","grass","flower"] and e.health>0 and s.fertility<25:
 		var center:Vector2i=w.pos(r.cell);var need:=mini(3,25-int(s.fertility));var radius:=2 if r.kind in ["tree","shrub"] else 1
@@ -546,7 +563,7 @@ static func plant_hourly_one(w,r:Dictionary)->void:
 	if e.health<=0:
 		if r.kind=="tree":
 			w.totals.leaf_lost=int(w.totals.get("leaf_lost",0))+int(r.stock); e.products.wood+=roundi(20*pow(float(e.size),2.0))
-			e.natural_dead=true;e.erase("legacy_geometry");w._rebuild_geometry()
+			e.natural_dead=true;e.erase("legacy_geometry");refresh_resource_geometry(w,r)
 		elif int(r.stock)>0:
 			var loss:String={"grass":"grass_lost","flower":"nectar_lost","shrub":"shrub_lost"}[r.kind]
 			w.totals[loss]=int(w.totals.get(loss,0))+int(r.stock)
@@ -569,6 +586,13 @@ static func plant_hourly_one(w,r:Dictionary)->void:
 	if Berries.is_plant(r):Berries.hourly(w,r,s)
 	elif (r.kind=="shrub" or r.kind=="tree" and int(e.variant)==0) and e.age>=1440*7 and s.moisture>=30 and s.fertility>=10:
 		var cap:=roundi(float(e.size)*8)
+		# Uneaten ordinary fruit also disperses its own seed. One real
+		# fruit is lost to propagation and at least one remains for food.
+		# It goes through the same finite seed pile and 48-hour germination.
+		if w.minute%1440==0 and int(e.products.fruit)>=2 and int(e.products.seed)<12:
+			e.products.fruit-=1;e.products.seed+=1
+			w.totals.fruit_dispersed=int(w.totals.get("fruit_dispersed",0))+1
+			w.event("ordinary_fruit_dispersed","",{"resource":r.id,"amount":1,"cell":r.cell.duplicate()})
 		if int(e.products.fruit)<cap:
 			e.fruit_hours=mini(72,int(e.get("fruit_hours",0))+1)
 			if e.fruit_hours>=72:
@@ -590,7 +614,7 @@ static func disperse_seed(w,r:Dictionary)->void:
 	if not w.resources.has(seed_id) and w.minute%1440==0:
 		for d in [Vector2i(1,2),Vector2i(-1,2),Vector2i(2,-1),Vector2i(-2,-1)]:
 			var q:Vector2i=w.pos(r.cell)+d
-			if not w.walkable(q) or w.resource_at(q)!="" or w.water_cells.has(w.key(q)) or q==w.player_obstacle or w.Caves.near_portal(w,q,2) or w.animals.values().any(func(a):return w.visible_body(a) and w.pos(a.cell)==q):continue
+			if Heightfield.reserved_public(w,q) or not w.walkable(q) or w.resource_at(q)!="" or w.water_cells.has(w.key(q)) or q==w.player_obstacle or w.Caves.near_portal(w,q,2) or w.animals.values().any(func(a):return w.visible_body(a) and w.pos(a.cell)==q):continue
 			w.add_resource(seed_id,"seed",q,30)
 			w.resources[seed_id].stock=0
 			w.resources[seed_id].seed_parent=r.id
@@ -603,12 +627,22 @@ static func disperse_seed(w,r:Dictionary)->void:
 	w.totals.seed_growth=int(w.totals.get("seed_growth",0))+1
 	w.totals.seed_dispersed=int(w.totals.get("seed_dispersed",0))+1
 static func germinate(w)->void:
-	var parents:Array=w.resources.keys()
+	# Actual mature seeds, available space, water and fertility bound
+	# propagation; not a shared arbitrary four-seed regional quota.
+	var parents:Array=w.resource_kind_index.get("seed",[]).duplicate() if w.kanto_test_profile else w.resources.keys()
 	parents.sort()
-	var births:=0
+	var occupied:Dictionary={}
+	for a in w.animals.values():
+		if w.visible_body(a):occupied[w.pos(a.cell)]=true
+	var cave_margin:Dictionary={}
+	for c in w.caves.values():
+		for portal in c.portals:
+			var at:Vector2i=w.pos(portal.surface)
+			for y in range(-2,3):
+				for x in range(-2+absi(y),3-absi(y)):cave_margin[at+Vector2i(x,y)]=true
 	for id in parents:
-		var r:Dictionary=w.resources[id]
-		if r.kind!="seed" or r.stock<=0 or int(r.get("seed_hours",0))<48:continue
+		var r:Dictionary=w.resources.get(id,{})
+		if r.get("kind")!="seed" or r.stock<=0 or int(r.get("seed_hours",0))<48:continue
 		var source_id:String=r.get("seed_parent","flower:"+str(r.id).get_slice(":",1))
 		var source:Dictionary=w.resources.get(source_id,{})
 		if source.get("kind") not in ["flower","tree","shrub"] or not source.has("environment"):continue
@@ -616,12 +650,7 @@ static func germinate(w)->void:
 		if child_kind=="shrub" and w.resources.get(source.get("source",""),{}).get("kind")!="tree":continue
 		for d in [Vector2i(2,0),Vector2i(0,2),Vector2i(-2,0),Vector2i(0,-2)]:
 			var p:Vector2i=w.pos(r.cell)+d
-			if not w.walkable(p) or w.resource_at(p)!="" or p==w.player_obstacle or w.animals.values().any(func(a):return w.visible_body(a) and w.pos(a.cell)==p): continue
-			var blocked:=false
-			for c in w.caves.values():
-				for portal in c.portals:
-					if w.distance(w.pos(portal.surface),p)<=2: blocked=true
-			if blocked: continue
+			if Heightfield.reserved_public(w,p) or not w.walkable(p) or w.resource_at(p)!="" or p==w.player_obstacle or occupied.has(p) or cave_margin.has(p): continue
 			var s:=soil_at(w,p)
 			if s.moisture<35 or s.fertility<35 or s.compaction>60: continue
 			var child:=child_kind+":grown_%d_%d"%[p.x,p.y]
@@ -634,15 +663,13 @@ static func germinate(w)->void:
 			if child_kind=="shrub":n.source=source.source
 			if Berries.is_plant(source):Berries.plant_metadata(n,Berries.id_of(source))
 			n.capacity=capacity(n); n.stock=0
-			if child_kind=="tree":w._rebuild_geometry()
+			if child_kind=="tree":refresh_resource_geometry(w,n)
 			r.stock-=1;r.seed_hours=0;s.fertility-=3
 			w.totals.seed_germinated=int(w.totals.get("seed_germinated",0))+1
 			var counter:String=child_kind+"_germinated"
 			w.totals[counter]=int(w.totals.get(counter,0))+1
 			w.event("plant_germinated","",{"parent":id,"resource":child,"cell":w.xy(p)})
-			births+=1
 			break
-		if births>=4: break
 static func step(w,a:Dictionary)->void:
 	if not w.environment_enabled or a.has("underground") or a.attached!="" or w.Profiles.airborne(a): return
 	Next.step(w,a)
@@ -707,14 +734,19 @@ static func graze_contact(w,a:Dictionary,r:Dictionary,point:Vector2)->bool:
 	return point.distance_to(dest)<=reach and w.Habitat.sight_clear(w,Vector3(point.x,point.y,8),Vector3(dest.x,dest.y,3))
 static func reachable(w,a:Dictionary,r:Dictionary)->bool:
 	return w.animals.has(a.uid) and is_same(w.animals[a.uid],a) and w.Profiles.mobile(a) and not a.has("rt_space") and not a.has("rt_walk") and not a.has("rt_air") and not w.Profiles.airborne(a) and w.duel_of(a.uid)=="" and w.resources.has(r.id) and is_same(w.resources[r.id],r) and (a.attached==r.id or (a.attached=="" and w.distance(w.pos(a.cell),w.pos(r.cell))<=1))
+# Same resource identity and cell: let the world/ledger invalidate its
+# existing physical index rather than rebuilding unrelated topology.
+static func refresh_resource_geometry(w,r:Dictionary)->void:
+	if w.has_method("refresh_resource_geometry"):w.refresh_resource_geometry(r)
+	else:w._rebuild_geometry()
 static func finish_break(w,r:Dictionary)->void:
 	var e:Dictionary=r.environment
 	if e.health>0:return
 	if r.kind=="rock":
-		e.products.stone+=int(r.stock)/10;r.stock=0;w._rebuild_geometry()
+		e.products.stone+=int(r.stock)/10;r.stock=0;refresh_resource_geometry(w,r)
 	elif r.kind=="tree":
 		e.products.wood+=roundi(20*pow(float(e.size),2));w.totals.leaf_lost=int(w.totals.get("leaf_lost",0))+int(r.stock);r.stock=0
-		e.erase("legacy_geometry");w._rebuild_geometry()
+		e.erase("legacy_geometry");refresh_resource_geometry(w,r)
 static func work(w,a:Dictionary,r:Dictionary,action:String)->bool:
 	if r.get("kind")=="structure":return action=="gnaw" and Buildings.gnaw(w,a,r)
 	if not w.environment_enabled or not r.has("environment") or not reachable(w,a,r) or a.energy<8 or (action=="gnaw" and (a.hunger>65 or a.thirst>65)) or r.environment.last_work==w.minute: return false
@@ -797,7 +829,7 @@ static func valid(w,rs:Dictionary,soil:Variant,enabled:bool,now:int,installed:bo
 			if water.has(k) and r.kind not in ["aquatic","floating","driftwood","berry"] and not bridge:return false
 			if bridge:
 				var p:Vector2i=w.pos(r.cell)
-				if not water.has(k) or not w.DIRS.any(func(d):return w.inside(p+d) and not water.has(w.key(p+d))):return false
+				if not water.has(k) or (not Buildings.TYPES[Buildings.type_of(r)].get("public_span",false) and not w.DIRS.any(func(d):return w.inside(p+d) and not water.has(w.key(p+d)))):return false
 			var layers:Dictionary=occupied_cells.get(k,{})
 			var l:int=4 if Buildings.upper(r) else Buildings.layer(Buildings.type_of(r)) if Buildings.is_building(r) else 3
 			var planter:=Buildings.type_of(Buildings.layer_from(rs,w.pos(r.cell),1))=="ECO_BUILD_PLANTER"
@@ -807,7 +839,7 @@ static func valid(w,rs:Dictionary,soil:Variant,enabled:bool,now:int,installed:bo
 			layers[l]=true;occupied_cells[k]=layers
 		if r.kind=="structure":
 			if not enabled or not installed or not Buildings.valid(w,r,now):return false
-			if Buildings.upper(r) and Buildings.type_of(Buildings.elevated_at(w.pos(r.cell),rs))!="ECO_BUILD_PLATFORM":return false
+			if Buildings.upper(r) and Buildings.base_type(Buildings.elevated_at(w.pos(r.cell),rs))!="ECO_BUILD_PLATFORM":return false
 			var spec:Dictionary=Buildings.TYPES[Buildings.type_of(r)]
 			if (spec.get("roof_cover",false) or spec.has("shade") or spec.get("span_support",false)) and not Buildings.roof_supported(w,w.pos(r.cell),rs):return false
 			continue

@@ -130,6 +130,8 @@ func run()->void:
 		var pos0:Vector3=w.Motor.point3(w,a)
 		for i in range(180):
 			w.advance_realtime(w.Motor.DT)
+			if "--trace-evade" in OS.get_cmdline_user_args():
+				if w.duels.has(sid) and i%3==0:print("DODGE_TRACE ",i," tick ",s.rt.ticks," own ",m.phase," stun ",m.stun," order ",m.get("trainer_order",{})," foe ",s.rt.motors[foe].phase," threat ",m.get("threat",{})," dist ",w.Motor.point(a).distance_to(w.Motor.point(b))," energy ",a.energy)
 			if not w.duels.has(sid): break
 			if w.events.any(func(e):return e.uid==uid and e.kind=="trainer_order_executed" and e.data.get("kind")=="evade"): break
 		var dodged:bool=w.events.any(func(e):return e.uid==uid and e.kind=="trainer_order_executed" and e.data.get("kind")=="evade")

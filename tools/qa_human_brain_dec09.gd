@@ -50,10 +50,12 @@ func run()->void:
 	g.auto_player.mind.home={"region":g.region_active,"cell":w.xy(g.cell)}
 	g.auto_player.mind.aim="ECO_SLEEPING_BAG"
 	g.auto_player.mind.traits.curiosity=0.3;g.auto_player.mind.traits.sociability=0.3
-	g.auto_button.pressed.emit()
+	g.auto_player.reset(g,true)
 	var made:=false
 	for i in range(1000):
 		await process_frame
+		# The native scene no longer ticks the legacy controller. Exercise its adapter explicitly.
+		g.auto_player.tick(g,0.05)
 		if not g.craft_job.is_empty():
 			var end:int=g.craft_job.started+g.craft_job.duration
 			while w.minute<end:
@@ -64,10 +66,12 @@ func run()->void:
 	# Same brain resumes a different goal from stored intention. Build a
 	# workbench using recipe inputs, and physically place it.
 	g.auto_player.mind.aim="ECO_BUILD_BENCH"
-	g.auto_button.pressed.emit()
+	g.auto_player.reset(g,true)
 	var built:=false
 	for i in range(1400):
 		await process_frame
+		# The native scene no longer ticks the legacy controller. Exercise its adapter explicitly.
+		g.auto_player.tick(g,0.05)
 		if not g.craft_job.is_empty():
 			var end:int=g.craft_job.started+g.craft_job.duration
 			while w.minute<end:
@@ -100,11 +104,23 @@ func run()->void:
 		g.player_auto_manual()
 	check(g.auto_player.mind.completed>=3 and Brain.valid(g.auto_player.mind),"actual receipts persist in bounded memory")
 	g.player_survival.energy=100.0;g.player_survival.thirst=0.0;g.player_survival.hunger=0.0;g.player_survival.hp=100.0
-	check(g.auto_player.study(g),"AI issues existing paid training task")
-	g.pump_human()
-	check(g.player_skills.practice_wait==60 and g.player_skills.talents.size()==1 and g.player_survival.energy==80.0,"native training spends real stamina")
+	var training_bag=T.bag(w,T.PLAYER)
+	training_bag.add("ECO_BUILD_TRAINING_TARGET",1)
+	w.trainers[T.PLAYER].bag=training_bag.snapshot()
+	var target:Dictionary={}
+	for d in w.DIRS:
+		if B.place(w,g.player_survival,"ECO_BUILD_TRAINING_TARGET",g.cell+d,g.cell):
+			target=B.layer_at(w,g.cell+d,2)
+			break
+	check(not target.is_empty(),"real physical training site")
+	if not target.is_empty():
+		var hp:int=target.building.hp
+		var energy:float=g.player_survival.energy
+		check(g.auto_player.study(g),"AI issues existing paid training task")
+		check(target.building.hp<hp and g.player_survival.energy==energy-4 and g.player_skills.talents.is_empty() and not g.auto_player.study(g),"native training spends stamina and wears target once")
 	var snap:Dictionary=g.snapshot()
-	var forged:Dictionary=snap.player_mind.duplicate(true);forged.traits.industry=2
+	var saved:Dictionary=snap.ecology.animals[snap.native_player_uid].human_mind
+	var forged:Dictionary=saved.duplicate(true);forged.traits.industry=2
 	check(not Brain.valid(forged),"invalid mind rejected")
-	check(g.apply_snapshot(snap) and g.auto_player.mind==snap.player_mind and not g.auto_player.enabled,"native full save restores mind, manual default")
+	check(g.apply_snapshot(snap) and g.auto_player.mind==saved and not g.auto_player.enabled,"native full save restores mind, manual default")
 	root.remove_child(g);g.free();result()

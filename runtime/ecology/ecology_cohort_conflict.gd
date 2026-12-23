@@ -100,6 +100,10 @@ static func attack(w,a:Dictionary,b:Dictionary,p:Dictionary,event_id:String,host
 		else:predicted=simple_damage(w,a,b,row,aa,bb)
 		if predicted>0:w.Vitals.harm(w,b,float(predicted)*100.0/maxi(1,w.Vitals.maximum(b)))
 	var amount:=before-int(b.hp)
+	# Statistical contact pays the same persistent tissue consequences as
+	# a native hit. No new damage, no invented contact serial or free wound.
+	if amount>0:
+		preload("res://runtime/ecology/ecology_injury.gd").receive(w,b,amount,{"session":event_id,"move":p.base,"program":p})
 	var d:Dictionary={"event":event_id,"target":b.uid,"move":p.base,"program":p,"chance":chance,"roll":roll,"hp_before":before,"hp_after":b.hp,"damage":amount,"model":"statistical_exchange","power":row.base_damage,"speed":[aa.SPEED,bb.SPEED]}
 	if advanced:
 		d["stage_difficulty"]=w.Realtime.Stamina.stage_difficulty(p)
@@ -143,6 +147,7 @@ static func credit_hostile(w,a:Dictionary,b:Dictionary,amount:int,level:int,own_
 	if not won:base*=0.35*minf(1.0,float(amount)/maxi(1,cap))
 	w.Experience.grant(w,a,level,base,"battle_victory" if won else "battle_practice",false,{"cohort_event":id,"enemy":b.uid,"damage":amount})
 	if won:
+		if level>=own_level+5:w.Experience.overcome(w,a,b.uid,"upset")
 		var unit=w.individual.unit(a)
 		for stat in species.get("evs",{}):unit.add_ev(str(stat),floori(float(species.evs[stat])*w.Experience.gap_factor(own_level,level)))
 

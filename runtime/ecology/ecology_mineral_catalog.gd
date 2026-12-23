@@ -9,6 +9,7 @@ const ROWS={
 }
 static func type_of(source:String,cave:String="",kind:String="ore")->String:
  if ROWS.has(kind):return kind
+ if source.begins_with("ore:habitat049_") and source.get_slice_count(":")==3 and ROWS.has(source.get_slice(":",2)):return source.get_slice(":",2)
  var choices:Array=["limestone","basalt","quartz","iron_ore","clay"] if kind=="ore" else ["limestone","basalt","clay"]
  return choices[posmod(hash(cave+":"+source),choices.size())]
 static func deposit(r:Dictionary)->Dictionary:

@@ -46,6 +46,16 @@ func run():
 	ck(pressure>0.0 and stronger>0.0 and stronger<pressure,"finite resource pressure reduces conception probability without population cap")
 	var path:Array=w.RegionalMigration.Reach.water_path(w,origin,target,founder,7)
 	ck(path.size()==7 and path.back()==target,"validated open-water shortest path")
+	var choices_before:Dictionary={}
+	var prior:=More.Reach.water_routes(w,origin,{},24,founder)
+	for q in prior:
+		var food:Dictionary=w.resources.get(w.resource_at(q),{})
+		if food.get("kind","")!="aquatic" or food.stock<=0 or food.environment.last_work==w.minute or not More.water_food_compatible(w,founder,food):continue
+		choices_before[food.id]=true
+	var original_hunger:float=founder.hunger;founder.hunger=80.0
+	var native_choices:=More.water_food_choice(w,founder,prior)
+	ck(native_choices.all(func(v):return choices_before.has(v.id) and v.path==More.Reach.path_from(prior,origin,v.goal)),"indexed aquatic food retains exact reachable source and route")
+	founder.hunger=original_hunger
 	var row:Dictionary=w.Entities.Basins.at(w,deep)
 	More.marine_nutrients(w)
 	var initial:int=row.environment.marine_nutrient
@@ -71,6 +81,22 @@ func run():
 	live_ledger=null
 	var ledger=C.Ledger.new(snapshot,"1,-1")
 	var swimmer:Dictionary=ledger.animals[founder.uid]
+	# Test the actual retained food stock against the shared coarse
+	# travel budget. Decisions must not change the actor or inventory.
+	var food_profile:Dictionary=ledger.Profiles.get_profile(swimmer)
+	var food_row:Dictionary={}
+	for r in ledger.resources.values():
+		if r.kind=="aquatic" and r.stock>0 and More.water_food_compatible(ledger,swimmer,r):
+			food_row=C.food_row(snapshot,swimmer,r,true,false,food_profile);break
+	var old_need:float=swimmer.hunger
+	swimmer.hunger=80.0
+	ck(not food_row.is_empty() and C.supply_trip_gain(ledger,swimmer,food_row,0,food_profile)>0,"actual compatible local meal remains beneficial")
+	if not food_row.is_empty():
+		var tiny:Dictionary=food_row.duplicate();tiny.stock=1
+		var unchanged:Dictionary=swimmer.duplicate(true)
+		ck(C.supply_trip_gain(ledger,swimmer,tiny,48,food_profile)<C.supply_trip_gain(ledger,swimmer,tiny,0,food_profile),"long travel accounts for energy and time")
+		ck(swimmer==unchanged,"food-route scoring never spends or grants resources")
+	swimmer.hunger=old_need
 	var before_egg:float=ledger.RegionalGeneration.water_reproductive_factor(ledger,swimmer.species_id,origin,12.0,3.0)
 	var egg:Dictionary=swimmer.duplicate(true)
 	egg.uid="qa:free_spawned_egg";egg.parents=[swimmer.uid];egg.is_egg=true

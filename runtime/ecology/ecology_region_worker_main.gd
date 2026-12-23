@@ -53,14 +53,14 @@ func run_local_socket(port:int,token:String)->void:
 	while peer.get_status()==StreamPeerTCP.STATUS_CONNECTING and Time.get_ticks_usec()<deadline:
 		peer.poll();OS.delay_msec(2)
 	if peer.get_status()!=StreamPeerTCP.STATUS_CONNECTED:return
-	if not IPC.send(peer,{"token":token},deadline):return
+	if not IPC.send(peer,{"token":token,"codec":"NGV1"},deadline):return
 	# A single authenticated stream handles both ordinary region ticks
 	# and transactions. Idle expiry is a normal lifecycle event.
 	while peer.get_status()==StreamPeerTCP.STATUS_CONNECTED:
 		var job:=IPC.receive(peer,Time.get_ticks_usec()+300000000)
 		if job.is_empty():break
 		var result:=execute_job(job)
-		if not IPC.send(peer,result,Time.get_ticks_usec()+15000000):break
+		if not IPC.send(peer,result,Time.get_ticks_usec()+15000000,job.get("_binary_ipc",false)):break
 	peer.disconnect_from_host()
 func execute_job(job:Variant)->Dictionary:
 	if job is Dictionary and job.get("kind","")=="surface_preview":
@@ -89,6 +89,17 @@ func execute_job(job:Variant)->Dictionary:
 			return {"ok":true,"kind":"remote_reject","from":job.from,"id":job.id,"uid":job.uid,"source":unchanged,"rejected":false}
 		actor.erase("region_journey");actor.last_region_move=retained.minute
 		return {"ok":true,"kind":"remote_reject","from":job.from,"id":job.id,"uid":job.uid,"source":remote_output(retained),"rejected":true}
+	if job is Dictionary and job.get("kind","")=="scoped_validate":
+		var from:Variant=job.get("from");var target:Variant=job.get("id")
+		var source:Variant=job.get("source_snapshot");var dest:Variant=job.get("destination_snapshot");var known:Variant=job.get("known")
+		if not S.Atlas.valid_id(from) or not S.Atlas.valid_id(target) or not source is Dictionary or not dest is Dictionary or not known is Dictionary:return {"ok":false,"error":"scoped_request"}
+		if S.snapshot_clock(source)!=int(job.goal) or S.snapshot_clock(dest)!=int(job.goal):return {"ok":false,"error":"scoped_clock"}
+		var valid:=S.validate_native(from,source,known) and S.validate_native(target,dest,known)
+		var rows:Dictionary={}
+		if valid:
+			if from!=job.active:rows[from]=snapshot_output(source)
+			if target!=job.active:rows[target]=snapshot_output(dest)
+		return {"ok":true,"kind":"scoped_validate","validated":valid,"uid":job.uid,"from":from,"id":target,"goal":job.goal,"rows":rows}
 	if job is Dictionary and job.get("kind","")=="remote_transfer":
 		return execute_transfer(job)
 	if job is Dictionary and job.get("kind","")=="travel_prepare":
@@ -129,10 +140,9 @@ func execute_job(job:Variant)->Dictionary:
 	if w==null or S.clock(w)!=base+direct_minutes*96 or w.biology_pending():
 		return {"ok":false,"id":id,"error":"restore"}
 	var setup_us:=Time.get_ticks_usec()-started
-	var spans_before:int=w.remote_event_steps
+	var spans_before:int=w.lod_event_ticks
 	# The raw snapshot interval has already been attempted above. Do not
 	# retry it through a materialized world, especially in comparison jobs.
-	w.set_meta("remote_event_span",0)
 	w.set_meta("lod_motion_stride",6)
 	w.set_meta("lod_motion_focus",Vector2i(-1,-1))
 	w.set_meta("lod_event_queue",true)
@@ -149,34 +159,26 @@ func execute_job(job:Variant)->Dictionary:
 	if S.snapshot_clock(snapshot)!=goal or not S.Atlas.valid_namespace(id,snapshot):
 		return {"ok":false,"id":id,"error":"invalid_snapshot"}
 	var identities:Dictionary={}
-	var departure:Dictionary={}
+	var departure:=S.departure(snapshot,w)
 	for uid in snapshot.animals:
 		identities[uid]=true
-		var a:Dictionary=snapshot.animals[uid]
-		var j:Dictionary=a.get("region_journey",{})
-		if departure.is_empty() and not j.is_empty() and a.cell==j.goal and not a.has("rt_walk") and not a.has("rt_space") and not a.has("rt_air"):
-			departure={"uid":uid,"target":j.to}
 	for trainer in snapshot.get("trainers",{}):identities[trainer]=true
 	for uid in snapshot.get("population_retired",{}):identities[uid]=true
 	cached_world=w;cached_id=id;cached_snapshot=S.encode(snapshot);cached_known=known; jobs_completed+=1
-	return {"ok":true,"id":id,"clock":goal,"snapshot":cached_snapshot,"identities":identities,"departure":departure,"setup_us":setup_us,"total_us":Time.get_ticks_usec()-started,"population":w.animals.size(),"pid":OS.get_process_id(),"jobs_completed":jobs_completed,"reused_model":reused,"event_steps":w.remote_event_steps-spans_before,"snapshot_only":false,"snapshot_minutes":direct_minutes,"snapshot_groups":direct_groups,"snapshot_meals":direct_meals,"snapshot_drinks":direct_drinks,"snapshot_boundary":direct_reason,"habitat_archived":w.habitat_records.size(),"habitat_events":w.habitat_group_events,"habitat_meals":w.habitat_meals}
+	return {"ok":true,"id":id,"clock":goal,"snapshot":cached_snapshot,"identities":identities,"departure":departure,"setup_us":setup_us,"total_us":Time.get_ticks_usec()-started,"population":w.animals.size(),"pid":OS.get_process_id(),"jobs_completed":jobs_completed,"reused_model":reused,"event_steps":w.lod_event_ticks-spans_before,"snapshot_only":false,"snapshot_minutes":direct_minutes,"snapshot_groups":direct_groups,"snapshot_meals":direct_meals,"snapshot_drinks":direct_drinks,"snapshot_boundary":direct_reason,"habitat_archived":w.habitat_records.size(),"habitat_events":w.habitat_group_events,"habitat_meals":w.habitat_meals}
 
 func remote_model(id:String,prior:String,epoch:int,known:Dictionary)->S.W:
 	if prior.is_empty():return S.create_at_epoch(id,epoch)
 	return S.restore_native(id,S.decode(prior),known)
 
 func remote_output(w:S.W)->Dictionary:
-	return snapshot_output(w.snapshot())
+	return snapshot_output(w.snapshot(),w)
 
-func snapshot_output(snapshot:Dictionary)->Dictionary:
+func snapshot_output(snapshot:Dictionary,w:S.W=null)->Dictionary:
 	var identities:Dictionary={}
-	var departure:Dictionary={}
+	var departure:=S.departure(snapshot,w)
 	for uid in snapshot.animals:
 		identities[uid]=true
-		var a:Dictionary=snapshot.animals[uid]
-		var j:Dictionary=a.get("region_journey",{})
-		if departure.is_empty() and not j.is_empty() and a.cell==j.goal and not a.has("rt_walk") and not a.has("rt_space") and not a.has("rt_air"):
-			departure={"uid":uid,"target":j.to}
 	for trainer in snapshot.get("trainers",{}):identities[trainer]=true
 	for uid in snapshot.get("population_retired",{}):identities[uid]=true
 	return {"snapshot":S.encode(snapshot),"identities":identities,"departure":departure,"clock":S.snapshot_clock(snapshot)}
@@ -190,16 +192,28 @@ func execute_transfer(job:Dictionary)->Dictionary:
 	# allocating both transactional regions to bound memory.
 	cached_world=null;cached_id="";cached_snapshot="";cached_known={}
 	var source:=remote_model(from,job.source_prior,int(job.epoch),job.known)
+	if source==null:return {"ok":false,"error":"transfer_source_restore","diagnostic":from+":"+uid}
+	if not source.animals.has(uid):return {"ok":false,"error":"transfer_source_identity","diagnostic":from+":"+uid}
+	if not Transfer.M.ready(source,source.animals[uid]):
+		# A stale hint is not a corrupt save. Retain the original owner
+		# and publish only the corrected native-checked candidate index.
+		var unchanged:=remote_output(source);unchanged.snapshot=job.source_prior
+		return {"ok":true,"kind":"remote_transfer","from":from,"id":target,"uid":uid,"accepted":false,"source":unchanged,"reason":"departure_not_ready"}
 	var dest:=remote_model(target,job.prior,int(job.get("dest_epoch",job.epoch)),job.known)
-	if source==null or dest==null or not source.animals.has(uid) or not Transfer.M.ready(source,source.animals[uid]):return {"ok":false,"error":"transfer_restore"}
+	if dest==null:return {"ok":false,"error":"transfer_destination_restore","diagnostic":target+":"+uid}
 	printerr("REGION_TRANSFER_STAGE:catchup")
 	if goal<maxi(S.clock(source),S.clock(dest)):return {"ok":false,"error":"transfer_clock"}
-	# Bound the operation, retaining original snapshots on any failure.
+	# Reject oversized work before executing it. The scheduler advances
+	# the lagging region in its ordinary independently committed batches.
 	for w in [source,dest]:
-		for i in range(256):
+		if goal-S.clock(w)>S.REMOTE_BATCH_STEPS:return {"ok":false,"error":"transfer_catchup_range","diagnostic":str(w.get_meta("region_id",""))+":"+str(goal-S.clock(w))}
+	for w in [source,dest]:
+		var calls:=ceili(float(goal-S.clock(w))/240.0)+2
+		for i in range(calls):
 			if S.advance_remote_toward(w,goal,0,2):break
-		if S.clock(w)!=goal or w.biology_pending():return {"ok":false,"error":"transfer_catchup"}
-	var tx:=Transfer.prepare(source,dest,from,target,"wild",uid,Vector2i.ZERO,Vector2i(-1,-1),job.known,true)
+		if S.clock(w)!=goal or w.biology_pending():return {"ok":false,"error":"transfer_catchup","diagnostic":str(w.get_meta("region_id",""))+":"+str(S.clock(w))+"/"+str(goal)}
+	var tx:=Transfer.prepare_scoped(source,dest,from,target,uid,job.known,true)
+	if not tx.ok:tx=Transfer.prepare(source,dest,from,target,"wild",uid,Vector2i.ZERO,Vector2i(-1,-1),job.known,true)
 	if not tx.ok:
 		# A cohort wave must not strand the primary migrant merely because
 		# a secondary resident has a complex dependency or fails admission.
@@ -212,7 +226,7 @@ func execute_transfer(job:Dictionary)->Dictionary:
 		if retained==null or not retained.animals.has(uid):return {"ok":false,"error":"transfer_reject_restore"}
 		retained.animals[uid].erase("region_journey");retained.animals[uid].last_region_move=retained.minute
 		return {"ok":true,"kind":"remote_transfer","from":from,"id":target,"uid":uid,"accepted":false,"source":remote_output(retained),"reason":tx.reason}
-	return {"ok":true,"kind":"remote_transfer","from":from,"id":target,"uid":uid,"uids":tx.uids,"accepted":true,"source":remote_output(tx.source),"destination":remote_output(tx.destination)}
+	return {"ok":true,"kind":"remote_transfer","from":from,"id":target,"uid":uid,"uids":tx.uids,"accepted":true,"source":snapshot_output(tx.source_snapshot) if tx.has("source_snapshot") else remote_output(tx.source),"destination":snapshot_output(tx.destination_snapshot) if tx.has("destination_snapshot") else remote_output(tx.destination),"in_place":tx.get("in_place",false)}
 
 func prepare_travel(job:Dictionary)->Dictionary:
 	if not S.Atlas.valid_id(job.get("id")) or not job.get("prior") is String or not job.get("known") is Dictionary:return {"ok":false,"error":"travel_request"}
@@ -226,7 +240,8 @@ func prepare_travel(job:Dictionary)->Dictionary:
 	if not reused:model=remote_model(id,job.prior,goal,job.known)
 	if model==null or S.clock(model)>goal:return {"ok":false,"error":"travel_restore"}
 	var base:=S.clock(model)
-	var macro_before:int=model.remote_macro_ticks
+	var habitat_before:int=model.habitat_group_events
+	var movement_before:int=model.lod_motion_updates+model.cohort_travel_arrivals
 	var cohort_before:int=model.remote_cohort_actor_ticks
 	# Catch-up is still dormant ecology. Keep the same owner/policy until
 	# arrival, and return a resumable validated checkpoint if the bounded
@@ -240,4 +255,4 @@ func prepare_travel(job:Dictionary)->Dictionary:
 	var snap:=model.snapshot()
 	if not S.Atlas.valid_namespace(id,snap):return {"ok":false,"error":"travel_namespace"}
 	cached_world=model;cached_id=id;cached_snapshot=S.encode(snap);cached_known=job.known
-	return {"ok":true,"kind":"travel_prepare","id":id,"goal":goal,"clock":S.clock(model),"snapshot":cached_snapshot,"reused_model":reused,"cohort_ticks":model.remote_cohort_actor_ticks-cohort_before,"macro_ticks":model.remote_macro_ticks-macro_before,"complete":S.clock(model)==goal}
+	return {"ok":true,"kind":"travel_prepare","id":id,"goal":goal,"clock":S.clock(model),"snapshot":cached_snapshot,"reused_model":reused,"cohort_ticks":model.remote_cohort_actor_ticks-cohort_before,"habitat_events":model.habitat_group_events-habitat_before,"motion_updates":model.lod_motion_updates+model.cohort_travel_arrivals-movement_before,"complete":S.clock(model)==goal}

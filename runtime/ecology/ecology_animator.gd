@@ -16,6 +16,196 @@ const PlayerUI=preload("res://runtime/ecology/ecology_player_ui.gd")
 var body:=Body.new()
 var skill_atlas:=preload("res://runtime/ecology/ecology_skill_atlas.gd").new()
 var textures:Dictionary={}
+var tera_texture:Texture2D
+var visual_world:RefCounted
+const TERA_COLORS={"NORMAL":"d9d1bf","FIRE":"ff7444","WATER":"579dff","ELECTRIC":"ffdb48","GRASS":"75c75d","ICE":"a4f4ff","FIGHTING":"ce654e","POISON":"b46cde","GROUND":"c8a36c","FLYING":"a5b9ff","PSYCHIC":"ff78a8","BUG":"a8c748","ROCK":"bda879","GHOST":"9a83cf","DRAGON":"8c75ff","DARK":"77708b","STEEL":"b8d4df","FAIRY":"ffa3da","STELLAR":"d7fbff"}
+const TeraTransform=preload("res://runtime/ecology/ecology_skill_transform.gd")
+const SpecialBattle=preload("res://runtime/ecology/ecology_special_battle.gd")
+const VisualScope=preload("res://runtime/ecology/ecology_visual_scope.gd")
+var tera_crystal_cache:Dictionary={}
+var max_glow_texture:GradientTexture2D
+var max_cloud_material:ShaderMaterial
+func tera_badge_texture(kind:String)->Texture2D:
+	if not TERA_COLORS.has(kind):return null
+	if not tera_crystal_cache.has(kind):
+		var im:=Image.load_from_file(ProjectSettings.globalize_path("res://runtime/pokemon_art/items/"+kind+"TERASHARD.png"))
+		if im!=null and not im.is_empty():tera_crystal_cache[kind]=ImageTexture.create_from_image(im)
+		else:tera_crystal_cache[kind]=null
+	return tera_crystal_cache[kind]
+# Visual interpolation only: the authoritative swept body is admitted at its
+# full scale before activation. A pooled/offscreen body joins silently.
+func max_visual_scale(node:Node2D,a:Dictionary,delta:float,near:bool)->float:
+	var target:=Profiles.Size.max_scale(a) if a.alive and a.hp>0 else 1.0
+	# Ordinary visible bodies pay no transition update or per-frame writes.
+	if not node.has_meta("max_visual_goal"):
+		var seen:bool=node.get_meta("max_visual_seen",false)
+		if near and not seen:node.set_meta("max_visual_seen",true)
+		if target==1.0:return 1.0
+		node.set_meta("max_visual_goal",1.0 if seen and near else target)
+		node.set_meta("max_visual_value",1.0 if seen and near else target)
+		node.set_meta("max_visual_left",0.0)
+	if not near:
+		node.set_meta("max_visual_goal",target);node.set_meta("max_visual_value",target)
+		node.set_meta("max_visual_left",0.0)
+		return target
+	var old:float=node.get_meta("max_visual_value",target)
+	if target!=float(node.get_meta("max_visual_goal",target)):
+		node.set_meta("max_visual_goal",target);node.set_meta("max_visual_from",old)
+		node.set_meta("max_visual_left",0.72)
+		play_sound(node,"earth_contact",0.68 if target>old else 1.12,"ImpactSound","max_transition")
+	var remaining:float=node.get_meta("max_visual_left",0.0)
+	if remaining<=0.0:return target
+	var left:=maxf(0.0,remaining-maxf(delta,0.0))
+	node.set_meta("max_visual_left",left)
+	var value:=lerpf(float(node.get_meta("max_visual_from",target)),target,smoothstep(0.0,1.0,1.0-left/0.72))
+	node.set_meta("max_visual_value",value)
+	return value
+func sync_max_cloud(node:Node2D,s:Sprite2D,a:Dictionary,near:bool)->void:
+	var cloud:Sprite2D=node.get_node_or_null("DynamaxCloud")
+	var glow:PointLight2D=node.get_node_or_null("DynamaxGlow")
+	var shown:float=node.get_meta("max_visual_value",1.0)
+	var active:bool=near and particles_enabled and visual_world!=null and shown>1.01 and a.alive
+	var alpha:=clampf((shown-1.0)/0.5,0.0,1.0)
+	if not active:
+		if cloud!=null:cloud.hide()
+		if glow!=null:glow.enabled=false
+		return
+	var dims:=body.dimensions(s)
+	var at:=s.position+Vector2(0,-dims.y-12.0)
+	var span:=clampf(dims.x*1.25,36.0,180.0)
+	if not VisualScope.intersects(node,node.to_global(at),Vector2(span,span*0.55)):
+		if cloud!=null:cloud.hide()
+		if glow!=null:glow.enabled=false
+		return
+	if cloud==null:
+		cloud=Sprite2D.new();cloud.name="DynamaxCloud";cloud.z_index=4;cloud.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR;node.add_child(cloud)
+		if max_cloud_material==null:max_cloud_material=ConstructView.material(Color("f338a4"))
+		cloud.material=max_cloud_material
+	if glow==null:
+		if max_glow_texture==null:
+			max_glow_texture=GradientTexture2D.new();max_glow_texture.width=128;max_glow_texture.height=128;max_glow_texture.fill=GradientTexture2D.FILL_RADIAL;max_glow_texture.fill_from=Vector2(0.5,0.5);max_glow_texture.fill_to=Vector2(1,0.5)
+			var gradient:=Gradient.new();gradient.offsets=PackedFloat32Array([0.0,0.35,1.0]);gradient.colors=PackedColorArray([Color.WHITE,Color(1,1,1,0.6),Color(1,1,1,0)]);max_glow_texture.gradient=gradient
+		glow=PointLight2D.new();glow.name="DynamaxGlow";glow.texture=max_glow_texture;glow.color=Color("ff65bc");glow.blend_mode=Light2D.BLEND_MODE_ADD;glow.range_z_min=-1024;glow.range_z_max=4;node.add_child(glow)
+	glow.enabled=true;glow.position=at;glow.texture_scale=span/75.0;glow.energy=alpha*(1.35+0.15*sin(float(Time.get_ticks_msec())*0.004))
+	if skill_atlas.apply_sprite(cloud,"VFX_SMOKE",int(Time.get_ticks_msec()/30),at,span,Vector2(1,0.42),0.0,0.88*alpha):
+		cloud.modulate=Color(1.0,1.0,1.0,0.88*alpha)
+
+# Shape swaps share one visual transition, including future native forms.
+# The previous atlas is a render reference only; the model's body, ability
+# and type have already been committed by the original combat owner.
+func sync_form_transition(node:Node2D,s:Sprite2D,a:Dictionary,near:bool,delta:float)->void:
+	var form:String=a.get("special_form_id","")
+	var old_form:String=node.get_meta("form_visual_id","")
+	var seen:bool=node.get_meta("form_visual_seen",false)
+	var ghost:Sprite2D=node.get_node_or_null("BattleFormPrevious")
+	var flare:Sprite2D=node.get_node_or_null("BattleFormFlare")
+	if not near or not particles_enabled:
+		if ghost!=null:ghost.hide()
+		if flare!=null:flare.hide()
+		if node.has_meta("form_visual_left"):node.remove_meta("form_visual_left")
+		node.set_meta("form_visual_seen",false)
+		node.set_meta("form_visual_id",form)
+		return
+	if seen and old_form!=form:
+		var previous:Texture2D=node.get_meta("form_visual_atlas",null)
+		if previous!=null and previous!=s.texture:
+			if ghost==null:
+				ghost=Sprite2D.new();ghost.name="BattleFormPrevious";ghost.hframes=4;ghost.vframes=4;node.add_child(ghost)
+			if flare==null:
+				flare=Sprite2D.new();flare.name="BattleFormFlare";flare.z_index=3;node.add_child(flare)
+			ghost.texture=previous
+			ghost.frame=int(node.get_meta("form_visual_frame",s.frame))
+			ghost.offset=node.get_meta("form_visual_offset",s.offset)
+			ghost.scale=node.get_meta("form_visual_scale",s.scale)
+			ghost.rotation=s.rotation
+			ghost.z_index=s.z_index
+			node.set_meta("form_visual_left",0.62)
+			# The original donor impact sound is a shared release cue, not
+			# a fabricated claim of the original Mega-specific recording.
+			play_sound(node,"impact",0.85 if form!="" else 1.2,"ImpactSound","battle_form_transition")
+		node.set_meta("form_visual_id",form)
+	if not seen:
+		node.set_meta("form_visual_seen",true);node.set_meta("form_visual_id",form)
+	var left:float=node.get_meta("form_visual_left",0.0)
+	if left>0.0 and ghost!=null and flare!=null:
+		left=maxf(0.0,left-maxf(delta,0.0))
+		node.set_meta("form_visual_left",left)
+		var progress:=1.0-left/0.62
+		var blend:=smoothstep(0.10,0.60,progress)
+		ghost.position=s.position
+		ghost.modulate=Color(s.modulate.r,s.modulate.g,s.modulate.b,s.modulate.a*(1.0-blend))
+		ghost.visible=blend<0.999
+		s.modulate.a*=blend
+		var dims:=body.dimensions(s)
+		var at:=s.position+Vector2(0,-dims.y*0.5)
+		var span:=clampf(maxf(dims.x,dims.y)*(1.0+progress),28.0,144.0)
+		if left>0.0 and VisualScope.intersects(node,node.to_global(at),Vector2.ONE*span):
+			skill_atlas.apply_sprite(flare,"VFX_RING" if progress<0.35 else "VFX_FLASH",int(progress*32),at,span,Vector2(1.0,0.85),progress*PI*0.5,sin(progress*PI))
+		else:flare.hide()
+		if left<=0.0:
+			ghost.hide()
+			node.remove_meta("form_visual_left")
+	elif ghost!=null:
+		ghost.hide()
+		if flare!=null:flare.hide()
+	# Only actors with an actual form or a previously observed form retain
+	# the old visual sample. Ordinary bodies need a single initial sample
+	# for a potential activation; update it on asset/frame changes.
+	if not seen or old_form!=form or form!="" or node.get_meta("form_visual_frame",-1)!=s.frame or node.get_meta("form_visual_atlas",null)!=s.texture:
+		node.set_meta("form_visual_atlas",s.texture)
+		node.set_meta("form_visual_frame",s.frame)
+		node.set_meta("form_visual_offset",s.offset)
+		node.set_meta("form_visual_scale",s.scale)
+
+func sync_tera(node:Node2D,a:Dictionary,near:bool)->void:
+	var state:Dictionary=TeraTransform.tera_state(visual_world,a) if visual_world!=null and near and a.alive else {}
+	var material:ShaderMaterial=node.get_node("Sprite").material
+	var stamp:String=str(state.get("session",""))+":"+str(state.get("type","")) if not state.is_empty() else ""
+	var previous:String=node.get_meta("tera_visual_stamp","")
+	var badge:Sprite2D=node.get_node_or_null("TeraBadge")
+	var fx:CPUParticles2D=node.get_node_or_null("TeraBurst")
+	var transition:Sprite2D=node.get_node_or_null("TeraTransition")
+	if not near:
+		if badge!=null:badge.hide()
+		if fx!=null:fx.emitting=false;fx.hide()
+		node.set_meta("tera_visual_stamp","")
+		node.set_meta("tera_seen",false)
+		node.set_meta("tera_transition_left",0.0)
+		if transition!=null:transition.hide()
+		material.set_shader_parameter("tera_strength",0.0)
+		return
+	if stamp==previous:return
+	if badge==null and not stamp.is_empty():
+		badge=Sprite2D.new();badge.name="TeraBadge";badge.scale=Vector2.ONE*0.42;badge.z_index=4;node.add_child(badge)
+	if badge!=null:
+		if not stamp.is_empty():
+			var kind:=str(state.get("type","")).to_upper()
+			badge.texture=tera_badge_texture(kind)
+			badge.scale=Vector2.ONE*0.85
+		badge.visible=not stamp.is_empty() and badge.texture!=null
+	if particles_enabled and node.get_meta("tera_seen",false) and badge!=null:
+		if fx==null:
+			fx=CPUParticles2D.new();fx.name="TeraBurst";fx.amount=12;fx.one_shot=true;fx.lifetime=0.6;fx.explosiveness=1.0;fx.gravity=Vector2(0,30);fx.direction=Vector2.UP;fx.spread=180;fx.initial_velocity_min=20;fx.initial_velocity_max=65;fx.scale_amount_min=0.18;fx.scale_amount_max=0.35;fx.emitting=false;node.add_child(fx)
+		fx.texture=skill_atlas.frame("ICE",0);fx.position=badge.position;fx.show();fx.restart();fx.emitting=true
+		node.set_meta("tera_burst_left",0.65)
+		if transition==null:
+			transition=Sprite2D.new();transition.name="TeraTransition";transition.z_index=3;node.add_child(transition)
+		node.set_meta("tera_transition_left",0.65)
+		node.set_meta("tera_transition_ending",stamp.is_empty())
+		node.set_meta("tera_transition_from",float(material.get_shader_parameter("tera_strength")))
+	node.set_meta("tera_visual_stamp",stamp)
+	if not node.get_meta("tera_seen",false) or not particles_enabled:
+		node.set_meta("tera_transition_left",0.0)
+		material.set_shader_parameter("tera_strength",0.0 if stamp.is_empty() else 0.78)
+	if stamp.is_empty():return
+	if tera_texture==null:
+		var im:=Image.load_from_file(ProjectSettings.globalize_path("res://runtime/ecology/data/tera_pattern.png"))
+		if im!=null and not im.is_empty():tera_texture=ImageTexture.create_from_image(im)
+	material.set_shader_parameter("tera_pattern",tera_texture)
+	material.set_shader_parameter("tera_color",Color(TERA_COLORS.get(str(state.get("type","")).to_upper(),"d7fbff")))
+	# New visible actors consume existing state silently rather than replaying a burst.
+	if node.get_meta("tera_seen",false):play_sound(node,"tera_activate",1.0)
+
 var particles_enabled:=true
 var sounds_enabled:=true
 var sound_cache:Dictionary={}
@@ -126,6 +316,7 @@ func reset_deform(s:Sprite2D)->void:
 	material.set_shader_parameter("crawl_arch",0.0)
 	material.set_shader_parameter("head_pitch",0.0)
 	material.set_shader_parameter("hit_flash",0.0)
+	material.set_shader_parameter("tera_strength",0.0)
 func reset(node:Node2D,a:Dictionary)->void:
 	ConstructView.clear_parts(node)
 	# A pooled node is only presentation. Clear all previous UID state and FX.
@@ -138,6 +329,13 @@ func reset(node:Node2D,a:Dictionary)->void:
 	node.set_meta("activity",""); node.set_meta("action_age",0.0); node.set_meta("burst_cycle",-1); node.set_meta("phase","prepare"); node.set_meta("interruptions",0)
 	var s:Sprite2D=node.get_node("Sprite"); s.texture=texture("egg" if a.is_egg else Profiles.asset(a)); s.frame=0; s.position=Vector2.ZERO; s.rotation=0; s.scale=Vector2.ONE; s.offset=Vector2(0,-20); s.modulate=Color.WHITE;s.z_index=0
 	reset_deform(s)
+	var max_glow:PointLight2D=node.get_node_or_null("DynamaxGlow")
+	if max_glow!=null:max_glow.enabled=false
+	for part in ["TeraBadge","TeraBurst","TeraTransition","DynamaxCloud","BattleFormPrevious","BattleFormFlare"]:
+		var effect:Node2D=node.get_node_or_null(part)
+		if effect!=null:
+			effect.hide()
+			if effect is CPUParticles2D:effect.emitting=false
 	node.get_node("ActionParticles").emitting=false; node.get_node("MaterialHit").emitting=false; node.get_node("ActionSound").stop()
 	node.get_node("ImpactSound").stop()
 	for anchor in node.get_children():
@@ -342,10 +540,11 @@ func change(node:Node2D,a:Dictionary,transition:bool=false,near:bool=true)->void
 		var fx:CPUParticles2D=node.get_node("ActionParticles"); fx.emitting=false
 		node.get_node("ActionSound").stop()
 		if near and action not in ["call","answer"]: burst(node,a,action,0)
-func play_sound(node:Node2D,key:String,pitch:float,channel:String="ActionSound")->bool:
+func play_sound(node:Node2D,key:String,pitch:float,channel:String="ActionSound",event_class:String="")->bool:
 	if not sounds_enabled: return false
 	var now:=Time.get_ticks_msec()
-	if now-int(audio_last.get(key,-5000))<600: return false
+	var cooldown_key:String=key if event_class=="" else event_class+":"+key
+	if now-int(audio_last.get(cooldown_key,-5000))<600: return false
 	if not sound_cache.has(key):
 		var folder:String=Profiles.asset_group(key.trim_prefix("cry_")) if key.begins_with("cry_") else ""
 		var base:="res://runtime/ecology/data/"+folder+"se_"+key
@@ -356,7 +555,7 @@ func play_sound(node:Node2D,key:String,pitch:float,channel:String="ActionSound")
 		else: return false
 	var player:AudioStreamPlayer2D=node.get_node(channel); player.stream=sound_cache[key]
 	if player.stream==null: return false
-	player.pitch_scale=pitch; player.play(); audio_last[key]=now
+	player.pitch_scale=pitch; player.play(); audio_last[cooldown_key]=now
 	return true
 func action_sound_key(a:Dictionary,action:String,receipt:Dictionary={}) -> String:
 	if action in ["call","answer","solo_call","alarm_call","chick_beg"]: return "cry_"+str(a.species_id)
@@ -420,6 +619,8 @@ func effect_anchor(s:Sprite2D,a:Dictionary,clip:Array,action:String)->Vector2:
 		at=body.anchor(s,a,"foot")-d*5+Vector2(0,2)
 	return at
 func update(node:Node2D,a:Dictionary,delta:float,speed:float=1.0,near:bool=true)->void:
+	sync_tera(node,a,near)
+	if near:node.set_meta("tera_seen",true)
 	var track:Line2D=node.get_node("StaminaTrack"); var fill:Line2D=node.get_node("StaminaFill")
 	var show_battle:bool=near and node.get_meta("rt_phase","")!="" and a.alive
 	var show_stamina:bool=show_battle and a.has("skill_clock")
@@ -472,6 +673,7 @@ func update(node:Node2D,a:Dictionary,delta:float,speed:float=1.0,near:bool=true)
 		node.remove_meta("transition"); change(node,a,false,near)
 		action=str(node.get_meta("activity")); age=0.0
 	var s:Sprite2D=node.get_node("Sprite"); var p:=Actions.pose(action,age,a); var profile:Dictionary=Profiles.get_profile(a); var factor:float=Profiles.FAMILY.get(a.get("battle_transform",{}).get("species",a.species_id),profile).scale*Profiles.Size.geometry_scale(a)
+	factor*=max_visual_scale(node,a,delta,near)/maxf(1.0,Profiles.Size.max_scale(a))
 	if action=="throw" and Profiles.asset(a)=="player":
 		var native_throw:=texture("player_throw")
 		if native_throw!=null:s.texture=native_throw;node.set_meta("throw_atlas",true)
@@ -643,6 +845,35 @@ func update(node:Node2D,a:Dictionary,delta:float,speed:float=1.0,near:bool=true)
 	material.set_shader_parameter("head_pitch",pitch)
 	material.set_shader_parameter("wing_flex",0.0 if a.is_egg else Body.wing_flex(str(profile.body),action,float(p.t)))
 	ConstructView.sync_parts(self,node,s,a,age,near)
+	sync_form_transition(node,s,a,near,delta)
+	sync_max_cloud(node,s,a,near)
+	# Reuse the imported battle-animation atlas; no new crown or drawn art.
+	var tera_transition:Sprite2D=node.get_node_or_null("TeraTransition")
+	var transition_left:float=float(node.get_meta("tera_transition_left",0.0))
+	if transition_left>0.0 and near:
+		transition_left=maxf(0.0,transition_left-delta)
+		node.set_meta("tera_transition_left",transition_left)
+		var ending:bool=node.get_meta("tera_transition_ending",false)
+		var progress:float=clampf(1.0-transition_left/0.65,0.0,1.0)
+		material.set_shader_parameter("tera_strength",lerpf(float(node.get_meta("tera_transition_from",0.0)),0.0 if ending else 0.78,smoothstep(0.0,1.0,progress)))
+		if tera_transition!=null:
+			var dims:=body.dimensions(s)
+			var anchor:=s.position+Vector2(0,-dims.y*0.5)
+			var span:=clampf(maxf(dims.x,dims.y)*1.8,32.0,128.0)
+			if transition_left>0.0 and particles_enabled and VisualScope.intersects(node,node.to_global(anchor),Vector2.ONE*span):
+				skill_atlas.apply_sprite(tera_transition,"ICE",int(progress*32),anchor,span,Vector2.ONE,0.0,sin(progress*PI))
+			else:tera_transition.hide()
+	elif tera_transition!=null:tera_transition.hide()
+	var tera_badge:Sprite2D=node.get_node_or_null("TeraBadge")
+	if tera_badge!=null and tera_badge.visible:
+		tera_badge.position=s.position+Vector2(0,-body.dimensions(s).y-13.0)
+	var tera_fx:CPUParticles2D=node.get_node_or_null("TeraBurst")
+	if tera_fx!=null and tera_fx.visible:
+		var left:=maxf(0.0,float(node.get_meta("tera_burst_left",0.0))-delta)
+		node.set_meta("tera_burst_left",left)
+		var anchor:=s.position+Vector2(0,-body.dimensions(s).y-13.0)
+		if left<=0.0 or not near or not VisualScope.intersects(node,node.to_global(anchor),Vector2(150,150)):tera_fx.emitting=false;tera_fx.hide()
+		else:tera_fx.position=anchor
 	var hit_arc:Line2D=node.get_node("HitArc")
 	var remaining:float=maxf(0.0,float(node.get_meta("hit_remaining",0.0))-delta)
 	node.set_meta("hit_remaining",remaining); hit_arc.visible=near and remaining>0; hit_arc.modulate.a=minf(1.0,remaining*4.0)
@@ -667,6 +898,8 @@ func update(node:Node2D,a:Dictionary,delta:float,speed:float=1.0,near:bool=true)
 	# modify the authoritative attack or fabricate an elemental cast.
 	if skill.is_empty() and node.get_meta("rt_phase","")=="dash" and str(node.get_meta("rt_release",""))!="":
 		skill={"base":"TACKLE","carrier":"body_contact","mix":{"NORMAL":100}}
+	var conversion:Dictionary=node.get_meta("rt_visual_conversion",{}) if node.get_meta("rt_phase","")=="dash" else {}
+	var paid_visual:=BattleVFX.converted_visual(skill,conversion)
 	var local_strike:bool=SkillProgram.melee(str(skill.get("base",""))) and node.has_meta("rt_body_offset")
 	var boost:Dictionary=node.get_meta("rt_boost_program",{})
 	var elements:=skill_atlas.ordered(skill)
@@ -694,7 +927,7 @@ func update(node:Node2D,a:Dictionary,delta:float,speed:float=1.0,near:bool=true)
 		glow.rotation=SkillProgram.Formation.phase(skill,tick) if skill.has("formation") and dash_glow else float(node.get_meta("rt_age",0))*0.05
 		glow.modulate=Color(1,1,1,0.35 if BattleVFX.contact(skill) and dash_glow else 0.9 if dash_glow else 0.52)
 		if skill.has("formation") and dash_glow:glow.modulate=SkillProgram.color(skill).lerp(Color.WHITE,0.45);glow.modulate.a=0.95
-		var visual_skill:Dictionary=(skill if dash_glow else boost).duplicate(false)
+		var visual_skill:Dictionary=(paid_visual if dash_glow else boost).duplicate(false)
 		visual_skill.visual_part=node.get_meta("rt_visual_part","")
 		visual_skill.visual_speed=Vector2(node.get_meta("rt_travel",Vector2.ZERO)).length()*60.0
 		BattleVFX.sync(glow,self,visual_skill,"ball" if skill.has("formation") and dash_glow else str(skill.get("carrier","ball")) if dash_glow else "ball","flight" if dash_glow else "status",Vector2.ZERO,span,node.get_meta("rt_heading",Vector2.RIGHT),tick,1.0)
@@ -720,6 +953,7 @@ func update(node:Node2D,a:Dictionary,delta:float,speed:float=1.0,near:bool=true)
 		var visible_form:String=visible_forms[i] if i<visible_forms.size() else skill.get("carrier","")
 		var recipes:Array=node.get_meta("rt_carrier_recipes",[])
 		var lane:Dictionary=recipes[i] if i<recipes.size() else skill
+		lane=BattleVFX.converted_visual(lane,conversion)
 		var visual:=BattleVFX.Semantics.describe(lane,visible_form,"flight")
 		var lane_elements:=skill_atlas.ordered({"mix":visual.mix})
 		var lane_primary:String=visual.art
@@ -754,11 +988,11 @@ func update(node:Node2D,a:Dictionary,delta:float,speed:float=1.0,near:bool=true)
 	if near and a.alive and node.get_meta("rt_phase","")=="dash" and (SkillProgram.area(str(skill.get("base",""))) or SkillProgram.sound(str(skill.get("base","")))):
 		var extent:float=minf(128.0,12.0+float(tick)*8.0)
 		skill_atlas.apply_sprite(wave,primary,tick,center,extent*2.0,Vector2(1.0,0.6),0,0.62)
-		BattleVFX.sync(wave,self,skill,"cloud","field",Vector2.ZERO,extent*1.4,Vector2.RIGHT,tick,1.1)
+		BattleVFX.sync(wave,self,paid_visual,"cloud","field",Vector2.ZERO,extent*1.4,Vector2.RIGHT,tick,1.1)
 	var release_key:String=str(node.get_meta("rt_release",""))
 	if near and node.get_meta("rt_phase","")=="dash" and release_key!="" and release_key!=node.get_meta("visual_release",""):
 		node.set_meta("visual_release",release_key)
-		BattleVFX.sync(node.get_node("ReleaseVFXAnchor"),self,skill,str(skill.get("carrier","ball")),"release",center,26.0,node.get_meta("rt_heading",Vector2.RIGHT),tick,1.0,release_key)
+		BattleVFX.sync(node.get_node("ReleaseVFXAnchor"),self,paid_visual,str(skill.get("carrier","ball")),"release",center,26.0,node.get_meta("rt_heading",Vector2.RIGHT),tick,1.0,release_key)
 		if not BattleVFX.contact(skill) and skill_atlas.audio.has(primary): play_sound(node,"skill_"+primary,1.0,"ActionSound")
 		if particles_enabled and not skill.is_empty() and not BattleVFX.suppress(skill,"ball","release"):
 			var burst_fx:CPUParticles2D=node.get_node("ActionParticles")

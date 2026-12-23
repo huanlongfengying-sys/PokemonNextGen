@@ -22,7 +22,7 @@ func run()->void:
 	var target:=float(OS.get_environment("ECOLOGY_QA_SPEED"))
 	if target not in [1.0,3.0,5.0,10.0]:target=3.0
 	var stress:=OS.get_environment("ECOLOGY_QA_STRESS")=="1"
-	if stress:w.set_meta("work_limits_enabled",false)
+	if stress and not "--keep-work-limits" in OS.get_cmdline_user_args():w.set_meta("work_limits_enabled",false)
 	game.live_adaptive_budget_enabled=OS.get_environment("ECOLOGY_QA_ADAPTIVE")!="0"
 	game.frame_profile_enabled=true;w.perf_collect=true;w.set_meta("detailed_perf",true)
 	var admitted:=dispatch(w) if stress else 0
@@ -34,20 +34,24 @@ func run()->void:
 		await process_frame
 		var now:=Time.get_ticks_usec();var elapsed:=float(now-last)/1000.0;last=now
 		frames.append(elapsed);budget_sum+=game.live_last_sim_budget_usec
-		peak_debt=maxf(peak_debt,w.rt_fraction);max_busy=maxi(max_busy,busy(w))
 		if elapsed>500:severe+=1
 		if elapsed>100:slow+=1
 		for k in game.frame_profile:stages[k]=int(stages.get(k,0))+int(game.frame_profile[k])
+		if game.simulation_owner.active():continue
+		peak_debt=maxf(peak_debt,w.rt_fraction);max_busy=maxi(max_busy,busy(w))
 		for k in w.perf_times:total_profile[k]=int(total_profile.get(k,0))+int(w.perf_times[k])
 		w.perf_times.clear()
 		if stress and fixed(w)>=next_wave and not w.biology_pending():
 			admitted+=dispatch(w);next_wave=fixed(w)+480;max_busy=maxi(max_busy,busy(w))
 		if now-window>=5000000:
-			rates.append((fixed(w)-window_fixed)/60.0/(float(now-window)/1000000.0));window=now;window_fixed=fixed(w)
+			rates.append(float(fixed(w)-window_fixed)*w.Motor.DT/(float(now-window)/1000000.0));window=now;window_fixed=fixed(w)
 	game.ecology_clock_enabled=false
-	frames.sort();var seconds:=float(last-first)/1000000.0;var actual:float=(fixed(w)-base)/60.0/seconds
+	game.simulation_finish();w=game.ecology
+	if w.biology_pending():w.advance_biology()
+	peak_debt=maxf(peak_debt,w.rt_fraction)
+	frames.sort();var seconds:=float(Time.get_ticks_usec()-first)/1000000.0;var actual:float=float(fixed(w)-base)*w.Motor.DT/seconds
 	var p95:float=frames[clampi(ceili(frames.size()*0.95)-1,0,frames.size()-1)]
-	print("MOTOR_DETAIL ",JSON.stringify({"target":target,"actual":actual,"seconds":seconds,"population":w.animals.size(),"stress":stress,"admitted":admitted,"max_motors":max_busy,"adaptive":game.live_adaptive_budget_enabled,"average_budget_ms":float(budget_sum)/maxi(1,frames.size())/1000.0,"fps":frames.size()/seconds,"p95_ms":p95,"p99_ms":frames[clampi(ceili(frames.size()*0.99)-1,0,frames.size()-1)],"max_ms":frames.back(),"over100":slow,"over500":severe,"debt":w.rt_fraction,"peak_debt":peak_debt,"five_second_rates":rates,"remote_commits":game.region_background_commits,"remote_failures":game.region_background_failures,"frame_profile":stages,"world_profile":total_profile,"path_queries":w.path_queries,"path_cursor_hits":w.path_cursor_hits,"immediate_route_reuses":w.immediate_route_reuses,"native_path_full_retries":w.native_path_full_retries,"activity_queue_scans":w.activity_queue_scans,"combat_grid_refreshes":w.combat_grid_refreshes,"combat_grid_reuses":w.combat_grid_reuses,"route_links":w.totals.get("continuous_route_links",0)}))
+	print("MOTOR_DETAIL ",JSON.stringify({"target":target,"actual":actual,"seconds":seconds,"population":w.animals.size(),"stress":stress,"admitted":admitted,"max_motors":max_busy,"adaptive":game.live_adaptive_budget_enabled,"average_budget_ms":float(budget_sum)/maxi(1,frames.size())/1000.0,"fps":frames.size()/seconds,"p95_ms":p95,"p99_ms":frames[clampi(ceili(frames.size()*0.99)-1,0,frames.size()-1)],"max_ms":frames.back(),"over100":slow,"over500":severe,"debt":w.rt_fraction,"observed_peak_debt_lower_bound":peak_debt,"five_second_rates":rates,"remote_commits":game.region_background_commits,"remote_failures":game.region_background_failures,"frame_profile":stages,"world_profile":total_profile,"path_queries":w.path_queries,"path_cursor_hits":w.path_cursor_hits,"immediate_route_reuses":w.immediate_route_reuses,"native_path_full_retries":w.native_path_full_retries,"activity_queue_scans":w.activity_queue_scans,"combat_grid_refreshes":w.combat_grid_refreshes,"combat_grid_reuses":w.combat_grid_reuses,"route_links":w.totals.get("continuous_route_links",0)}))
 	root.remove_child(game);game.free()
 	var required:float=9.8 if target==10.0 else 4.95 if target==5.0 else 2.95 if target==3.0 else 0.98
 	print("REQUESTED_SPEED_GATE target=",target," required=",required," met=",actual>=required)

@@ -130,8 +130,8 @@ func run()->void:
 				check(NPC.farm(w,c) and soil.moisture==60 and E.counts(w,farmer).get("ECO_CANTEEN_FULL",0)==0 and E.counts(w,farmer).get("ECO_CANTEEN",0)==1,"NPC irrigates own known crop from carried finite water")
 				check(NPC.farm(w,c) and soil.fertility==62 and E.counts(w,farmer).get("ECO_COMPOST",0)==0,"NPC applies real compost to native soil")
 				check(r.environment.products.fruit==0 and r.environment.berry_progress==0,"tending changes soil only")
-			# Existing training progress is an explicit gate fixture, not a claim
-			# of four unobserved practice sessions. Fifth is a real paid action.
+			# Legacy progress survives, but the physical-only human policy
+			# forbids unlocking an elemental cast by autonomous or manual study.
 			calm(w,c);c.human_mind.traits.curiosity=0.60;c.human_mind.talents={"psychic":4};c.human_mind.study_due=w.minute
 			c.human_due=w.minute
 			var P=w.Realtime.Program
@@ -140,8 +140,9 @@ func run()->void:
 			# No reserve-filling preemption during the study fixture.
 			var bag=T.bag(w,farmer);bag.remove("ECO_CANTEEN");w.trainers[farmer].bag=bag.snapshot()
 			w.tick()
-			check(c.human_mind.talents.psychic==5 and c.energy<76 and c.human_mind.study_due>w.minute and P.Capability.permits(c,recipe,w),"scheduled fifth paid practice unlocks native energy/carrier")
-			check(not NPC.study(w,c),"practice cooldown prevents free immediate training")
+			check(c.human_mind.talents.psychic==4 and not P.Capability.permits(c,recipe,w),"scheduler respects physical-only human skills")
+			var before_forbidden:float=c.energy
+			check(not NPC.train_talent(w,c,"psychic") and c.energy==before_forbidden and c.human_mind.talents.psychic==4,"forbidden study cannot charge energy or grant progress")
 	check(E.counts(w)==own,"all NPC survival actions leave player inventory intact")
 	var snapshot:Dictionary=g.snapshot()
 	check(g.apply_snapshot(snapshot),"full formal save with NPC medicine, water and crop state")

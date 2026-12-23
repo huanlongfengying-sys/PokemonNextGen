@@ -51,18 +51,39 @@ static func install_shells(w)->void:
 	var cells:Array=sites.keys()
 	cells.sort_custom(func(a,b):return sites[a]<sites[b] if sites[a]!=sites[b] else a.y<b.y or (a.y==b.y and a.x<b.x))
 	var placed:Array=[]
+	var regional:bool=w.totals.get("kanto_regional_ecology_v1",false)
+	var marine_count:=0;var fresh_count:=0
 	for p in cells:
 		if placed.size()>=LIMITS.shell:break
+		if regional:
+			if w.Entities.Heightfield.reserved_public(w,p):continue
+			var marine:=false
+			for d in w.DIRS:
+				if w.Entities.Basins.medium(w,p+d)=="marine":marine=true;break
+			if marine and marine_count>=LIMITS.shell-2 or not marine and fresh_count>=2:continue
+			
 		if w.Caves.near_portal(w,p,2) or placed.any(func(q):return w.distance(p,q)<4):continue
 		if w.animals.values().any(func(a):return w.visible_body(a) and w.pos(a.cell)==p):continue
 		insert(w,"shell",p);placed.append(p)
+		if regional:
+			if w.DIRS.any(func(d):return w.water_cells.has(w.key(p+d)) and w.Entities.Basins.medium(w,p+d)=="marine"):marine_count+=1
+			else:fresh_count+=1
 	w.totals.shells_installed=true
 	if not placed.is_empty():w._rebuild_geometry()
 ## Regional nature sites share the existing resource grid and finite stock
 ## receipts. Initial deposits are not replenished on load. Puddles collect
 ## only existing soil moisture; honey converts a real nearby flower stock.
 static func basic_site(w,p:Vector2i)->bool:
-	return p.x>=3 and p.y>=3 and p.x<w.map_width-3 and p.y<w.map_height-3 and w.inside(p) and w.walkable(p) and w.resource_at(p)=="" and p!=w.player_obstacle and not w.Caves.near_portal(w,p,2) and not w.animals.values().any(func(a):return w.visible_body(a) and w.pos(a.cell)==p)
+	return not w.Entities.Heightfield.reserved_public(w,p) and p.x>=3 and p.y>=3 and p.x<w.map_width-3 and p.y<w.map_height-3 and w.inside(p) and w.walkable(p) and w.resource_at(p)=="" and p!=w.player_obstacle and not w.Caves.near_portal(w,p,2) and not w.animals.values().any(func(a):return w.visible_body(a) and w.pos(a.cell)==p)
+static func regional_shore(w,p:Vector2i,kind:String)->bool:
+	if kind not in ["mud","sand","floating"]:return true
+	var marine:=false;var fresh:=false
+	for d in w.DIRS:
+		var q:Vector2i=p+d if kind!="floating" else p
+		if not w.water_cells.has(w.key(q)):continue
+		var m:String=w.Entities.Basins.medium(w,q)
+		marine=marine or m=="marine";fresh=fresh or m=="fresh"
+	return marine if kind=="sand" else fresh
 static func basic_near(w,p:Vector2i,kind:String)->Vector2i:
 	for d in [Vector2i.RIGHT,Vector2i.DOWN,Vector2i.LEFT,Vector2i.UP,Vector2i(2,0),Vector2i(0,2),Vector2i(-2,0),Vector2i(0,-2)]:
 		var q:Vector2i=p+d
@@ -96,11 +117,12 @@ static func install_basic(w)->void:
 		for p in sites:
 			if counts[kind]>=mini(12,LIMITS[kind]):break
 			if not basic_site(w,p):continue
+			if w.totals.get("kanto_regional_ecology_v1",false) and not regional_shore(w,p,kind):continue
 			insert(w,kind,p,"",0 if kind=="puddle" else -1);counts[kind]+=1
 	# Only geologically plausible highland regions have exposed lava; the
 	# deterministic rare vent is a finite hot deposit, not a global refill.
 	var climate:Dictionary=w.get_meta("regional_climate",{})
-	if climate.get("biome","")=="volcanic" or (climate.get("biome","")=="highland" and int(climate.get("seed",0))%7==0):
+	if climate.get("biome","")=="volcanic" or (not w.totals.get("kanto_regional_ecology_v1",false) and climate.get("biome","")=="highland" and int(climate.get("seed",0))%7==0):
 		for id in rows:
 			if counts.lava>=4:break
 			var r:Dictionary=w.resources[id]
@@ -315,6 +337,7 @@ static func spin_web(w,a:Dictionary)->bool:
 	w.event("web_spun",a.uid,{"resource":r.id,"cell":r.cell.duplicate(),"amount":1})
 	return true
 static func slime_at(w,p:Vector2i)->int:
+	if w.ambient_energy.is_empty():return 0
 	var s:Dictionary=w.soil.get(w.key(p),{})
 	return w.AmbientTransport.amount(w,p,"solute") if int(s.get("moisture",0))>=45 else 0
 ## Existing cave tiles own finite fungal biomass. The only food sources
@@ -372,6 +395,7 @@ static func cave_fungus_eat(w,a:Dictionary,c:Dictionary)->bool:
 			return w.Caves.request_move(w,a,q)
 	return false
 static func safe_site(w,p:Vector2i,kind:String)->bool:
+	if w.Entities.Heightfield.reserved_public(w,p):return false
 	if kind=="floating":
 		# Shore-connected plant sites are on legal real swim lanes, not arbitrary
 		# shoreline decoration a swimmer can never touch.
@@ -388,7 +412,7 @@ static func safe_site(w,p:Vector2i,kind:String)->bool:
 	if not w.Entities.More.site_ok(w,p,"vine" if kind=="bamboo" else kind): return false
 	# Hollow entrances are installed after the earlier habitat layer. Keep
 	# that layer's existing two-cell portal exclusion valid in both directions.
-	if kind=="hollow" and w.resources.values().any(func(r):return r.kind in w.Entities.More.KINDS and w.distance(p,w.pos(r.cell))<=2): return false
+	if kind=="hollow" and (w.Entities.Heightfield.public_margin(w,p,2) or w.resources.values().any(func(r):return r.kind in w.Entities.More.KINDS and w.distance(p,w.pos(r.cell))<=2)): return false
 	if kind=="bamboo" and w.DIRS.any(func(d):return not w.walkable(p+d)): return false
 	return true
 static func choose_near(w,root:Vector2i,kind:String,range_min:int,range_max:int)->Vector2i:
@@ -427,7 +451,10 @@ static func install(w)->void:
 	for tree in trees:
 		var root:Vector2i=w.pos(tree.cell)
 		for kind in ["litter","bamboo"]:
-			if counts[kind]>=LIMITS[kind]: continue
+			var cap:int=LIMITS[kind]
+			if kind=="bamboo" and w.totals.get("kanto_regional_ecology_v1",false):
+				cap={"forest":5,"wetland":4,"lowland":2,"grassland":1}.get(w.get_meta("regional_climate",{}).get("biome",""),0)
+			if counts[kind]>=cap: continue
 			var p:=choose_near(w,root,kind,1 if kind=="roots" else 2,3 if kind!="bamboo" else 2)
 			if p.x<0: continue
 			var r:=insert(w,kind,p,tree.id,8 if kind=="litter" else int(CAP[kind]))
@@ -476,6 +503,7 @@ static func install(w)->void:
 		for p in cells:
 			if counts[kind]>=LIMITS[kind]: break
 			if not safe_site(w,p,kind) or not w.Entities.More.near(w,p,kind,2).is_empty(): continue
+			if w.totals.get("kanto_regional_ecology_v1",false) and not regional_shore(w,p,kind):continue
 			if kind=="mud" and not w.DIRS.any(func(d):return w.water_cells.has(w.key(p+d))): continue
 			if kind=="sand" and (w.DIRS.any(func(d):return w.water_cells.has(w.key(p+d)))!=modern): continue
 			if kind=="sand" and not w.Caves.clear_surface(w,p): continue
@@ -500,6 +528,17 @@ static func hourly(w,flow_done:bool=false)->void:
 		for kind in KINDS:ids.append_array(w.resource_kind_index.get(kind,[]))
 	else:ids=w.resources.keys()
 	ids.sort()
+	# Host membership cannot change during this litter/humus transaction.
+	# Preserve original resource insertion order, and check stock live.
+	# The old nested scan visited every region resource for each litter.
+	var humus_by_host:Dictionary={}
+	var indexed:bool=w.expanded_formal_kanto and w.get_meta("exact_hourly_host_index",true)
+	if indexed and w.minute%360==0:
+		for id in w.resource_kind_index.get("humus",[]):
+			var h:Dictionary=w.resources[id]
+			var host_id:String=h.get("host","")
+			if not humus_by_host.has(host_id):humus_by_host[host_id]=[]
+			humus_by_host[host_id].append(h)
 	for id in ids:
 		var r:Dictionary=w.resources[id]
 		if r.kind not in KINDS: continue
@@ -522,7 +561,8 @@ static func hourly(w,flow_done:bool=false)->void:
 					log_flow(w,r.kind,"grown",1)
 				if r.stock>0 and not s.is_empty() and s.moisture>=25:
 					var humus:Dictionary={}
-					for h in w.resources.values():
+					var candidates:Array=humus_by_host.get(id,[]) if indexed else w.resources.values()
+					for h in candidates:
 						if h.kind=="humus" and h.get("host","")==id and h.stock<h.capacity: humus=h; break
 					if not humus.is_empty():
 						r.stock-=1; humus.stock+=1; log_flow(w,"litter","converted",1); log_flow(w,"humus","grown",1)
@@ -558,7 +598,7 @@ static func debit_material(w,r:Dictionary,kind:String,n:int)->bool:
 	r.stock-=n;log_flow(w,r.kind,"used",n);r.environment.last_work=w.minute
 	if r.stock==0 and r.kind!="hive":
 		r.environment.health=0.0
-		if r.kind=="bamboo":w._rebuild_geometry()
+		if r.kind=="bamboo":w.Entities.refresh_resource_geometry(w,r)
 	return true
 static func take_material(w,a:Dictionary,r:Dictionary,kind:String,n:int)->bool:
 	if not physical(w,a,r) or n<=0:return false
@@ -578,7 +618,7 @@ static func work(w,a:Dictionary,r:Dictionary,action:String)->bool:
 			a.hunger=maxf(0.0,float(a.hunger)-w.Profiles.Size.food_satiation(a,1,4.0,profile))
 			a.activity="eat_seed" if r.kind=="roots" else "eat_leaf"
 			w.Experience.nutrition(w,a,"seed" if r.kind=="roots" else "leaf",1.0/w.Profiles.Size.demand(a,profile))
-			if r.kind=="bamboo" and r.stock==0: r.environment.health=0.0; w._rebuild_geometry()
+			if r.kind=="bamboo" and r.stock==0: r.environment.health=0.0; w.Entities.refresh_resource_geometry(w,r)
 		"bath":
 			if r.kind not in ["mud","sand"] or w.pos(a.cell)!=w.pos(r.cell) or a.hunger>=45 or a.thirst>=45: return false
 			if r.kind=="mud":
@@ -642,23 +682,26 @@ static func step(w,a:Dictionary)->void:
 	if r.get("kind") in ["litter","mud","sand"] and not a.has("underground"):
 		r.environment.trampled=mini(100,int(r.environment.trampled)+8)
 		w.Entities.Thermal.track(w,a,r)
-static func speed_factor(w,a:Dictionary)->float:
-	if not w.environment_enabled or a.has("underground") or w.Profiles.airborne(a) or a.attached!="": return 1.0
-	if w.Profiles.body_material(a)!="sludge" and slime_at(w,w.pos(a.cell))>=8:return 0.45
-	var r:Dictionary=w.resources.get(w.resource_at(w.pos(a.cell)),{})
+static func speed_factor(w,a:Dictionary,profile:Dictionary={})->float:
+	if not w.environment_enabled or a.has("underground") or a.attached!="":return 1.0
+	if profile.is_empty():profile=w.Profiles.get_profile(a)
+	if w.Profiles.airborne(a,profile):return 1.0
+	var at:Vector2i=w.pos(a.cell)
+	if not w.ambient_energy.is_empty() and slime_at(w,at)>=8 and w.Profiles.body_material(a,profile)!="sludge":return 0.45
+	var r:Dictionary=w.resources.get(w.resource_at(at),{})
 	if r.get("kind")=="mud":
-		var s:Dictionary=w.soil.get(w.key(w.pos(a.cell)),{})
+		var s:Dictionary=w.soil.get(w.key(at),{})
 		return 0.65 if int(s.get("moisture",0))>=25 else 0.9
 	if r.get("kind")=="sand": return 0.82
 	if r.get("kind")=="structure":return float(w.Entities.Buildings.TYPES.get(w.Entities.Buildings.type_of(r),{}).get("contact_speed",1.0))
 	if int(r.get("stock",0))>0:
-		if r.kind=="web" and not w.Profiles.capability(a,"climb"):return 0.45
+		if r.kind=="web" and not bool(profile.get("climb",false)):return 0.45
 		if r.kind=="puddle":return 0.55 if frozen_puddle(w,r) else 0.8
 		if r.kind=="mound":return 0.88
 		if r.kind=="rubble":return 0.76
 		if r.kind=="sediment":return 0.83
 		if r.kind=="quicksand":
-			var s:Dictionary=w.soil.get(w.key(w.pos(a.cell)),{})
+			var s:Dictionary=w.soil.get(w.key(at),{})
 			return 0.25 if int(s.get("moisture",0))>=60 else 0.82
 	return 1.0
 static func opportunistic(w,a:Dictionary)->bool:

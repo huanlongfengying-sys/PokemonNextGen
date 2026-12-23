@@ -36,7 +36,7 @@ func simulation_render_frame(_delta:float)->bool:
 	return true
 
 var simulation_schedule:=false
-var simulation_budget_usec:=8000
+var simulation_budget_usec:=24000
 var simulation_completed:Dictionary={}
 var simulation_reader_modes:Dictionary={}
 var simulation_inputs:Array[InputEvent]=[]
@@ -53,13 +53,29 @@ var simulation_worker_usec:=0
 var simulation_published_clock:=-1
 var simulation_published_debt:=0.0
 var simulation_peak_recorded_debt:=0.0
-func simulation_can_lease()->bool:
-	if not simulation_owner_enabled or not orbit_continuous or ecology==null or not ecology_clock_enabled or autosave_suspended or not ecology.expanded_formal_kanto or not is_ecology_map(map_id) or observation_mode or busy or dialog_open or primary_panel_open():return false
-	if not is_instance_valid(ecology_view) or not is_instance_valid(native_orbit_depth) or not native_orbit_depth.active:return false
-	if not region_pending.is_empty() or not region_wild_pending.is_empty() or not ecology.get_signal_connection_list("ecology_receipt").is_empty():return false
-	if (is_instance_valid(trainer_menu) and trainer_menu.visible) or (is_instance_valid(player_ball_menu) and player_ball_menu.visible):return false
-	if (is_instance_valid(movement) and movement.is_running()) or (is_instance_valid(player_pose_tween) and player_pose_tween.is_running()):return false
-	return true
+# Optional acceptance observer. Called only after exclusive model ownership
+# returns; no diagnostic scan, serialization or second state during play.
+var simulation_commit_observer:Callable
+var simulation_fallback_reasons:Dictionary={}
+func simulation_lease_blocker()->String:
+	if not simulation_owner_enabled or not orbit_continuous or ecology==null or not ecology_clock_enabled or autosave_suspended or not ecology.expanded_formal_kanto or not is_ecology_map(map_id) or observation_mode:return "mode"
+	if busy:return "busy"
+	if dialog_open or primary_panel_open():return "panel"
+	if not is_instance_valid(ecology_view) or not is_instance_valid(native_orbit_depth) or not native_orbit_depth.active:return "view"
+	if not region_pending.is_empty():return "transition"
+	if not region_wild_pending.is_empty():
+		# The IPC worker operates only on immutable dormant snapshots.
+		# Its receipt is still polled/validated on the main thread AFTER
+		# the local simulation lease returns. A real live-owner transfer
+		# or travel retains the original transaction exclusion.
+		var job:Dictionary=region_wild_pending
+		var remote_only:bool=job.get("async",false) and job.get("from",region_active)!=region_active and (job.get("kind","")=="remote_transfer" and job.get("id",region_active)!=region_active or job.get("kind","")=="remote_reject" and job.get("id","")==region_active)
+		if not remote_only:return "transition"
+	if not ecology.get_signal_connection_list("ecology_receipt").is_empty():return "receipt_listener"
+	if (is_instance_valid(trainer_menu) and trainer_menu.visible) or (is_instance_valid(player_ball_menu) and player_ball_menu.visible):return "trainer_menu"
+	if (is_instance_valid(movement) and movement.is_running()) or (is_instance_valid(player_pose_tween) and player_pose_tween.is_running()):return "tween"
+	return ""
+func simulation_can_lease()->bool:return simulation_lease_blocker()==""
 func simulation_pause_readers()->void:
 	# Only callbacks that actually read the model are suspended. Native
 	# viewport rendering, GPU animation and independent visual nodes stay live.
@@ -87,6 +103,7 @@ func simulation_release(receipt:Dictionary)->void:
 		simulation_published_clock=fixed_clock_position()
 		simulation_published_debt=ecology.rt_fraction
 		simulation_peak_recorded_debt=maxf(simulation_peak_recorded_debt,ecology.rt_fraction)
+		if simulation_commit_observer.is_valid():simulation_commit_observer.call()
 	if int(receipt.flags)!=0:live_view_dirty=true;live_save_dirty=true
 func simulation_try_acquire()->bool:
 	if not simulation_owner.active():return true
@@ -110,10 +127,12 @@ func simulation_replay()->void:
 		_physics_process(elapsed)
 func execute_live_frame(seconds:float,budget_usec:int)->Dictionary:
 	var completed:=simulation_completed;simulation_completed={}
-	if simulation_can_lease():
+	var blocker:=simulation_lease_blocker()
+	if blocker=="":
 		ecology.rt_fraction+=seconds;simulation_schedule=true
 		return {"flags":int(completed.get("flags",0)),"steps":int(completed.get("steps",0))}
 	var out:=super.execute_live_frame(seconds,budget_usec)
+	if frame_profile_enabled:simulation_fallback_reasons[blocker]=int(simulation_fallback_reasons.get(blocker,0))+1
 	out.flags=int(out.flags)|int(completed.get("flags",0));out.steps=int(out.steps)+int(completed.get("steps",0))
 	return out
 func simulation_submit()->void:
@@ -375,22 +394,21 @@ func orbit_pump_grid_intent()->void:
 	var a:Dictionary=native_avatar.body(self)
 	if a.is_empty() or a.uid!=q.uid or a.has("rt_position") or a.has("rt_walk") or a.has("rt_space"):return
 	match q.action:
-		"portal":mountain_portal()
+		"portal":
+			# A delayed centering request must still resolve to exactly the
+			# original portal. Never enter a different cave after its state
+			# or the grid occupancy changes while finishing the native step.
+			var portal:Dictionary=player_surface_portal_at(cell)
+			if q.arg is Dictionary and portal.get("cave","")==q.arg.get("cave","") and int(portal.get("index",-1))==int(q.arg.get("index",-2)):
+				mountain_portal()
+			else:player_feedback("洞口状态已变化，原进入指令取消")
 		"travel":begin_region_travel(int(q.arg))
 		"step":native_avatar.step_input(self,q.arg.d,q.arg.climb)
 		"building":
 			var r:Dictionary=ecology.resources.get(q.arg.id,{})
 			if not r.is_empty():building_action(r,q.arg.action)
 func orbit_set_turn(value:int)->bool:
-	if not orbit_available() or (busy and not native_avatar.active()):return false
-	if orbit_continuous or is_cave_map(map_id):return orbit_set_pose(float(posmod(value,4))*PI/2.0,orbit_pitch)
-	value=posmod(value,4)
-	if value==orbit_turn:return true
-	orbit_turn=value;ecology.set_meta("presentation_turn",orbit_turn)
-	if native_avatar.active():native_avatar.sync_view(self)
-	else:player.position=feet(cell)
-	_ecology_orbit_redraw()
-	return true
+	return orbit_set_pose(float(posmod(value,4))*PI/2.0,orbit_pitch)
 func orbit_publish(surface:bool)->void:
 	if ecology==null:return
 	ecology.set_meta("presentation_turn",orbit_turn if surface else 0)
@@ -401,7 +419,6 @@ func orbit_set_pose(yaw:float,pitch:float,coalesce:bool=false)->bool:
 	if independent_render_enabled:independent_pose_requested=true
 	if simulation_owner.active():simulation_pose=[yaw,pitch];return true
 	if not orbit_available() or (busy and not native_avatar.active()):return false
-	var first:=not orbit_continuous
 	orbit_continuous=true;orbit_yaw=fposmod(yaw,TAU);orbit_pitch=clampf(pitch,OrbitProjection.MIN_VIEW_PITCH,1.0)
 	orbit_turn=posmod(roundi(orbit_yaw/(PI/2.0)),4);orbit_publish(true)
 	if native_avatar.active():
@@ -410,21 +427,12 @@ func orbit_set_pose(yaw:float,pitch:float,coalesce:bool=false)->bool:
 	else:player.position=feet(cell)
 	if is_cave_map(map_id):
 		cave_view.set_orbit_pose();orbit_center();cave_view.sync(0.0);_update_sprite(sprite.frame_coords.x)
-	elif first:_ecology_orbit_redraw()
 	else:
 		camera.force_update_scroll();ecology_view.player.position=player.position;ecology_view.player_cell=cell
 		ecology_view.reproject_orbit_entities(coalesce)
 		if is_instance_valid(climate_rain):climate_rain.reset_orientation()
 		_update_sprite(sprite.frame_coords.x)
 	return true
-func _ecology_orbit_redraw()->void:
-	orbit_center()
-	ecology_view.player.position=player.position
-	ecology_view.reorient_view()
-	if is_instance_valid(climate_rain):climate_rain.reset_orientation()
-	if is_instance_valid(player_click_fx):player_click_fx.queue_free();player_click_fx=null
-	player_custody_visuals.clear()
-	_update_sprite(0)
 func orbit_mouse_delta(relative:Vector2)->bool:
 	if not orbit_mouse or not orbit_available():return false
 	orbit_motion+=relative
@@ -635,6 +643,7 @@ func load_map(id:int,target:Vector2i,facing:int=0,allow_door_arrival:bool=false)
 	if id!=map_id and native_avatar.active() and is_ecology_map(id) and is_ecology_map(map_id) and is_instance_valid(ecology_view) and is_same(ecology_view.world,ecology) and ecology_view.full_region_render() and ecology_region_rect(id).has_point(target):
 		map_id=id;current=get_map_data(id).map;spec={};tiles=PackedByteArray();cell=target
 		if player_nav_world==ecology.get_instance_id() and player_nav_goal.x>=0:player_nav_map=id
+		if not player_decor_pending.is_empty() and player_decor_pending.get("world",-1)==ecology.get_instance_id():player_decor_pending.map=id
 		ecology_view.region_name=current.name;ecology_view.player_cell=target
 		if STEPS.has(facing):direction=facing
 		player.position=OrbitProjection.project(ecology,ecology.Motor.point3(ecology,native_avatar.body(self)))
@@ -648,8 +657,19 @@ func load_map(id:int,target:Vector2i,facing:int=0,allow_door_arrival:bool=false)
 	player_nav_cancel();player_custody_visuals.clear()
 	if trainer_ball_flight!=null:
 		trainer_ball_flight.cancel(); trainer_ball_flight=null
+	# Every formal scene owns the same world-coordinate renderer, including
+	# noninteractive/headless callers. Input admission cannot select a
+	# second renderer or cause the first camera movement to rebuild it.
+	var initial_native:=not orbit_started
+	var prior_pose:=Vector2(orbit_yaw,orbit_pitch);var prior_continuous:=orbit_continuous
+	if initial_native:
+		orbit_started=true;orbit_continuous=true
+		orbit_yaw=float(orbit_turn)*PI/2.0
 	orbit_publish(is_ecology_map(id) or is_cave_map(id))
 	var ok:=super.load_map(id,target,facing,allow_door_arrival)
+	if not ok and initial_native:
+		orbit_started=false;orbit_continuous=prior_continuous;orbit_yaw=prior_pose.x;orbit_pitch=prior_pose.y
+		orbit_publish(is_ecology_map(map_id) or is_cave_map(map_id))
 	if ok:
 		if current_region_render_only:clear_region_surfaces()
 		human_fight.clear()
@@ -673,8 +693,6 @@ func load_map(id:int,target:Vector2i,facing:int=0,allow_door_arrival:bool=false)
 				if player.has_meta("orbit_applied_depth"):player.remove_meta("orbit_applied_depth")
 				cave_view.set_orbit_pose()
 				if is_instance_valid(orbit_ghost):orbit_ghost.hide()
-			if not orbit_started and input_enabled:
-				orbit_started=true;orbit_set_pose(float(orbit_turn)*PI/2.0,orbit_pitch);orbit_capture(false)
 		else:orbit_capture(false)
 		if is_cave_map(map_id) and ecology.caves.get(ecology.Caves.map_cave(map_id),{}).get("kind")=="interior":
 			message_label.text="方向键 / WASD 行走 · 楼梯处按 Z 上下楼"
@@ -687,6 +705,12 @@ func enter_forest(id:int,target:Vector2i,facing:int)->bool:
 	return true
 
 func ecology_portal()->bool: return false
+func player_surface_portal_at(at:Vector2i)->Dictionary:
+	# The original large-only query excludes legitimate, physically sized
+	# burrows. Let the existing Caves.enter() enforce width, occupancy and
+	# collision for *every* cave; preserve upper-floor interior stairs too.
+	var portal:Dictionary=ecology.Caves.portal_at(ecology,at,true)
+	return portal if not portal.is_empty() else ecology.Caves.portal_at(ecology,at,false)
 func mountain_portal()->bool:
 	if not native_avatar.active():return super.mountain_portal()
 	var a:Dictionary=native_avatar.body(self)
@@ -713,14 +737,15 @@ func mountain_portal()->bool:
 			if is_instance_valid(cave_view):message_label.text=cave_view.describe(cell)
 			return true
 	else:
-		var p:Dictionary=ecology.Caves.portal_at(ecology,cell,true)
+		var p:Dictionary=player_surface_portal_at(cell)
 		if p.is_empty():return false
-		if a.has("rt_position"):return orbit_center_for_grid("portal")
+		if a.has("rt_position"):return orbit_center_for_grid("portal",p)
 		cave=p.cave;i=p.index
 	native_avatar.push_ui(self)
 	var before:Dictionary=a.duplicate(true);var old_cave:Dictionary=ecology.caves[cave].duplicate(true);var old_events:Array=ecology.events.duplicate(true)
 	var e:Dictionary=ecology.caves[cave].portals[i]
 	var entering:bool=not a.has("underground")
+	if entering and ecology.Caves.cave_map(cave)<0:return false
 	if not (ecology.Caves.enter(ecology,a,cave,i) if entering else ecology.Caves.leave(ecology,a,i)):return false
 	var at:Vector2i=ecology.pos(e.inside if entering else e.surface)
 	var id:int=ecology.Caves.cave_map(cave) if entering else Ecology.region_id(at)
@@ -1197,9 +1222,9 @@ func open_craft(mode:String="craft")->void:
 	close_player_panels("craft");cancel_build()
 	if not is_instance_valid(craft_view):craft_view=CraftView.new();add_child(craft_view)
 	craft_view.open_for(self,mode)
-func queue_gear(kind:String,id:String)->void:
+func queue_gear(kind:String,id:String,automatic:bool=false)->void:
 	if not trainer_input_ready() or not is_ecology_map(map_id) or human_fight.active() or not craft_job.is_empty() or not gear_pending.is_empty():player_feedback("当前无法进行装备或制作操作");return
-	if native_avatar.active():player_auto_manual()
+	if native_avatar.active() and not automatic:player_auto_manual()
 	gear_pending={"world":ecology.get_instance_id(),"map":map_id,"cell":cell,"kind":kind,"id":id}
 func cancel_craft(message:String="")->void:
 	if ecology!=null and ecology.has_meta("manual_craft_station"):ecology.remove_meta("manual_craft_station")
@@ -1658,7 +1683,7 @@ func player_party_refresh()->void:
 			pick.set_meta("party_uid",uid)
 			pick.icon=null if a.is_egg else PlayerUI.party_icon(a.species_id)
 			if a.is_egg:pick.text="蛋";pick.disabled=true
-			if pick.icon==null:pick.icon=PlayerUI.texture("ball_icon")
+			if pick.icon==null and not a.is_egg:pick.text=ecology.Profiles.name_of(a.species_id)
 			pick.tooltip_text=("孵化剩余 %d 分钟"%maxi(0,ecology.Reproduction.incubation(a)-int(a.stage_age))) if a.is_egg else ("%s Lv.%d | HP %d/%d"%[ecology.Profiles.name_of(a.species_id),a.level,a.hp,ecology.Vitals.maximum(a)])
 			pick.modulate=Color("b9e6ff") if uid==selected else Color.WHITE
 			pick.pressed.connect(func():player_party_select(uid))
@@ -1954,8 +1979,41 @@ func investigate_remote_incident(r:Dictionary,target:String)->bool:
 		return true
 	player_feedback("邻区边界暂不可达");return false
 
+var player_decor_pending:Dictionary={}
+func player_nest_source_at(p:Vector2i,nest_id:String)->Dictionary:
+	# Resolve physical nest ownership from the existing sparse tree index.
+	# resource_at() can return a different item sharing that tree cell.
+	for id in ecology.indexed_resource_ids("tree",p,0):
+		var tree:Dictionary=ecology.resources.get(id,{})
+		if tree.get("kind","")!="tree" or ecology.pos(tree.cell)!=p:continue
+		for n in ecology.Nests.entries(tree):
+			if str(n.get("id",""))==nest_id:return {"tree":tree,"nest":n}
+	return {}
+func player_decor_live(q:Dictionary)->bool:
+	if q.is_empty() or ecology==null or not is_ecology_map(map_id) or ecology.get_instance_id()!=int(q.get("world",-1)) or map_id!=int(q.get("map",-1)):return false
+	var p:Vector2i=q.get("point",Vector2i(-1,-1))
+	if not ecology.inside(p):return false
+	if q.get("kind","")=="portal":
+		var portal:Dictionary=player_surface_portal_at(p)
+		return not portal.is_empty() and str(portal.get("cave",""))+":"+str(portal.get("index",-1))==str(q.get("id",""))
+	if q.get("kind","")=="nest":
+		return not player_nest_source_at(p,str(q.get("id",""))).is_empty()
+	return false
+func player_decor_inspect(q:Dictionary)->bool:
+	if not player_decor_live(q):return false
+	var p:Vector2i=q.point
+	if q.kind=="portal":
+		ecology_view.inspect_at(p)
+		player_feedback(ecology_view.interaction_notice)
+		return true
+	var found:Dictionary=player_nest_source_at(p,str(q.id))
+	if found.is_empty():return false
+	var n:Dictionary=found.nest
+	player_feedback("巢穴 · 材料%d · %s"%[int(n.get("materials",0)),"有蛋" if str(n.get("egg",""))!="" else "暂时无蛋"])
+	return true
 func player_nav_cancel()->void:
 	player_regional_incident.clear()
+	player_decor_pending.clear()
 	fieldwork.focus={}
 	player_intent.clear();player_nav_path.clear();player_nav_goal=Vector2i(-1,-1);player_nav_failures=0;player_nav_retry=0.0
 func player_nav_mask()->Dictionary:
@@ -2046,6 +2104,16 @@ func player_nav_step(delta:float)->void:
 	# Waiting for publication is not a physical path failure.
 	if ecology.biology_pending():return
 	if cell==player_nav_goal:
+		if not player_decor_pending.is_empty():
+			var decor:Dictionary=player_decor_pending.duplicate()
+			player_nav_cancel()
+			if not player_decor_live(decor):
+				player_feedback("已抵达，但原洞口或巢穴状态已经改变");return
+			if decor.kind=="nest":
+				player_decor_inspect(decor);return
+			if cell==decor.point and mountain_portal():return
+			player_feedback("已抵达洞口，但当前无法实际进入，请检查位置、战斗和入口状态")
+			return
 		if not player_regional_incident.is_empty():
 			if not begin_region_travel(int(player_regional_incident.direction)):
 				player_nav_cancel();region_notice("越界受阻，已停止调查路线")
@@ -2486,14 +2554,43 @@ func player_material_menu(screen:Vector2)->bool:
 		compact_context_popup(screen)
 		return true
 	return false
+func player_world_decor_menu(screen:Vector2,hit:Dictionary)->bool:
+	# A portal/nest comes from the very same native depth triangles used for
+	# shadows and ordinary resources, not a new Canvas click projection.
+	var portal_id:String=str(hit.get("portal",""))
+	var nest_id:String=str(hit.get("nest",""))
+	var p:Vector2i=hit.get("cell",Vector2i(-1,-1))
+	if (portal_id=="" and nest_id=="") or not ecology.inside(p):return false
+	var legitimate:=false
+	if portal_id!="":
+		for c in ecology.caves.values():
+			for i in range(c.portals.size()):
+				if c.id+":"+str(i)==portal_id and ecology.pos(c.portals[i].surface)==p:legitimate=true;break
+	else:
+		legitimate=not player_nest_source_at(p,nest_id).is_empty()
+	if not legitimate:return false
+	if not is_instance_valid(trainer_menu):
+		trainer_menu=PopupMenu.new();trainer_menu.theme=player_ui_theme;add_child(trainer_menu);trainer_menu.id_pressed.connect(trainer_context_selected)
+	trainer_menu.clear();trainer_menu_rows.clear()
+	trainer_menu_target="@portal:"+portal_id if portal_id!="" else "@nest:"+nest_id
+	player_resource_cell=p
+	trainer_menu_item("查看洞口与洞内状态" if portal_id!="" else "观察巢穴", "world_decor", "inspect")
+	if portal_id!="":trainer_menu_item("前往并尝试进入洞口", "world_decor", "enter")
+	else:trainer_menu_item("前往巢穴", "world_decor", "approach")
+	compact_context_popup(screen)
+	return true
 func player_resource_menu(screen:Vector2)->bool:
 	if not trainer_input_ready() or not is_ecology_map(map_id):return false
+	var visual_hit:Dictionary=native_orbit_depth.pick(screen) if is_instance_valid(native_orbit_depth) and native_orbit_depth.active else {}
+	if visual_hit.has("actor"):return false
+	if visual_hit.has("portal") or visual_hit.has("nest"):
+		if player_world_decor_menu(screen,visual_hit):return true
 	var local:=actor_layer.get_global_transform_with_canvas().affine_inverse()*screen
 	var p:Vector2i=ecology.Entities.Heightfield.pick(ecology,local)
 	var id:String=ecology.resource_at(p)
 	var hit:Dictionary=ecology_view.pick_building(screen,p,8) if is_instance_valid(ecology_view) and orbit_continuous else {}
 	if is_instance_valid(native_orbit_depth) and native_orbit_depth.active:
-		var visible_hit:Dictionary=native_orbit_depth.pick(screen)
+		var visible_hit:Dictionary=visual_hit
 		if visible_hit.has("actor"):return false
 		if visible_hit.has("resource") and ecology.resources.has(visible_hit.resource):
 			hit={"resource":ecology.resources[visible_hit.resource]}
@@ -2921,6 +3018,34 @@ func trainer_context_selected(index:int)->void:
 	if not trainer_input_ready() or index<0 or index>=trainer_menu_rows.size(): return
 	player_auto_manual()
 	var item:Dictionary=trainer_menu_rows[index]
+	if item.kind=="world_decor":
+		var p:Vector2i=player_resource_cell
+		var selected_portal:String=trainer_menu_target.trim_prefix("@portal:") if trainer_menu_target.begins_with("@portal:") else ""
+		var decor:Dictionary={"kind":"portal" if selected_portal!="" else "nest","id":selected_portal if selected_portal!="" else trainer_menu_target.trim_prefix("@nest:"),"point":p,"map":map_id,"world":ecology.get_instance_id()}
+		if not ecology.inside(p):return
+		if item.value=="inspect":
+			if selected_portal!="" and not player_decor_live(decor):
+				# A sealed mountain mouth is still observable, but cannot grant
+				# travel until the original physical portal opens.
+				ecology_view.inspect_at(p)
+				player_feedback(ecology_view.interaction_notice)
+			elif not player_decor_inspect(decor):player_feedback("巢穴或洞口状态已变化")
+			return
+		if not player_decor_live(decor):
+			player_feedback("原洞口已关闭，或目标巢穴已变化，不能按旧图像进入")
+			return
+		if selected_portal!="" and item.value=="enter" and cell==p:
+			if not mountain_portal():player_feedback("洞口当前无法进入；检查战斗、入口状态或玩家位置")
+			return
+		player_nav_cancel()
+		var goal:Vector2i=player_nav_choose(p)
+		if goal.x<0 or (selected_portal!="" and goal!=p) or (selected_portal=="" and ecology.distance(goal,p)>1):
+			player_nav_cancel();player_feedback("目前无法合法抵达洞口或巢穴附近，未移动或传送角色")
+			return
+		player_nav_goal=goal;player_nav_world=ecology.get_instance_id();player_nav_map=map_id
+		player_decor_pending=decor
+		player_feedback("正在沿真实路径前往洞口，抵达后尝试进入" if selected_portal!="" else "正在沿真实路径前往巢穴，抵达后观察")
+		return
 	if item.kind=="max_soup":
 		var uid:String=trainer_menu_target
 		var actor:Dictionary=ecology.animals.get(uid,{})

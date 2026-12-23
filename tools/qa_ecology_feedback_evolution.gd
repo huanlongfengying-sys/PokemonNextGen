@@ -23,6 +23,12 @@ func run()->void:
 	check(a.skill_research.trials>=12 and a.skill_research.hits==0 and not a.skill_research.equipped,"failed hypothesis recorded by twelve real paid trials, not synthetic failure")
 	if a.skill_research.trials<12: quit(1); return
 	rest_ready(w,a,b)
+	if "--wisdom" in OS.get_cmdline_user_args():
+		var good:Dictionary=P.Wisdom.lookup(a,parent,b.uid);var bad:Dictionary=P.Wisdom.lookup(a,failed,b.uid)
+		print("WISDOM_GOOD ",good," BAD ",bad)
+		check(int(good.get("success",0))>=P.MASTERY_HITS and int(bad.get("n",0))>=12 and int(bad.get("success",-1))==0,"both real successes and failed casts retained")
+		check(P.Wisdom.utility(a,parent,b.uid)>P.Wisdom.utility(a,failed,b.uid),"earned success is preferred to repeated failure")
+		check(P.Wisdom.archive_keys(a,b.uid).has(P.recipe_key(parent)) and not P.Wisdom.archive_keys(a,b.uid).has(P.recipe_key(failed)),"recall shortlist retains proven recipe not failed draft")
 	var records:=P.records(a); var cells:=G.archive(w,a,P,records,P.observed_archive(w,a))
 	check(not cells.is_empty() and cells.values().all(func(c):return c.solution.hits>0 and not P.same_recipe(c.solution.recipe,failed)),"only successful real records become elite parents")
 	check(G.feedback_score(parent,records,P)>G.feedback_score(failed,records,P),"actual failed experiment penalizes its neighborhood")

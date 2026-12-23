@@ -11,8 +11,12 @@ func run()->void:
 	print("MATERIAL ",materials," properties=",props)
 	check(materials=={"wet_fiber":504,"charged_fiber":336} and C.total(materials)==840,"all real paid material units conserved in internal reactions")
 	check(props.material_conductivity>=75 and props.material_moisture>=75 and props.material_cohesion>=75,"material holds multiple simultaneous physical properties")
-	check(props.material_emission==24 and C.Properties.properties(C.material(mix,840)).material_emission==22,"reacted and unreacted emission distinguished")
+	var legacy:bool="--conductivity" in OS.get_cmdline_user_args()
+	if not legacy:check(props.material_emission==24 and C.Properties.properties(C.material(mix,840)).material_emission==22,"reacted and unreacted emission distinguished")
 	var p:Dictionary={"base":"BUGBITE","carrier":"part_contact","mix":mix,"materialize":true,"condition":{"op":"all","items":[{"op":"eq","metric":"visible","value":1},{"op":"lte","metric":"target_distance","value":64}]},"payload":[{"kind":"damage","share":40,"when":{"op":"gte","metric":"material_emission","value":24}},{"kind":"bind","share":60,"technique":"STRINGSHOT","when":{"op":"all","items":[{"op":"lte","metric":"material_fluidity","value":35},{"op":"gte","metric":"material_cohesion","value":75}]}}]}
+	if legacy:
+		p.payload[0].when={"op":"gte","metric":"material_conductivity","value":75}
+		p.payload[1].when.items[0]={"op":"gte","metric":"material_moisture","value":75}
 	print("DIAG moves=",a.moves," types=",P.energy_types(w,a)," direct=",P.compile(p)," graph=",P.compile(P.graph_for(p))," knows=",P.knows(w,a,p)); check(P.same_recipe(p,P.compile(P.graph_for(p))) and P.knows(w,a,P.compile(p)),"single typed recipe composes anatomy, material, perception and effects")
 	var invalid:=p.duplicate(true); invalid.payload[0].when.value=101
 	check(P.compile(invalid).is_empty(),"impossible property threshold rejected")

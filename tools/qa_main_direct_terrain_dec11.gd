@@ -30,6 +30,7 @@ func packed_top_proof():
  root.remove_child(g);g.free();quit(0 if failures.is_empty() else 1)
 func run():
  if "--packed-top-proof" in OS.get_cmdline_user_args():await packed_top_proof();return
+ if "--ground-read-proof" in OS.get_cmdline_user_args():ground_read_proof();return
  var totals:={"chunks":0,"vertices":0,"falls":0,"snow":0,"reference_us":0,"direct_us":0,"flat_cells":0,"native_cells":0}
  for scene in ["fall","snow"]:
   var snow_id:=""
@@ -113,3 +114,27 @@ func run():
  print("MAIN_DIRECT_RESULT ",JSON.stringify({"checks":checks,"failures":failures,"totals":totals}))
  quit(0 if failures.is_empty() else 1)
 
+
+func ground_read_proof():
+ var times:Array=[0,0];var tested:=0;var bad:=0;var wet:=0;var coastal:=0;var unchanged:=true
+ for region in [S.Atlas.ANCHOR,"7,5","4,3","-1,-1"]:
+  var w:=S.model(region) if region==S.Atlas.ANCHOR else S.create_at_epoch(region,720*96)
+  if region==S.Atlas.ANCHOR:w.setup();w.minute=720
+  if w==null or not w.initialized:print("GROUND_READ_WORLD_FAIL ",region);quit(2);return
+  w.set_meta("presentation_continuous",true)
+  var base:=H.grid(w) if H.enabled(w) else PackedByteArray();var state:Dictionary=w.snapshot()
+  var area:=Rect2i(0,0,w.map_width,w.map_height);var first:Array=[];var second:Array=[]
+  for mode in ([false,true] if tested==0 else [true,false]):
+   var stamp:=Time.get_ticks_usec();var read:Dictionary=T.ground_read(w,true) if mode else {};var specs:Array=[]
+   for y in range(area.size.y):
+    for x in range(area.size.x):
+     var p:=Vector2i(x,y);var r:Array=T.ground_spec(w,p,true,true,true,base,{},read)
+     specs.append(r)
+   times[int(mode)]+=Time.get_ticks_usec()-stamp
+   if mode:second=specs
+   else:first=specs
+  for i in range(first.size()):
+   tested+=1;bad+=int(first[i]!=second[i]);wet+=int(first[i][0]==0 and first[i][1]>=2);coastal+=int(first[i][0]==2)
+  unchanged=unchanged and w.snapshot()==state
+ print("GROUND_READ_PROOF ",JSON.stringify({"tested":tested,"bad":bad,"wet":wet,"coastal":coastal,"times_us":times,"same":unchanged}))
+ quit(0 if tested>100000 and wet>0 and coastal>0 and bad==0 and unchanged else 1)

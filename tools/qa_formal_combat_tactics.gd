@@ -102,6 +102,8 @@ func run()->void:
 		var plan:Dictionary=m.get("tactical_plan",{})
 		if "trace" in OS.get_cmdline_user_args() and i%30==0 and w.duels.has(sid):
 			var mb:Dictionary=s.rt.motors[bid]
+			var cx:=Tactics.context(w,s,a,b,m.duplicate(true));var cb:=Tactics.context(w,s,b,a,mb.duplicate(true))
+			print("WINDOW ",i," a ",cx.ready," range ",cx.range," ideal ",cx.ideal," enemy ",cx.enemy_reach," selected ",w.Realtime.Program.selected(w,s,a)," threat ",not cx.threat.is_empty()," b ",cb.ready," range ",cb.range," ideal ",cb.ideal," speed ",cx.speed,"/",cb.speed," plan ",m.get("tactical_plan",{}))
 			print("MELEE T ",i," ",pa," ",pb," gap ",gap," phase ",m.phase," ",mb.phase," bplan ",mb.get("tactical_plan",{})," selected ",w.Realtime.Program.selected(w,s,b)," seen ",w.Realtime.Cognition.visible(w,b,a)," energy ",b.energy," hp ",b.hp," threat ",mb.get("threat",{}))
 		if not plan.is_empty():
 			if first_plan<0: first_plan=i

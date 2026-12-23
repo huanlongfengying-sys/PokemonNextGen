@@ -91,7 +91,7 @@ func _ready():
  hire_button.pressed.connect(hire_worker);cancel_hire.pressed.connect(cancel_worker);hire_panel.hide()
  set_process(false);visibility_changed.connect(func():set_process(visible))
 func open_for(g,actor:String):
- game=g;world=g.ecology;uid=actor;stamp=[];rebuild();reset_size();popup_centered(Vector2i(452,245+95*int(order_panel.visible)+135*int(hire_panel.visible)))
+ game=g;world=g.ecology;uid=actor;stamp=[];last_inputs.clear();last_event=null;rebuild();reset_size();popup_centered(Vector2i(452,245+95*int(order_panel.visible)+135*int(hire_panel.visible)))
 func choose_id(select:OptionButton)->String:
  return str(select.get_item_metadata(select.selected)) if select.selected>=0 else ""
 func fill(select:OptionButton,owner:String,buy:bool):
@@ -120,12 +120,14 @@ func state_stamp(owner:String)->Array:
  var payroll:Array=[]
  var actor:Dictionary=world.animals.get(uid,{})
  if not actor.is_empty():
-  for r in world.HumanNPC.employment_sites(world,actor):payroll.append([r.id,world.HumanNPC.payroll_stock(world,r)])
+  var query:Dictionary={}
+  for r in world.HumanNPC.employment_sites(world,actor):payroll.append([r.id,world.HumanNPC.payroll_stock(world,r,query)])
  var facilities:Array=[]
  for i in range(purchase_site.item_count):
   var r:Dictionary=world.resources.get(str(purchase_site.get_item_metadata(i)),{})
   facilities.append(r.get("building",{}).get("storage",{}).duplicate(true))
- return [payroll,facilities,world.trainers.get(T.PLAYER,{}).duplicate(true),world.trainers.get(owner,{}).duplicate(true),world.animals.get(uid,{}).get("human_mind",{}).get("procurement",{}).duplicate(true),world.animals.get(uid,{}).get("human_mind",{}).get("employment",{}).duplicate(true)]
+ var mind:Dictionary=actor.get("human_mind",{})
+ return [game.cell,world.native_ground_static_epoch,payroll,facilities,T.money(world,T.PLAYER),T.money(world,owner),world.trainers.get(T.PLAYER,{}).get("bag",{}).duplicate(),world.trainers.get(owner,{}).get("bag",{}).duplicate(),mind.get("procurement",{}).duplicate(true),mind.get("employment",{}).duplicate()]
 func refresh_purchase_sites():
  var prior:=choose_id(purchase_site);purchase_site.clear()
  var B=world.Entities.Buildings
@@ -197,14 +199,15 @@ func refresh_hire(actor:Dictionary):
   hire_site.add_item(B.TYPES[B.type_of(r)].name+" "+str(r.cell))
   var i:=hire_site.item_count-1;hire_site.set_item_metadata(i,r.id)
   if r.id==prior:hire_site.select(i)
- cancel_hire.disabled=contract.is_empty()
+ cancel_hire.disabled=contract.is_empty() or contract.has("issuer")
  refresh_wage_choice()
 func refresh_wage_choice():
  if world==null or hire_wage==null:return
  var prior:=choose_id(hire_wage);hire_wage.clear()
  var r:Dictionary=world.resources.get(choose_id(hire_site),{})
+ var stock:Dictionary=world.HumanNPC.payroll_stock(world,r)
  for item in world.HumanNPC.Brain.WAGE_GOODS:
-  var available:int=world.HumanNPC.employment_wages(world,r,item)
+  var available:int=stock[item]
   hire_wage.add_item(world.individual.catalog.display_name("items",item)+" / "+str(available))
   var i:=hire_wage.item_count-1;hire_wage.set_item_metadata(i,item)
   if item==prior:hire_wage.select(i)
@@ -231,18 +234,12 @@ func request_order():
  else:order_status.text="\u59d4\u6258\u672a\u63a5\u53d7\uff1a\u9644\u8fd1\u65e0\u53ef\u91c7\u96c6\u8d44\u6e90\u6216\u5c45\u6c11\u5fd9\u788c"
 func cancel_request():
  if world.HumanNPC.cancel_procurement(world,game.cell,uid):rebuild()
-func settle_order(item:String,requested:int):
- var actor:Dictionary=world.animals[uid]
- var order:Dictionary=actor.human_mind.get("procurement",{})
- if not order.is_empty() and order.item==item:
-  if requested>=int(order.quantity):actor.human_mind.erase("procurement")
-  else:order.quantity-=requested
 func commit_purchase():
  if game==null or world!=game.ecology or not game.region_pending.is_empty() or choose_id(offer)!="":return
  var item:=choose_id(want);var n:=int(amount.value)
  var result:Dictionary=world.LegacyWorld.Accounts.facility_trade(world,game.cell,uid,world.resources.get(choose_id(purchase_site),{}),item,n,true)
  if result.ok:
-  settle_order(item,n);game.live_save_dirty=true
+  game.live_save_dirty=true
  rebuild()
  if result.ok:quote.text+="\n采购入库成功" if result.get("deposited",false) else "\n采购完成，货物保留在背包"
 func commit_sale():
@@ -255,9 +252,11 @@ func commit():
  var a:=choose_id(want);var b:=choose_id(offer)
  var requested:int=int(amount.value) if a!="" else 0
  var r:=T.trade(world,game.cell,uid,a,requested,b,int(offered.value) if b!="" else 0)
- if r.ok:settle_order(a,requested)
+ if r.ok:game.live_save_dirty=true
  rebuild()
  if r.ok:quote.text+="\n\u4ea4\u6613\u6210\u529f"
+var last_event:Variant=null
+var last_inputs:Array=[]
 var elapsed:=0.0
 func _process(delta:float):
  if game==null or world!=game.ecology or not game.region_pending.is_empty():hide();return
@@ -267,6 +266,10 @@ func _process(delta:float):
  var actor:Dictionary=world.animals.get(uid,{})
  if actor.is_empty():hide();return
  var owner:String=world.HumanNPC.owner(actor)
+ var event:Variant=null if world.events.is_empty() else world.events.back()
+ var inputs:Array=[game.cell,world.pos(actor.cell),world.minute,T.money(world,T.PLAYER),T.money(world,owner),world.biology_pending(),T.trade_owner(world,game.cell,uid),world.native_ground_static_epoch]
+ if is_same(event,last_event) and inputs==last_inputs:return
+ last_event=event;last_inputs=inputs
  var next:=state_stamp(owner)
  if next!=stamp:rebuild()
  else:refresh_quote()

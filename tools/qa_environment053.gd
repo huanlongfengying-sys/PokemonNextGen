@@ -138,6 +138,7 @@ func floating()->void:
 					if not w.Motor.queue_terrain(w,a,q,"swim"):
 						w.animals.erase(a.uid); continue
 					var old:int=r.stock
+					if "--trace" in OS.get_cmdline_user_args():print("QUEUED ",r.id," ",p," -> ",q)
 					for i in range(4800):
 						if not a.has("rt_space") or r.stock<old: break
 						w.Motor.advance_space(w,a)
@@ -152,6 +153,7 @@ func floating()->void:
 		if found: break
 	check(found,"reachable floating plant in real water crossing")
 func _initialize()->void:
-	generation(); cycle(); ground(); plants(); hollow(); floating()
+	if "--floating-only" not in OS.get_cmdline_user_args():generation(); cycle(); ground(); plants(); hollow()
+	floating()
 	print("ENV053 ",checks," failed=",failed)
 	quit(1 if failed else 0)

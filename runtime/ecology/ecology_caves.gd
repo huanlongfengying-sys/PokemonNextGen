@@ -9,13 +9,25 @@ const Body=preload("res://runtime/ecology/ecology_body.gd")
 const Vitals=preload("res://runtime/ecology/ecology_vitals.gd")
 const Motor=preload("res://runtime/ecology/ecology_motor.gd")
 const Stamina=preload("res://runtime/ecology/ecology_combat_stamina.gd")
+const Floors=preload("res://runtime/ecology/ecology_kanto_floors.gd")
 const MOUNTAIN_MAP:=290003
 const MOUNTAIN_ID:="cave:mountain:01"
 const LOCAL_MOUNTAIN_MAP:=290100
+# Dedicated reversible map namespace for region-local persistent burrows.
+const BURROW_MAP_BASE:=300000000
+const BURROW_MAP_LIMIT:=900000000
 static func map_cave(id:int)->String:
+	if id>BURROW_MAP_BASE and id<BURROW_MAP_LIMIT:return "burrow:%04d"%(id-BURROW_MAP_BASE)
+	if id>=Floors.MAP_BASE and id<Floors.MAP_BASE+96:return Floors.id_for(id-Floors.MAP_BASE)
 	if id==MOUNTAIN_MAP:return MOUNTAIN_ID
 	return "cave:mountain:local_%02d"%(id-LOCAL_MOUNTAIN_MAP) if id>=LOCAL_MOUNTAIN_MAP and id<LOCAL_MOUNTAIN_MAP+96 else ""
 static func cave_map(id:String)->int:
+	if id.begins_with("burrow:"):
+		var n:=id.trim_prefix("burrow:")
+		if not n.is_valid_int() or int(n)<=0 or int(n)>=BURROW_MAP_LIMIT-BURROW_MAP_BASE:return -1
+		var m:=BURROW_MAP_BASE+int(n)
+		return m if map_cave(m)==id else -1
+	if id.begins_with("interior:"):return Floors.map_id(id)
 	if id==MOUNTAIN_ID:return MOUNTAIN_MAP
 	if not id.begins_with("cave:mountain:local_"):return -1
 	var n:=id.trim_prefix("cave:mountain:local_")
@@ -144,7 +156,8 @@ static func soften_room_edges(c:Dictionary)->void:
 		if changed>=8: break
 static func portal_at(w,p:Vector2i,large_only:bool=false)->Dictionary:
 	for c in w.caves.values():
-		if large_only and c.kind!="mountain": continue
+		if c.kind=="interior" and (not large_only or c.interior.level!=2):continue
+		if large_only and c.kind not in ["mountain","interior"]: continue
 		for i in range(c.portals.size()):
 			if not c.portals[i].get("aquatic",false) and pos(c.portals[i].surface)==p and c.portals[i].open: return {"cave":c.id,"index":i}
 	return {}
@@ -175,7 +188,7 @@ static func free_surface(w,center:Vector2i)->Vector2i:
 				var p:=center+Vector2i(x,y)
 				if p.x<2 or p.y<2 or p.x>=w.map_width-2 or p.y>=w.map_height-2: continue
 				if not w.walkable(p) or not w.Entities.can_dig(w,p) or w.resource_at(p)!="" or not portal_at(w,p).is_empty() or p==w.player_obstacle: continue
-				if not clear_surface(w,p): continue
+				if not clear_surface(w,p) or w.Entities.Heightfield.public_margin(w,p,2): continue
 				if w.animals.values().any(func(a):return w.visible_body(a) and w.pos(a.cell)==p): continue
 				return p
 	return SURFACE_NONE
@@ -185,7 +198,7 @@ static func repair_legacy_mouths(w)->int:
 	# by an underground resident, player, or currently approaching body.
 	var moved:=0
 	for c in w.caves.values():
-		if c.kind=="hollow": continue
+		if c.kind in ["hollow","interior"]: continue
 		for i in range(c.portals.size()):
 			var e:Dictionary=c.portals[i]
 			var old:=pos(e.surface)
@@ -377,9 +390,34 @@ static func seek_home(w,a:Dictionary)->bool:
 static func local_cell(p:Vector2)->Vector2i:
 	return Vector2i(roundi(p.x/32.0),roundi(p.y/32.0))
 static func combat_ready(a:Dictionary,invitation:bool=true)->bool:
-	if not a.has("underground") or not Profiles.rodent(a) or not Profiles.biological_mobile(a) or a.underground.has("motion") or a.hunger>=45 or a.thirst>=55 or a.energy<15 or a.status!="NONE": return false
+	if not a.has("underground") or not Profiles.biological_mobile(a) or a.underground.has("motion") or a.underground.has("point_goal") or not a.alive or a.hp<=0 or a.attached!="": return false
+	# Non-invitation is the existing realtime active-body check, shared by
+	# cave hostile bouts. Do not impose the rodent-social spar preference on
+	# legitimate human or wild cave fighters; all attacks still pay stamina.
+	if not invitation:return a.energy>=5 and a.hunger<95 and a.thirst<95 and a.sleep_pressure<98
+	if a.underground.has("local_point") or a.status!="NONE" or not Profiles.rodent(a) or a.hunger>=45 or a.thirst>=55 or a.energy<15:return false
 	if invitation: return a.energy>=65 and a.hunger<30 and a.thirst<38 and a.get("rodent_nursery","")=="" and not a.has("cave_food") and a.sleep_pressure<65 and a.stress<65 and a.activity=="rest"
 	return true
+
+static func hostile_space(w,ids:Array)->String:
+	# Read-only native floor, volume, motion and line-of-sight admission for
+	# the shared Group owner. No fake cave duel or extra battle state is made.
+	if ids.size()<2 or ids.size()>8:return ""
+	var cave_id:String="";var seen:Dictionary={}
+	for uid in ids:
+		if not uid is String or seen.has(uid) or not w.animals.has(uid) or w.duel_of(uid)!="":return ""
+		seen[uid]=true
+		var a:Dictionary=w.animals[uid]
+		var here:String=str(a.get("underground",{}).get("cave",""))
+		if here=="" or (cave_id!="" and cave_id!=here) or not w.caves.has(here) or a.underground.has("local_point") or not combat_ready(a,false) or not w.Defense.grounded(a) or not w.Realtime.supported(a):return ""
+		if not floor_clear(w.caves[here],a,Motor.point(a)) or not Motor.clear(w,a,Motor.point(a),Motor.point(a)):return ""
+		cave_id=here
+	for i in range(ids.size()):
+		var a:Dictionary=w.animals[ids[i]]
+		for j in range(i+1,ids.size()):
+			var b:Dictionary=w.animals[ids[j]]
+			if not combat_visible(w,a,b):return ""
+	return cave_id
 static func floor_clear(c:Dictionary,a:Dictionary,p:Vector2)->bool:
 	var v:=Body.collision_volume(a)
 	if not fits(c,local_cell(p),required_width(a)): return false
@@ -519,6 +557,71 @@ static func actor_path(w,c:Dictionary,a:Dictionary,from:Vector2i,to:Vector2i)->A
 				for x in range(-ceili(ext.x/32.0),ceili(ext.x/32.0)+1):
 					if absf(x*32.0)<ext.x-0.002 and absf(y*32.0)<ext.y-0.002:walls[key(center+Vector2i(x,y))]=true
 	return path(c,from,to,required_width(a),walls)
+
+# Boss arenas are selected from REAL cave tiles and the existing original
+# locomotion mask. Scaled body geometry is evaluated only in a read-only
+# probe; SpecialBattle alone owns the eventual battle form and activation.
+const BOSS_ARENA_SCALES=[3.0,2.5,2.0,1.5]
+const TERA_BOSS_ARENA_SCALES=[1.0]
+const BOSS_ARENA_SEARCH_LIMIT:=96
+static func boss_arena(w,c:Dictionary,guardian:Dictionary,hero:Dictionary,anchor:Vector2i,scales:Array=BOSS_ARENA_SCALES)->Dictionary:
+	if c.get("kind","")!="mountain" or c.get("portals",[]).is_empty() or not w.animals.has(guardian.get("uid","")) or not hero.get("underground",{}).get("cave","")==c.id:return {}
+	var entrance:Vector2i=pos(c.portals[0].inside)
+	var mover:Dictionary=guardian.duplicate(true)
+	mover.erase("rt_position");mover.erase("rt_walk");mover.erase("rt_space")
+	mover.erase("dynamax_scale")
+	mover.underground={"cave":c.id,"cell":xy(entrance),"entry":0,"since":w.minute}
+	if not fits(c,entrance,required_width(mover)):return {}
+	var reachable:Dictionary=connected_tiles(c,entrance,required_width(mover))
+	var obstacles:Dictionary=blocked(w,c.id,guardian.uid)
+	var cells:Array=[]
+	for k in reachable:
+		var p:Vector2i=point(k)
+		if tile(c,p).get("room","") not in ["hall","chamber","gallery","passage"] or p.distance_to(entrance)<3.0 or obstacles.has(k):continue
+		cells.append(p)
+	cells.sort_custom(func(a,b):return a.distance_squared_to(anchor)<b.distance_squared_to(anchor) if a.distance_squared_to(anchor)!=b.distance_squared_to(anchor) else key(a)<key(b))
+	var hero_from:Vector2i=pos(hero.underground.cell)
+	for site:Vector2i in cells.slice(0,BOSS_ARENA_SEARCH_LIMIT):
+		var travel:Array=actor_path(w,c,mover,entrance,site)
+		if travel.size()<2:continue
+		var boss_center:Vector2=Vector2(site)*32.0
+		for wanted:float in scales:
+			if wanted<1.0 or wanted>3.0:continue
+			var enlarged:Dictionary=mover.duplicate(true)
+			enlarged.underground.cell=xy(site)
+			if wanted>1.0:enlarged.dynamax_scale=wanted
+			if not fits(c,site,required_width(enlarged)) or not floor_clear(c,enlarged,boss_center) or not combat_clear(w,enlarged,boss_center,boss_center):continue
+			for d:Vector2i in [Vector2i(3,0),Vector2i(-3,0),Vector2i(0,3),Vector2i(0,-3),Vector2i(2,1),Vector2i(-2,1),Vector2i(1,2),Vector2i(1,-2),Vector2i(4,0),Vector2i(-4,0)]:
+				var stands:Vector2i=site+d
+				if stands==hero_from or not fits(c,stands,required_width(hero)) or occupied(w,c.id,stands,hero.uid):continue
+				var near:Dictionary=hero.duplicate(true);near.underground.cell=xy(stands);near.underground.erase("local_point")
+				if not floor_clear(c,near,Vector2(stands)*32.0) or not combat_visible(w,near,enlarged):continue
+				var distance:Vector2=(Vector2(stands-site)*32.0).abs()
+				var ext:Vector3=Body.collision_volume(near)+Body.collision_volume(enlarged)
+				if distance.x<ext.x-0.002 and distance.y<ext.y-0.002:continue
+				var hero_route:Array=actor_path(w,c,hero,hero_from,stands)
+				if hero_route.is_empty():continue
+				return {"cave":c.id,"guardian":guardian.uid,"start":xy(entrance),"site":xy(site),"player_site":xy(stands),"route":travel,"player_route":hero_route,"scale":wanted}
+	return {}
+
+static func boss_arena_step(w,c:Dictionary,guardian:Dictionary,arena:Dictionary)->String:
+	# Actual world UID must already have ENTERED the cave through its real
+	# portal. Never teleport to an arena or write an actor's cell directly.
+	if arena.get("cave","")!=c.id or arena.get("guardian","")!=guardian.get("uid","") or not coord(arena.get("site",null)) or not guardian.has("underground") or guardian.underground.get("cave","")!=c.id or not guardian.alive or guardian.hp<=0 or w.duel_of(guardian.uid)!="":return "not_admitted"
+	var u:Dictionary=guardian.underground
+	if u.has("motion") or u.has("point_goal") or u.has("local_point"):return "moving"
+	var target:Vector2i=pos(arena.site)
+	if pos(u.cell)==target:
+		var projection:Dictionary=guardian.duplicate(true)
+		if float(arena.get("scale",1.0))>1.0:projection.dynamax_scale=float(arena.scale)
+		else:projection.erase("dynamax_scale")
+		return "arrived" if floor_clear(c,projection,Vector2(target)*32.0) and combat_clear(w,projection,Vector2(target)*32.0,Vector2(target)*32.0) else "space_changed"
+	if actor_path(w,c,guardian,pos(u.cell),target).size()<2:return "route_blocked"
+	request_move(w,guardian,target)
+	if u.has("motion"):
+		w.event("cave_boss_arena_move",guardian.uid,{"cave":c.id,"from":u.cell.duplicate(),"to":arena.site.duplicate(),"scale_probe":float(arena.get("scale",1.0))})
+		return "moving"
+	return "route_blocked"
 ## A connectivity check needs reachability, not a reconstructed path to
 ## every tile. Same neighbours and width gates as path(), one BFS.
 static func connected_tiles(c:Dictionary,from:Vector2i,width:float)->Dictionary:
@@ -583,6 +686,7 @@ static func enter(w,a:Dictionary,id:String,index:int)->bool:
 	if a.has("body_shape"): return false
 	if not w.caves_enabled or not w.caves.has(id) or not surface_ready(w,a) or not w.animals.has(a.uid) or not is_same(w.animals[a.uid],a): return false
 	var c:Dictionary=w.caves[id]
+	if c.kind=="interior" and (not a.get("player_avatar",false) or c.interior.level!=2 or w.Entities.Buildings.type_of(w.Entities.Buildings.layer_at(w,pos(c.portals[0].surface),2))!=Floors.STAIR):return false
 	if index<0 or index>=c.portals.size(): return false
 	if not Profiles.aquatic_resident(a) and c.portals.filter(func(e):return not e.get("aquatic",false)).size()==1 and outgoing_waits(w,c,a.uid) and not w.Defense.active(a): return false
 	var e:Dictionary=c.portals[index]
@@ -601,6 +705,13 @@ static func enter(w,a:Dictionary,id:String,index:int)->bool:
 	w.Defense.clear(w,a,"cave_entered"); w.SpatialMotion.release(a)
 	a.underground={"cave":id,"cell":e.inside.duplicate(),"entry":index,"since":w.minute,"intent":"shelter"}
 	a.activity="rest"; a.target=""; c.last_used=w.minute
+	var expedition:Dictionary=c.get("expedition",{})
+	# Only a previously issued interior guardian with its actual arena
+	# may resume it after native re-entry. Historical surface-only chiefs
+	# do not silently switch venues.
+	if expedition.get("guardian","")==a.uid and expedition.get("boss_venue","")=="surface" and expedition.get("boss_result","")=="" and expedition.get("boss_cave_arena_failure","")=="guardian_left" and index==0 and not expedition.get("boss_cave_arena",{}).is_empty():
+		expedition.boss_venue="interior";expedition.boss_arena_arrived=false
+		w.event("cave_expedition_guardian_returned",a.uid,{"cave":id,"portal":index})
 	e.scent_at=w.minute
 	w.event("cave_entered",a.uid,{"cave":id,"portal":index,"cell":e.inside.duplicate()})
 	return true
@@ -608,6 +719,7 @@ static func leave(w,a:Dictionary,index:int)->bool:
 	var u:Dictionary=a.get("underground",{})
 	if u.is_empty() or u.has("motion") or u.has("point_goal") or (u.has("local_point") and not a.get("player_avatar",false)) or w.duel_of(a.uid)!="" or not a.alive or a.hp<=0: return false
 	var c:Dictionary=w.caves[u.cave]
+	if c.kind=="interior" and c.interior.level!=2:return false
 	if index<0 or index>=c.portals.size(): return false
 	var e:Dictionary=c.portals[index]; var surface:=pos(e.surface)
 	if e.get("aquatic",false)!=Profiles.aquatic_resident(a):return false
@@ -617,6 +729,13 @@ static func leave(w,a:Dictionary,index:int)->bool:
 	var probe:=a.duplicate(true); probe.erase("underground"); probe.cell=e.surface.duplicate()
 	if w.spatial_motion_enabled and not w.SpatialMotion.landing_clear(w,probe,surface): return false
 	if w.ground_blockers(a.uid).has(w.key(surface)): return false
+	var expedition:Dictionary=c.get("expedition",{})
+	if expedition.get("guardian","")==a.uid and expedition.get("boss_venue","surface")=="interior":
+		# The actual guardian may leave for food/water. The encounter follows
+		# this same UID to the surface, not an unreachable empty arena.
+		expedition.boss_arena_arrived=false;expedition.boss_venue="surface"
+		expedition.boss_cave_arena_failure="guardian_left"
+		w.event("cave_expedition_guardian_surface",a.uid,{"cave":c.id,"portal":index,"cell":e.surface.duplicate()})
 	a.cell=e.surface.duplicate(); a.erase("underground"); a.activity="swim" if e.get("aquatic",false) else "crawl"
 	a.erase("burrow_pair")
 	if Profiles.digs(a): a.burrow_retry=w.minute+30
@@ -636,7 +755,7 @@ static func request_move(w,a:Dictionary,goal:Vector2i)->bool:
 	a.direction=6 if d.x>0 else 4 if d.x<0 else 2 if d.y>0 else 8
 	a.activity="swim" if Profiles.aquatic_resident(a) else "crawl"
 	if w.continuous_ground_enabled:
-		u.motion={"to":xy(to),"goal":xy(goal),"progress":0.0}
+		u.motion={"to":xy(to),"goal":xy(goal),"progress":0.0};w.note_motion_change(a.uid)
 	else: finish_move(w,a,to)
 	return false
 static func request_point(w,a:Dictionary,destination:Vector2)->bool:
@@ -644,7 +763,7 @@ static func request_point(w,a:Dictionary,destination:Vector2)->bool:
 	if u.is_empty() or not a.get("player_avatar",false) or u.has("motion") or u.has("point_goal") or w.duel_of(a.uid)!="" or not Profiles.biological_mobile(a):return false
 	var from:=Motor.point(a);var delta:=destination-from
 	if not destination.is_finite() or delta.length()<0.001 or delta.length()>24.01 or not combat_clear(w,a,from,destination) or not w.admit_motion(a,false):return false
-	u.point_goal=Motor.pack(destination)
+	u.point_goal=Motor.pack(destination);w.note_motion_change(a.uid)
 	w.Realtime.face(a,delta);a.activity="swim" if Profiles.aquatic_resident(a) else "crawl"
 	return true
 static func finish_move(w,a:Dictionary,to:Vector2i)->void:
@@ -695,30 +814,6 @@ static func advance(w,a:Dictionary)->void:
 		var goal:=pos(u.motion.get("goal",u.motion.to))
 		finish_move(w,a,to)
 		if goal!=to: request_move(w,a,goal)
-# A distant cave owns a reserved adjacent edge, not a graphical body.
-# Carry elapsed time across completed edges, re-admitting each edge and
-# paying the normal movement cost. Do not bypass the mouth or wall owner.
-static func advance_cohort_interval(w,a:Dictionary,steps:int)->void:
-	if steps<=0 or not lod_eligible(w,a):return
-	var u:Dictionary=a.underground
-	var remaining:int=steps+int(u.motion.get("lod_wait",0))
-	u.motion.erase("lod_wait")
-	while remaining>0 and lod_eligible(w,a):
-		var to:=pos(u.motion.to);var c:Dictionary=w.caves[u.cave]
-		if not fits(c,to,required_width(a)) or occupied(w,c.id,to,a.uid):
-			u.erase("motion");return
-		var speed:=Motor.speed(float(w.individual.stats(a).SPEED),Motor.TEST_MAX_PX,0.6*lerpf(0.5,1.0,float(a.energy)/100.0))
-		var increment:=snappedf(speed*Motor.DT/32.0,0.000001)
-		if increment<=0:return
-		var needed:=maxi(1,ceili((1.0-float(u.motion.progress))/increment))
-		var used:=mini(remaining,needed)
-		u.motion.progress=minf(1.0,snappedf(float(u.motion.progress)+increment*used,0.000001))
-		remaining-=used
-		if u.motion.progress>=1.0:
-			var goal:=pos(u.motion.get("goal",u.motion.to))
-			finish_move(w,a,to)
-			if goal!=to:request_move(w,a,goal)
-
 static func render_point(a:Dictionary)->Vector2:
 	var u:Dictionary=a.underground
 	var p:=Motor.point(a)
@@ -728,6 +823,7 @@ static func try_refuge(w,a:Dictionary,threat:Vector2i)->bool:
 	if not w.caves_enabled or not Profiles.capability(a,"cave_refuge") or a.hunger>=70 or a.thirst>=75 or a.energy<12 or a.attached!="": return false
 	var here:Vector2i=w.pos(a.cell); var choice:Dictionary={}; var best:=5
 	for c in w.caves.values():
+		if c.kind=="interior":continue
 		for i in range(c.portals.size()):
 			var e:Dictionary=c.portals[i]; var p:=pos(e.surface)
 			if e.get("aquatic",false) or not e.open or required_width(a)>float(e.width) or occupied(w,c.id,pos(e.inside),a.uid) or w.distance(threat,p)<2: continue
@@ -738,6 +834,31 @@ static func try_refuge(w,a:Dictionary,threat:Vector2i)->bool:
 	if here==choice.goal and enter(w,a,choice.id,choice.index): return true
 	w.approach(a,{"id":"","goal":choice.goal},"crawl")
 	return true
+static func update_expedition_guard(w,a:Dictionary,c:Dictionary)->String:
+	var e:Dictionary=c.get("expedition",{})
+	if e.get("boss_venue","surface")!="interior" or e.get("guardian","")!=a.uid or e.get("boss_result","")!="" or a.get("custody","wild")!="wild":return "inactive"
+	if not a.alive or a.hp<=0 or w.duel_of(a.uid)!="":return "inactive"
+	var arena:Dictionary=e.get("boss_cave_arena",{})
+	if arena.is_empty():return "unavailable"
+	if a.get("underground",{}).get("cave","")!=c.id:
+		e.boss_arena_arrived=false;e.boss_cave_arena_failure="guardian_left"
+		return "guardian_left"
+	# Real needs retain priority. The expedition does not make wild bodies
+	# immortal, force a return through a wall, or waive movement energy.
+	if needs_exit(w,a) or a.hunger>=25 or a.thirst>=35 or a.energy<15 or a.sleep_pressure>=65:
+		e.boss_arena_arrived=false
+		return "needs"
+	var status:=boss_arena_step(w,c,a,arena)
+	if status=="arrived":
+		if not e.get("boss_arena_arrived",false):
+			e.boss_arena_arrived=true
+			w.event("cave_expedition_boss_arena_arrived",a.uid,{"cave":c.id,"cell":a.underground.cell.duplicate(),"scale_probe":arena.scale})
+		e.boss_cave_arena_failure=""
+	else:
+		e.boss_arena_arrived=false
+		if status in ["route_blocked","space_changed"]:e.boss_cave_arena_failure=status
+	return status
+
 static func tick_actor(w,a:Dictionary)->void:
 	var u:Dictionary=a.underground; var c:Dictionary=w.caves[u.cave]
 	if a.is_egg:
@@ -779,6 +900,13 @@ static func tick_actor(w,a:Dictionary)->void:
 		a.activity="rest";Vitals.restore_energy(a,0.45);return
 	var cohort_pool:Dictionary=w.RemoteCohorts.cave_pool(w,a,c)
 	if not cohort_pool.is_empty():w.remote_cohort_actor_ticks+=1
+	# Real biology owns guarding after arrival, not the player's movement
+	# or render frame. Use the same native path and paid movement.
+	var expedition_status:=update_expedition_guard(w,a,c)
+	if expedition_status=="arrived":
+		a.activity="rest";Vitals.restore_energy(a,0.5)
+		return
+	if expedition_status=="moving":return
 	if w.minute%15==0 and a.entertainment<65 and combat_ready(a):
 		for b in w.animals.values():
 			if b.entertainment<75 and start_spar(w,a,b): return
@@ -908,25 +1036,43 @@ static func mineral_forage(w,a:Dictionary,c:Dictionary,shared_tiles:Variant=null
 				request_move(w,a,stand)
 				if a.underground.has("motion"):return true
 	return mountain_dig(w,a,c) if a.energy>=18 and a.hunger<90 else false
+static func mining_tool(w,a:Dictionary)->Dictionary:
+	if a.get("species_id","")!="HUMAN" or not a.get("player_avatar",false) or not is_same(w.animals.get(a.get("uid",""),{}),a):return {}
+	return w.HumanNPC.E.work(w,a.get("human_equipment",{}),"stone",w.Trainer.PLAYER)
+
 static func excavate(w,a:Dictionary,id:String,target:Vector2i)->bool:
 	# A qualified future burrower must stand beside a solid soil cell and
 	# pay real work on separate biological ticks. No remote room creation.
-	if not can_dig(a) or not w.animals.has(a.uid) or not is_same(w.animals[a.uid],a) or w.duel_of(a.uid)!="" or not w.caves.has(id) or a.get("underground",{}).get("cave","")!=id or a.underground.has("motion") or a.underground.has("local_point") or a.energy<12 or a.hunger>=90 or a.thirst>=65: return false
+	var tool:=mining_tool(w,a) if a.get("player_avatar",false) else {}
+	var manual:bool=not tool.is_empty()
+	if (not can_dig(a) and not manual) or not w.animals.has(a.uid) or not is_same(w.animals[a.uid],a) or w.duel_of(a.uid)!="" or not w.caves.has(id) or a.get("underground",{}).get("cave","")!=id or a.underground.has("motion") or a.underground.has("local_point") or a.underground.has("point_goal") or a.energy<12 or a.hunger>=90 or a.thirst>=65: return false
 	var c:Dictionary=w.caves[id]; var here:=pos(a.underground.cell)
 	var mountain:bool=c.kind=="mountain" and c.get("mountain_expansion_v2",false)
 	var growing:bool=w.expanded_formal_kanto and c.kind in ["mountain","burrow"]
 	if (not mountain and (c.kind!="burrow" or a.hunger>=65 or (c.owner!="" and c.owner!=a.uid) or here.distance_to(target)!=1.0)) or (mountain and not wall_contact(c,a,here,target)) or not inside(c,target) or (not growing and not bounds(c).grow(-1).has_point(target)) or c.tiles.has(key(target)): return false
+	if manual and (not mountain or not a.alive or a.hp<=0 or w.biology_pending() or here.distance_to(target)!=1.0):return false
 	var job:Dictionary=c.dig
+	if manual and not job.is_empty() and (job.uid!=a.uid or pos(job.cell)!=target):
+		var worker:Dictionary=w.animals.get(job.uid,{})
+		if worker.get("underground",{}).get("cave","")==id and w.minute-int(job.last)<=30:return false
+		c.dig={};job=c.dig
 	if job.is_empty(): c.dig={"uid":a.uid,"cell":xy(target),"work":0,"last":-1}; job=c.dig
-	if job.uid!=a.uid or pos(job.cell)!=target or int(job.last)==w.minute: return false
+	if job.uid!=a.uid or pos(job.cell)!=target or int(job.last)==w.minute or manual and int(job.last)>=0 and w.minute-int(job.last)<5: return false
 	var paid:Dictionary={}
 	var prior:int=int(job.work)
 	job.labor_minutes=int(job.get("labor_minutes",prior))+5
 	# Native learned DIG improves work rate, not the amount of earth created.
 	# Same 12 SP per complete tile, no second work ledger or teleport.
-	if w.realtime_combat_enabled and prior<=20 and here.distance_to(target)==1.0 and Motor.point(a).distance_to(Vector2(here)*32.0)<0.01 and a.moves.any(func(m):return m.id=="DIG"):
+	if not manual and w.realtime_combat_enabled and prior<=20 and here.distance_to(target)==1.0 and Motor.point(a).distance_to(Vector2(here)*32.0)<0.01 and a.moves.any(func(m):return m.id=="DIG"):
 		paid=Stamina.spend(a,"DIG")
-	if paid.is_empty():
+	if manual:
+		var gain:int=mini(30-prior,10 if float(tool.work_damage)>=2.0 else 5)
+		var cost:float=2.0*float(w.SpecialFood.MINERALS[w.SpecialFood.mineral_type(key(target),c.id)].hardness)/5.0*float(tool.work_cost)*float(gain)/5.0
+		job.work+=gain
+		NutritionSize.pay_energy(a,maxf(0.0,float(a.energy)-cost))
+		w.HumanNPC.E.damage(w,a.human_equipment,tool.id,1,w.Trainer.PLAYER)
+		w.event("cave_tool_excavation",a.uid,{"cave":id,"cell":xy(target),"stand":xy(here),"item":tool.id,"work_before":prior,"work_after":int(job.work),"energy":cost})
+	elif paid.is_empty():
 		var cost:=2.0
 		if mountain:cost*=float(w.SpecialFood.MINERALS[w.SpecialFood.mineral_type(key(target),c.id)].hardness)/5.0
 		job.work+=5; NutritionSize.pay_energy(a,maxf(0.0,float(a.energy)-cost))
@@ -1098,10 +1244,11 @@ static func river_flow(w,c:Dictionary)->void:
 	r.last_in=n;r.last_out=out
 	if n>0 or out>0:w.event("cave_river_flow","",{"cave":c.id,"source":r.source,"outlet":r.outlet,"in":n,"out":out,"stock":r.stock})
 
-static func river_take(w,a:Dictionary,c:Dictionary)->bool:
+static func river_take(w,a:Dictionary,c:Dictionary,max_units:int=-1)->bool:
 	if not local_body(w,a,c) or a.thirst<35 or a.underground.has("motion") or a.underground.has("point_goal") or not river_bank(c,a):return false
 	var r:Dictionary=c.get("river",{})
 	var n:=mini(int(r.get("stock",0)),maxi(1,ceili(float(a.thirst)*Profiles.Size.demand(a,Profiles.get_profile(a))/12.0)))
+	if max_units>=0:n=mini(n,max_units)
 	if n<=0:return false
 	r.stock-=n
 	w.totals.cave_water_collected=int(w.totals.get("cave_water_collected",0))+n
@@ -1162,33 +1309,113 @@ static func seep_drink(w,a:Dictionary,c:Dictionary)->bool:
 		if route.is_empty():return false
 		request_move(w,a,at);return a.underground.has("motion")
 	return seep_take(w,a,c)>0
-static func seep_take(w,a:Dictionary,c:Dictionary)->int:
+static func seep_take(w,a:Dictionary,c:Dictionary,max_units:int=-1)->int:
 	if not local_body(w,a,c) or a.thirst<35 or a.underground.has("motion") or a.underground.has("point_goal") or pos(a.underground.cell).distance_to(pos(c.portals[0].inside))>1.0:return 0
 	var n:=mini(int(c.get("seep_stock",0)),maxi(1,ceili(float(a.thirst)*Profiles.Size.demand(a,Profiles.get_profile(a))/12.0)))
+	if max_units>=0:n=mini(n,max_units)
 	if n<=0:return 0
 	c.seep_stock-=n;consume_supply(w,a,{"kind":"water","amount":n})
 	return n
+
+static func native_party_water(w,hero:Dictionary,c:Dictionary)->Dictionary:
+	# One physical source, one conservation ledger: any present controlled
+	# companion drinks from the SAME regional freshwater as the human.
+	# Stored/far-away Pokémon cannot remotely drain a cave aquifer.
+	if not local_body(w,hero,c) or not hero.get("player_avatar",false) or hero.underground.has("motion") or hero.underground.has("point_goal") or w.duel_of(hero.uid)!="":return {}
+	var home:Vector2i=pos(hero.underground.cell)
+	var at_seep:bool=home.distance_to(pos(c.portals[0].inside))<=1.0 and int(c.get("seep_stock",0))>0
+	var at_river:bool=river_bank(c,hero) and int(c.get("river",{}).get("stock",0))>0
+	if not at_seep and not at_river:return {}
+	var present:Array=[hero]
+	# Only the canonical player party, not the entire distant cave ecology.
+	for uid in w.Trainer.team(w,w.Trainer.PLAYER):
+		var a:Dictionary=w.animals.get(uid,{})
+		if a.is_empty() or uid==hero.uid or not w.Trainer.owned(a,w.Trainer.PLAYER) or a.get("underground",{}).get("cave","")!=c.id or a.has("containment") or a.get("attached","")!="" or not local_body(w,a,c) or pos(a.underground.cell).distance_to(home)>2.0:continue
+		present.append(a)
+	var consumed:Dictionary={}
+	var river_receivers:Array=[];var seep_receivers:Array=[]
+	for a in present:
+		if a.thirst<35 or a.underground.has("motion") or a.underground.has("point_goal") or w.duel_of(a.uid)!="":continue
+		if at_river and river_bank(c,a):river_receivers.append(a)
+		elif at_seep and pos(a.underground.cell).distance_to(pos(c.portals[0].inside))<=1.0:seep_receivers.append(a)
+	# Split scarce real units among nearby party, instead of the first actor
+	# drinking the entire finite seep and starving companions of a turn.
+	for recipients in [river_receivers,seep_receivers]:
+		if recipients.is_empty():continue
+		var river:bool=recipients==river_receivers
+		var left:int=int(c.river.stock) if river else int(c.get("seep_stock",0))
+		for i in range(recipients.size()):
+			if left<=0:break
+			var a:Dictionary=recipients[i]
+			var share:int=ceili(float(left)/float(recipients.size()-i))
+			var amount:int=0
+			if river:
+				var before:int=int(c.river.stock)
+				if river_take(w,a,c,share):amount=before-int(c.river.stock)
+			else:amount=seep_take(w,a,c,share)
+			if amount>0:consumed[a.uid]=amount
+			left-=amount
+	if not consumed.is_empty():w.event("cave_native_party_water",hero.uid,{"cave":c.id,"cell":xy(home),"units":consumed.duplicate(true),"source":"river" if at_river else "seep"})
+	return consumed
+# Reuse the authoritative cave graph. No actor relocation, no erased
+# minerals or water, and no invalidated reserved motion. Storm rockfall
+# affects exposed passages close to a mouth or an existing river bank.
+static func weather_passages(w,c:Dictionary,storm:bool)->void:
+	if c.kind=="interior":return
+	var mountain:bool=c.kind=="mountain"
+	if mountain and not storm:return
+	var residents:Array=[]
+	var loaded:=false
+	var portals:Dictionary={}
+	for e in c.portals:portals[key(pos(e.inside))]=true
+	var river:Dictionary=c.get("river",{})
+	var banks:Array=river.get("banks",[])
+	for k in c.tiles.keys():
+		var t:Dictionary=c.tiles[k]
+		var p:=point(k)
+		if mountain:
+			if t.room!="passage" or portals.has(k) or river.get("cells",{}).has(k) or k in banks or int(t.get("mineral",0))>0:continue
+			if not c.portals.any(func(e):return pos(e.inside).distance_to(p)<=4.0) and not DIRS.any(func(d):return river.get("cells",{}).has(key(p+d))):continue
+		t.stability=maxi(1,int(t.stability)-(4 if storm else 1))
+		if t.stability>1 or t.room!="passage" or portals.has(k) or river.get("cells",{}).has(k) or k in banks or int(t.get("mineral",0))>0:continue
+		if not loaded:
+			for a in cave_records(w,c.id):
+				if a.get("underground",{}).get("cave","")==c.id:residents.append(a)
+			loaded=true
+		if occupied(w,c.id,p) or residents.any(func(a):return a.alive and (a.underground.has("motion") or a.underground.has("point_goal"))):continue
+		# Preserve excavation jobs adjacent to this rock and cached food.
+		if c.get("dig",{}).has("cell") and pos(c.dig.cell).distance_to(p)<=1.0:continue
+		# Keep the whole floor connected and preserve actual width access.
+		var old:Dictionary=t;c.tiles.erase(k)
+		var open_portals:Array=c.portals.filter(func(e):return e.open)
+		var connected:bool=not open_portals.is_empty() and connected_tiles(c,pos(open_portals[0].inside),1.0).size()==c.tiles.size()
+		for a in residents:
+			if not connected:break
+			if not a.alive:continue
+			var width:=required_width(a)
+			var walls:Dictionary={}
+			if mountain and width>32.0:
+				for cell_key in c.tiles:
+					if not floor_clear(c,a,Vector2(point(cell_key))*32.0):walls[cell_key]=true
+			elif c.has("river"):
+				for cell_key in c.tiles:
+					if not river_passable(c,a,point(cell_key)):walls[cell_key]=true
+			if walls.has(key(pos(a.underground.cell))) or not open_portals.any(func(e):return float(e.width)>=width and bool(e.get("aquatic",false))==Profiles.aquatic_resident(a) and not path(c,pos(a.underground.cell),pos(e.inside),width,walls).is_empty()):connected=false
+		if not connected:c.tiles[k]=old;continue
+		w.event("cave_rockfall" if mountain else "burrow_collapse","",{"cave":c.id,"cell":xy(p),"weather":"storm" if storm else "weathering"})
+		# Bound work per cave per day for the mountain; the existing small
+		# burrow weathering still evaluates all excavated cells.
+		if mountain:break
 static func decay(w)->void:
 	for c in w.caves.values():
+		if c.kind=="interior":continue
 		if c.has("cohort_care") and "habitat_records" in w and w.animals.has(c.cohort_care.child):c.erase("cohort_care")
 		if w.minute%60==0:
 			seep(w,c);river_flow(w,c);RiverLife.hourly(w,c)
 		if c.kind in ["burrow","hollow"] and c.owner!="" and (not w.animals.get(c.owner,w.habitat_records.get(c.owner,{}) if "habitat_records" in w else {}).get("alive",false) or w.minute-int(c.last_used)>4320):
 			w.event("burrow_abandoned",c.owner,{"cave":c.id}); c.owner=""; c.dig={}
-		# Weathering affects actual excavated tiles. Never collapse an occupied
-		# tile, an entrance, or a passage that would strand inhabitants.
-		if c.kind in ["burrow","hollow"] and w.minute%1440==0 and w.minute>int(c.created):
-			for k in c.tiles.keys():
-				var t:Dictionary=c.tiles[k]
-				t.stability=maxi(1,int(t.stability)-1)
-				var p:=point(k)
-				if t.stability>1 or t.room!="passage" or occupied(w,c.id,p) or c.portals.any(func(e):return pos(e.inside)==p): continue
-				var old:Dictionary=t.duplicate(true); c.tiles.erase(k)
-				var connected:bool=connected_tiles(c,pos(c.portals[0].inside),1.0).size()==c.tiles.size()
-				for a in cave_records(w):
-					if a.alive and a.get("underground",{}).get("cave","")==c.id and not c.portals.any(func(e):return e.open and float(e.width)>=required_width(a) and not path(c,pos(a.underground.cell),pos(e.inside),required_width(a)).is_empty()): connected=false; break
-				if not connected: c.tiles[k]=old
-				else: w.event("burrow_collapse","",{"cave":c.id,"cell":xy(p)})
+		if w.minute%1440==0 and w.minute>int(c.created):
+			weather_passages(w,c,Climate.daily(w).weather=="storm")
 		for i in range(c.cache.size()-1,-1,-1):
 			if int(c.cache[i].expires)>w.minute: continue
 			w.totals.cave_seed_lost=int(w.totals.get("cave_seed_lost",0))+int(c.cache[i].amount); c.cache.remove_at(i)
@@ -1199,8 +1426,11 @@ static func decay(w)->void:
 			w.totals[ledger]=int(w.totals.get(ledger,0))+int(pack.amount); a.erase("cave_food")
 static func valid_pack(pack:Variant,now:int)->bool:
 	return pack is Dictionary and pack.get("kind") in ["seed","water"] and integral(pack.get("amount")) and pack.amount>=1 and pack.amount<=3 and integral(pack.get("expires")) and pack.expires>=0 and pack.expires<=now+(120 if pack.kind=="water" else CACHE_LIFE)
+static func invalid_world(w,reason:String)->bool:
+	if "--restore-diagnostics" in OS.get_cmdline_user_args():print("CAVE_RESTORE_REJECT ",w.get_meta("region_id","local")," ",reason)
+	return false
 static func valid_world(w,cs:Variant,actors:Dictionary,rs:Dictionary,water:Dictionary,now:int,next:int,totals:Dictionary)->bool:
-	if not cs is Dictionary or cs.size()>capacity(w) or next<1: return false
+	if not cs is Dictionary or cs.size()>capacity(w) or next<1: return invalid_world(w,"cave_world:1433")
 	var anchors:Dictionary={}; var occupied_cells:Dictionary={}; var stock:=0; var carried_water:=0
 	var river_food_in:=0;var river_food_eaten:=0
 	var tree_cells:Dictionary={}
@@ -1208,25 +1438,27 @@ static func valid_world(w,cs:Variant,actors:Dictionary,rs:Dictionary,water:Dicti
 		if r.kind=="tree":tree_cells[key(pos(r.cell))]=true
 	for id in cs:
 		var c:Variant=cs[id]
-		if not c is Dictionary or c.get("id")!=id or c.get("kind") not in ["mountain","burrow","hollow"] or not coord(c.get("size")) or not c.get("tiles") is Dictionary or c.tiles.is_empty() or not valid_origin(c) or c.tiles.size()>tile_limit(c) or not c.get("portals") is Array or c.portals.is_empty() or c.portals.size()>4: return false
-		if c.kind=="mountain" and (cave_map(id)<0 or (not mountain_dimensions(c) if c.get("mountain_expansion_v2",false) else pos(c.size)!=Vector2i(26,20))) or c.kind=="burrow" and (not str(id).begins_with("burrow:") or not burrow_dimensions(c) or not str(id).get_slice(":",1).is_valid_int() or int(str(id).get_slice(":",1))>=next): return false
+		if not c is Dictionary or c.get("id")!=id or c.get("kind") not in ["mountain","burrow","hollow","interior"] or not coord(c.get("size")) or not c.get("tiles") is Dictionary or c.tiles.is_empty() or not valid_origin(c) or c.tiles.size()>tile_limit(c) or not c.get("portals") is Array or c.portals.is_empty() or c.portals.size()>4: return invalid_world(w,"cave_world:1441")
+		if c.has("expedition") and (not load("res://runtime/ecology/ecology_cave_expeditions.gd").valid(c) or int(c.expedition.started)>now or int(c.expedition.finished)>now):return invalid_world(w,"cave_world:1442")
+		if c.kind=="mountain" and (cave_map(id)<0 or (not mountain_dimensions(c) if c.get("mountain_expansion_v2",false) else pos(c.size)!=Vector2i(26,20))) or c.kind=="burrow" and (not str(id).begins_with("burrow:") or not burrow_dimensions(c) or not str(id).get_slice(":",1).is_valid_int() or int(str(id).get_slice(":",1))>=next): return invalid_world(w,"cave_world:1443")
+		if c.kind=="interior" and not Floors.valid_floor(w,c,cs,totals):return invalid_world(w,"cave_world:1444")
 		if c.kind=="hollow":
 			var site:Dictionary=rs.get(c.get("site",""),{}); var host:Dictionary=rs.get(c.get("host",""),{})
-			if site.get("kind")!="hollow" or site.get("cave")!=id or site.get("host")!=c.get("host") or host.get("kind")!="tree" or pos(c.size)!=Vector2i(8,7) or c.portals.size()!=2 or c.portals[0].get("surface")!=site.cell: return false
-			if c.portals.any(func(e):return not coord(e.get("surface")) or w.distance(pos(e.surface),pos(host.cell))!=1): return false
-		if not c.get("owner") is String or (c.owner!="" and not actors.has(c.owner)) or not integral(c.get("excavated")) or c.excavated<0 or not integral(c.get("created")) or c.created<0 or c.created>now or not integral(c.get("last_used")) or c.last_used<0 or c.last_used>now: return false
-		if not c.get("dig") is Dictionary or not c.get("cache") is Array or c.cache.size()>20: return false
+			if site.get("kind")!="hollow" or site.get("cave")!=id or site.get("host")!=c.get("host") or host.get("kind")!="tree" or pos(c.size)!=Vector2i(8,7) or c.portals.size()!=2 or c.portals[0].get("surface")!=site.cell: return invalid_world(w,"cave_world:1447")
+			if c.portals.any(func(e):return not coord(e.get("surface")) or w.distance(pos(e.surface),pos(host.cell))!=1): return invalid_world(w,"cave_world:1448")
+		if not c.get("owner") is String or (c.owner!="" and not actors.has(c.owner)) or not integral(c.get("excavated")) or c.excavated<0 or not integral(c.get("created")) or c.created<0 or c.created>now or not integral(c.get("last_used")) or c.last_used<0 or c.last_used>now: return invalid_world(w,"cave_world:1449")
+		if not c.get("dig") is Dictionary or not c.get("cache") is Array or c.cache.size()>20: return invalid_world(w,"cave_world:1450")
 		if c.has("river"):
 			var rv:Variant=c.river
-			if c.kind!="mountain" or not rv is Dictionary or not rv.get("cells") is Dictionary or rv.cells.is_empty() or not rv.get("banks") is Array or rv.banks.is_empty() or not integral(rv.get("stock")) or rv.stock<0 or not integral(rv.get("last")) or rv.last< -1 or rv.last>now:return false
+			if c.kind!="mountain" or not rv is Dictionary or not rv.get("cells") is Dictionary or rv.cells.is_empty() or not rv.get("banks") is Array or rv.banks.is_empty() or not integral(rv.get("stock")) or rv.stock<0 or not integral(rv.get("last")) or rv.last< -1 or rv.last>now:return invalid_world(w,"cave_world:1453")
 			for field in ["source","outlet"]:
 				var body:Dictionary=rs.get(rv.get(field,""),{})
-				if body.get("kind")!="water" or body.get("environment",{}).get("water_medium","")!="fresh":return false
+				if body.get("kind")!="water" or body.get("environment",{}).get("water_medium","")!="fresh":return invalid_world(w,"cave_world:1456")
 			for k in rv.cells:
-				if not c.tiles.has(k) or not integral(rv.cells[k]) or int(rv.cells[k]) not in [1,2]:return false
+				if not c.tiles.has(k) or not integral(rv.cells[k]) or int(rv.cells[k]) not in [1,2]:return invalid_world(w,"cave_world:1458")
 			for k in rv.banks:
-				if not c.tiles.has(k) or rv.cells.has(k) or not DIRS.any(func(d):return rv.cells.has(key(point(k)+d))):return false
-			if rv.stock>river_capacity(c):return false
+				if not c.tiles.has(k) or rv.cells.has(k) or not DIRS.any(func(d):return rv.cells.has(key(point(k)+d))):return invalid_world(w,"cave_world:1460")
+			if rv.stock>river_capacity(c):return invalid_world(w,"cave_world:1461")
 			var seen:Dictionary={};var queue:Array=[rv.cells.keys()[0]];seen[queue[0]]=true
 			var i:=0
 			while i<queue.size():
@@ -1234,108 +1466,111 @@ static func valid_world(w,cs:Variant,actors:Dictionary,rs:Dictionary,water:Dicti
 				for d in DIRS:
 					var k:=key(at+d)
 					if rv.cells.has(k) and not seen.has(k):seen[k]=true;queue.append(k)
-			if seen.size()!=rv.cells.size() or not RiverLife.valid(w,c,rs,now):return false
+			if seen.size()!=rv.cells.size() or not RiverLife.valid(w,c,rs,now):return invalid_world(w,"cave_world:1469")
 			river_food_in+=int(rv.get("food_imported",0));river_food_eaten+=int(rv.get("food_eaten",0))
-		if not w.Materials.valid_store(w,c): return false
+		if not w.Materials.valid_store(w,c): return invalid_world(w,"cave_world:1471")
 		if c.has("cohort_care"):
 			var job:Variant=c.cohort_care
-			if not job is Dictionary or not actors.has(job.get("child")) or job.get("kind") not in ["seed","water"] or not job.get("source") is String or not c.tiles.has(job.source) or not integral(job.get("required")) or not integral(job.get("work")) or int(job.required)<10 or int(job.required)%5!=0 or int(job.work)<5 or int(job.work)%5!=0 or int(job.work)>=int(job.required):return false
+			if not job is Dictionary or not actors.has(job.get("child")) or job.get("kind") not in ["seed","water"] or not job.get("source") is String or not c.tiles.has(job.source) or not integral(job.get("required")) or not integral(job.get("work")) or int(job.required)<10 or int(job.required)%5!=0 or int(job.work)<5 or int(job.work)%5!=0 or int(job.work)>=int(job.required):return invalid_world(w,"cave_world:1474")
 		for pack in c.cache:
-			if not valid_pack(pack,now) or pack.kind!="seed": return false
+			if not valid_pack(pack,now) or pack.kind!="seed": return invalid_world(w,"cave_world:1476")
 			stock+=int(pack.amount)
 		var seep_stock:Variant=c.get("seep_stock",0)
-		if c.has("seep_at") and (not integral(c.seep_at) or c.seep_at<0 or c.seep_at>now):return false
-		if not integral(seep_stock) or seep_stock<0 or seep_stock>12:return false
+		if c.has("seep_at") and (not integral(c.seep_at) or c.seep_at<0 or c.seep_at>now):return invalid_world(w,"cave_world:1479")
+		if not integral(seep_stock) or seep_stock<0 or seep_stock>12:return invalid_world(w,"cave_world:1480")
 		if c.has("seep_source"):
 			var source:Dictionary=rs.get(c.seep_source,{})
-			if c.kind!="mountain" or source.get("kind")!="water" or source.get("environment",{}).get("water_medium","fresh")!="fresh":return false
-		elif seep_stock>0:return false
+			if c.kind!="mountain" or source.get("kind")!="water" or source.get("environment",{}).get("water_medium","fresh")!="fresh":return invalid_world(w,"cave_world:1483")
+		elif seep_stock>0:return invalid_world(w,"cave_world:1484")
 		carried_water+=int(seep_stock)
 		var mineral_left:=0
 		for k in c.tiles:
-			if not k is String or k!=key(point(k)) or not inside(c,point(k)): return false
+			if not k is String or k!=key(point(k)) or not inside(c,point(k)): return invalid_world(w,"cave_world:1488")
 			var t:Variant=c.tiles[k]
-			if not t is Dictionary or t.get("room") not in ["passage","hall","chamber","alcove","rest","nursery","storage"] or not integral(t.get("width")) or t.width<12 or t.width>160 or not integral(t.get("stability")) or t.stability<1 or t.stability>100: return false
+			if not t is Dictionary or t.get("room") not in ["passage","hall","chamber","alcove","rest","nursery","storage"] or not integral(t.get("width")) or t.width<12 or t.width>160 or not integral(t.get("stability")) or t.stability<1 or t.stability>100: return invalid_world(w,"cave_world:1490")
 			if t.has("mineral"):
-				if c.kind!="mountain" or not c.get("mountain_expansion_v2",false) or not integral(t.mineral) or t.mineral<0 or t.mineral>ROCK_UNITS:return false
+				if c.kind!="mountain" or not c.get("mountain_expansion_v2",false) or not integral(t.mineral) or t.mineral<0 or t.mineral>ROCK_UNITS:return invalid_world(w,"cave_world:1492")
 				mineral_left+=int(t.mineral)
 		if c.get("mountain_expansion_v2",false):
-			if not mountain_dimensions(c) or not integral(c.get("mineral_generated")) or not integral(c.get("mineral_consumed")) or c.mineral_consumed<0 or c.mineral_generated<0 or c.mineral_generated>int(c.excavated)*ROCK_UNITS or c.mineral_generated!=mineral_left+c.mineral_consumed:return false
+			if not mountain_dimensions(c) or not integral(c.get("mineral_generated")) or not integral(c.get("mineral_consumed")) or c.mineral_consumed<0 or c.mineral_generated<0 or c.mineral_generated>int(c.excavated)*ROCK_UNITS or c.mineral_generated!=mineral_left+c.mineral_consumed:return invalid_world(w,"cave_world:1495")
 		var open_cells:Array=[]
 		for e in c.portals:
-			if not e is Dictionary or not coord(e.get("surface")) or not coord(e.get("inside")) or not integral(e.get("width")) or e.width<12 or e.width>160 or not e.get("open") is bool or not w.inside(pos(e.surface)) or not fits(c,pos(e.inside),float(e.width)): return false
+			if not e is Dictionary or not coord(e.get("surface")) or not coord(e.get("inside")) or not integral(e.get("width")) or e.width<12 or e.width>160 or not e.get("open") is bool or not w.inside(pos(e.surface)) or not fits(c,pos(e.inside),float(e.width)): return invalid_world(w,"cave_world:1498")
 			var k:=key(pos(e.surface))
-			if anchors.has(k) or water.has(k)!=bool(e.get("aquatic",false)): return false
-			if e.get("aquatic",false) and not c.has("river"):return false
-			if e.has("scent_at") and (not integral(e.scent_at) or e.scent_at<0 or e.scent_at>now): return false
-			if tree_cells.has(k):return false
-			anchors[k]=true
+			if water.has(k)!=bool(e.get("aquatic",false)):return invalid_world(w,"cave_world:1500")
+			var anchor_owner:String=c.interior.mark if c.kind=="interior" else str(id)
+			if anchors.has(k) and anchors[k]!=anchor_owner:return invalid_world(w,"cave_world:1502")
+			if e.get("aquatic",false) and not c.has("river"):return invalid_world(w,"cave_world:1503")
+			if e.has("scent_at") and (not integral(e.scent_at) or e.scent_at<0 or e.scent_at>now): return invalid_world(w,"cave_world:1504")
+			if tree_cells.has(k):return invalid_world(w,"cave_world:1505")
+			anchors[k]=anchor_owner
 			if e.open: open_cells.append(e.inside)
-		if open_cells.is_empty(): return false
+		if open_cells.is_empty(): return invalid_world(w,"cave_world:1508")
 		var reachable:=connected_tiles(c,pos(open_cells[0]),1.0)
 		for k in c.tiles:
-			if not reachable.has(k):return false
+			if not reachable.has(k):return invalid_world(w,"cave_world:1511")
 		if not c.dig.is_empty():
 			var d:Dictionary=c.dig
-			if not actors.has(d.get("uid")) or not Profiles.digs(actors[d.uid]) or not coord(d.get("cell")) or not inside(c,pos(d.cell)) or c.tiles.has(key(pos(d.cell))) or not integral(d.get("work")) or int(d.work) not in [0,5,10,15,20,25] or not integral(d.get("last")) or d.last>now: return false
-			if d.has("labor_minutes") and (not integral(d.labor_minutes) or int(d.labor_minutes)%5!=0 or d.labor_minutes<ceili(float(d.work)/10.0)*5 or d.labor_minutes>d.work): return false
+			if not actors.has(d.get("uid")) or (not Profiles.digs(actors[d.uid]) and not (c.kind=="mountain" and actors[d.uid].get("species_id","")=="HUMAN" and actors[d.uid].get("player_avatar",false))) or not coord(d.get("cell")) or not inside(c,pos(d.cell)) or c.tiles.has(key(pos(d.cell))) or not integral(d.get("work")) or int(d.work) not in [0,5,10,15,20,25] or not integral(d.get("last")) or d.last>now: return invalid_world(w,"cave_world:1514")
+			if d.has("labor_minutes") and (not integral(d.labor_minutes) or int(d.labor_minutes)%5!=0 or d.labor_minutes<ceili(float(d.work)/10.0)*5 or d.labor_minutes>d.work): return invalid_world(w,"cave_world:1515")
 	for a in actors.values():
 		if a.has("rodent_scent"):
-			if not Profiles.rodent(a) or not a.rodent_scent is Array or a.rodent_scent.size()>13: return false
+			if not Profiles.rodent(a) or not a.rodent_scent is Array or a.rodent_scent.size()>13: return invalid_world(w,"cave_world:1518")
 			var previous:=-1
 			for mark in a.rodent_scent:
-				if not mark is Dictionary or not coord(mark.get("cell")) or not w.inside(pos(mark.cell)) or not integral(mark.get("minute")) or mark.minute<previous or mark.minute>now: return false
+				if not mark is Dictionary or not coord(mark.get("cell")) or not w.inside(pos(mark.cell)) or not integral(mark.get("minute")) or mark.minute<previous or mark.minute>now: return invalid_world(w,"cave_world:1521")
 				previous=int(mark.minute)
-		if a.has("rodent_visit_retry") and (not Profiles.rodent(a) or not integral(a.rodent_visit_retry) or a.rodent_visit_retry<0 or a.rodent_visit_retry>now+180): return false
+		if a.has("rodent_visit_retry") and (not Profiles.rodent(a) or not integral(a.rodent_visit_retry) or a.rodent_visit_retry<0 or a.rodent_visit_retry>now+180): return invalid_world(w,"cave_world:1523")
 		if a.has("rodent_visit"):
 			var v:Variant=a.rodent_visit
-			if not Profiles.rodent(a) or not v is Dictionary or not actors.has(v.get("partner")) or v.partner==a.uid or not cs.has(v.get("cave")) or not integral(v.get("until")) or v.until<0 or v.until>now+240: return false
+			if not Profiles.rodent(a) or not v is Dictionary or not actors.has(v.get("partner")) or v.partner==a.uid or not cs.has(v.get("cave")) or not integral(v.get("until")) or v.until<0 or v.until>now+240: return invalid_world(w,"cave_world:1526")
 			var b:Dictionary=actors[v.partner]
-			if not Profiles.rodent(b) or b.gender==a.gender or b.get("rodent_visit",{}).get("partner","")!=a.uid or b.rodent_visit.cave!=v.cave or b.rodent_visit.until!=v.until: return false
-		if a.has("burrow_retry") and (not Profiles.digs(a) or not integral(a.burrow_retry) or a.burrow_retry<0 or a.burrow_retry>now+30): return false
-		if a.has("rodent_feeds") and (not Profiles.rodent(a) or not integral(a.rodent_feeds) or a.rodent_feeds<0): return false
-		if a.has("rodent_nursery") and (not Profiles.rodent(a) or not cs.has(a.rodent_nursery) or a.parents.size()!=2): return false
-		if a.has("burrow_home") and (not Profiles.digs(a) or not a.burrow_home is String or not cs.has(a.burrow_home) or cs[a.burrow_home].kind not in ["burrow","hollow"]): return false
+			if not Profiles.rodent(b) or b.gender==a.gender or b.get("rodent_visit",{}).get("partner","")!=a.uid or b.rodent_visit.cave!=v.cave or b.rodent_visit.until!=v.until: return invalid_world(w,"cave_world:1528")
+		if a.has("burrow_retry") and (not Profiles.digs(a) or not integral(a.burrow_retry) or a.burrow_retry<0 or a.burrow_retry>now+30): return invalid_world(w,"cave_world:1529")
+		if a.has("rodent_feeds") and (not Profiles.rodent(a) or not integral(a.rodent_feeds) or a.rodent_feeds<0): return invalid_world(w,"cave_world:1530")
+		if a.has("rodent_nursery") and (not Profiles.rodent(a) or not cs.has(a.rodent_nursery) or a.parents.size()!=2): return invalid_world(w,"cave_world:1531")
+		if a.has("burrow_home") and (not Profiles.digs(a) or not a.burrow_home is String or not cs.has(a.burrow_home) or cs[a.burrow_home].kind not in ["burrow","hollow"]): return invalid_world(w,"cave_world:1532")
 		if a.has("burrow_pair"):
 			var pair:Variant=a.burrow_pair
-			if not Profiles.rodent(a) or not pair is Dictionary or not actors.has(pair.get("partner")) or pair.partner==a.uid or not integral(pair.get("minutes")) or int(pair.minutes) not in [5,10,15] or not integral(pair.get("last")) or pair.last<0 or pair.last>now: return false
+			if not Profiles.rodent(a) or not pair is Dictionary or not actors.has(pair.get("partner")) or pair.partner==a.uid or not integral(pair.get("minutes")) or int(pair.minutes) not in [5,10,15] or not integral(pair.get("last")) or pair.last<0 or pair.last>now: return invalid_world(w,"cave_world:1535")
 		for field in ["surface_dig","exit_dig"]:
 			if not a.has(field): continue
 			var job:Variant=a[field]
-			if not Profiles.digs(a) or not job is Dictionary or not integral(job.get("work")) or int(job.work) not in [0,5,10,15,20,25] or not integral(job.get("last")) or job.last< -1 or job.last>now: return false
-			if field=="surface_dig" and (not coord(job.get("cell")) or not w.inside(pos(job.cell))): return false
+			if not Profiles.digs(a) or not job is Dictionary or not integral(job.get("work")) or int(job.work) not in [0,5,10,15,20,25] or not integral(job.get("last")) or job.last< -1 or job.last>now: return invalid_world(w,"cave_world:1539")
+			if field=="surface_dig" and (not coord(job.get("cell")) or not w.inside(pos(job.cell))): return invalid_world(w,"cave_world:1540")
 		if a.has("cave_food"):
-			if not valid_pack(a.cave_food,now): return false
-			if a.cave_food.has("child") and (not actors.has(a.cave_food.child) or a.uid not in actors[a.cave_food.child].parents): return false
+			if not valid_pack(a.cave_food,now): return invalid_world(w,"cave_world:1542")
+			if a.cave_food.has("child") and (not actors.has(a.cave_food.child) or a.uid not in actors[a.cave_food.child].parents): return invalid_world(w,"cave_world:1543")
 			if a.cave_food.kind=="seed": stock+=int(a.cave_food.amount)
 			else: carried_water+=int(a.cave_food.amount)
 		if not a.has("underground"): continue
 		var u:Variant=a.underground
-		if not u is Dictionary or not cs.has(u.get("cave")) or not coord(u.get("cell")) or not integral(u.get("entry")) or not integral(u.get("since")) or u.since<0 or u.since>now or u.get("intent")!="shelter" or a.attached!="" or a.has("rt_space") or a.has("rt_air") or a.has("rt_walk") or a.has("rt_position") or a.get("space_airborne",false) or a.leisure_id!="" or a.play_partner!="" or not a.courtship.is_empty(): return false
+		if not u is Dictionary or not cs.has(u.get("cave")) or not coord(u.get("cell")) or not integral(u.get("entry")) or not integral(u.get("since")) or u.since<0 or u.since>now or u.get("intent")!="shelter" or a.attached!="" or a.has("rt_space") or a.has("rt_air") or a.has("rt_walk") or a.has("rt_position") or a.get("space_airborne",false) or a.leisure_id!="" or a.play_partner!="" or not a.courtship.is_empty(): return invalid_world(w,"cave_world:1548")
 		var c:Dictionary=cs[u.cave]; var width:=required_width(a)
-		if u.entry<0 or u.entry>=c.portals.size() or pos(a.cell)!=pos(c.portals[int(u.entry)].surface) or not fits(c,pos(u.cell),width): return false
-		if bool(c.portals[int(u.entry)].get("aquatic",false))!=Profiles.aquatic_resident(a) or not river_passable(c,a,pos(u.cell)):return false
+		if c.kind=="interior" and not a.get("player_avatar",false):return invalid_world(w,"cave_world:1550")
+		if u.entry<0 or u.entry>=c.portals.size() or pos(a.cell)!=pos(c.portals[int(u.entry)].surface) or not fits(c,pos(u.cell),width): return invalid_world(w,"cave_world:1551")
+		if bool(c.portals[int(u.entry)].get("aquatic",false))!=Profiles.aquatic_resident(a) or not river_passable(c,a,pos(u.cell)):return invalid_world(w,"cave_world:1552")
 		if u.has("local_point"):
-			if u.has("motion") or not Motor.valid_pair(u.local_point,float(maxi(pos(c.size).x,pos(c.size).y)*32)) or local_cell(Motor.unpack(u.local_point))!=pos(u.cell) or not floor_clear(c,a,Motor.unpack(u.local_point)): return false
+			if u.has("motion") or not Motor.valid_pair(u.local_point,float(maxi(pos(c.size).x,pos(c.size).y)*32)) or local_cell(Motor.unpack(u.local_point))!=pos(u.cell) or not floor_clear(c,a,Motor.unpack(u.local_point)): return invalid_world(w,"cave_world:1554")
 		if u.has("point_goal"):
-			if not a.get("player_avatar",false) or not a.alive or a.hp<=0 or u.has("motion") or not Motor.valid_pair(u.point_goal,float(maxi(pos(c.size).x,pos(c.size).y)*32)) or Motor.point(a).distance_to(Motor.unpack(u.point_goal))>24.01 or not floor_clear(c,a,Motor.unpack(u.point_goal)):return false
+			if not a.get("player_avatar",false) or not a.alive or a.hp<=0 or u.has("motion") or not Motor.valid_pair(u.point_goal,float(maxi(pos(c.size).x,pos(c.size).y)*32)) or Motor.point(a).distance_to(Motor.unpack(u.point_goal))>24.01 or not floor_clear(c,a,Motor.unpack(u.point_goal)):return invalid_world(w,"cave_world:1556")
 		if a.alive or int(a.get("corpse_until",-1))>now:
 			var k:String=u.cave+":"+key(pos(u.cell))
-			if occupied_cells.has(k): return false
+			if occupied_cells.has(k): return invalid_world(w,"cave_world:1559")
 			occupied_cells[k]=true
 		if u.has("motion"):
 			var m:Variant=u.motion
-			if not a.alive or a.hp<=0 or not m is Dictionary or not coord(m.get("to")) or pos(u.cell).distance_to(pos(m.to))!=1.0 or not fits(c,pos(m.to),width) or not river_passable(c,a,pos(m.to)) or not Vitals.bounded(m.get("progress"),0,0.999999): return false
-			if not Motor.valid_lod_wait(m,6):return false
-			if m.has("goal") and (not coord(m.goal) or path(c,pos(m.to),pos(m.goal),width).is_empty()): return false
+			if not a.alive or a.hp<=0 or not m is Dictionary or not coord(m.get("to")) or pos(u.cell).distance_to(pos(m.to))!=1.0 or not fits(c,pos(m.to),width) or not river_passable(c,a,pos(m.to)) or not Vitals.bounded(m.get("progress"),0,0.999999): return invalid_world(w,"cave_world:1563")
+			if not Motor.valid_lod_wait(m,6):return invalid_world(w,"cave_world:1564")
+			if m.has("goal") and (not coord(m.goal) or path(c,pos(m.to),pos(m.goal),width).is_empty()): return invalid_world(w,"cave_world:1565")
 			var k:String=u.cave+":"+key(pos(m.to))
-			if occupied_cells.has(k): return false
+			if occupied_cells.has(k): return invalid_world(w,"cave_world:1567")
 			occupied_cells[k]=true
 		var exit_exists:=false
 		for e in c.portals:
 			if e.open and bool(e.get("aquatic",false))==Profiles.aquatic_resident(a) and float(e.width)>=width and not path(c,pos(u.cell),pos(e.inside),width).is_empty(): exit_exists=true
-		if not exit_exists: return false
-	if not integral(totals.get("cave_river_food_imported",0)) or not integral(totals.get("cave_river_food_eaten",0)) or river_food_in!=int(totals.get("cave_river_food_imported",0)) or river_food_eaten!=int(totals.get("cave_river_food_eaten",0)) or river_food_in>int(totals.get("habitat049_aquatic_converted",0)):return false
+		if not exit_exists: return invalid_world(w,"cave_world:1572")
+	if not integral(totals.get("cave_river_food_imported",0)) or not integral(totals.get("cave_river_food_eaten",0)) or river_food_in!=int(totals.get("cave_river_food_imported",0)) or river_food_eaten!=int(totals.get("cave_river_food_eaten",0)) or river_food_in>int(totals.get("habitat049_aquatic_converted",0)):return invalid_world(w,"cave_world:1573")
 	for field in ["cave_seed_collected","cave_seed_eaten","cave_seed_lost","cave_water_collected","cave_water_eaten","cave_water_lost"]:
-		if not integral(totals.get(field,0)) or totals.get(field,0)<0: return false
+		if not integral(totals.get(field,0)) or totals.get(field,0)<0: return invalid_world(w,"cave_world:1575")
 	return int(totals.get("cave_seed_collected",0))==stock+int(totals.get("cave_seed_eaten",0))+int(totals.get("cave_seed_lost",0)) and int(totals.get("cave_water_collected",0))==carried_water+int(totals.get("cave_water_eaten",0))+int(totals.get("cave_water_lost",0))

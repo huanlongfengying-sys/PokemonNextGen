@@ -22,7 +22,7 @@ const CAPABILITIES={"worm":["ground","climb","compress"],"fixed":["attached","co
 # their own explicit measured profile before instantiation.
 static func collision_volume(a:Dictionary)->Vector3:
 	if preload("res://runtime/ecology/ecology_human_skill.gd").is_actor(a):return Vector3(12,10,22)
-	var dims:Array=Profiles.declaration(a.get("battle_transform",{}).get("species",a.species_id)).get("volume",[0,0,0])
+	var dims:Array=Profiles.declaration(Profiles.form_shape(a)).get("volume",[0,0,0])
 	var nominal:Vector3=Vector3(10,10,11) if a.is_egg else Vector3(dims[0],dims[1],dims[2])
 	return nominal*Profiles.Size.geometry_axes(a)
 ## A single slab intersection for locomotion, limbs and material carriers.

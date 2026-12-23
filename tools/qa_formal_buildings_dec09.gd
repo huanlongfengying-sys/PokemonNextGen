@@ -53,8 +53,9 @@ func place(g,item:String,p:Vector2i,at:Vector2i)->bool:
 	return g.ecology.resources.has(B.id_at(p)) and int(E.counts(g.ecology).get(item,0))==before-1 and is_equal_approx(float(g.player_survival.energy),98.0)
 func menu(g,r:Dictionary,kind:String)->bool:
 	var p:Vector2i=g.ecology.pos(r.cell)
-	var screen:Vector2=g.actor_layer.get_global_transform_with_canvas()*Vector2(p*32+Vector2i(16,16))
+	var screen:Vector2=g.actor_layer.get_global_transform_with_canvas()*g.ecology.Entities.Heightfield.project_cell(g.ecology,p,Vector2(16,16))
 	if not g.player_resource_menu(screen):return false
+	if g.trainer_menu_target!=r.id:g.trainer_menu.hide();return false
 	var i:int=g.trainer_menu_rows.find_custom(func(row):return row.value==kind)
 	if i<0:g.trainer_menu.hide();return false
 	g.trainer_menu.id_pressed.emit(i);g.trainer_menu.hide();return true

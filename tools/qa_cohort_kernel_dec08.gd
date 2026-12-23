@@ -48,6 +48,15 @@ func run():
 	for i in range(120):rows.append({"id":"r%03d"%i,"distance":posmod(i*37,23),"stock":1})
 	var sorted:Array=rows.duplicate();sorted.sort_custom(func(x,y):return x.distance<y.distance if x.distance!=y.distance else x.id<y.id)
 	ck(K.nearest(rows,6)==sorted.slice(0,6),"bounded candidate selection exactly preserves full sort ordering")
+	var tie_rows:Array=[]
+	for i in range(480):tie_rows.append({"id":"r%03d"%posmod(i,97),"distance":posmod(i*37,23),"ordinal":i})
+	var reference:=K.nearest(tie_rows,tie_rows.size(),false)
+	ck(K.nearest(tie_rows,tie_rows.size())==reference,"full candidate order preserves exact stable ties and all rows")
+	var slow_us:=0;var fast_us:=0
+	for i in range(12):
+		var stamp:=Time.get_ticks_usec();K.nearest(tie_rows,tie_rows.size(),false);slow_us+=Time.get_ticks_usec()-stamp
+		stamp=Time.get_ticks_usec();K.nearest(tie_rows,tie_rows.size());fast_us+=Time.get_ticks_usec()-stamp
+	print("COHORT_SORT_AB ",JSON.stringify({"rows":tie_rows.size(),"old_us":slow_us,"new_us":fast_us,"equal":K.nearest(tie_rows,tie_rows.size())==reference}))
 	ck(K.steps_until(29.9,0.2,30.0)==1 and K.steps_until(30.0,0.2,30.0)==0,"urgent threshold is not postponed")
 	var b:=S.restore_native(id,JSON.parse_string(JSON.stringify(snapshot)))
 	a=S.restore_native(id,JSON.parse_string(JSON.stringify(snapshot)))

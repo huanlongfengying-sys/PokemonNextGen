@@ -53,6 +53,7 @@ func load_catalog(root: String = ROOT) -> bool:
 		if indexed.is_empty(): return false
 		result[name]=indexed
 	tables=result
+	if has_meta("recordable_machine_index"):remove_meta("recordable_machine_index")
 	last_error=""
 	return true
 

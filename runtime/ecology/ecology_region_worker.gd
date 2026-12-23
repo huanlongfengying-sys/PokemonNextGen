@@ -15,6 +15,9 @@ var connection:StreamPeerTCP
 var launches:=0
 var completed_jobs:=0
 var last_pid:=0
+var binary_enabled:=false # Opt-in until both transport paths prove identical durable receipts.
+var binary_peer:=false
+func warm()->bool:return worker==null and child_pid>0 and OS.is_process_running(child_pid) and connection!=null
 func active()->bool:return worker!=null
 func available()->bool:
 	return OS.get_name() in ["Windows","Linux","macOS"] and FileAccess.file_exists("res://project.godot")
@@ -45,8 +48,9 @@ func _run(executable:String,project:String,job:Dictionary)->Dictionary:
 		while not stop and Time.get_ticks_usec()<deadline and OS.is_process_running(pid):
 			if server.is_connection_available():
 				var candidate:=server.take_connection()
-				if candidate!=null and IPC.receive(candidate,mini(deadline,Time.get_ticks_usec()+2000000)).get("token","")==token:
-					connection=candidate;break
+				var hello:Dictionary=IPC.receive(candidate,mini(deadline,Time.get_ticks_usec()+2000000)) if candidate!=null else {}
+				if hello.get("token","")==token:
+					connection=candidate;binary_peer=hello.get("codec","")=="NGV1";break
 				if candidate!=null:candidate.disconnect_from_host()
 			guard.lock();stop=cancelled;guard.unlock()
 			OS.delay_msec(2)
@@ -59,7 +63,9 @@ func _run(executable:String,project:String,job:Dictionary)->Dictionary:
 		_close_connection()
 		return {"ok":false,"error":"cancelled"}
 	var result:Dictionary={"ok":false,"error":"local_write"}
-	if IPC.send(connection,job,mini(started_usec+timeout_usec,Time.get_ticks_usec()+15000000)):
+	var binary:bool=binary_enabled and binary_peer
+	if binary:job["_binary_ipc"]=true
+	if IPC.send(connection,job,mini(started_usec+timeout_usec,Time.get_ticks_usec()+15000000),binary):
 		result=IPC.receive(connection,started_usec+timeout_usec)
 		if result.is_empty():result={"ok":false,"error":"local_response"}
 	if result.get("ok",false):
@@ -67,6 +73,7 @@ func _run(executable:String,project:String,job:Dictionary)->Dictionary:
 	else:_close_connection()
 	return result
 func _close_connection()->void:
+	binary_peer=false
 	if connection!=null:connection.disconnect_from_host();connection=null
 	guard.lock();var pid:=child_pid;child_pid=0;guard.unlock()
 	if pid>0 and OS.is_process_running(pid):OS.kill(pid)

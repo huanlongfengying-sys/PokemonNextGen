@@ -9,6 +9,7 @@ const Injury=preload("res://runtime/ecology/ecology_injury.gd")
 const Relations=preload("res://runtime/ecology/ecology_relationships.gd")
 const Strategy=preload("res://runtime/ecology/ecology_strategic_cognition.gd")
 const Settlement=preload("res://runtime/ecology/ecology_human_settlement.gd")
+const Diplomacy=preload("res://runtime/ecology/ecology_human_diplomacy.gd")
 const CAPACITY:=20
 const INTERVAL:=60
 const CONFIRM_MINUTES:=120
@@ -17,28 +18,58 @@ static func family(a:Dictionary)->String:
 	return str(Profiles.get_profile(a).get("tribe_family",""))
 static func living(a:Dictionary)->bool: return a.alive and a.custody=="wild" and POLICY.has(family(a))
 static func mature(a:Dictionary)->bool:
-	return living(a) and not Profiles.solitary(a) and not a.is_egg and a.species_id in POLICY[family(a)].mature and a.stage_age>=POLICY[family(a)].maturity
+	return living(a) and not Profiles.HumanSpecies.child(a) and not Profiles.solitary(a) and not a.is_egg and a.species_id in POLICY[family(a)].mature and (a.stage_age>=POLICY[family(a)].maturity or a.get("player_avatar",false) and a.species_id=="HUMAN")
 static func candidate(a:Dictionary)->bool:
 	return mature(a) and a.hp>0 and Vitals.percent(a)>=65 and not Injury.needs_rest(a)
+# Derived only during a synchronous social pass; snapshots keep one registry.
+# Transient UID buckets, never a second actor store. Exact range stays with caller.
+static func index_contact(grid:Dictionary,uid:String,at:Vector2i,radius:int)->void:
+	var key:=at/(radius+1)
+	if not grid.has(key):grid[key]=[]
+	grid[key].append(uid)
+
+static func neighbors(grid:Dictionary,at:Vector2i,radius:int,reach:int=-1)->Array:
+	var key:=at/(radius+1)
+	var span:=1 if reach<=radius else ceili(float(reach)/(radius+1))
+	var ids:Array=[]
+	for y in range(-span,span+1):
+		for x in range(-span,span+1):
+			var cell:=key+Vector2i(x,y)
+			if grid.has(cell):ids.append_array(grid[cell])
+	return ids
+
+static func membership(w)->Dictionary:
+	var index:Dictionary={}
+	for id in w.tribes:
+		for uid in w.tribes[id].members:index[uid]=id
+	return index
+
 static func group_of(w,uid:String)->String:
+	if w.has_meta("social_members"):return w.get_meta("social_members").get(uid,"")
 	for id in w.tribes:
 		if w.tribes[id].members.has(uid): return id
 	return ""
 static func on_duty(w,uid:String)->bool:
+	# Native autonomous combat asks the ordinary duty admission gate.
+	# Explicit trainer challenges are outside this scoped scheduler call.
+	if w.get_meta("autonomous_combat_boundary",false) and w.HumanNPC.Adventure.reserved(w,w.animals.get(uid,{})):return true
 	var id:=group_of(w,uid)
 	return id!="" and w.tribes[id].get("mission",{}).get("slots",{}).has(uid)
 static func bond(a:Dictionary,b:Dictionary,now:int)->bool:
 	var r:Dictionary=a.relationships.get(b.uid,{})
 	return int(r.get("contact_minutes",0))>=30 and int(r.get("trust",0))>=4 and int(r.get("affinity",0))>=10 and int(r.get("last_contact",-1))>=now-4320
-static func compatible(w,a:Dictionary,b:Dictionary)->bool:
-	return a.uid!=b.uid and mature(a) and mature(b) and family(a)==family(b) and w.distance(w.pos(a.cell),w.pos(b.cell))<=6 and bond(a,b,w.minute) and bond(b,a,w.minute) and Traits.willing(a,b,"social") and Traits.willing(b,a,"social")
-static func create(w,a:Dictionary,b:Dictionary)->String:
-	if not compatible(w,a,b) or group_of(w,a.uid)!="" or group_of(w,b.uid)!="": return ""
+static func compatible(w,a:Dictionary,b:Dictionary,negotiated:bool=false)->bool:
+	return a.uid!=b.uid and mature(a) and mature(b) and family(a)==family(b) and w.distance(w.pos(a.cell),w.pos(b.cell))<=6 and (bond(a,b,w.minute) and bond(b,a,w.minute) or negotiated and Diplomacy.negotiated(a,b,w.minute)) and Traits.willing(a,b,"social") and Traits.willing(b,a,"social")
+static func create(w,a:Dictionary,b:Dictionary,negotiated:bool=false)->String:
+	if not compatible(w,a,b,negotiated) or group_of(w,a.uid)!="" or group_of(w,b.uid)!="": return ""
 	var id:String="tribe:%06d"%w.next_tribe; w.next_tribe+=1
 	w.tribes[id]={"id":id,"family":family(a),"created":w.minute,"members":{a.uid:w.minute,b.uid:w.minute},"leader":"","nominee":"","nominated_at":-1,"leader_since":-1,"last_invite":-1}
+	if w.has_meta("social_members"):
+		var index:Dictionary=w.get_meta("social_members")
+		index[a.uid]=id;index[b.uid]=id
 	w.event("tribe_formed",a.uid,{"tribe":id,"partner":b.uid}); w.event("tribe_joined",b.uid,{"tribe":id})
 	return id
-static func admit(w,id:String,a:Dictionary,kin:bool=false)->bool:
+static func admit(w,id:String,a:Dictionary,kin:bool=false,negotiated:bool=false)->bool:
 	if not w.tribes.has(id) or not living(a) or group_of(w,a.uid)!="": return false
 	if Profiles.solitary(a) and Profiles.stage(a,"adult"): return false
 	var g:Dictionary=w.tribes[id]
@@ -48,9 +79,10 @@ static func admit(w,id:String,a:Dictionary,kin:bool=false)->bool:
 		var b:Dictionary=w.animals.get(uid,{})
 		if b.is_empty():continue
 		if kin and (uid in a.parents or a.get("family_guardian","")==uid) and b.alive: accepted=true; break
-		if not kin and compatible(w,a,b): accepted=true; break
+		if not kin and compatible(w,a,b,negotiated): accepted=true; break
 	if not accepted: return false
 	if g.get("mission",{}).get("kind","")=="migration": end_mission(w,g,"membership_changed")
+	if w.has_meta("social_members"):w.get_meta("social_members")[a.uid]=id
 	g.members[a.uid]=w.minute; w.event("tribe_joined",a.uid,{"tribe":id,"kin":kin}); return true
 static func inherit(w,a:Dictionary)->void:
 	if mature(a): return
@@ -62,8 +94,13 @@ static func clear_leader(w,g:Dictionary,reason:String)->void:
 	if not g.get("mission",{}).is_empty(): end_mission(w,g,"leader_changed")
 	g.leader=""; g.leader_since=-1; g.nominee=""; g.nominated_at=-1
 	g.erase("strategy")
-	g.erase("human_work")
+	# A leadership vacancy doesn't erase another member's paid labor.
+	# A departing worker still loses their own assignment in leave().
+	if g.members.size()<2:g.erase("human_work")
+	if reason!="succession":g.erase("public_priority")
 static func leave(w,uid:String,reason:String)->void:
+	if reason=="death" and w.animals.get(uid,{}).get("species_id","")=="HUMAN":
+		load("res://runtime/ecology/ecology_human_family.gd").succeed_facilities(w,w.animals[uid])
 	var id:=group_of(w,uid)
 	if id=="": return
 	var g:Dictionary=w.tribes[id]
@@ -72,10 +109,16 @@ static func leave(w,uid:String,reason:String)->void:
 	if g.nominee==uid: g.nominee=""; g.nominated_at=-1
 	if uid in g.get("split_members",[]): g.split_candidate=""; g.split_members=[]; g.split_since=-1
 	if g.get("mission",{}).get("slots",{}).has(uid): end_mission(w,g,"member_left")
+	if w.has_meta("social_members"):w.get_meta("social_members").erase(uid)
 	g.members.erase(uid); w.event("tribe_left",uid,{"tribe":id,"reason":reason})
-	if g.get("human_work",{}).get("worker","")==uid:g.erase("human_work")
+	if g.get("human_work",{}).get("worker","")==uid:
+		var goal:String=g.human_work.goal
+		g.erase("human_work")
+		if g.leader!="" and g.members.size()>=2 and not g.has("public_priority"):g.public_priority=goal
 	if g.members.size()<2: clear_leader(w,g,"too_few_members")
-	if g.members.is_empty(): w.tribes.erase(id)
+	if g.members.is_empty():
+		if reason!="unification" and g.family=="human" and g.has("territory"):w.event("settlement_abandoned",uid,{"tribe":id,"cell":g.territory.duplicate(),"reason":reason})
+		w.tribes.erase(id)
 static func aptitude(w,a:Dictionary,g:Dictionary)->float:
 	var stats:Dictionary=w.individual.stats(a); var strength:=0.0; var experience:=0.0
 	for key in ["HP","ATTACK","DEFENSE","SPECIAL_ATTACK","SPECIAL_DEFENSE","SPEED"]: strength+=float(stats[key])
@@ -186,7 +229,7 @@ static func border_claim(w,a:Dictionary,b:Dictionary)->Dictionary:
 	var id:=group_of(w,a.uid);var rival:=group_of(w,b.uid)
 	if rival=="" or rival==id:return {}
 	var g:Dictionary=w.tribes[id];var h:Dictionary=w.tribes[rival]
-	if h.leader=="" or POLICY[g.family].food!=POLICY[h.family].food:return {}
+	if h.leader=="" or POLICY[g.family].food!=POLICY[h.family].food or Diplomacy.truce(w,g,h):return {}
 	var m:Dictionary=g.mission;var p:Vector2i=w.pos(m.center)
 	if not w.resources.has(m.resource) or w.resources[m.resource].stock<=0:return {}
 	if w.distance(border_home(w,g),p)>border_radius(w,g) or w.distance(border_home(w,h),p)>border_radius(w,h) or w.distance(w.pos(b.cell),p)>3:return {}
@@ -206,7 +249,7 @@ static func plan_border(w,g:Dictionary)->bool:
 		if id==g.id:continue
 		var h:Dictionary=w.tribes[id]
 		if remote_owned(w,h):continue
-		if h.leader=="" or h.members.size()<2 or POLICY[h.family].food!=POLICY[g.family].food:continue
+		if h.leader=="" or h.members.size()<2 or POLICY[h.family].food!=POLICY[g.family].food or Diplomacy.truce(w,g,h):continue
 		var other:=border_home(w,h)
 		if w.distance(home,other)>border_radius(w,g)+border_radius(w,h):continue
 		for rid in w.indexed_resource_ids(POLICY[g.family].food,home,border_radius(w,g)):
@@ -355,19 +398,21 @@ static func plan_duty(w,g:Dictionary,goal:String="")->void:
 		var a:Dictionary=w.animals[uid]
 		if goal in ["","nursery_watch"] and a.is_egg and a.attached!="" and w.resources.has(a.attached) and w.distance(w.pos(leader.cell),w.pos(a.cell))<=8:
 			if start_mission(w,g,"nursery_watch",a.attached,[leader.uid],w.pos(a.cell)): return
-	var here:=food_score(w,home,g.family); var best:Dictionary={}; var best_score:=here+20.0
+	var threatened:bool=w.Defense.hazard_memory(w,leader,home)
+	var here:=food_score(w,home,g.family); var best:Dictionary={}; var best_score:=0.0 if threatened else here+20.0
+	if threatened:goal="migration"
 	var patrol:Dictionary={}; var patrol_cost:=999
 	var keys:Array=w.indexed_resource_ids(POLICY[g.family].food,w.pos(leader.cell),12).duplicate(); keys.sort()
 	var strategic_target:String=g.get("strategy",{}).get("target","")
 	if goal=="migration" and w.resources.has(strategic_target):
 		var r:Dictionary=w.resources[strategic_target]
-		if r.stock>0 and w.distance(home,w.pos(r.cell))>=6 and start_mission(w,g,"migration",r.id,ids,w.pos(r.cell)):return
+		if r.stock>0 and not w.Defense.hazard_memory(w,leader,w.pos(r.cell)) and w.distance(home,w.pos(r.cell))>=6 and start_mission(w,g,"migration",r.id,ids,w.pos(r.cell)):return
 	for id in keys:
 		var r:Dictionary=w.resources[id]
 		if r.kind!=POLICY[g.family].food or r.stock<=0: continue
 		var p:Vector2i=w.pos(r.cell); var d:int=w.distance(w.pos(leader.cell),p)
 		if d<3 or d>12: continue
-		if goal in ["","migration"] and w.distance(home,p)>=6:
+		if goal in ["","migration"] and w.distance(home,p)>=6 and not w.Defense.hazard_memory(w,leader,p):
 			var score:=food_score(w,p,g.family)
 			if score>best_score: best_score=score; best=r
 		if d<patrol_cost and w.distance(home,p)<=8: patrol=r; patrol_cost=d
@@ -378,7 +423,7 @@ static func plan_duty(w,g:Dictionary,goal:String="")->void:
 static func challenge(w,g:Dictionary,uid:String)->bool:
 	if g.leader=="" or uid==g.leader or not g.members.has(uid) or not g.get("challenge",{}).is_empty() or w.minute-int(g.get("last_challenge",-1440))<1440: return false
 	var a:Dictionary=w.animals[uid]; var b:Dictionary=w.animals[g.leader]
-	if not candidate(a) or not candidate(b) or aptitude(w,a,g)<aptitude(w,b,g)*0.85: return false
+	if not candidate(a) or not candidate(b) or w.HumanNPC.Adventure.reserved(w,a) or w.HumanNPC.Adventure.reserved(w,b) or aptitude(w,a,g)<aptitude(w,b,g)*0.85: return false
 	if not w.Combat.start(w,uid,b.uid): return false
 	g.challenge={"session":w.duel_of(uid),"challenger":uid,"incumbent":b.uid}; g.last_challenge=w.minute
 	w.event("tribe_challenge",uid,{"tribe":g.id,"leader":b.uid,"session":g.challenge.session}); return true
@@ -412,6 +457,7 @@ static func split(w,g:Dictionary)->bool:
 	if g.get("split_candidate","")!=chosen or g.get("split_members",[])!=faction:
 		g.split_candidate=chosen; g.split_members=faction; g.split_since=w.minute; return false
 	if w.minute-int(g.split_since)<1440: return false
+	if g.get("human_work",{}).has("progress") and g.human_work.worker in faction:return false
 	# No parent is taken from a dependent egg or pupa in this initial policy.
 	for uid in g.members:
 		if not mature(w.animals[uid]) and w.animals[uid].parents.any(func(p):return p in faction): return false
@@ -421,6 +467,8 @@ static func split(w,g:Dictionary)->bool:
 		leave(w,uid,"fission"); members[uid]=w.minute
 	w.tribes[new_id]={"id":new_id,"family":g.family,"created":w.minute,"members":members,"leader":"","nominee":"","nominated_at":-1,"leader_since":-1,"last_invite":-1}
 	g.split_candidate=""; g.split_since=-1; g.split_members=[]
+	if w.has_meta("social_members"):
+		for uid in faction:w.get_meta("social_members")[uid]=new_id
 	w.event("tribe_split",chosen,{"tribe":g.id,"new_tribe":new_id,"members":faction}); return true
 static func remote_owned(w,g:Dictionary)->bool:
 	return "habitat_records" in w and not g.members.is_empty() and g.members.keys().all(func(uid):return w.habitat_records.has(uid))
@@ -472,57 +520,85 @@ static func cohort_challenge(w,g:Dictionary,uid:String,budgets:Dictionary)->bool
 
 # Ordinary social contacts and governance run on population events. Active
 # missions/challenges are never approximated here; admission keeps them native.
+static func refresh_members(w,g:Dictionary)->void:
+	for uid in g.members.keys():
+		var a:Dictionary=w.animals.get(uid,{})
+		if a.is_empty() or not living(a):leave(w,uid,"unavailable");continue
+		if Profiles.solitary(a) and Profiles.stage(a,"adult"):leave(w,uid,"solitary");continue
+		if not mature(a) or w.minute-int(g.members[uid])<4320:continue
+		var connected:=false
+		for other in g.members:
+			if other==uid:continue
+			var b:Dictionary=w.animals.get(other,{})
+			if b.is_empty() or not living(b):continue
+			if w.distance(w.pos(a.cell),w.pos(b.cell))<=8 or bond(a,b,w.minute):
+				connected=true;break
+		if not connected:leave(w,uid,"separated")
+
+static func recruit(w,a:Dictionary,b:Dictionary)->bool:
+	var human:bool=a.species_id=="HUMAN" and b.species_id=="HUMAN"
+	if human and (a.get("player_avatar",false) or b.get("player_avatar",false)):return false
+	if not compatible(w,a,b,human):return false
+	var first:=group_of(w,a.uid);var second:=group_of(w,b.uid)
+	if first=="" and second=="":return create(w,a,b,human)!=""
+	if first=="":return admit(w,second,a,false,human)
+	if second=="":return admit(w,first,b,false,human)
+	return false
+
+static func leadership(w,g:Dictionary,budgets:Variant=null)->void:
+	if g.leader!="":
+		var leader:Dictionary=w.animals[g.leader]
+		if Vitals.percent(leader)<70 and leader.stage_age>Profiles.adult_lifespan_minutes(leader)*0.85:resign(w,g,"old_age")
+	elect(w,g)
+	if g.family=="human" or g.leader=="" or g.nominee=="" or g.nominee==g.leader:return
+	if float(Traits.traits(w.animals[g.nominee]).courage)<=0.65:return
+	if budgets==null:challenge(w,g,g.nominee)
+	else:cohort_challenge(w,g,g.nominee,budgets)
+
 static func cohort_tick(w,budgets:Dictionary)->void:
 	if not w.load_identity():return
+	w.set_meta("social_members",membership(w))
 	var groups:Array=w.tribes.keys();groups.sort()
 	for id in groups:
 		if not w.tribes.has(id):continue
 		var g:Dictionary=w.tribes[id]
 		if not g.get("mission",{}).is_empty() or not g.get("challenge",{}).is_empty() or not g.members.keys().all(func(uid):return w.animals.has(uid)):continue
-		for uid in g.members.keys():
-			if not living(w.animals[uid]):leave(w,uid,"unavailable");continue
-			var a:Dictionary=w.animals[uid]
-			if Profiles.solitary(a) and Profiles.stage(a,"adult"):leave(w,uid,"solitary");continue
-			if not mature(a) or w.minute-int(g.members[uid])<4320:continue
-			var connected:=false
-			for other in g.members:
-				if other==uid:continue
-				var b:Dictionary=w.animals[other]
-				if living(b) and (w.distance(w.pos(a.cell),w.pos(b.cell))<=8 or bond(a,b,w.minute)):connected=true;break
-			if not connected:leave(w,uid,"separated")
-	# Build social buckets from due members only. Never search the whole
-	# world for each resident; one actual contact per available participant.
+		refresh_members(w,g)
+	# Bucket boundaries are not social barriers. Rank actual reachable contacts.
 	var buckets:Dictionary={}
+	var centers:Dictionary={}
 	for uid in budgets:
 		var a:Dictionary=w.animals.get(uid,{})
 		if a.is_empty() or not mature(a) or a.hp<=0 or a.hunger>=40 or a.thirst>=48 or a.energy<45 or a.has("region_journey") or a.has("underground") or a.attached!="" or int(budgets[uid])<10:continue
-		var k:String="%s:%d,%d"%[family(a),int(w.pos(a.cell).x/24),int(w.pos(a.cell).y/24)]
-		if not buckets.has(k):buckets[k]=[]
-		buckets[k].append(uid)
-	for ids in buckets.values():
-		ids.sort()
-		var matched:Dictionary={}
-		for uid in ids:
-			if matched.has(uid):continue
-			var a:Dictionary=w.animals[uid];var best:="";var score:=-INF
-			for other in ids:
-				if other==uid or matched.has(other):continue
-				var b:Dictionary=w.animals[other];var distance:int=w.distance(w.pos(a.cell),w.pos(b.cell))
-				if distance>6 or not Traits.willing(a,b,"social") or not Traits.willing(b,a,"social"):continue
-				var value:float=float(Relations.affinity(a,other))-float(distance)
-				if value>score:best=other;score=value
-			if best=="":continue
-			var b:Dictionary=w.animals[best]
-			matched[uid]=true;matched[best]=true
-			for member in [a,b]:
-				Profiles.Size.pay_energy(member,maxf(0.0,float(member.energy)-0.5));member.social=minf(100.0,float(member.social)+2.0)
-				budgets[member.uid]=int(budgets[member.uid])-10
-			Relations.contact(a,b.uid,10,w.minute,true);Relations.contact(b,a.uid,10,w.minute,true)
-			w.event("remote_tribe_contact",uid,{"partner":best,"minutes":10})
-			var first:=group_of(w,uid);var second:=group_of(w,best)
-			if first=="" and second=="":create(w,a,b)
-			elif first=="" and second!="":admit(w,second,a)
-			elif second=="" and first!="":admit(w,first,b)
+		var key:String=family(a)
+		var sector:Vector2i=w.pos(a.cell)
+		if not buckets.has(key):buckets[key]={}
+		index_contact(buckets[key],uid,sector,6);centers[uid]=sector
+	var ids:Array=centers.keys();ids.sort()
+	var matched:Dictionary={}
+	for uid in ids:
+		if matched.has(uid):continue
+		var a:Dictionary=w.animals[uid];var best:="";var score:=-INF
+		var cells:Dictionary=buckets[family(a)]
+		for other in neighbors(cells,centers[uid],6):
+			if other==uid or matched.has(other):continue
+			var b:Dictionary=w.animals[other];var distance:int=w.distance(w.pos(a.cell),w.pos(b.cell))
+			if distance>6 or not Traits.willing(a,b,"social") or not Traits.willing(b,a,"social"):continue
+			var value:float=float(Relations.affinity(a,other))-float(distance)
+			if value>score or value==score and other<best:best=other;score=value
+		if best=="":continue
+		var b:Dictionary=w.animals[best]
+		matched[uid]=true;matched[best]=true
+		for member in [a,b]:
+			Profiles.Size.pay_energy(member,maxf(0.0,float(member.energy)-0.5));member.social=minf(100.0,float(member.social)+2.0)
+			budgets[member.uid]=int(budgets[member.uid])-10
+		Relations.contact(a,b.uid,10,w.minute,true);Relations.contact(b,a.uid,10,w.minute,true)
+		w.event("remote_tribe_contact",uid,{"partner":best,"minutes":10})
+		var first:=group_of(w,uid);var second:=group_of(w,best)
+		if first=="" or second=="":recruit(w,a,b)
+		elif first!=second and a.species_id=="HUMAN" and b.species_id=="HUMAN":
+			if w.tribes[first].leader==uid and w.tribes[second].leader==best:
+				Diplomacy.autonomous_union(w,a,b)
 	for uid in budgets:
 		var a:Dictionary=w.animals.get(uid,{})
 		if not a.is_empty() and living(a) and group_of(w,uid)=="":inherit(w,a)
@@ -530,12 +606,7 @@ static func cohort_tick(w,budgets:Dictionary)->void:
 	for id in groups:
 		var g:Dictionary=w.tribes[id]
 		if g.members.size()<2 or not g.members.keys().all(func(uid):return w.animals.has(uid)) or not g.get("mission",{}).is_empty() or not g.get("challenge",{}).is_empty():continue
-		if g.leader!="":
-			var leader:Dictionary=w.animals[g.leader]
-			if Vitals.percent(leader)<70 and leader.stage_age>Profiles.adult_lifespan_minutes(leader)*0.85:resign(w,g,"old_age")
-		elect(w,g)
-		if g.family!="human" and g.leader!="" and g.nominee!="" and g.nominee!=g.leader and float(Traits.traits(w.animals[g.nominee]).courage)>0.65:
-			cohort_challenge(w,g,g.nominee,budgets)
+		leadership(w,g,budgets)
 		split(w,g)
 		if g.leader!="":
 			var leader:Dictionary=w.animals[g.leader]
@@ -543,54 +614,42 @@ static func cohort_tick(w,budgets:Dictionary)->void:
 			if g.family!="human":Strategy.plan_group(w,g,str(POLICY[g.family].food))
 			w.event("remote_tribe_hour",g.leader,{"tribe":id,"members":g.members.size(),"territory":g.territory})
 
+	w.remove_meta("social_members")
+
 static func tick(w)->void:
 	var live_groups:Array=w.tribes.keys().filter(func(id):return not remote_owned(w,w.tribes[id])); live_groups.sort()
 	for id in live_groups:
 		advance_mission(w,w.tribes[id]); resolve_challenge(w,w.tribes[id])
 	if w.minute%INTERVAL!=0: return
+	w.set_meta("social_members",membership(w))
 	var groups:Array=w.tribes.keys().filter(func(id):return not remote_owned(w,w.tribes[id])); groups.sort()
 	for id in groups:
 		var g:Dictionary=w.tribes[id]
-		for uid in g.members.keys():
-			if not w.animals.has(uid) or not living(w.animals[uid]): leave(w,uid,"unavailable"); continue
-			var a:Dictionary=w.animals[uid]
-			if Profiles.solitary(a) and Profiles.stage(a,"adult"): leave(w,uid,"solitary"); continue
-			if not mature(a) or w.minute-int(g.members[uid])<4320: continue
-			var connected:=false
-			for other in g.members:
-				if other==uid or not w.animals.has(other): continue
-				var b:Dictionary=w.animals[other]
-				if living(b) and (w.distance(w.pos(a.cell),w.pos(b.cell))<=8 or bond(a,b,w.minute)): connected=true; break
-			if not connected: leave(w,uid,"separated")
+		refresh_members(w,g)
 	var ids:Array=w.animals.keys(); ids.sort()
 	for uid in ids:
 		var a:Dictionary=w.animals[uid]
 		if not living(a) or group_of(w,uid)!="": continue
 		inherit(w,a)
 		if group_of(w,uid)!="" or not mature(a): continue
-		for other in ids:
-			var b:Dictionary=w.animals[other]
-			if not compatible(w,a,b): continue
-			var id:=group_of(w,other)
-			if id!="":
-				if admit(w,id,a): break
-			elif create(w,a,b)!="": break
+		# Both bond and negotiated membership require an actual relationship.
+		var known:Array=a.relationships.keys();known.sort()
+		for other in known:
+			if w.animals.has(other) and recruit(w,a,w.animals[other]):break
 	groups=w.tribes.keys().filter(func(id):return not remote_owned(w,w.tribes[id])); groups.sort()
 	for id in groups:
 		var g:Dictionary=w.tribes[id]
 		if g.members.size()<2: continue
-		if g.leader!="":
-			var leader:Dictionary=w.animals[g.leader]
-			if Vitals.percent(leader)<70 and leader.stage_age>Profiles.adult_lifespan_minutes(leader)*0.85: resign(w,g,"old_age")
-		elect(w,g)
-		if g.family!="human" and g.leader!="" and g.nominee!="" and g.nominee!=g.leader and Traits.traits(w.animals[g.nominee]).courage>0.65: challenge(w,g,g.nominee)
+		leadership(w,g)
 		if g.leader!="" and g.family!="human":
 			var goal:=Strategy.plan_group(w,g,str(POLICY[g.family].food))
+			if w.Defense.hazard_memory(w,w.animals[g.leader],territory(w,g)):goal="migration"
 			if goal=="gather":organize(w,g)
 			elif goal=="border_watch":
 				if not plan_border(w,g):plan_duty(w,g,"patrol")
 			elif goal!="recover":plan_duty(w,g,goal)
 		split(w,g)
+	w.remove_meta("social_members")
 	Strategy.contests(w,{},false,func(a,b):return Strategy.native_cave_withdraw(w,a,b))
 static func integral(v:Variant)->bool: return (v is int or v is float) and is_finite(float(v)) and v==floor(float(v))
 static func valid(groups:Variant,actors:Dictionary,now:int,next:Variant,bounds:Vector2i=Vector2i(64,48))->bool:

@@ -194,6 +194,9 @@ static func local_far(w,a:Dictionary)->bool:
 
 static func eligible(w,a:Dictionary)->bool:
 	if not local_far(w,a):return false
+	# Detailed human owners with a real party must not have their native
+	# work decisions consumed by the quiet-rest shortcut.
+	if a.get("species_id","")=="HUMAN":return false
 	if not a.alive or a.is_egg or a.hp<=0 or a.get("custody","wild")!="wild" or a.has("trainer_id") or a.has("quest_id") or str(a.get("nickname",""))!="" or _has_unresolved_action(a):return false
 	if not w.Profiles.mobile(a) or w.Caves.residence(a) or not (w.Motor.ground_actor(a) or w.Profiles.air_support(a)):return false
 	if w.Profiles.aquatic_resident(a) and (not w.Entities.Basins.supports(w,a,w.pos(a.cell)) or absf(w.Motor.point3(w,a).z)>0.001):return false
@@ -213,10 +216,8 @@ static func cave_eligible(w,a:Dictionary)->bool:
 	return a.alive and not a.is_egg and a.hp>0 and a.get("custody","wild")=="wild" and not a.has("trainer_id") and not a.has("quest_id") and str(a.get("nickname",""))=="" and not _has_unresolved_action(a) and not w.Rodents.dependent(a) and not w.Birds.dependent(a) and not w.Injury.needs_rest(a) and w.duel_of(a.uid)=="" and not w.rampage_ids.has(a.uid) and a.status=="NONE"
 
 static func prepare(w)->Dictionary:
-	var groups:Dictionary={};var members:Dictionary={};var habitats:Dictionary={};var social:Dictionary={}
+	var groups:Dictionary={};var members:Dictionary={};var habitats:Dictionary={};var social:Dictionary=w.Tribes.membership(w)
 	var cave_groups:Dictionary={};var cave_members:Dictionary={};var cave_pools:Dictionary={}
-	for id in w.tribes:
-		for uid in w.tribes[id].members:social[uid]=id
 	var ids:Array=w.animals.keys();ids.sort()
 	for uid in ids:
 		var a:Dictionary=w.animals[uid]

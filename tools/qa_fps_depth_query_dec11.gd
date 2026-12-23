@@ -22,8 +22,7 @@ func legacy_sync(d,remote:Dictionary={},flight:Variant=null)->void:
 		var r:Dictionary=w.resources[id];var p:Vector2i=w.pos(r.cell);var raw:=Vector2(p)*32.0;var h:=float(H.display_height(w,p));var volume:Node2D=node.get_node_or_null("BuildingVolume")
 		node.set_meta("depth_target",{"resource":id})
 		if is_instance_valid(volume) and volume.visible:
-			for face in volume.get_children():
-				if face is Polygon2D:d.polygon_face(face,raw,h,volume)
+			d.submit_volume(volume,raw,h)
 			if s.visible:d.suppress(s)
 		else:d.billboard(s,raw,h,d.view.to_local(node.global_position),16.0,true)
 		var flame:AnimatedSprite2D=node.get_node_or_null("CampfireFlame")
@@ -52,8 +51,7 @@ func legacy_sync(d,remote:Dictionary={},flight:Variant=null)->void:
 			var s:Sprite2D=anchor.sprite;var volume:Node2D=n.get_node_or_null("BuildingVolume")
 			if is_instance_valid(volume) and volume.visible:
 				var grid_bound:bool=preload("res://runtime/ecology/ecology_building_orbit.gd").kind(anchor.resource) in ["ground","wall","roof","deck","access"]
-				for face in volume.get_children():
-					if face is Polygon2D:d.polygon_face(face,anchor.raw,anchor.support,volume,strip.region_scale if grid_bound else Vector2.ONE)
+				d.submit_volume(volume,anchor.raw,anchor.support,strip.region_scale if grid_bound else Vector2.ONE)
 			else:d.billboard(s,anchor.raw,anchor.support,d.view.to_local(n.global_position),16.0,true)
 		for anchor in strip.bodies:
 			var s:Sprite2D=anchor.node

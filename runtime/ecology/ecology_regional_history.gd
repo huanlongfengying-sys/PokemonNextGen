@@ -10,11 +10,15 @@ static func marker(events:Array,uid:String,kind:String,minute:int,data:Dictionar
 static func arrival_valid(w,a:Dictionary,s:Dictionary)->bool:
  if not a.has("regional_arrival"):return true
  var r:Variant=a.regional_arrival
- if not w.has_meta("region_id") or not r is Dictionary or r.size()!=3 or not Atlas.valid_id(r.get("from")) or not w.Combat.integral(r.get("minute")) or not w.Combat.integral(r.get("serial")):return false
+ if not w.has_meta("region_id") or not r is Dictionary or r.size()!=3+int(r.has("route")) or not Atlas.valid_id(r.get("from")) or not w.Combat.integral(r.get("minute")) or not w.Combat.integral(r.get("serial")):return false
  if r.minute<0 or r.minute>s.minute or r.serial<0 or r.serial>int(s.totals.get("battle_serial",0)):return false
  var id:String=w.get_meta("region_id")
- if Atlas.neighbor(r.from,Atlas.point(id)-Atlas.point(r.from))!=id:return false
- return marker(s.events,a.uid,"regional_transfer_in",int(r.minute),{"from":r.from,"to":id,"arrival_serial":r.serial})
+ var data:Dictionary={"from":r.from,"to":id,"arrival_serial":r.serial}
+ if r.has("route"):
+  if r.route!="portal" or r.from==id:return false
+  data.route="portal"
+ elif Atlas.neighbor(r.from,Atlas.point(id)-Atlas.point(r.from))!=id:return false
+ return marker(s.events,a.uid,"regional_transfer_in",int(r.minute),data)
 static func projection(w,s:Dictionary,local:Dictionary)->Dictionary:
  var archives:Variant=s.get("regional_history",{})
  if not archives is Dictionary:return {}
@@ -34,10 +38,14 @@ static func projection(w,s:Dictionary,local:Dictionary)->Dictionary:
  var id:String=w.get_meta("region_id")
  for uid in archives:
   var row:Variant=archives[uid]
-  if local.has(uid) or not known.has(uid) or not row is Dictionary or row.size()!=4 or not row.get("actor") is Dictionary or row.actor.get("uid")!=uid or not Atlas.valid_id(row.get("to")):return {}
-  if Atlas.neighbor(id,Atlas.point(row.to)-Atlas.point(id))!=row.to:return {}
+  if local.has(uid) or not known.has(uid) or not row is Dictionary or row.size()!=4+int(row.has("route")) or not row.get("actor") is Dictionary or row.actor.get("uid")!=uid or not Atlas.valid_id(row.get("to")):return {}
+  if row.has("route"):
+   if row.route!="portal" or row.to==id:return {}
+  elif Atlas.neighbor(id,Atlas.point(row.to)-Atlas.point(id))!=row.to:return {}
   if not w.Combat.integral(row.get("minute")) or row.minute<0 or row.minute>s.minute or not w.Combat.integral(row.get("serial")) or row.serial<0 or row.serial>int(s.totals.get("battle_serial",0)):return {}
-  if not marker(s.events,uid,"regional_transfer_out",int(row.minute),{"from":id,"to":row.to,"departure_serial":row.serial}):return {}
+  var receipt:Dictionary={"from":id,"to":row.to,"departure_serial":row.serial}
+  if row.has("route"):receipt.route=row.route
+  if not marker(s.events,uid,"regional_transfer_out",int(row.minute),receipt):return {}
   var a:Dictionary=w.individual.migrate(row.actor,false)
   if a.is_empty() or not w.Realtime.Program.valid_actor(a,int(row.serial)) or a.has("battle_transform") or a.has("body_shape"):return {}
   if not arrival_valid(w,a,s):return {}

@@ -71,7 +71,7 @@ static func tick_actor(w,a:Dictionary)->bool:
 			if a.activity!="rest" or not w.Defense.grounded(a): return false
 			a.ecology_home=w.xy(w.pos(a.cell))
 			w.event("individual_range_settled",a.uid,{"center":a.ecology_home})
-		elif w.Competition.avoids_home(w,a,w.pos(a.ecology_home)) and not w.Competition.avoids_home(w,a,w.pos(a.cell)) and w.distance(w.pos(a.cell),w.pos(a.ecology_home))>=4 and a.activity=="rest" and w.Defense.grounded(a):
+		elif (w.Competition.avoids_home(w,a,w.pos(a.ecology_home)) or w.Defense.hazard_memory(w,a,w.pos(a.ecology_home))) and not w.Competition.avoids_home(w,a,w.pos(a.cell)) and not w.Defense.hazard_memory(w,a,w.pos(a.cell)) and w.distance(w.pos(a.cell),w.pos(a.ecology_home))>=4 and a.activity=="rest" and w.Defense.grounded(a):
 			var old:Array=a.ecology_home.duplicate()
 			a.ecology_home=w.xy(w.pos(a.cell))
 			w.event("individual_range_relocated",a.uid,{"from":old,"center":a.ecology_home})
@@ -82,7 +82,7 @@ static func tick_actor(w,a:Dictionary)->bool:
 		if group!="" and w.tribes[group].has("territory"): row={"center":w.tribes[group].territory}
 	if row.is_empty(): return false
 	var here:Vector2i=w.pos(a.cell); var center:Vector2i=w.pos(row.center)
-	if w.Competition.avoids_home(w,a,center) or w.distance(here,center)<=radius: return false
+	if w.Competition.avoids_home(w,a,center) or w.Defense.hazard_memory(w,a,center) or w.distance(here,center)<=radius: return false
 	var choices:Array=[]
 	for d in w.DIRS:
 		var q:Vector2i=center+d*3

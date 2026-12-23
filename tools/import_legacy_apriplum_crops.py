@@ -5,7 +5,7 @@ from pathlib import Path
 import json,re,shutil,hashlib
 ROOT=Path(__file__).resolve().parents[1]
 DATA=ROOT/"runtime/ecology/data"
-SOURCE=ROOT.parent/"mkxp-z"
+SOURCE=ROOT.parent/"宝可梦超世代"
 src=(SOURCE/"dm_traits/lib/nine_story_extra.rb").read_text(encoding="utf8")
 items=json.loads((DATA/"legacy_items.json").read_text(encoding="utf8"))["items"]
 rules=json.loads((DATA/"legacy_apriplum.json").read_text(encoding="utf8"))["fruits"]

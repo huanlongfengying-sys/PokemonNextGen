@@ -37,7 +37,7 @@ static func medium_offer(w,s:Dictionary,a:Dictionary,move:String)->Array:
 	return M.route3(w,a,at,at,move,"skill_medium",w.resources)
 static func medium_begin(w,s:Dictionary,a:Dictionary,m:Dictionary,route:Array)->void:
 	var move:String=m.attack.program.base
-	a.rt_space={"from":route[0].duplicate(),"to":route[-1].duplicate(),"point":route[0].duplicate(),"route":route.duplicate(true),"leg":1,"velocity":0.0,"cell":a.cell.duplicate(),"band":0,"air":false,"tree":"","slot":-1,"host":move,"action":"skill_medium","blocked":0,"returning":false,"skill_session":s.id,"skill_attack":m.attack.id}
+	a.rt_space={"from":route[0].duplicate(),"to":route[-1].duplicate(),"point":route[0].duplicate(),"route":route.duplicate(true),"leg":1,"velocity":0.0,"cell":a.cell.duplicate(),"band":0,"air":false,"tree":"","slot":-1,"host":move,"action":"skill_medium","blocked":0,"returning":false,"skill_session":s.id,"skill_attack":m.attack.id};w.note_motion_change(a.uid)
 	if move=="DIG":w.Entities.disturb(w,w.pos(a.cell),8)
 	m.attack.medium={"route":route.duplicate(true),"completed":false}
 static func medium_step(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->bool:

@@ -8,6 +8,15 @@ const VERSION="surface_height_v1"
 const LANDFORMS="natural_landforms_v2"
 const ESCARPMENTS="regional_escarpments_v1"
 const RIDGE_RELIEF="regional_ridge_relief_v1"
+## Derived, immutable generator output only. Sparse player/erosion edits and
+## visual art belong to their existing owners and are never written here.
+const DISK_FORMAT:=1
+static var disk_enabled:=true
+static var disk_source_stamp:Array=[]
+static var disk_base_hits:=0
+static var disk_marine_hits:=0
+static var disk_base_writes:=0
+static var disk_marine_writes:=0
 const STEP:=8
 const MAX_WALK_RISE:=8
 const MAX_HEIGHT:=80
@@ -43,20 +52,142 @@ static func activate_fresh(w)->void:
 			w.totals[ESCARPMENTS]=true
 			w.totals[RIDGE_RELIEF]=true
 		w.remove_meta("surface_height_cache")
+static func _disk_sources()->Array:
+	if disk_source_stamp.is_empty():
+		var version:Dictionary=Engine.get_version_info()
+		disk_source_stamp=[version.get("major",0),version.get("minor",0),version.get("patch",0),version.get("hash","")]
+		for path in ["ecology_heightfield.gd","ecology_kanto_region_atlas.gd","ecology_kanto_geography.gd","ecology_world_layout.gd"]:
+			disk_source_stamp.append(FileAccess.get_sha256("res://runtime/ecology/"+path))
+	return disk_source_stamp
+static func _disk_directory(region:String)->String:
+	return ProjectSettings.globalize_path("res://.godot/nextgen_terrain/"+region.validate_filename())
+static func _disk_path(region:String,kind:String,signature:Array)->String:
+	# Setup and restore legitimately use different immutable terrain-rule
+	# inputs. Preserve each distinct native input once, not a last-writer-wins
+	# single slot which regenerates every cold process during setup.
+	return _disk_directory(region)+("/height_" if kind=="height" else "/marine_")+JSON.stringify(signature).sha256_text().substr(0,24)+".bin"
+static func _disk_digest(values:PackedByteArray,sea:PackedInt32Array,rivers:PackedInt32Array,roads:PackedInt32Array)->String:
+	var h:=HashingContext.new()
+	if h.start(HashingContext.HASH_SHA256)!=OK:return ""
+	h.update(("v:%d,s:%d,r:%d,p:%d;"%[values.size(),sea.size(),rivers.size(),roads.size()]).to_utf8_buffer())
+	if not values.is_empty():h.update(values)
+	if not sea.is_empty():h.update(sea.to_byte_array())
+	if not rivers.is_empty():h.update(rivers.to_byte_array())
+	if not roads.is_empty():h.update(roads.to_byte_array())
+	return h.finish().hex_encode()
+static func _disk_indices_valid(items:PackedInt32Array,length:int)->bool:
+	if items.size()>length:return false
+	var previous:=-1
+	for index in items:
+		if index<=previous or index>=length:return false
+		previous=index
+	return true
+static func _disk_load(w,kind:String,signature:Array)->Dictionary:
+	if not disk_enabled or w.map_width<=0 or w.map_height<=0:return {}
+	var region:String=str(signature[0])
+	if not Atlas.valid_id(region):return {}
+	var path:=_disk_path(region,kind,signature)
+	if not FileAccess.file_exists(path):return {}
+	var f:=FileAccess.open_compressed(path,FileAccess.READ,FileAccess.COMPRESSION_ZSTD)
+	if f==null:return {}
+	var length:int=w.map_width*w.map_height
+	if f.get_length()>length*16+8192:
+		f.close();return {}
+	var payload:Variant=f.get_var(false)
+	f.close()
+	if not payload is Dictionary:return {}
+	if payload.get("format")!=DISK_FORMAT or payload.get("kind")!=kind or payload.get("signature",[])!=signature or payload.get("sources",[])!=_disk_sources():return {}
+	var values:Variant=payload.get("values")
+	var sea:Variant=payload.get("sea_cells",PackedInt32Array())
+	var rivers:Variant=payload.get("river_cells",PackedInt32Array())
+	var roads:Variant=payload.get("road_cells",PackedInt32Array())
+	if not values is PackedByteArray or values.size()!=length or not sea is PackedInt32Array or not rivers is PackedInt32Array or not roads is PackedInt32Array:return {}
+	if not _disk_indices_valid(sea,length) or not _disk_indices_valid(rivers,length) or not _disk_indices_valid(roads,length):return {}
+	if payload.get("digest","")!=_disk_digest(values,sea,rivers,roads):return {}
+	if kind=="height":disk_base_hits+=1
+	else:disk_marine_hits+=1
+	return {"signature":signature,"values":values,"sea_cells":sea,"river_cells":rivers,"road_cells":roads}
+static func _disk_store(w,kind:String,cache:Dictionary)->void:
+	if not disk_enabled:return
+	var signature:Array=cache.signature
+	var region:String=str(signature[0])
+	if not Atlas.valid_id(region):return
+	var directory:=_disk_directory(region)
+	if DirAccess.make_dir_recursive_absolute(directory)!=OK:return
+	var path:=_disk_path(region,kind,signature)
+	# A directory creation is exclusive across Godot processes. All writers
+	# use distinct temporary names; readers see only complete, checked data.
+	var lock:=path+".write_lock"
+	if DirAccess.make_dir_absolute(lock)!=OK:return
+	var temp:=path+"."+str(OS.get_process_id())+".pending"
+	var values:PackedByteArray=cache.values
+	var sea:PackedInt32Array=cache.get("sea_cells",PackedInt32Array())
+	var rivers:PackedInt32Array=cache.get("river_cells",PackedInt32Array())
+	var roads:PackedInt32Array=cache.get("road_cells",PackedInt32Array())
+	var payload:Dictionary={"format":DISK_FORMAT,"kind":kind,"signature":signature,"sources":_disk_sources(),"values":values,"sea_cells":sea,"river_cells":rivers,"road_cells":roads,"digest":_disk_digest(values,sea,rivers,roads)}
+	var f:=FileAccess.open_compressed(temp,FileAccess.WRITE,FileAccess.COMPRESSION_ZSTD)
+	if f!=null:
+		f.store_var(payload,false)
+		f.close()
+		# Ignore another writer's valid result. Incompatible generations
+		# replace the one regional record while holding the exclusive lock.
+		var already:=_disk_load(w,kind,signature)
+		if already.is_empty():
+			if not FileAccess.file_exists(path) or DirAccess.remove_absolute(path)==OK:
+				if DirAccess.rename_absolute(temp,path)==OK:
+					if kind=="height":disk_base_writes+=1
+					else:disk_marine_writes+=1
+	if FileAccess.file_exists(temp):DirAccess.remove_absolute(temp)
+	DirAccess.remove_absolute(lock)
+static func _planned_roads(w,roads:PackedInt32Array,transport:Variant)->void:
+	var index:Dictionary={}
+	for i in (transport if transport is Array else roads):
+		if i is float or i is int:
+			var n:=int(i)
+			if n>=0 and n<w.map_width*w.map_height:index[Vector2i(n%w.map_width,int(n/w.map_width))]=true
+	w.set_meta("planned_road_index",index)
 static func base_grid(w,state:Dictionary={})->PackedByteArray:
 	var region:String=str(w.get_meta("region_id",Atlas.ANCHOR))
 	var modern:bool=(w.totals if state.is_empty() else state).get(LANDFORMS,false)
 	var geography:bool=(w.totals if state.is_empty() else state).get(Atlas.GEOGRAPHY,false)
 	var escarpments:bool=(w.totals if state.is_empty() else state).get(ESCARPMENTS,false)
 	var ridged:bool=(w.totals if state.is_empty() else state).get(RIDGE_RELIEF,false)
-	var signature:=[region,w.map_width,w.map_height,modern,geography,escarpments,ridged]
+	var planned:bool=(w.totals if state.is_empty() else state).get(Atlas.PlanGeo.VERSION,false)
+	var transport:Variant=(w.totals if state.is_empty() else state).get("kanto_transport_v1",null)
+	var revised:bool=(w.totals if state.is_empty() else state).get(Atlas.PlanGeo.COAST_REVISION,false)
+	var signature:=[region,w.map_width,w.map_height,modern,geography,escarpments,ridged,planned,transport!=null,revised]
 	var old:Dictionary=w.get_meta("surface_height_cache",{})
 	if old.get("signature",[])==signature:return old["values"]
-	var spec:Dictionary=Atlas.tile(region,Atlas.SEED,geography)
+	var stored:=_disk_load(w,"height",signature)
+	if not stored.is_empty():
+		w.set_meta("surface_height_cache",stored)
+		if planned and geography and Atlas.PlanGeo.enabled(region):_planned_roads(w,stored.road_cells,transport)
+		return stored.values
+	var spec:Dictionary=Atlas.tile(region,Atlas.SEED,geography,planned,revised)
 	var noise:=Atlas.noise(int(spec.get("seed",Atlas.SEED))+771,0.022)
 	var ridge:=Atlas.noise(int(spec.get("seed",Atlas.SEED))+981,0.012)
 	var field:=PackedByteArray()
 	field.resize(w.map_width*w.map_height)
+	if planned and geography and Atlas.PlanGeo.enabled(region):
+		var G=Atlas.PlanGeo
+		var detail:=Atlas.noise(Atlas.SEED+9923,2.6)
+		var rivers:=G.segments(region,true);var roads:=G.segments(region,false)
+		var sea_cells:=PackedInt32Array();var river_cells:=PackedInt32Array();var road_cells:=PackedInt32Array()
+		var size:=Vector2i(w.map_width,w.map_height)
+		for y in range(size.y):
+			for x in range(size.x):
+				var q:=Atlas.world_point(region,Vector2i(x,y),size)
+				var v:Vector3=G.sample(q,float(detail.get_noise_2dv(q)),rivers,roads,revised)
+				var i:=y*size.x+x
+				field[i]=clampi(roundi(v.x/STEP)*STEP,0,MAX_HEIGHT)
+				if v.y>0.0:sea_cells.append(i)
+				elif v.z==2.0:river_cells.append(i)
+				elif v.z==1.0:road_cells.append(i)
+		_planned_roads(w,road_cells,transport)
+		var result:Dictionary={"signature":signature,"values":field,"sea_cells":sea_cells,"river_cells":river_cells,"road_cells":road_cells}
+		w.set_meta("surface_height_cache",result)
+		_disk_store(w,"height",result)
+		return field
 	if geography:
 		var f:=Atlas.fields();var detail:=Atlas.noise(Atlas.SEED+9923,2.6)
 		var sea_cells:=PackedInt32Array()
@@ -89,7 +220,9 @@ static func base_grid(w,state:Dictionary={})->PackedByteArray:
 						h+=interior*upper*(-12.0+14.0*float(crest.get_noise_2dv(q)))
 				h*=smoothstep(Atlas.SEA_LEVEL,Atlas.SEA_LEVEL+0.12,land)
 				field[row+x]=clampi(roundi(h/STEP)*STEP,0,MAX_HEIGHT)
-		w.set_meta("surface_height_cache",{"signature":signature,"values":field,"sea_cells":sea_cells})
+		var result:Dictionary={"signature":signature,"values":field,"sea_cells":sea_cells}
+		w.set_meta("surface_height_cache",result)
+		_disk_store(w,"height",result)
 		return field
 	var strength:float=1.0 if spec.get("biome")=="highland" else 0.65
 	var masses:Dictionary={}
@@ -124,7 +257,9 @@ static func base_grid(w,state:Dictionary={})->PackedByteArray:
 				field[y*w.map_width+x]=clampi(roundi(h*blend/STEP)*STEP,0,MAX_HEIGHT)
 				continue
 			field[y*w.map_width+x]=clampi(roundi(h*strength*blend/STEP)*STEP,0,MAX_HEIGHT)
-	w.set_meta("surface_height_cache",{"signature":signature,"values":field})
+	var result:Dictionary={"signature":signature,"values":field}
+	w.set_meta("surface_height_cache",result)
+	_disk_store(w,"height",result)
 	return field
 static func grid(w)->PackedByteArray:
 	var base:=base_grid(w)
@@ -146,9 +281,15 @@ static func height(w,p:Vector2i,state:Dictionary={})->int:
 static func marine_column(w,p:Vector2i)->int:
 	if not w.inside(p):return 0
 	var region:String=w.get_meta("region_id",Atlas.ANCHOR)
-	var signature:=[region,w.map_width,w.map_height]
+	var planned:bool=w.totals.get(Atlas.PlanGeo.VERSION,false)
+	var revised:bool=w.totals.get(Atlas.PlanGeo.COAST_REVISION,false)
+	var signature:=[region,w.map_width,w.map_height,planned,revised]
 	var cache:Dictionary=w.get_meta("marine_column_cache",{})
 	if cache.get("signature",[])!=signature:
+		cache=_disk_load(w,"marine",signature)
+		if not cache.is_empty():
+			w.set_meta("marine_column_cache",cache)
+			return int(cache.values[p.y*w.map_width+p.x])
 		var f:=Atlas.fields()
 		var ridges:=Atlas.noise(Atlas.SEED+11929,3.0)
 		var size:=Vector2i(w.map_width,w.map_height)
@@ -156,10 +297,11 @@ static func marine_column(w,p:Vector2i)->int:
 		for y in range(size.y):
 			for x in range(size.x):
 				var q:=Atlas.world_point(region,Vector2i(x,y),size)
-				var shelf:=clampf((Atlas.SEA_LEVEL-Atlas.continent(q,f))/Atlas.SEA_LEVEL,0.0,1.0)
+				var shelf:=clampf(-Atlas.PlanGeo.signed_height(q,0.0,revised)/32.0,0.0,1.0) if planned else clampf((Atlas.SEA_LEVEL-Atlas.continent(q,f))/Atlas.SEA_LEVEL,0.0,1.0)
 				var relief:=float(ridges.get_noise_2dv(q))
 				depths[y*size.x+x]=clampi(roundi((8.0+shelf*(112.0+relief*48.0))/4.0)*4,8,128)
 		cache={"signature":signature,"values":depths};w.set_meta("marine_column_cache",cache)
+		_disk_store(w,"marine",cache)
 	return int(cache.values[p.y*w.map_width+p.x])
 ## A compound spatial query shares one read-only terrain reference.
 ## Keep sparse edits live; no second terrain owner or stale merged cache.
@@ -220,7 +362,7 @@ static func erosion_work(w,p:Vector2i,n:int)->void:
 static func commit_erosion(w)->int:
 	var work:Dictionary=w.totals.get("surface_erosion_work",{})
 	var edits:Dictionary=w.totals.get("surface_height_edits",{})
-	var changed:=0
+	var changed:=0;var cells:Dictionary={}
 	for k in work.keys():
 		if changed>=2:break
 		if int(work[k])<EROSION_WORK:continue
@@ -233,13 +375,13 @@ static func commit_erosion(w)->int:
 		if w.Caves.near_portal(w,p,2) or w.animals.values().any(func(a):return w.visible_body(a) and w.distance(w.pos(a.cell),p)<=1):continue
 		if h-STEP==int(base_grid(w)[p.y*w.map_width+p.x]):edits.erase(k)
 		else:edits[k]=h-STEP
-		work.erase(k);changed+=1
+		work.erase(k);changed+=1;cells[p]=true
 		w.totals.surface_height_edits=edits
 		w.totals.surface_sediment=int(w.totals.get("surface_sediment",0))+STEP
 		w.event("surface_eroded","",{"cell":w.xy(p),"before":h,"after":h-STEP,"sediment":STEP})
 	if changed>0:
 		w.totals.surface_height_revision=int(w.totals.get("surface_height_revision",0))+1
-		w._rebuild_geometry()
+		w.commit_height_geometry(cells)
 	return changed
 ## Reuse the canonical height edits and sediment stock. A dry bank deposit
 ## or shallow underwater bed can be raised by one paid terrain quantum.
@@ -268,9 +410,37 @@ static func build_sandbar(w,r:Dictionary)->bool:
 	w.totals.surface_sediment_raised=int(w.totals.get("surface_sediment_raised",0))+STEP
 	w.totals.surface_height_revision=int(w.totals.get("surface_height_revision",0))+1
 	w.event("surface_sandbar","",{"resource":r.id,"cell":w.xy(p),"before":before,"after":after,"sediment":STEP,"underwater":wet})
-	w._rebuild_geometry()
+	w.commit_height_geometry({p:true,bank:true})
 	return true
+static func reserved_public(w,p:Vector2i)->bool:
+	if w.get_meta("planned_road_index",{}).has(p):return true
+	for lot in w.totals.get("kanto_parcels_v1",[]):
+		var r:Array=lot.rect
+		if Rect2i(r[0],r[1],r[2],r[3]).has_point(p):return true
+	return false
+static func public_margin(w,p:Vector2i,radius:int)->bool:
+	for y in range(-radius,radius+1):
+		for x in range(-radius,radius+1):
+			if absi(x)+absi(y)<=radius and reserved_public(w,p+Vector2i(x,y)):return true
+	return false
 static func valid_edits(w,state:Dictionary)->bool:
+	if state.get(Atlas.PlanGeo.COAST_REVISION,false) and not state.get(Atlas.PlanGeo.VERSION,false):return false
+	if state.has("kanto_parcels_v1"):
+		if not state.get(Atlas.PlanGeo.VERSION,false) or not state.kanto_parcels_v1 is Array or state.kanto_parcels_v1.size()>16:return false
+		var prior:Array[Rect2i]=[]
+		for lot in state.kanto_parcels_v1:
+			if not lot is Dictionary or not lot.get("rect") is Array or lot.rect.size()!=4 or not lot.get("use") is String:return false
+			if not lot.rect.all(func(n):return w.Combat.integral(n)):return false
+			var r:=Rect2i(int(lot.rect[0]),int(lot.rect[1]),int(lot.rect[2]),int(lot.rect[3]))
+			if r.size.x<8 or r.size.y<8 or not Rect2i(0,0,w.map_width,w.map_height).encloses(r) or prior.any(func(q):return q.intersects(r)):return false
+			prior.append(r)
+	if state.has("kanto_transport_v1"):
+		var roads:Variant=state.kanto_transport_v1
+		if not state.get(Atlas.PlanGeo.VERSION,false) or not roads is Array or roads.size()>w.map_width*w.map_height:return false
+		var last:=-1
+		for i in roads:
+			if not (i is int or i is float) or int(i)!=i or int(i)<=last or int(i)>=w.map_width*w.map_height:return false
+			last=int(i)
 	var edits:Variant=state.get("surface_height_edits",{})
 	var work:Variant=state.get("surface_erosion_work",{})
 	if not edits is Dictionary or not work is Dictionary or edits.size()>w.map_width*w.map_height or work.size()>w.map_width*w.map_height:return false
@@ -363,30 +533,44 @@ static func project_cell(w,p:Vector2i,anchor:Vector2=Vector2(16,32))->Vector2:
 	return plane_project(w,Vector2(p)*32.0)+view_anchor(w,anchor)-Vector2(0,display_height(w,p))
 ## Shared corner averages join only physically walkable edges. A cliff
 ## remains a real discontinuity; diagonal contact never creates a ramp.
-static func visual_profile(w,p:Vector2i,base:PackedByteArray=PackedByteArray(),edits:Dictionary={})->PackedFloat32Array:
-	var out:=PackedFloat32Array();out.resize(9)
+static func visual_profile(w,p:Vector2i,base:PackedByteArray=PackedByteArray(),edits:Dictionary={},memo:Variant=null)->PackedFloat32Array:
 	if base.is_empty():
-		if not enabled(w):return out
+		if not enabled(w):return PackedFloat32Array([0,0,0,0,0,0,0,0,0])
 		base=base_grid(w);edits=w.totals.get("surface_height_edits",{})
-	var h:=read_height(w,p,base,edits);out[0]=h
-	var dirs:=[Vector2i.UP,Vector2i.RIGHT,Vector2i.DOWN,Vector2i.LEFT]
-	var adjacent:=PackedInt32Array();var diagonal:=PackedInt32Array();var flat:=true
-	for i in range(4):
-		var a:=read_height(w,p+dirs[i],base,edits);var c:=read_height(w,p+dirs[i]+dirs[posmod(i-1,4)],base,edits)
-		adjacent.append(a);diagonal.append(c);flat=flat and a==h and c==h
-	if flat:out.fill(float(h));return out
-	for i in range(4):
-		var a:=adjacent[i];out[2+i*2]=(h+a)*0.5 if absi(h-a)<=MAX_WALK_RISE else h
-		var j:=posmod(i-1,4);var b:=adjacent[j];var c:=diagonal[i]
-		var values:=[h,a,c,b];var connected:=1
-		for pass_i in range(3):
+	var width:int=w.map_width
+	var h:int;var n:int;var e:int;var s:int;var west:int;var nw:int;var ne:int;var se:int;var sw:int
+	if edits.is_empty() and p.x>0 and p.y>0 and p.x+1<width and p.y+1<w.map_height:
+		var i:=p.y*width+p.x
+		h=base[i];n=base[i-width];e=base[i+1];s=base[i+width];west=base[i-1]
+		nw=base[i-width-1];ne=base[i-width+1];se=base[i+width+1];sw=base[i+width-1]
+	else:
+		h=read_height(w,p,base,edits)
+		n=read_height(w,p+Vector2i.UP,base,edits);e=read_height(w,p+Vector2i.RIGHT,base,edits)
+		s=read_height(w,p+Vector2i.DOWN,base,edits);west=read_height(w,p+Vector2i.LEFT,base,edits)
+		nw=read_height(w,p+Vector2i(-1,-1),base,edits);ne=read_height(w,p+Vector2i(1,-1),base,edits)
+		se=read_height(w,p+Vector2i(1,1),base,edits);sw=read_height(w,p+Vector2i(-1,1),base,edits)
+	var key:Vector3i
+	if memo is Dictionary:
+		key=Vector3i(h|(n<<8)|(e<<16),s|(west<<8)|(nw<<16),ne|(se<<8)|(sw<<16))
+		if memo.has(key):return memo[key]
+	var out:=PackedFloat32Array();out.resize(9);out[0]=h
+	if n==h and e==h and s==h and west==h and nw==h and ne==h and se==h and sw==h:
+		out.fill(float(h))
+	else:
+		var adjacent:=[n,e,s,west];var diagonal:=[nw,ne,se,sw]
+		for i in range(4):
+			var a:int=adjacent[i];out[2+i*2]=(h+a)*0.5 if absi(h-a)<=MAX_WALK_RISE else h
+			var b:int=adjacent[posmod(i-1,4)];var c:int=diagonal[i]
+			var values:=[h,a,c,b];var connected:=1
+			for pass_i in range(3):
+				for k in range(4):
+					var next:=(k+1)%4
+					if absi(values[k]-values[next])<=MAX_WALK_RISE and (connected&(1<<k|1<<next))!=0:connected|=1<<k|1<<next
+			var sum:=0.0;var count:=0
 			for k in range(4):
-				var n:=(k+1)%4
-				if absi(values[k]-values[n])<=MAX_WALK_RISE and (connected&(1<<k|1<<n))!=0:connected|=1<<k|1<<n
-		var sum:=0.0;var count:=0
-		for k in range(4):
-			if (connected&(1<<k))!=0:sum+=values[k];count+=1
-		out[1+i*2]=sum/count
+				if (connected&(1<<k))!=0:sum+=values[k];count+=1
+			out[1+i*2]=sum/count
+	if memo is Dictionary:memo[key]=out
 	return out
 static func face_indices(d:Vector2i)->Array:
 	if d==Vector2i.UP:return [1,2,3]
@@ -499,10 +683,19 @@ static func mountain_face(w,p:Vector2i)->bool:
 	for x in [-1,1]:
 		if height(w,p+Vector2i(x,-2))<h+16:return false
 	return edge_allowed(w,p,p+Vector2i.DOWN)
+# Native navigation already owns the exact effective heights, updated by
+# commit_height_geometry. Physics borrows that same read-only array.
+# Detached and setup-time callers retain the original terrain source.
+static func motion_grid(w)->PackedByteArray:
+	if "ground_path" in w and w.ground_path is GroundGrid and not w.ground_path.is_dirty() and w.ground_path.region==Rect2i(0,0,w.map_width,w.map_height) and w.ground_path.heights.size()==w.map_width*w.map_height:
+		return w.ground_path.heights
+	return PackedByteArray()
+
 static func slope_speed(w,a:Vector2i,b:Vector2i)->float:
-	if not enabled(w):return 1.0
-	if a==b:return 1.0
-	var base:=base_grid(w);var edits:Dictionary=w.totals.get("surface_height_edits",{})
+	if not enabled(w) or a==b:return 1.0
+	var base:=motion_grid(w)
+	var edits:Dictionary={}
+	if base.is_empty():base=base_grid(w);edits=w.totals.get("surface_height_edits",{})
 	var rise:=read_height(w,b,base,edits)-read_height(w,a,base,edits)
 	return clampf(1.0-float(rise)/32.0,0.55,1.18)
 static func clear_segment(w,f:Vector3,t:Vector3)->bool:
@@ -569,6 +762,13 @@ static func cliff_direction(w,p:Vector2i)->Vector2i:
 	return best
 static func path_allowed(w,path:Array)->bool:
 	if not enabled(w):return true
+	if path.size()<2:return true
+	# A path is a single synchronous read of the same heightfield. Resolve
+	# its base and edits once, and carry forward the preceding sample.
+	var base:=base_grid(w);var edits:Dictionary=w.totals.get("surface_height_edits",{})
+	var previous:int=read_height(w,path[0],base,edits)
 	for i in range(1,path.size()):
-		if not edge_allowed(w,path[i-1],path[i]):return false
+		var next:int=read_height(w,path[i],base,edits)
+		if absi(previous-next)>MAX_WALK_RISE:return false
+		previous=next
 	return true

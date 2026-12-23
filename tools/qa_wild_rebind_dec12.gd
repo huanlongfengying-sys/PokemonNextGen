@@ -9,7 +9,7 @@ func ck(ok:bool,label:String):
  if not ok:failures.append(label)
 func run():
  var g=load("res://runtime/formal_ecology.tscn").instantiate()
- g.autosave_enabled=false;g.ecology_clock_enabled=false
+ g.autosave_enabled=false;g.ecology_clock_enabled=false;g.wild_scoped_worker_enabled=true
  root.add_child(g);await process_frame
  g.orbit_set_pose(0.0,0.74)
  for i in range(8):await process_frame
@@ -45,7 +45,15 @@ func run():
  var stamp:=Time.get_ticks_usec()
  g.region_wild_pending={"uid":uid,"id":target,"from":g.region_active,"source":source,"model":next,"goal":S.clock(source)}
  g.busy=true;g.pump_wild_transition()
- print("WILD_TRANSACTION_MS ",(Time.get_ticks_usec()-stamp)/1000.0)
+ var stage_ms:=float(Time.get_ticks_usec()-stamp)/1000.0
+ ck(g.region_wild_pending.has("scoped_stage") and source.animals.has(uid) and not next.animals.has(uid),"worker candidate staged without changing live ownership")
+ var peak_us:=0;var frames:=0
+ while not g.region_wild_pending.is_empty() and Time.get_ticks_usec()-stamp<30000000:
+  var tick:=Time.get_ticks_usec();g.pump_wild_transition();peak_us=maxi(peak_us,Time.get_ticks_usec()-tick)
+  await process_frame
+  frames+=1
+ ck(g.wild_scoped_worker_commits==1 and frames>0,"isolated worker validated and committed on main owner")
+ print("WILD_TRANSACTION_MS ",(Time.get_ticks_usec()-stamp)/1000.0," stage_ms ",stage_ms," pump_peak_ms ",peak_us/1000.0," rendered_frames ",frames)
  var destination:Variant=S.decode(g.region_dormant.get(target,""))
  ck(destination is Dictionary and destination.get("animals",{}).has(uid) and not g.ecology.animals.has(uid),"committed actual unique migration")
  ck(g.wild_scoped_commits==1 and g.wild_scene_reloads==0 and g.ecology.get_instance_id()==old_model,"same actual world owner, no reload")

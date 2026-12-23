@@ -7,6 +7,42 @@ const Climate=preload("res://runtime/ecology/ecology_climate.gd")
 const CHANNELS=["heat","charge","solute"]
 const DIRS=[Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]
 const MELT_COST=60
+const IGNITION_HEAT:=120
+const FUEL_HEAT:=120
+const DRY_FUEL:=25
+const FUEL_LOSSES={"tree":"leaf_lost","grass":"grass_lost","shrub":"shrub_lost","flower":"nectar_lost"}
+# The only fire state is actual sparse heat and remaining plant stock.
+# Fuel contributes finite recorded heat, rather than minting a second field.
+static func fuel_at(w,p:Vector2i)->Dictionary:
+	var key:String=w.key(p)
+	if not w.environment_enabled or w.water_cells.has(key):return {}
+	var r:Dictionary=w.resources.get(w.resource_at(p),{})
+	if not FUEL_LOSSES.has(r.get("kind","")) or int(r.stock)<=0 or float(r.get("environment",{}).get("health",0))<=0:return {}
+	var soil:Dictionary=w.soil.get(key,{})
+	if soil.is_empty() or int(soil.moisture)>DRY_FUEL or int(soil.get("snowpack",0))>0:return {}
+	if Climate.daily(w).weather in ["rain","storm","snow","blizzard"]:return {}
+	return r
+static func burn_fuel(w,p:Vector2i,heat:int)->bool:
+	if heat<IGNITION_HEAT:return false
+	var r:=fuel_at(w,p)
+	if r.is_empty():return false
+	var fuel:=mini(int(r.stock),clampi(int(heat/IGNITION_HEAT),1,3))
+	var before:int=r.stock
+	r.stock-=fuel
+	var lost:String=FUEL_LOSSES[r.kind]
+	w.totals[lost]=int(w.totals.get(lost,0))+fuel
+	var released:=fuel*FUEL_HEAT
+	add(w,p,"heat",released)
+	w.totals.ambient_heat_input=int(w.totals.get("ambient_heat_input",0))+released
+	w.event("vegetation_burned","",{"resource":r.id,"cell":r.cell.duplicate(),"kind":r.kind,"before":before,"after":r.stock,"fuel":fuel,"heat":released})
+	return true
+static func ignite(w,p:Vector2i,energy:int)->bool:
+	if energy<IGNITION_HEAT or not w.expanded_formal_kanto or fuel_at(w,p).is_empty():return false
+	if not w.ambient_energy.is_empty():advance(w)
+	if not burn_fuel(w,p,energy):return false
+	w.ambient_minute=w.minute
+	return true
+
 static func channel(kind:String)->String:
 	return {"quench":"heat","ground_charge":"charge","contaminate_water":"solute"}.get(kind,"")
 static func medium(w,p:Vector2i)->int:
@@ -151,6 +187,10 @@ static func advance(w)->void:
 static func step(w)->void:
 	if not w.environment_enabled or w.ambient_energy.is_empty(): return
 	var keys:Array=w.ambient_energy.keys(); keys.sort()
+	if w.expanded_formal_kanto:
+		for key in keys:
+			var heat:int=w.ambient_energy[key].get("heat",0)
+			if heat>=IGNITION_HEAT and "|" not in key:burn_fuel(w,point(key),heat)
 	# All fluxes are calculated from the same old state, applied once.
 	var delta:Dictionary={}; var edges:Dictionary={}
 	for key in keys:
@@ -197,6 +237,7 @@ static func react(w)->void:
 			add_node(w,key,"heat",-MELT_COST)
 			w.totals.ambient_heat_sink=int(w.totals.get("ambient_heat_sink",0))+MELT_COST
 			e.frozen.erase(key)
+			if w.has_method("surface_ice_changed"):w.surface_ice_changed(point(key))
 			w.event("ambient_phase_reaction","",{"kind":"melt","cell":w.xy(point(key)),"units":MELT_COST,"before":before,"after":0})
 		if e.get("frozen",{}).is_empty(): e.erase("frozen")
 static func dissipate(w)->void:
@@ -250,6 +291,12 @@ static func valid(w,state:Variant,totals:Dictionary,soil:Dictionary,water:Dictio
 			var q:Dictionary=e.data
 			if q.size()!=4 or not q.get("from") is String or not q.get("to") is String or "|" in q.from or q.to!="air|"+q.from or not w.inside(point(q.from)) or w.key(point(q.from))!=q.from or not w.Combat.integral(q.get("units")) or q.units<=0 or q.get("heat")!=q.units: return false
 			reaction_sink+=int(q.units)
+		if e.get("kind")=="building_heat_captured":
+			var use:Dictionary=e.data
+			if not use.get("id") is String or not w.Combat.integral(use.get("input")) or not w.Combat.integral(use.get("until")):return false
+			var minutes:int=int(use.until)-int(e.minute)
+			if minutes<=0 or use.input<ceili(float(minutes)/60.0)*FUEL_HEAT or int(use.input)%FUEL_HEAT!=0:return false
+			reaction_sink+=int(use.input)
 		if e.get("kind")=="ambient_phase_reaction":
 			var r:Dictionary=e.data
 			if r.get("kind")!="melt" or r.get("units")!=MELT_COST or r.get("after")!=0 or not r.get("cell") is Array or r.cell.size()!=2 or not water.has(w.key(w.pos(r.cell))) or not w.Combat.integral(r.get("before")) or int(r.before)<=int(e.minute): return false
@@ -258,16 +305,29 @@ static func valid(w,state:Variant,totals:Dictionary,soil:Dictionary,water:Dictio
 			var r:Dictionary=e.data
 			if r.get("material")!="steam" or not w.Combat.integral(r.get("amount")) or r.amount<=0 or r.amount>4 or r.get("stone")!=r.amount or not r.get("cell") is Array or r.cell.size()!=2 or not w.inside(w.pos(r.cell)):return false
 			observed.heat=int(observed.get("heat",0))+int(r.amount)*8
+		if e.get("kind")=="vegetation_burned":
+			var r:Dictionary=e.data
+			if not FUEL_LOSSES.has(r.get("kind","")) or not r.get("resource") is String or not r.get("cell") is Array or r.cell.size()!=2 or not w.inside(w.pos(r.cell)):return false
+			for k in ["before","after","fuel","heat"]:
+				if not w.Combat.integral(r.get(k)) or r[k]<0:return false
+			if r.fuel<1 or r.fuel>3 or r.before-r.after!=r.fuel or r.heat!=r.fuel*FUEL_HEAT:return false
+			observed.heat=int(observed.get("heat",0))+int(r.heat)
 		if e.get("kind")=="surface_vent":
 			var r:Dictionary=e.data
 			var vent:Dictionary=resources.get(r.get("resource",""),{})
-			if vent.get("kind")!="vent" or not w.Combat.integral(r.get("amount")) or r.amount<=0 or r.amount>2 or r.get("heat")!=r.amount*12 or r.get("cell")!=vent.cell:return false
+			if vent.get("kind")!="vent" or not w.Combat.integral(r.get("amount")) or r.amount<=0 or r.amount>2 or r.get("heat")!=r.amount*12:return false
+			# JSON restores integral coordinates as floats, while a new vent
+			# receipt is emitted with integer coordinates. Compare the same
+			# validated grid point, not the Variant element representation.
+			for cell in [r.get("cell"),vent.get("cell")]:
+				if not cell is Array or cell.size()!=2 or not cell.all(func(n):return w.Combat.integral(n)):return false
+			if not w.inside(w.pos(r.cell)) or w.pos(r.cell)!=w.pos(vent.cell):return false
 			observed.heat=int(observed.get("heat",0))+int(r.heat)
 		if e.get("kind")=="surface_slime":
 			var r:Dictionary=e.data
 			if not w.Combat.integral(r.get("units")) or r.units<=0 or r.get("residue")!=r.units*100 or not r.get("cell") is Array or r.cell.size()!=2 or not w.inside(w.pos(r.cell)):return false
 			observed.solute=int(observed.get("solute",0))+int(r.units)
-		var d:Dictionary=e.data if e.get("kind")=="skill_material_contact" else e.data.get("material",{}) if e.get("kind")=="world_field_ended" else {}
+		var d:Dictionary=e.data if e.get("kind") in ["skill_material_contact","skill_deposit"] else e.data.get("material",{}) if e.get("kind")=="world_field_ended" else {}
 		if not d.has("ambient_units"): continue
 		var k:=channel(d.get("kind",""))
 		var n:Variant=d.ambient_units

@@ -47,18 +47,51 @@ func run()->void:
 		var at:Vector2i=p+v+Vector2i.DOWN if v==Vector2i.ZERO else p+Vector2i(1,1) if v==Vector2i(1,2) else p+Vector2i(1,3)
 		check(stand(g,at) and g.building_action(gen,"fuel"),"real generator fuel")
 	w.minute+=60;B.facility_hourly(w)
-	check(press.building.storage.get("POKEBALL",0)==1 and press.building.storage.REDAPRICORN==2 and press.building.storage.ECO_RAW_METAL==2,"hourly exact automatic ball conversion")
-	check(not B.automatic_craft(w,press),"same cycle no duplicate production")
+	var cycle:int=w.minute
+	check(press.building.get("production_job",{}).get("due",-1)==cycle+10 and press.building.storage==initial,"paid power starts actual ten-minute job without consuming or minting")
+	check(stand(g,p+Vector2i(1,1)) and not B.transfer(w,press,g.cell,"REDAPRICORN",3,false),"in-flight ingredient reservation prevents withdrawal")
+	w.minute=cycle+5;B.advance_jobs(w)
+	check(press.building.storage==initial and press.building.has("production_job"),"no output before completion")
+	var mid:Dictionary=w.snapshot()
+	var region:String=w.get_meta("region_id","0,0")
+	var restored=RS.restore_native(region,JSON.parse_string(JSON.stringify(mid)),w.get_meta("regional_known_ids",{}))
+	check(restored!=null,"in-flight job survives JSON native restore")
+	var ledger=RS.SnapshotCohorts.Ledger.new(mid.duplicate(true),region)
+	ledger.minute=cycle+20;B.advance_jobs(ledger)
+	var remote_events:Array=ledger.events.filter(func(e):return e.kind=="building_automatic_craft" and e.data.id==press.id)
+	check(ledger.resources[press.id].building.storage.get("POKEBALL",0)==1 and remote_events.size()==1 and remote_events[0].minute==cycle+10,"detached catch-up completes once at exact due time, not catch-up time")
+	if restored!=null:
+		restored.tick()
+		check(restored.minute==cycle+10 and restored.resources[press.id].building.storage==ledger.resources[press.id].building.storage and not restored.resources[press.id].building.has("production_job"),"normal native ecology tick and detached owner share completion")
+	var cut=RS.restore_native(region,mid.duplicate(true),w.get_meta("regional_known_ids",{}))
+	if cut!=null:
+		var cp:Dictionary=cut.resources[press.id]
+		B.power_invalidate(cut,cp)
+		cut.minute=cycle+10;B.advance_jobs(cut)
+		check(cp.building.storage==initial and not cp.building.has("production_job"),"actual power network invalidation cancels job without loss or phantom output")
+	else:check(false,"interruption fixture restore")
+	var corrupt:Dictionary=mid.duplicate(true)
+	corrupt.resources[press.id].building.production_job.due=cycle+5
+	check(RS.restore_native(region,corrupt,w.get_meta("regional_known_ids",{}))==null,"forged early deadline rejected")
+	w.minute=cycle+10;B.advance_jobs(w)
+	check(press.building.storage.get("POKEBALL",0)==1 and press.building.storage.REDAPRICORN==2 and press.building.storage.ECO_RAW_METAL==2 and not press.building.has("production_job"),"exact ten-minute automatic ball conversion")
+	var settled:Dictionary=press.building.storage.duplicate()
+	B.advance_jobs(w)
+	check(not B.automatic_craft(w,press) and press.building.storage==settled,"same cycle and deadline cannot duplicate production")
 	var accounts=preload("res://runtime/ecology/ecology_enterprise_accounts.gd")
 	var first:Dictionary=accounts.report(w,press.id)
 	check(first.get("production",{}).get("cycles",0)==1,"first real production accounted")
 	check(first.get("production",{}).get("inputs",{})=={"REDAPRICORN":1,"ECO_RAW_METAL":1},"exact consumed ingredients accounted")
 	check(first.get("production",{}).get("outputs",{})=={"POKEBALL":1},"actual output accounted, no sale")
 	check(stand(g,p+Vector2i(1,1)) and g.building_action(press,"configure:1"),"select great ball recipe")
-	w.minute+=60;B.facility_hourly(w)
+	w.minute=cycle+60;B.facility_hourly(w);cycle=w.minute
+	check(press.building.get("production_job",{}).get("due",-1)==cycle+15 and not press.building.storage.has("GREATBALL"),"great ball starts fifteen-minute job")
+	w.minute=cycle+15;B.advance_jobs(w)
 	check(press.building.storage.get("GREATBALL",0)==1 and press.building.storage.BLUEAPRICORN==2 and press.building.storage.ECO_REFINED_METAL==2,"great ball real recipe")
 	check(stand(g,p+Vector2i(1,1)) and g.building_action(press,"configure:2"),"select ultra ball recipe")
-	w.minute+=60;B.facility_hourly(w)
+	w.minute=cycle+60;B.facility_hourly(w);cycle=w.minute
+	check(press.building.get("production_job",{}).get("due",-1)==cycle+25 and not press.building.storage.has("ULTRABALL"),"ultra ball starts twenty-five-minute job")
+	w.minute=cycle+25;B.advance_jobs(w)
 	check(press.building.storage.get("ULTRABALL",0)==1 and press.building.storage.BLACKAPRICORN==2 and press.building.storage.get("ECO_REFINED_METAL",0)==0,"ultra ball exact recipe")
 	check(B.transfer(w,press,g.cell,"ULTRABALL",1,false),"take actual produced ball")
 	check(native_restore(w),"after factory snapshot")
@@ -82,6 +115,14 @@ func run()->void:
 			var ingredient:String=event.data.inputs.keys()[0]
 			event.data.inputs[ingredient]=float(event.data.inputs[ingredient])+0.5;break
 	check(not accounts.valid(w.totals,fake_events),"fractional forged recipe input rejected")
+	fake_events=w.events.duplicate(true)
+	for event in fake_events:
+		if event.kind=="building_automatic_craft":
+			event.data.started+=5;break
+	check(not accounts.valid(w.totals,fake_events),"forged elapsed production receipt rejected")
+	if "--production-deadline-proof" in OS.get_cmdline_user_args():
+		print("PRODUCTION_DEADLINE_PROOF ",JSON.stringify({"cycles":report_production.cycles,"outputs":report_production.outputs,"queue":w.task_calendar.lane("production").times}))
+		result();return
 	var report:=B.radio_report(w,radio)
 	check(report.any(func(row):return row.id==sensor.id and row.has("signal") and row.signal==B.signal_value(w,sensor)),"radio reads actual sensor")
 	check(stand(g,p+Vector2i(2,1)) and g.building_action(radio,"radio_report"),"formal radio action")

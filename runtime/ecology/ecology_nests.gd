@@ -88,6 +88,28 @@ static func ready_nest(w,tree:Dictionary,need:int)->Dictionary:
 	return n if not n.is_empty() and int(n.materials)>=need else {}
 static func usable(tree:Dictionary,required_materials:int=CAPACITY)->bool:
 	return int(tree.get("nest",{}).get("materials",0))>=required_materials and str(tree.get("nest",{}).get("egg",""))==""
+# Single material transfer for human and Pokemon workers. Callers own
+# physical admission and choice of material/desired nest size.
+static func contribute(w,tree:Dictionary,n:Dictionary,leaves:int,branches:int,maintenance:bool=false)->bool:
+	var products:Dictionary=tree.get("environment",{}).get("products",{})
+	if maintenance:
+		var egg:Dictionary=w.animals.get(n.egg,{})
+		if egg.is_empty() or not egg.alive or not egg.is_egg or egg.attached!=tree.id or not entries(tree).any(func(row):return is_same(row,n)):return false
+		if int(n.materials)+leaves+branches>required(egg):return false
+	if tree.kind!="tree" or (n.egg!="" and not maintenance) or leaves<0 or branches<0 or leaves+branches<=0 or int(n.materials)+leaves+branches>MAX_CAPACITY or int(tree.get("stock",0))<leaves or int(products.get("branch",0))<branches:return false
+	if branches>0:products.branch=int(products.branch)-branches
+	if leaves>0:tree.stock=int(tree.stock)-leaves
+	n.materials=int(n.materials)+leaves+branches;n.last_work=w.minute
+	if maintenance:
+		var egg:Dictionary=w.animals[n.egg]
+		var damage:int=maxi(0,int(n.get("weather_damage",0))-leaves-branches)
+		if damage>0:n.weather_damage=damage
+		else:n.erase("weather_damage")
+		if int(n.materials)>=required(egg):n.legacy=false
+	else:n.legacy=false
+	w.totals.nest_leaf_used=int(w.totals.get("nest_leaf_used",0))+leaves
+	w.totals.nest_branch_used=int(w.totals.get("nest_branch_used",0))+branches
+	return true
 static func build(w,a:Dictionary,b:Dictionary)->bool:
 	if not a.alive or not b.alive or not w.Profiles.flies(a) or not w.Profiles.flies(b) or not w.Profiles.same_family(a,b) or a.attached=="" or a.attached!=b.attached: return false
 	if not w.resources.has(a.attached): return false
@@ -101,10 +123,7 @@ static func build(w,a:Dictionary,b:Dictionary)->bool:
 	var amount:int=mini(need-int(n.materials),2)
 	if amount>0:
 		var twigs:=mini(branches,amount)
-		if twigs>0: r.environment.products.branch-=twigs
-		r.stock=int(r.stock)-(amount-twigs); n.materials=int(n.materials)+amount; n.last_work=w.minute; n.legacy=false
-		w.totals.nest_leaf_used=int(w.totals.get("nest_leaf_used",0))+amount-twigs
-		w.totals.nest_branch_used=int(w.totals.get("nest_branch_used",0))+twigs
+		if not contribute(w,r,n,amount-twigs,twigs):return false
 		w.event("nest_material",a.uid,{"tree":r.id,"nest":n.id,"amount":amount,"branch":twigs,"partner":b.uid})
 		for p in [a,b]: p.activity="nest_build"; p.target=r.id; NutritionSize.pay_energy(p,maxf(0,float(p.energy)-0.7))
 	return int(n.materials)>=need and n.egg==""
@@ -114,7 +133,7 @@ static func release_egg(w,a:Dictionary)->void:
 	for n in entries(r):
 		if n.egg!=a.uid: continue
 		if r.has("environment"): n.slot=w.branch_slot(a)
-		n.egg=""; n.last_work=w.minute
+		n.egg=""; n.last_work=w.minute;n.erase("weather_damage")
 static func for_child(w,r:Dictionary,child:Dictionary)->Dictionary:
 	for n in entries(r):
 		if n.egg==child.uid or (n.egg=="" and int(n.get("slot",-1))==w.branch_slot(child)): return n
@@ -131,10 +150,21 @@ static func deposit_leaf(w,a:Dictionary,leaf:Dictionary,tree:Dictionary)->bool:
 	w.event("nest_material",a.uid,{"tree":tree.id,"nest":n.id,"amount":1,"source":leaf.id})
 	return true
 static func hourly(w)->void:
+	var storm:Variant=null
 	for r in w.resources.values():
 		if r.kind!="tree": continue
 		for n in entries(r):
-			if occupied_by_child(w,r,n): continue
+			if occupied_by_child(w,r,n):
+				# A severe storm can physically erode an occupied nest,
+				# but ordinary weather does not damage a tended nursery.
+				if n.egg!="" and not n.legacy and int(n.materials)>1 and w.minute-int(n.last_work)>=360:
+					if storm==null:storm=preload("res://runtime/ecology/ecology_climate.gd").daily(w).weather=="storm"
+					if storm:
+						n.materials=int(n.materials)-1;n.last_work=w.minute
+						n.weather_damage=int(n.get("weather_damage",0))+1
+						w.totals.nest_leaf_decay=int(w.totals.get("nest_leaf_decay",0))+1
+						w.event("storm_nest_damaged",n.egg,{"tree":r.id,"nest":n.id,"cell":r.cell.duplicate(),"materials":n.materials})
+				continue
 			if n.materials>0 and w.minute-int(n.last_work)>=2880:
 				n.materials=int(n.materials)-1; n.last_work=w.minute
 				w.totals.nest_leaf_decay=int(w.totals.get("nest_leaf_decay",0))+1
@@ -170,7 +200,10 @@ static func valid_one(r:Dictionary,n:Variant,actors:Dictionary,now:int,expected:
 		var a:Dictionary=actors[n.egg]
 		if not a.get("alive",false) or not a.get("is_egg",a.get("egg",false)) or a.attached!=r.id: return false
 		if n.has("slot") and a.has("branch_slot") and int(n.slot)!=int(a.branch_slot): return false
-		if not Size.valid(a) or (not n.legacy and n.materials<required(a)): return false
+		var damage:Variant=n.get("weather_damage",0)
+		if not (damage is int or damage is float) or not is_finite(float(damage)) or damage!=floorf(float(damage)) or damage<0 or damage>MAX_CAPACITY or n.materials+damage>MAX_CAPACITY:return false
+		if not Size.valid(a) or (not n.legacy and (n.materials<1 or n.materials+damage<required(a))): return false
+	elif n.has("weather_damage"):return false
 	return true
 static func migrate(w)->void:
 	# Old laid eggs retain their existing tree attachment. No fabricated leaf

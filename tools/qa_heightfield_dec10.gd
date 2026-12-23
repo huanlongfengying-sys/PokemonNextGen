@@ -10,6 +10,9 @@ func native_walk(g,d:Vector2i)->bool:
 func run()->void:
 	var g=load("res://runtime/formal_ecology.tscn").instantiate()
 	g.autosave_enabled=false;g.ecology_clock_enabled=false;g.legacy_avatar_fixture=true
+	# This fixture asserts TileMap offsets and face layers. The default
+	# orbit mesh has its own geometry and material proof.
+	g.input_enabled=false
 	root.add_child(g);await process_frame
 	var w=g.ecology
 	check(H.enabled(w),"fresh production map enables persistent height")

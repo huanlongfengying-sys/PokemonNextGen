@@ -33,6 +33,7 @@ static func record(w,winner:Dictionary,loser:Dictionary,claim:Dictionary)->void:
 	if cave!="" and (not w.caves.has(cave) or not w.Caves.bounds(w.caves[cave]).has_point(p)):return
 	for a in [winner,loser]:
 		var foe:Dictionary=loser if a.uid==winner.uid else winner
+		var prior:Dictionary=influence(w,a) if a.has("strategic_self") else {"active":false}
 		var d:Dictionary=a.get("strategic_self",{})
 		var rows:Dictionary=d.get("rivals",{})
 		if d.get("region","")!=region(w) or d.get("cave","")!=cave or not d.has("center") or w.distance(w.pos(d.center),p)>18:
@@ -50,6 +51,11 @@ static func record(w,winner:Dictionary,loser:Dictionary,claim:Dictionary)->void:
 		d.rivals=rows;d.last=w.minute
 		a.strategic_self=d
 		w.event("strategic_contest_learned",a.uid,{"opponent":foe.uid,"won":wins,"center":w.xy(p)})
+		var current:=influence(w,a)
+		if prior.active!=current.active:
+			w.event("overlord_ascended" if current.active else "overlord_fallen",a.uid,{"opponent":foe.uid,"center":w.xy(p),"cave":cave,"wins":current.wins,"losses":current.losses})
+		if wins and int(foe.level)>=maxi(int(a.level)+5,ceili(float(a.level)*1.5)):
+			w.event("underdog_victory",a.uid,{"opponent":foe.uid,"level":a.level,"opponent_level":foe.level,"center":w.xy(p),"cave":cave})
 
 static func influence(w,a:Dictionary)->Dictionary:
 	var d:Dictionary=a.get("strategic_self",{})
@@ -194,6 +200,9 @@ static func strength(w,a:Dictionary)->float:
 static func encounter(w,a:Dictionary,b:Dictionary)->bool:
 	if not same_medium(a,b) or Profiles.prey_for(a,b) or Profiles.prey_for(b,a) or a.uid in b.parents or b.uid in a.parents:return false
 	if int(a.relationships.get(b.uid,{}).get("trust",0))>=55 or int(b.relationships.get(a.uid,{}).get("trust",0))>=55:return false
+	if a.species_id=="HUMAN" and b.species_id=="HUMAN":
+		var ours:String=w.Tribes.group_of(w,a.uid);var theirs:String=w.Tribes.group_of(w,b.uid)
+		if ours!="" and theirs!="" and w.Tribes.Diplomacy.truce(w,w.tribes[ours],w.tribes[theirs]):return false
 	var p:=location(w,a);var q:=location(w,b)
 	if w.distance(p,q)>5:return false
 	var cave:=venue(a)

@@ -4,7 +4,31 @@ extends RefCounted
 const Survival=preload("res://runtime/ecology/ecology_player_survival.gd")
 const SLOTS=["hand","offhand","body","feet","camp"]
 const SLOT_NAMES={"hand":"主手","offhand":"副手","body":"身体","feet":"足部","camp":"露营"}
-const GOODS={
+const MaterialCatalog=preload("res://runtime/ecology/ecology_material_catalog.gd")
+const BASE_GOODS={
+	"ECO_BUILD_BALL_PRESS":{"name":"精灵球装配机","icon":"press","asset":"res://runtime/ecology/data/build_assets/press.png","description":"通电每小时执行一次原有球果配方，真实仓储供料和产物入库。"},
+	"ECO_BUILD_RESEARCH_LAB":{"name":"能量实验靶","icon":"training_target","asset":"res://runtime/ecology/data/build_assets/training_target.png","description":"通电后允许原有招式实测，结算实际能量、命中与耐久。"},
+	"ECO_BUILD_RADIO":{"name":"生态通信台","icon":"radio_terminal","asset":"res://runtime/ecology/data/build_assets/radio_terminal.png","description":"读取48格内在线通信台和传感器的真实环境信息。"},
+	"ECO_BUILD_TELEPORTER":{"name":"短距传送台","icon":"teleport_pad","asset":"res://runtime/ecology/data/build_assets/teleport_pad.png","description":"两个同归属通电设备之间，每个供电周期可传送一次，目标须有安全落点。"},
+	"ECO_TM_BLANK":{"name":"空白招式记录芯片","icon":"sensor","asset":"res://runtime/ecology/data/build_assets/sensor.png","material":true,"description":"通电写入伙伴已经掌握的兼容原版招式。"},
+	"ECO_BUILD_TM_WRITER":{"name":"招式学习机写入台","icon":"tm_writer","asset":"res://runtime/ecology/data/build_assets/tm_writer.png","description":"每个供电周期消耗一枚空白芯片，将附近伙伴已掌握的招式记录到原版学习机。"},
+	"ECO_BRICK":{"name":"烧制砖","icon":"brick_wall","description":"黏土烧结的建筑材料。","asset":"res://runtime/ecology/data/build_assets/brick_wall.png","material":true},
+	"ECO_GLASS":{"name":"玻璃板","icon":"glass_floor","description":"石英经高温熔制。","asset":"res://runtime/ecology/data/build_assets/glass_floor.png","material":true},
+	"ECO_STEEL":{"name":"钢锭","icon":"refined_metal","description":"精炼金属与碳经高温处理。","asset":"res://runtime/ecology/data/build_assets/refined_metal.png","material":true},
+	"ECO_METAL_PLATE":{"name":"金属板","icon":"steel_floor","description":"钢锭锻压形成的机械外壳。","asset":"res://runtime/ecology/data/build_assets/steel_floor.png","material":true},
+	"ECO_WIRE":{"name":"导线","icon":"pipe","description":"金属拉制的导体。","asset":"res://runtime/ecology/data/build_assets/pipe.png","material":true},
+	"ECO_GEAR":{"name":"齿轮","icon":"shaft","description":"机械传动组件。","asset":"res://runtime/ecology/data/build_assets/shaft.png","material":true},
+	"ECO_BEARING":{"name":"轴承","icon":"pulley","description":"旋转支承组件。","asset":"res://runtime/ecology/data/build_assets/pulley.png","material":true},
+	"ECO_MOTOR":{"name":"电机","icon":"generator","description":"线圈与转轴组成的驱动组件。","asset":"res://runtime/ecology/data/build_assets/generator.png","material":true},
+	"ECO_INSULATOR":{"name":"绝缘件","icon":"glass_wall","description":"玻璃与纤维制成的绝缘组件。","asset":"res://runtime/ecology/data/build_assets/glass_wall.png","material":true},
+	"ECO_CIRCUIT":{"name":"电路板","icon":"sensor","description":"导线与绝缘基板组成的电路。","asset":"res://runtime/ecology/data/build_assets/sensor.png","material":true},
+	"ECO_CHIP":{"name":"逻辑芯片","icon":"switch","description":"经精密加工的逻辑组件。","asset":"res://runtime/ecology/data/build_assets/switch.png","material":true},
+	"ECO_DISPLAY":{"name":"显示模块","icon":"pokemon_pc","description":"玻璃及控制电路组成的显示模块。","asset":"res://runtime/ecology/data/build_assets/pokemon_pc.png","material":true},
+	"ECO_BATTERY_CELL":{"name":"电池单元","icon":"battery","description":"可用于装配储能装置。","asset":"res://runtime/ecology/data/build_assets/battery.png","material":true},
+	"ECO_BUILD_ELECTRONICS":{"name":"电子工作台","icon":"bench","description":"精密电子零件装配，依赖真实供电。","asset":"res://runtime/ecology/data/build_assets/bench.png"},
+	"ECO_BUILD_HEAL_MACHINE":{"name":"宝可梦治疗机器","icon":"pokemon_healer","description":"每个供电周期可恢复一次生命与体力，也能使用真实药物。","asset":"res://runtime/ecology/data/build_assets/pokemon_healer.png","material":false},
+	"ECO_BUILD_PC":{"name":"宝可梦电脑","icon":"pokemon_pc","description":"通电后存入或取出精灵球内的伙伴，保留唯一身份。","asset":"res://runtime/ecology/data/build_assets/pokemon_pc.png","material":false},
+	"ECO_BUILD_INCUBATOR":{"name":"恒温孵化机","icon":"pokemon_incubator","description":"通电监测蛋，每个供电周期可辅助孵化或消耗真实化石与精灵球复原。","asset":"res://runtime/ecology/data/build_assets/pokemon_incubator.png","material":false},
 	"ECO_BUILD_PONTOON":{"name":"浮筒","icon":"bridge","description":"沿岸浮力支撑。","asset":"res://runtime/ecology/data/build_assets/bridge.png"},
 	"ECO_BUILD_BUFFER":{"name":"缓冲器","icon":"shaft","description":"有限机械功缓冲。","asset":"res://runtime/ecology/data/build_assets/shaft.png"},
 	"ECO_BUILD_RADIATOR":{"name":"散热器","icon":"pipe","description":"将邻近热量转移到空气。","asset":"res://runtime/ecology/data/build_assets/pipe.png"},
@@ -189,7 +213,36 @@ const GOODS={
 	"ECO_FORGED_BLADE":{"name":"锻造砍刀","icon":"SILVERSWORD","slot":"hand","durability":180,"work":"wood","work_damage":3.0,"work_cost":0.42,"attack":1.8,"reach":16.0,"repair":{"ECO_REFINED_METAL":2},"description":"砍伐效率为空手3倍，体力消耗42%，可用于近战。"},
 	"ECO_FORGED_HAMMER":{"name":"锻造矿锤","icon":"PERFECTHAMMER","slot":"hand","durability":200,"work":"stone","work_damage":3.6,"work_cost":0.38,"attack":1.8,"reach":12.0,"repair":{"ECO_REFINED_METAL":2},"description":"采矿效率为空手3.6倍，体力消耗38%，可用于近战。"}
 }
-const RECIPES={
+static var GOODS:Dictionary=MaterialCatalog.goods(BASE_GOODS)
+const BASE_RECIPES={
+	"build_ball_press":{"out":"ECO_BUILD_BALL_PRESS","quantity":1,"in":{"ECO_METAL_PLATE":4,"ECO_MOTOR":1,"ECO_GEAR":2,"ECO_CIRCUIT":2,"ECO_CHIP":1},"minutes":45,"energy":10,"station":"ECO_BUILD_ELECTRONICS","powered":true},
+	"build_research_lab":{"out":"ECO_BUILD_RESEARCH_LAB","quantity":1,"in":{"ECO_METAL_PLATE":4,"ECO_GLASS":2,"ECO_CIRCUIT":2,"ECO_CHIP":1,"ECO_DISPLAY":1},"minutes":40,"energy":8,"station":"ECO_BUILD_ELECTRONICS","powered":true},
+	"build_radio":{"out":"ECO_BUILD_RADIO","quantity":1,"in":{"ECO_METAL_PLATE":2,"ECO_WIRE":4,"ECO_CIRCUIT":2,"ECO_CHIP":1,"ECO_DISPLAY":1},"minutes":35,"energy":7,"station":"ECO_BUILD_ELECTRONICS","powered":true},
+	"build_teleporter":{"out":"ECO_BUILD_TELEPORTER","quantity":1,"in":{"ECO_METAL_PLATE":6,"ECO_QUARTZ":4,"ECO_WIRE":6,"ECO_CIRCUIT":3,"ECO_CHIP":2},"minutes":60,"energy":12,"station":"ECO_BUILD_ELECTRONICS","powered":true},
+	"tm_blank":{"out":"ECO_TM_BLANK","quantity":1,"in":{"ECO_CHIP":1,"ECO_CIRCUIT":1,"ECO_GLASS":1},"minutes":15,"energy":4,"station":"ECO_BUILD_ELECTRONICS","powered":true},
+	"build_tm_writer":{"out":"ECO_BUILD_TM_WRITER","quantity":1,"in":{"ECO_METAL_PLATE":3,"ECO_WIRE":4,"ECO_CIRCUIT":2,"ECO_CHIP":1,"ECO_DISPLAY":1},"minutes":40,"energy":8,"station":"ECO_BUILD_ELECTRONICS","powered":true},
+	"build_generator_components":{"name":"发电机（零件组装）","out":"ECO_BUILD_GENERATOR","quantity":1,"in":{"ECO_MOTOR":1,"ECO_WIRE":4,"ECO_BEARING":2,"ECO_METAL_PLATE":4},"minutes":35,"energy":8,"station":"ECO_BUILD_BENCH"},
+	"build_pump_components":{"name":"水泵（零件组装）","out":"ECO_BUILD_PUMP","quantity":1,"in":{"ECO_MOTOR":1,"ECO_METAL_PLATE":3,"ECO_WIRE":2,"ECO_GEAR":1},"minutes":30,"energy":7,"station":"ECO_BUILD_BENCH"},
+	"build_sensor_components":{"name":"传感器（电子装配）","out":"ECO_BUILD_SENSOR","quantity":1,"in":{"ECO_CIRCUIT":1,"ECO_CHIP":1,"ECO_GLASS":1},"minutes":15,"energy":4,"station":"ECO_BUILD_ELECTRONICS","powered":true},
+	"build_actuator_components":{"name":"执行器（电子装配）","out":"ECO_BUILD_ACTUATOR","quantity":1,"in":{"ECO_MOTOR":1,"ECO_CIRCUIT":1,"ECO_WIRE":2},"minutes":20,"energy":5,"station":"ECO_BUILD_ELECTRONICS","powered":true},
+	"build_fan_components":{"name":"风扇（零件组装）","out":"ECO_BUILD_FAN","quantity":1,"in":{"ECO_MOTOR":1,"ECO_METAL_PLATE":2,"ECO_WIRE":1},"minutes":20,"energy":5,"station":"ECO_BUILD_BENCH"},
+	"brick":{"out":"ECO_BRICK","quantity":2,"in":{"ECO_CLAY":3},"minutes":20,"energy":4,"station":"ECO_BUILD_KILN","hot":true},
+	"glass":{"out":"ECO_GLASS","quantity":2,"in":{"ECO_QUARTZ":3},"minutes":30,"energy":5,"station":"ECO_BUILD_SMELTER","hot":true},
+	"steel":{"out":"ECO_STEEL","quantity":2,"in":{"ECO_REFINED_METAL":2,"ECO_CHARCOAL":1},"minutes":35,"energy":6,"station":"ECO_BUILD_SMELTER","hot":true},
+	"metal_plate":{"out":"ECO_METAL_PLATE","quantity":2,"in":{"ECO_STEEL":2},"minutes":15,"energy":4,"station":"ECO_BUILD_ANVIL"},
+	"wire":{"out":"ECO_WIRE","quantity":4,"in":{"ECO_REFINED_METAL":1},"minutes":10,"energy":3,"station":"ECO_BUILD_ANVIL"},
+	"gear_component":{"out":"ECO_GEAR","quantity":2,"in":{"ECO_STEEL":1},"minutes":15,"energy":4,"station":"ECO_BUILD_ANVIL"},
+	"bearing":{"out":"ECO_BEARING","quantity":2,"in":{"ECO_STEEL":1,"ECO_REFINED_METAL":1},"minutes":15,"energy":4,"station":"ECO_BUILD_ANVIL"},
+	"motor":{"out":"ECO_MOTOR","quantity":1,"in":{"ECO_WIRE":4,"ECO_GEAR":1,"ECO_BEARING":2,"ECO_METAL_PLATE":1},"minutes":25,"energy":6,"station":"ECO_BUILD_BENCH"},
+	"insulator":{"out":"ECO_INSULATOR","quantity":2,"in":{"ECO_GLASS":1,"ECO_CLOTH":1},"minutes":10,"energy":3,"station":"ECO_BUILD_BENCH"},
+	"battery_cell":{"out":"ECO_BATTERY_CELL","quantity":1,"in":{"ECO_METAL_PLATE":1,"ECO_CHARCOAL":2,"ECO_WIRE":2,"ECO_INSULATOR":1},"minutes":25,"energy":5,"station":"ECO_BUILD_BENCH"},
+	"build_electronics":{"out":"ECO_BUILD_ELECTRONICS","quantity":1,"in":{"ECO_METAL_PLATE":4,"ECO_WIRE":6,"ECO_INSULATOR":3,"ECO_GLASS":2},"minutes":40,"energy":10,"station":"ECO_BUILD_BENCH"},
+	"circuit":{"out":"ECO_CIRCUIT","quantity":2,"in":{"ECO_WIRE":2,"ECO_INSULATOR":1,"ECO_METAL_PLATE":1},"minutes":20,"energy":5,"station":"ECO_BUILD_ELECTRONICS","powered":true},
+	"logic_chip":{"out":"ECO_CHIP","quantity":1,"in":{"ECO_CIRCUIT":1,"ECO_QUARTZ":2},"minutes":30,"energy":6,"station":"ECO_BUILD_ELECTRONICS","powered":true},
+	"display":{"out":"ECO_DISPLAY","quantity":1,"in":{"ECO_GLASS":2,"ECO_CIRCUIT":1,"ECO_CHIP":1},"minutes":25,"energy":5,"station":"ECO_BUILD_ELECTRONICS","powered":true},
+	"build_heal_machine":{"out":"ECO_BUILD_HEAL_MACHINE","quantity":1,"in":{"ECO_METAL_PLATE":6,"ECO_WIRE":4,"ECO_MOTOR":1,"ECO_CIRCUIT":2,"ECO_CHIP":1,"ECO_DISPLAY":1},"minutes":60,"energy":12,"station":"ECO_BUILD_ELECTRONICS","powered":true},
+	"build_pc":{"out":"ECO_BUILD_PC","quantity":1,"in":{"ECO_METAL_PLATE":3,"ECO_WIRE":4,"ECO_CHIP":2,"ECO_DISPLAY":1,"ECO_CIRCUIT":2},"minutes":40,"energy":8,"station":"ECO_BUILD_ELECTRONICS","powered":true},
+	"build_incubator":{"out":"ECO_BUILD_INCUBATOR","quantity":1,"in":{"ECO_GLASS":4,"ECO_METAL_PLATE":4,"ECO_CIRCUIT":2,"ECO_CHIP":1,"ECO_DISPLAY":1},"minutes":45,"energy":9,"station":"ECO_BUILD_ELECTRONICS","powered":true},
 	# Nine withered-fruit fertilizer uses the existing compost work path.
 	"legacy_apriplum_compost":{"out":"APRIPLUM_COMPOST","quantity":1,"in":{"WITHERED_APRIPLUM":2,"ECO_SOIL":1},"minutes":15,"energy":2.0,"name":"球果肥料"},
 	"legacy_apriplum_soil":{"out":"ECO_COMPOST","quantity":1,"in":{"APRIPLUM_COMPOST":1},"minutes":5,"energy":1.0,"name":"球果肥料还田"},
@@ -295,6 +348,9 @@ const RECIPES={
 	"cut_plank":{"out":"ECO_PLANK","quantity":1,"in":{"ECO_WOOD":1},"minutes":5,"energy":1,"station":"ECO_BUILD_CUTTING_TABLE","name":"切割木板"},
 	"loom_cloth":{"out":"ECO_CLOTH","quantity":1,"in":{"ECO_FIBER":6},"minutes":8,"energy":2,"station":"ECO_BUILD_LOOM","name":"织布"},
 	"build_generator":{"out":"ECO_BUILD_GENERATOR","quantity":1,"in":{"ECO_REFINED_METAL":6,"ECO_RAW_METAL":8,"ECO_PLANK":2},"minutes":30,"energy":7},
+	"build_battery_components":{"name":"蓄电池（电池单元组装）","out":"ECO_BUILD_BATTERY","quantity":1,"in":{"ECO_BATTERY_CELL":4,"ECO_METAL_PLATE":2,"ECO_WIRE":2},"minutes":25,"energy":6,"station":"ECO_BUILD_BENCH"},
+	"build_motor_components":{"name":"驱动电机（零件组装）","out":"ECO_BUILD_MOTOR","quantity":1,"in":{"ECO_MOTOR":1,"ECO_METAL_PLATE":2,"ECO_WIRE":2},"minutes":20,"energy":5,"station":"ECO_BUILD_BENCH"},
+	"build_wire_components":{"name":"绝缘电缆（零件组装）","out":"ECO_BUILD_WIRE","quantity":2,"in":{"ECO_WIRE":2,"ECO_INSULATOR":1},"minutes":10,"energy":3,"station":"ECO_BUILD_BENCH"},
 	"build_battery":{"out":"ECO_BUILD_BATTERY","quantity":1,"in":{"ECO_REFINED_METAL":5,"ECO_RAW_METAL":6,"ECO_QUARTZ":2},"minutes":30,"energy":7},
 	"build_wire":{"out":"ECO_BUILD_WIRE","quantity":1,"in":{"ECO_RAW_METAL":2},"minutes":10,"energy":3},
 	"build_switch":{"out":"ECO_BUILD_SWITCH","quantity":1,"in":{"ECO_RAW_METAL":3,"ECO_QUARTZ":1},"minutes":30,"energy":7},
@@ -384,6 +440,7 @@ const RECIPES={
 	"build_cabinet":{"out":"ECO_BUILD_CABINET","quantity":1,"in":{"ECO_PLANK":8,"ECO_RAW_METAL":2},"minutes":35,"energy":9.0},
 	"fruit_salad":{"out":"ECO_FRUIT_SALAD","quantity":1,"in":{"ORANBERRY":1,"PECHABERRY":1,"SITRUSBERRY":1},"minutes":10,"energy":3.0,"station":"ECO_BUILD_TABLE"},
 	"build_smelter":{"out":"ECO_BUILD_SMELTER","quantity":1,"in":{"ECO_STONE":16,"ECO_RAW_METAL":4,"ECO_RAW_STONE":3},"minutes":50,"energy":14.0},
+	"build_smelter_masonry":{"out":"ECO_BUILD_SMELTER","quantity":1,"in":{"ECO_STONE":19,"ECO_RAW_METAL":4},"minutes":50,"energy":14.0,"name":"石砌熔炉"},
 	"build_anvil":{"out":"ECO_BUILD_ANVIL","quantity":1,"in":{"ECO_REFINED_METAL":8,"ECO_PLANK":3},"minutes":40,"energy":12.0},
 	"build_compost":{"out":"ECO_BUILD_COMPOST","quantity":1,"in":{"ECO_PLANK":4,"ECO_CORD":2},"minutes":20,"energy":6.0},
 	"charcoal":{"out":"ECO_CHARCOAL","quantity":2,"in":{"ECO_WOOD":4},"minutes":30,"energy":5.0,"station":"ECO_BUILD_FIRE","hot":true},
@@ -401,13 +458,42 @@ const RECIPES={
 	"apricorn_white":{"out":"FASTBALL","quantity":1,"in":{"WHITEAPRICORN":1,"ECO_REFINED_METAL":1},"minutes":20,"energy":5.0,"station":"ECO_BUILD_BENCH","name":"速度球"},
 	"apricorn_black":{"out":"HEAVYBALL","quantity":1,"in":{"BLACKAPRICORN":1,"ECO_REFINED_METAL":1},"minutes":20,"energy":5.0,"station":"ECO_BUILD_BENCH","name":"沉重球"},
 }
+# Local ecology adaptation: assemble the reusable activators and recover
+# resonance stones from mined quartz + finite cave samples. These are
+# NextGen production recipes, not claims about the cartridge item sources.
+const SpecialFormRows=preload("res://runtime/ecology/ecology_battle_form_data.gd")
+const ZCrystalRows=preload("res://runtime/ecology/ecology_z_data.gd")
+const SPECIAL_TYPE_NAMES={"NORMAL":"一般","FIRE":"火","WATER":"水","ELECTRIC":"电","GRASS":"草","ICE":"冰","FIGHTING":"格斗","POISON":"毒","GROUND":"地面","FLYING":"飞行","PSYCHIC":"超能力","BUG":"虫","ROCK":"岩石","GHOST":"幽灵","DRAGON":"龙","DARK":"恶","STEEL":"钢","FAIRY":"妖精"}
+const SPECIAL_MEGA_NAMES={"MEWTWO_1":"??X","MEWTWO_2":"??Y","RAICHU_2":"雷丘X","RAICHU_3":"雷丘Y","STARMIE_1":"宝石海星","DRAGONITE_1":"快龙","AERODACTYL_1":"化石翼龙","ALAKAZAM_1":"胡地","BEEDRILL_1":"大针蜂","BLASTOISE_1":"水箭龟","CHARIZARD_1":"喷火龙X","CHARIZARD_2":"喷火龙Y","GENGAR_1":"耿鬼","GYARADOS_1":"暴鲤龙","PIDGEOT_1":"大比鸟","PINSIR_1":"凯罗斯","SLOWBRO_2":"呆壳兽","VENUSAUR_1":"妙蛙花"}
+static func production_recipes()->Dictionary:
+	var rows:=MaterialCatalog.recipes(BASE_RECIPES)
+	rows["special_mega_ring"]={"name":"Mega手环（共鸣装配）","out":"MEGARINGS","unique_group":["MEGARINGS","MEGARING"],"quantity":1,"in":{"ECO_REFINED_METAL":2,"ECO_QUARTZ":3,"ROCKTERASHARD":2},"minutes":25,"energy":8}
+	rows["special_z_ring"]={"name":"Z手环（共鸣装配）","out":"ZRING","unique_group":["ZRING","ZRINGS","ZPOWERRING"],"quantity":1,"in":{"ECO_REFINED_METAL":2,"ECO_QUARTZ":3,"ROCKTERASHARD":2},"minutes":25,"energy":8}
+	for form in SPECIAL_MEGA_NAMES:
+		var row:Dictionary=SpecialFormRows.ROWS.get(form,{})
+		if row.get("stone","")=="":continue
+		var stone:String=row.stone
+		rows["special_stone_"+stone.to_lower()]={"name":SPECIAL_MEGA_NAMES[form]+"进化石（矿物共鸣）","out":stone,"quantity":1,"in":{"ECO_QUARTZ":4,"ROCKTERASHARD":3},"minutes":30,"energy":10}
+	for crystal in ZCrystalRows.CRYSTALS:
+		var row:Dictionary=ZCrystalRows.CRYSTALS[crystal]
+		var dedicated:bool=row.has("users")
+		# No recipe promises an unimplemented exclusive attack or a retired
+		# species. Existing native Pikachu, Snorlax and Mew variants.
+		if dedicated and crystal not in ["PIKANIUMZ","SNORLIUMZ","MEWNIUMZ"]:continue
+		var label:String={"MEWNIUMZ":"????","PIKANIUMZ":"皮卡丘专属","SNORLIUMZ":"卡比兽专属"}.get(crystal,SPECIAL_TYPE_NAMES.get(row.type,row.type))
+		rows["special_crystal_"+crystal.to_lower()]={"name":label+"Z纯晶（矿物共鸣）","out":crystal,"quantity":1,"in":{"ECO_QUARTZ":3 if not dedicated else 4,"ROCKTERASHARD":2 if not dedicated else 3},"minutes":25,"energy":8}
+	return rows
+static var RECIPES:Dictionary=production_recipes()
 static func fresh()->Dictionary:return {"slots":{},"wear":{}}
 static func gear(id:String)->bool:return GOODS.has(id) and GOODS[id].has("slot")
+# New native consumables have no imported shop price. Set finite local
+# exchange values; imported items keep their original catalog prices.
+const FOOD_PRICE={"ECO_DRESSING":100,"ECO_CANTEEN":40,"ECO_CANTEEN_FULL":50,"ECO_FRUIT_DRINK":80,"ECO_COOKED_FRUIT":60,"ECO_FRUIT_SALAD":60,"ECO_DRIED_FRUIT":40,"ECO_BRICK":35,"ECO_GLASS":55,"ECO_STEEL":150,"ECO_METAL_PLATE":90,"ECO_WIRE":30,"ECO_GEAR":80,"ECO_BEARING":80,"ECO_MOTOR":240,"ECO_INSULATOR":45,"ECO_CIRCUIT":150,"ECO_CHIP":250,"ECO_DISPLAY":320,"ECO_BATTERY_CELL":140}
 static func item_rows()->Dictionary:
 	var out:Dictionary={}
 	for id in GOODS:
 		var row:Dictionary=GOODS[id]
-		out[id]={"id":id,"real_name":row.name,"real_description":row.description,"pocket":6,"flags":[],"consumable":row.has("use"),"price":0,"field_use":0,"battle_use":0}
+		out[id]={"id":id,"real_name":row.name,"real_description":row.description,"pocket":6,"flags":[],"consumable":row.has("use"),"price":int(FOOD_PRICE.get(id,0)),"field_use":0,"battle_use":0}
 		if gear(id):out[id].stack_limit=1
 	return out
 static func valid(state:Variant,counts:Variant)->bool:
@@ -455,15 +541,19 @@ static func can_work(w,state:Dictionary,needs:Dictionary,id:String,repair:bool=f
 			at=w.player_obstacle
 		var B=w.Entities.Buildings
 		var station:Dictionary=B.nearby(w,at,str(r.station)) if station_uid=="" else w.resources.get(station_uid,{})
-		if not B.station_matches(station,str(r.station)) or not B.near(w,station,at) or not B.same_level(w,station,owner):return "需要靠近"+str(w.Entities.Buildings.TYPES[r.station].name)
+		if not B.station_matches(station,str(r.station)) or B.out_of_service(station) or not B.near(w,station,at) or not B.same_level(w,station,owner):return "需要靠近"+str(w.Entities.Buildings.TYPES[r.station].name)
+		if r.get("powered",false) and not B.power_active(w,station):return "需要供电："+str(B.TYPES[r.station].name)
 		if r.get("hot",false) and not w.Entities.Buildings.lit(w,station):return "需要点燃"+str(w.Entities.Buildings.TYPES[r.station].name)
 		if r.get("dry_weather",false) and (not w.Climate.sunbathe(w) or not w.Entities.Buildings.layer_at(w,w.pos(station.cell),0).is_empty()):return "需要露天、干燥且有日光"
 	if needs.hp<=0 or needs.energy<float(r.energy):return "体力或生命不足"
 	var inventory:Dictionary=counts(w,owner)
 	if not valid(state,inventory):return "装备记录与背包不一致"
+	if not repair and r.get("unique_group",[]).any(func(item):return int(inventory.get(item,0))>0):return "已持有同类永久手环"
 	if repair and (not state.wear.has(id) or state.wear[id]>=GOODS[id].durability):return "没有损坏的装备"
+	var committed:bool=owner.begins_with("trainer:human:") and (needs.get("human_mind",{}).has("procurement") or needs.get("human_mind",{}).has("employment"))
 	for item in r["in"]:
-		if int(inventory.get(item,0))<int(r["in"][item]):return "材料不足"
+		var held:int=w.HumanNPC.Settlement.committed_stock(needs,item,w.minute,"",false) if committed else 0
+		if int(inventory.get(item,0))-held<int(r["in"][item]):return "材料不足"
 	if not repair:
 		var b=w.Trainer.bag(w,owner)
 		if b==null or not b.can_add(r.out,r.quantity):return "背包已满或已拥有同类装备"

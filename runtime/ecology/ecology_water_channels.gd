@@ -99,7 +99,8 @@ static func join(w,left:Array,right:Array,a:Vector2i,b:Vector2i,edge:bool=false)
 ## Symmetric atlas drainage links. Dry regions and marine coastlines do not
 ## receive artificial freshwater links. Positions are normalized because
 ## the formal anchor is larger than other regional tiles.
-static func border_fraction(id:String,d:Vector2i)->float:
+static func border_fraction(id:String,d:Vector2i,planned:bool=false)->float:
+	if planned:return Atlas.PlanGeo.border_fraction(id,d)
 	var peer:=Atlas.neighbor(id,d)
 	if peer=="":return -1.0
 	var a:=Atlas.tile(id);var b:=Atlas.tile(peer)

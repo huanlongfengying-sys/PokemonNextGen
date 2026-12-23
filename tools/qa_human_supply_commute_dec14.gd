@@ -28,10 +28,23 @@ func run():
  var reference:=before.duplicate(true);var candidate:=before.duplicate(true)
  var ref_ledger=Macro.Ledger.new(reference,region);var new_ledger=Macro.Ledger.new(candidate,region)
  ref_ledger.set_meta("human_route_query_reuse",false)
+ ref_ledger.set_meta("remote_scoped_sweeps",false)
  var ref_budget:Dictionary={uid:12};var new_budget:Dictionary={uid:12};var query:Dictionary={}
  var ref_ok:bool=Macro.human_paid_move(reference,ref_ledger,reference.animals[uid],dest,12,ref_budget)
  var new_ok:bool=Macro.human_paid_move(candidate,new_ledger,candidate.animals[uid],dest,12,new_budget,false,query)
  ck(ref_ok and new_ok and reference==candidate and ref_budget==new_budget and query.is_empty(),"scoped route reuse preserves complete paid movement state and invalidates after commit")
+ # Compare physical BFS and prefix against the exhaustive collision
+ # owner with the actual local map's bodies, not a synthetic empty grid.
+ var ra:Dictionary=reference.animals[uid];var ca:Dictionary=candidate.animals[uid]
+ var rm:Array=Macro.movement_context(ref_ledger,ra);var cm:Array=Macro.movement_context(new_ledger,ca)
+ var paths_equal:=true;var checked:=0;var old_us:=0;var new_us:=0
+ for goal in [at,at+Vector2i(0,1),dest+Vector2i(0,3),dest+Vector2i(3,0),dest+Vector2i(-4,2)]:
+  var stamp:=Time.get_ticks_usec();var rp:=Macro.physical_supply_path(ref_ledger,ra,[goal],12,rm);old_us+=Time.get_ticks_usec()-stamp
+  stamp=Time.get_ticks_usec();var cp:=Macro.physical_supply_path(new_ledger,ca,[goal],12,cm);new_us+=Time.get_ticks_usec()-stamp
+  paths_equal=paths_equal and rp==cp and Macro.swept_prefix(ref_ledger,ra,rp,rm)==Macro.swept_prefix(new_ledger,ca,cp,cm)
+  checked+=1
+ ck(paths_equal and checked==5 and rm.size()>4 and reference==candidate,"scoped physical supply search preserves exhaustive paths and state")
+ print("SUPPLY_SWEEP_PROOF ",JSON.stringify({"queries":checked,"bodies":rm.size(),"reference_us":old_us,"candidate_us":new_us}))
  var ledger=Macro.Ledger.new(before,region)
  ck(ledger.load_identity(),"detached native ledger")
  var b:Dictionary=before.animals[uid];var budget:Dictionary={uid:12};var energy:float=b.energy

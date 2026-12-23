@@ -10,12 +10,12 @@ const SPILL_BUDGET:=4
 static func transfer_amount(source:int,target:int,head:float,other:float,rate:int,capacity:int)->int:
 	if head<=other+0.5:return 0
 	return maxi(0,mini(mini(source,capacity-target),mini(rate,maxi(1,floori((head-other)/2.0)))))
-static func bed(w,p:Vector2i)->float:
+static func bed(w,p:Vector2i,base:PackedByteArray=PackedByteArray(),edits:Dictionary={})->float:
 	var depth:=1
 	if w.DIRS.all(func(d):return w.water_cells.has(w.key(p+d))):
 		depth=2
 		if w.DIRS.all(func(d):return w.water_cells.has(w.key(p+d*2))):depth=3
-	return float(H.height(w,p))-float(depth)*8.0
+	return float(H.height(w,p) if base.is_empty() else H.read_height(w,p,base,edits))-float(depth)*8.0
 static func slot(cells:Array,k:String)->int:
 	var i:=cells.bsearch(k)
 	return i if i<cells.size() and cells[i]==k else -1
@@ -28,8 +28,8 @@ static func amount(w,r:Dictionary,p:Vector2i)->float:
 	if values.size()!=cells.size() or reference<=0:return float(r.stock)/float(cells.size())
 	var i:=slot(cells,w.key(p))
 	return 0.0 if i<0 else float(values[i])*float(r.stock)/float(reference)
-static func head(w,r:Dictionary,p:Vector2i)->float:
-	return bed(w,p)+amount(w,r,p)*1.6
+static func head(w,r:Dictionary,p:Vector2i,base:PackedByteArray=PackedByteArray(),edits:Dictionary={},units:float=-1.0)->float:
+	return bed(w,p,base,edits)+(amount(w,r,p) if units<0 else units)*THICKNESS.water
 static func prepare(r:Dictionary)->Array:
 	var cells:Array=r.environment.get("basin_cells",[])
 	if cells.is_empty():return []
@@ -49,23 +49,37 @@ static func prepare(r:Dictionary)->Array:
 		out[i]=upto-assigned;assigned=upto
 	r.environment.surface_allocation={"units":out,"reference":stock}
 	return out
-static func downhill(w,r:Dictionary,p:Vector2i)->Vector2i:
-	var best:=head(w,r,p);var direction:=Vector2i.ZERO
-	if amount(w,r,p)<=0:return direction
+static func downhill(w,r:Dictionary,p:Vector2i,base:PackedByteArray=PackedByteArray(),edits:Dictionary={})->Vector2i:
+	var units:=amount(w,r,p)
+	if units<=0:return Vector2i.ZERO
+	if base.is_empty() and H.enabled(w):
+		base=H.base_grid(w);edits=w.totals.get("surface_height_edits",{})
+	var best:=head(w,r,p,base,edits,units)
+	var direction:=Vector2i.ZERO
 	for d:Vector2i in w.DIRS:
 		var q:=p+d
 		if not w.water_cells.has(w.key(q)) or w.Entities.frozen_at(w,q) or w.Entities.Basins.id_at(w,q)!=r.id:continue
-		var h:=head(w,r,q)
+		var h:=head(w,r,q,base,edits)
 		if h<best-0.5:best=h;direction=d
 	return direction
 static func basin_step(w,r:Dictionary)->int:
 	var state:Dictionary={}
 	while not basin_slice(w,r,state):pass
 	return int(state.get("moved",0))
+# Basin settlement is an atomic, ordered transaction. Height and
+# ice do not change until its later erosion/overflow phase. Evaluate
+# each physical cell once per transaction, not once per incoming edge.
+static func basin_sample(w,p:Vector2i,samples:Dictionary)->Vector2:
+	if not samples.has(p):
+		samples[p]=Vector2(bed(w,p),1.0 if w.Entities.frozen_at(w,p) else 0.0)
+	return samples[p]
 static func basin_slice(w,r:Dictionary,state:Dictionary)->bool:
 	var cells:Array=r.environment.get("basin_cells",[])
 	if cells.is_empty() or r.stock<=0 or r.environment.get("water_medium")=="marine":return true
 	if state.is_empty():state.merge({"units":prepare(r),"start":posmod(int(w.minute/60)*BUDGET,cells.size()),"cursor":0,"changes":{},"moved":0})
+	var indexed:bool=w.get_meta("exact_basin_samples",true)
+	if indexed and not state.has("samples"):state.samples={}
+	var samples:Dictionary=state.get("samples",{})
 	var units:Array=state.units
 	var start:int=state.start
 	var changes:Dictionary=state.changes;var moved:int=state.moved
@@ -74,15 +88,19 @@ static func basin_slice(w,r:Dictionary,state:Dictionary)->bool:
 		var i:=posmod(start+offset,cells.size())
 		if int(units[i])+int(changes.get(i,0))<=0:continue
 		var p:Vector2i=w.pos(w.water_cells[cells[i]])
-		if w.Entities.frozen_at(w,p):continue
-		var hp:=bed(w,p)+float(units[i])*1.6
+		var sample:=basin_sample(w,p,samples) if indexed else Vector2(bed(w,p),1.0 if w.Entities.frozen_at(w,p) else 0.0)
+		if sample.y>0.0:continue
+		var hp:=sample.x+float(units[i])*1.6
 		var j:=-1;var best:=hp
 		for d:Vector2i in w.DIRS:
 			var q:=p+d
-			if not w.water_cells.has(w.key(q)) or w.Entities.frozen_at(w,q):continue
-			var index:=slot(cells,w.key(q))
+			var key:String=w.key(q)
+			if not w.water_cells.has(key):continue
+			var index:=slot(cells,key)
 			if index<0:continue
-			var h:=bed(w,q)+float(units[index])*1.6
+			var neighbor:=basin_sample(w,q,samples) if indexed else Vector2(bed(w,q),1.0 if w.Entities.frozen_at(w,q) else 0.0)
+			if neighbor.y>0.0:continue
+			var h:=neighbor.x+float(units[index])*1.6
 			if h<best-0.5:best=h;j=index
 		if j<0:continue
 		var n:=transfer_amount(int(units[i])+int(changes.get(i,0)),int(units[j])+int(changes.get(j,0)),hp,best,VISCOSITY.water,64)

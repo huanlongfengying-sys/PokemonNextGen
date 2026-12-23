@@ -121,7 +121,7 @@ static func can_reach(a:Dictionary,b:Dictionary,move:String,recipe:Dictionary={}
 	if not VM.live_keys(p.get("vm",[])).is_empty(): return can_reach(a,b,move)
 	return false
 static func body_descriptor(a:Dictionary)->Dictionary:
-	var d:Dictionary={"species_id":str(a.get("battle_transform",{}).get("species",a.species_id)),"size_value":Profiles.Size.percentile(a),"is_egg":false}
+	var d:Dictionary={"species_id":Profiles.form_shape(a),"size_value":Profiles.Size.percentile(a),"is_egg":false}
 	if a.has("body_shape"):
 		d.body_shape={"factor":a.body_shape.factor}
 		if a.body_shape.has("axes"):d.body_shape.axes=a.body_shape.axes.duplicate()

@@ -1,11 +1,12 @@
 extends RefCounted
 const Atlas=preload("res://runtime/ecology/ecology_kanto_region_atlas.gd")
 const More=preload("res://runtime/ecology/ecology_habitats049.gd")
+const Regional=preload("res://runtime/ecology/ecology_kanto_biomes.gd")
 ## Staged elevation/moisture -> stock-bearing plants -> consumers, following
 ## the retained RimWorld GenStep_ElevationFertility/Plants/Animals architecture.
 ## A compatibility watershed/core remains until multiple water owners exist.
 static func available(w,p:Vector2i)->bool:
- return p.x>=3 and p.y>=3 and p.x<w.map_width-3 and p.y<w.map_height-3 and not w.water_cells.has(w.key(p)) and w.resource_at(p)=="" and not w.Caves.near_portal(w,p,2)
+ return p.x>=3 and p.y>=3 and p.x<w.map_width-3 and p.y<w.map_height-3 and not w.water_cells.has(w.key(p)) and w.resource_at(p)=="" and not w.Caves.near_portal(w,p,2) and not w.Entities.Heightfield.reserved_public(w,p)
 static func cover(w,id:String,kind:String,at:Vector2i,tree:String)->void:
  w.add_resource(id,kind,at,12);w.resources[id].source=tree;w.resources[id].interactions=0;w.resources[id].last_interaction=-1
 ## One site score for every producer. Density follows broad correlated
@@ -47,6 +48,9 @@ static func install_geography_terrain(w,spec:Dictionary,n:FastNoiseLite,rng:Rand
     var p:=Vector2i(x,y)
     if Atlas.continent(Atlas.world_point(region,p,size),f)<Atlas.SEA_LEVEL:
      w.water_cells[w.key(p)]=w.xy(p);sea+=1
+ if spec.get(Atlas.PlanGeo.VERSION,false):
+  for i:int in cached.get("river_cells",[]):
+   var p:=Vector2i(i%size.x,int(i/size.x));w.water_cells[w.key(p)]=w.xy(p)
  # Inland rainfall makes depressions; desert/snow get sparse water, not
  # a copy of the temperate pond. Don't overwrite the continuous shoreline.
  if sea<size.x*size.y*0.94:
@@ -88,7 +92,7 @@ static func install_geography_terrain(w,spec:Dictionary,n:FastNoiseLite,rng:Rand
  # At this stage the only resource is water, which is not a primary
  # collision cell. Read-only terrain captures need no navigation grid.
  if build_navigation:w._rebuild_geometry()
- if sea==0:preload("res://runtime/ecology/ecology_water_channels.gd").install(w)
+ if sea==0 and not spec.get(Atlas.PlanGeo.VERSION,false):preload("res://runtime/ecology/ecology_water_channels.gd").install(w)
  if not w.water_cells.has(w.key(w.pos(w.resources["water:pond"].cell))):w.resources["water:pond"].cell=w.water_cells.values()[0].duplicate()
  if not w.Entities.Basins.install(w,spec,build_navigation):return false
  return true
@@ -99,6 +103,11 @@ static func install_geography(w,spec:Dictionary)->bool:
  if not install_geography_terrain(w,spec,n,rng):return false
  # Mountain faces use actual relief; flat plains and ocean need no cave.
  w.Caves.widen_mountain(w)
+ if spec.get(Atlas.PlanGeo.VERSION,false):
+  w.totals[Regional.VERSION]=true
+  preload("res://runtime/ecology/ecology_kanto_transport.gd").install(w)
+  preload("res://runtime/ecology/ecology_kanto_parcels.gd").install(w)
+  preload("res://runtime/ecology/ecology_kanto_urban.gd").install(w)
  var kinds:=["tree","grass","shrub","flower","rock"]
  for sy in range(ceili(float(size.y)/48.0)):
   for sx in range(ceili(float(size.x)/64.0)):
@@ -438,6 +447,86 @@ static func fruit_energy(w,units:Dictionary,meal_limit:float)->float:
   var value:=10.0 if bid=="" else float(berries[bid].nutrition)
   total+=float(units[bid])*minf(value,meal_limit)
  return total
+# Fruit-only consumers cannot live on leaf/grass/nectar. Reserve their
+# actual food units first, at each individual meal cap. Applying the
+# smallest insect's meal cap to every fruit eaten by a large animal
+# discarded real calories even when the insect ate leaves instead.
+# Fractional units here represent the existing daily renewable budget.
+static func allocate_land_food(w,sources:Dictionary,demand:Dictionary,fruit_only:Array,other_cap:float)->Dictionary:
+ var units:Dictionary=sources.fruit_units.duplicate()
+ var types:Array=units.keys()
+ var berries:Dictionary=w.Entities.Berries.rows()
+ var nutrition:Dictionary={}
+ for id in types:nutrition[id]=10.0 if id=="" else float(berries[id].nutrition)
+ types.sort_custom(func(x,y):return nutrition[x]>nutrition[y] if nutrition[x]!=nutrition[y] else str(x)<str(y))
+ var consumers:Array=fruit_only.duplicate()
+ consumers.sort_custom(func(x,y):return x.cap>y.cap if x.cap!=y.cap else x.energy>y.energy)
+ var unmet:=0.0
+ for row in consumers:
+  var left:float=row.energy
+  for id in types:
+   if left<=0.000001:break
+   var gain:float=minf(float(nutrition[id]),float(row.cap))
+   if gain<=0.0:continue
+   var used:float=minf(float(units[id]),left/gain)
+   units[id]=float(units[id])-used;left-=used*gain
+  unmet+=maxf(0.0,left)
+ var other:Dictionary=demand.duplicate()
+ other.erase(16)
+ var supply:Array=sources.land.duplicate()
+ supply[4]=fruit_energy(w,units,other_cap)
+ # Missing mandatory fruit is an actual deficit; remaining fruit is
+ # credited once only, at the conservative other-consumer meal cap.
+ return {"deficit":unmet+land_food_deficit(supply,other),"supply":supply,"fruit_only_deficit":unmet}
+# Match the real prey records to independent four-prey reserve slots.
+# Predators with disjoint natural diets do not compete for the same
+# individuals. All overlap is conserved, with no extra spawn or food.
+static func prey_slot(choices:Dictionary,slots:Dictionary,slot:String,seen:Dictionary)->bool:
+ var hunter:String=slot.get_slice("|",0)
+ for uid in choices.get(hunter,[]):
+  if seen.has(uid):continue
+  seen[uid]=true
+  var prior:String=slots.get(uid,"")
+  if prior=="" or prey_slot(choices,slots,prior,seen):
+   slots[uid]=slot;return true
+ return false
+static func predator_reserve(w,candidate:Dictionary,records:Array,local:bool,basin:String)->Dictionary:
+ var prey_rows:Array=[];var competitors:Array=[]
+ for a in records:
+  if not a.alive or a.is_egg or w.Trainer.contained(a) or a.get("custody","wild")!="wild":continue
+  if local and (not w.Profiles.aquatic_resident(a) or w.Entities.Basins.id_at(w,w.pos(a.cell))!=basin):continue
+  prey_rows.append(a)
+  if actual_diet(w,a)=="" and w.Profiles.get_profile(a).get("meat_diet","")=="carnivore" and w.Profiles.aquatic_resident(candidate)==w.Profiles.aquatic_resident(a):competitors.append(a)
+ var choices:Dictionary={"candidate":[]}
+ for a in prey_rows:
+  if w.Profiles.prey_for(candidate,a):choices.candidate.append(a.uid)
+ for h in competitors:
+  var ids:Array=[]
+  for a in prey_rows:
+   if w.Profiles.prey_for(h,a):ids.append(a.uid)
+  if not ids.is_empty():choices[h.uid]=ids
+ # Include the entire connected food niche, including competitors
+ # sharing an alternative prey indirectly. Unrelated niches stay independent.
+ var linked:Dictionary={"candidate":choices.candidate}
+ var reachable:Dictionary={}
+ for uid in choices.candidate:reachable[uid]=true
+ var changed:=true
+ while changed:
+  changed=false
+  for id in choices:
+   if linked.has(id):continue
+   if choices[id].any(func(uid):return reachable.has(uid)):
+    linked[id]=choices[id]
+    for uid in choices[id]:reachable[uid]=true
+    changed=true
+ choices=linked
+ var order:Array=choices.keys()
+ order.sort_custom(func(x,y):return choices[x].size()<choices[y].size() if choices[x].size()!=choices[y].size() else str(x)<str(y))
+ var slots:Dictionary={};var filled:=0
+ for id in order:
+  for n in range(4):
+   if prey_slot(choices,slots,str(id)+"|"+str(n),{}):filled+=1
+ return {"room":choices.candidate.size()>=8 and filled==choices.size()*4,"prey":choices.candidate.size(),"hunters":choices.size(),"assigned":filled,"required":choices.size()*4}
 const RESERVE_DAYS:=14.0
 static func begin_capacity_scope(w)->void:
  w.set_meta("capacity_scope",true);w.remove_meta("capacity_sources")
@@ -496,8 +585,18 @@ static func capacity_sources(w)->Dictionary:
     if info.known and w.Entities.Berries.is_plant(r):
      var berry:Dictionary=info.row
      var mass_cost:=maxf(1.0/3.0,float(berry.get("fruit_mass_g",0.0))/1000.0)
-     # Native berry growth takes four stages, not two.
-     fruit_growth=minf(float(berry.yield_min)*24.0/maxf(1.0,4.0*float(berry.stage_hours)),maxf(0.0,float(soil.fertility)-10.0)/(horizon*mass_cost))
+     # A seedling needs four stages, but a fully harvested ordinary
+     # plant really returns to stage two. Account for the remaining
+     # first cycle and later regrowth over the same reserve horizon.
+     # Actual ripeness, soil funding and moisture remain hard limits.
+     var stage_hours:float=berry.stage_hours
+     var first:float=maxf(0.0,4.0*stage_hours-float(e.get("berry_progress",0)))
+     if ripe>0:first=2.0*stage_hours
+     var future:float=horizon*24.0
+     var cycles:=0.0
+     if future>=first:
+      cycles=1.0+floor(maxf(0.0,future-first)/maxf(1.0,2.0*stage_hours))
+     fruit_growth=minf(float(berry.yield_min)*cycles/horizon,maxf(0.0,float(soil.fertility)-10.0)/(horizon*mass_cost))
     elif int(e.get("age",0))>=10080 and (kind=="shrub" or int(e.get("variant",-1))==0):
      fruit_growth=minf(maxf(1.0,float(e.get("size",1.0))*2.0)/3.0,float(soil.fertility)/horizon)
   out.fruit_stock+=float(ripe)*0.20;out.fruit_reserve+=float(ripe)/horizon+fruit_growth
@@ -527,7 +626,9 @@ static func capacity_report(w,species:String,at:Vector2i=Vector2i(-1,-1))->Dicti
  var land_mask:=land_food_mask(w,candidate)
  var land_supply:Array=sources.land.duplicate() if land_mask>0 else [0.0,0.0,0.0,0.0,0.0]
  var land_demand:Dictionary={}
- var fruit_unit_cap:float=fruit_meal_limit(w,candidate)
+ var fruit_unit_cap:float=INF
+ var fruit_only:Array=[]
+ var records:=resident_records(w)
  var specialist_stock:float=sources.mineral if diet=="mineral" else 0.0
  var capacity:=nominal*clampf(sqrt(stock/maxf(1.0,full)),0.0,1.0)
  var load:=0.0;var demand:=daily_food(w,candidate)
@@ -536,7 +637,7 @@ static func capacity_report(w,species:String,at:Vector2i=Vector2i(-1,-1))->Dicti
  var prey:=0;var hunters:=1
  var seed_demand:=0.0;var fruit_demand:=0.0
  var pred:bool=diet=="" and p.get("meat_diet","")=="carnivore"
- for a in resident_records(w):
+ for a in records:
   if not a.alive:
    if diet=="mineral" and a.get("body_remains",{}).get("kind","") in ["metal","stone"]:specialist_stock+=float(w.Meat.material_stock(a))
    continue
@@ -546,7 +647,9 @@ static func capacity_report(w,species:String,at:Vector2i=Vector2i(-1,-1))->Dicti
    if m>0:
     var daily:=land_daily_energy(w,a)
     land_demand[m]=float(land_demand.get(m,0.0))+daily
-    if daily>0.0:fruit_unit_cap=minf(fruit_unit_cap,fruit_meal_limit(w,a))
+    if daily>0.0:
+     if m==16:fruit_only.append({"energy":daily,"cap":fruit_meal_limit(w,a)})
+     else:fruit_unit_cap=minf(fruit_unit_cap,fruit_meal_limit(w,a))
   if diet=="life_energy" and not a.is_egg and w.Profiles.get_profile(a).get("diet","")!="life_energy" and a.get("activity","")=="sleep":specialist_stock+=maxf(0.0,float(a.get("energy",0))-20.0)
   var profile:Dictionary=w.Profiles.get_profile(a)
   if a.get("custody","wild")=="wild":load+=ecology_weight(w,a)
@@ -573,10 +676,14 @@ static func capacity_report(w,species:String,at:Vector2i=Vector2i(-1,-1))->Dicti
   # Conservative common valuation for competing residents, fixed for
   # the before/after comparison. A large candidate cannot magically
   # increase the existing region's nutritional supply.
-  land_supply[4]=fruit_energy(w,sources.fruit_units,fruit_unit_cap)
-  before_deficit=land_food_deficit(land_supply,land_demand)
-  land_demand[land_mask]=float(land_demand.get(land_mask,0.0))+land_daily_energy(w,candidate)
-  after_deficit=land_food_deficit(land_supply,land_demand)
+  var before:=allocate_land_food(w,sources,land_demand,fruit_only,fruit_unit_cap)
+  before_deficit=before.deficit
+  var candidate_energy:=land_daily_energy(w,candidate)
+  land_demand[land_mask]=float(land_demand.get(land_mask,0.0))+candidate_energy
+  if land_mask==16:fruit_only.append({"energy":candidate_energy,"cap":fruit_meal_limit(w,candidate)})
+  else:fruit_unit_cap=minf(fruit_unit_cap,fruit_meal_limit(w,candidate))
+  var after:=allocate_land_food(w,sources,land_demand,fruit_only,fruit_unit_cap)
+  after_deficit=after.deficit;land_supply=after.supply
   # Only reject an additional consumer when its admission worsens the
   # existing shortage. An unrelated deficient niche is not a global cap.
   shared_ok=after_deficit<=before_deficit+0.0001
@@ -598,8 +705,14 @@ static func capacity_report(w,species:String,at:Vector2i=Vector2i(-1,-1))->Dicti
  if local:room=room and local_budget.room
  if supported_food and not local:room=room and (shared_ok if real_resources and land_mask>0 else (reserve_food if real_resources else food)>=demand)
  room=room and specialist_ok
- if pred:room=room and prey>=8 and hunters*4<=prey
- return {"room":room,"load":load,"capacity":capacity,"food":food,"food_need":demand,"water":water_supply.fresh+water_supply.marine,"water_need":water_needs.fresh+water_needs.marine+water_needs.flexible,"water_supply":water_supply,"water_needs":water_needs,"water_ok":water_ok,"prey":prey,"hunters":hunters,"local_water_food":local_budget,"sustainable_food":reserve_food,"reserve_days":horizon,"resource_admission":real_resources,"shared_food_ok":shared_ok,"shared_food_deficit_before":before_deficit,"shared_food_deficit_after":after_deficit,"land_supply":land_supply,"specialist_ok":specialist_ok,"specialist_stock":specialist_stock}
+ var predator_budget:Dictionary={}
+ if pred:
+  if real_resources:
+   predator_budget=predator_reserve(w,candidate,records,local,basin)
+   prey=int(predator_budget.prey);hunters=int(predator_budget.hunters)
+   room=room and predator_budget.room
+  else:room=room and prey>=8 and hunters*4<=prey
+ return {"predator_budget":predator_budget,"room":room,"load":load,"capacity":capacity,"food":food,"food_need":demand,"water":water_supply.fresh+water_supply.marine,"water_need":water_needs.fresh+water_needs.marine+water_needs.flexible,"water_supply":water_supply,"water_needs":water_needs,"water_ok":water_ok,"prey":prey,"hunters":hunters,"local_water_food":local_budget,"sustainable_food":reserve_food,"reserve_days":horizon,"resource_admission":real_resources,"shared_food_ok":shared_ok,"shared_food_deficit_before":before_deficit,"shared_food_deficit_after":after_deficit,"land_supply":land_supply,"specialist_ok":specialist_ok,"specialist_stock":specialist_stock}
 static func suitable(p:Dictionary,spec:Dictionary,stats:Dictionary)->float:
  var diet:=nutrition_kind(p);var aquatic:bool=p.body=="aquatic"
  # Only use existing profile physiology and habitat, never infer from type.
@@ -617,6 +730,42 @@ static func suitable(p:Dictionary,spec:Dictionary,stats:Dictionary)->float:
  if p.get("shelter","")=="cave":score*=1.5 if spec.biome=="highland" else 0.75
  if diet=="grass":score*=1.5 if spec.biome in ["grassland","savanna"] else 1.0
  return score
+# Build one finite per-basin food ledger during initial admission. No
+# per-frame owner, no saved duplicate inventory. The same food masks as
+# native reproduction prevent generalists from double-counting prey stocks.
+static func founder_water_sources(w)->Dictionary:
+ var out:Dictionary={}
+ for rid in w.resource_kind_index.get("aquatic",[]):
+  var r:Dictionary=w.resources[rid];var q:Vector2i=w.pos(r.cell)
+  var basin:String=w.Entities.Basins.id_at(w,q)
+  var kind:=More.water_food_kind(w,r);var idx:=WATER_FOODS.find(kind)
+  if basin=="" or idx<0 or not w.Entities.liquid_at(w,q):continue
+  if not out.has(basin):out[basin]={"supply":[0.0,0.0,0.0,0.0],"demand":{},"sites":[[],[],[],[]],"primary":[0.0,0.0]}
+  var row:Dictionary=out[basin]
+  row.supply[idx]+=float(r.stock)/RESERVE_DAYS*More.water_food_value(kind)/4.0
+  row.sites[idx].append(r.cell)
+  if idx<2:
+   if w.Entities.Basins.medium(w,q)=="marine":row.primary[idx]+=8.0
+   else:
+    for d in w.DIRS:
+     var bank:Vector2i=q+d
+     if w.walkable(bank):
+      var soil:Dictionary=w.soil.get(w.key(bank),w.Entities.soil_default(w,bank))
+      row.primary[idx]+=minf(8.0,float(soil.get("fertility",0))/RESERVE_DAYS);break
+ for basin in out:
+  var row:Dictionary=out[basin]
+  var r:Dictionary=w.resources[basin]
+  var renewable:float=row.primary[0]+row.primary[1]
+  if r.environment.get("water_medium","")=="marine":renewable=minf(renewable,float(More.marine_daily_input(int(r.environment.area))))
+  # Half of primary production remains uncommitted; secondary niches
+  # receive at most half of the committed primary biomass at 2:1 loss.
+  var secondary:float=renewable*0.25 if not row.sites[2].is_empty() or not row.sites[3].is_empty() else 0.0
+  if renewable>0.0:
+   for i in range(2):row.supply[i]+=(renewable*0.5-secondary)*row.primary[i]/maxf(1.0,float(row.primary[0]+row.primary[1]))
+  var consumers:int=row.sites[2].size()+row.sites[3].size()
+  if consumers>0:
+   for i in range(2,4):row.supply[i]+=secondary*0.5*row.sites[i].size()/consumers*More.water_food_value(WATER_FOODS[i])/4.0
+ return out
 static func founders(w,spec:Dictionary)->bool:
  if not w.animals.is_empty() or w.totals.get("kanto_founders_installed",false):return false
  var plan:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://runtime/ecology/data/kanto_founder_plan.json"))
@@ -626,10 +775,27 @@ static func founders(w,spec:Dictionary)->bool:
   if not roots.has(row.species):roots[row.species]=[]
   roots[row.species].append(row)
  var stats:=report(w);var rng:=RandomNumberGenerator.new();rng.seed=int(spec.seed)+3181
+ var regional:bool=w.totals.get(Regional.VERSION,false)
+ var water_sources:Dictionary=founder_water_sources(w) if regional else {}
+ var land_sources:Dictionary=capacity_sources(w) if regional else {}
+ var land_demand:Dictionary={}
+ var land_supply:Array=land_sources.get("land",[]).duplicate()
+ var fruit_cap:=INF
+ var local:Dictionary=Regional.candidates(spec.id,spec.biome) if w.totals.get(Regional.VERSION,false) else {}
  var choices:Array=[];var predators:Array=[]
  for id in roots:
+  if w.totals.get(Regional.VERSION,false) and not Regional.natural_families().has(id):continue
   var p:Dictionary=w.Profiles.FAMILY[id]
-  var score:=suitable(p,spec,stats)
+  var score:=suitable(p,spec,stats)*Regional.preference(id,local)
+  if regional:
+   # Native physiology, not the old fixed meal*8 stock threshold.
+   var diet:=nutrition_kind(p)
+   var probe:Dictionary={"species_id":id,"size_value":0.5}
+   if diet=="aquatic" and not water_sources.is_empty():
+    score=Regional.preference(id,local)
+   elif land_food_mask(w,probe)>0 and not land_supply.is_empty():
+    score=Regional.preference(id,local)*(0.5+float(stats.counts.get(diet,0))/maxf(1.0,float(stats.area))/0.02)
+   if score>0 and p.body=="aquatic" and not p.get("water_tolerance",["fresh","marine"]).any(func(m):return int(stats.water_media.get(m,0))>0):score=0
   if score<=0:continue
   var row:Dictionary={"species":id,"score":score*(0.4+rng.randf()*1.6),"profile":p}
   if p.get("meat_diet","")=="carnivore" and diet_kind(p)=="":predators.append(row)
@@ -681,9 +847,38 @@ static func founders(w,spec:Dictionary)->bool:
   if count<=0:continue
   if p.body=="aquatic":count=mini(count,aquatic_limit-admitted_aquatic)
   var daily:=maxi(1,ceili(daily_food(w,{"species_id":entry.species,"size_value":0.5})))*count
-  if not pred and daily>founder_food_available(food_budget,diet):continue
+  var probe:Dictionary={"species_id":entry.species,"size_value":0.5}
+  var lm:int=land_food_mask(w,probe) if regional else 0
+  var wm:int=food_mask(More.water_diet_for_profile(p)) if regional else 0
+  var next_land:Dictionary={}
+  var next_cap:=fruit_cap
+  if lm>0:
+   next_cap=minf(fruit_cap,fruit_meal_limit(w,probe))
+   land_supply[4]=fruit_energy(w,land_sources.fruit_units,next_cap)
+   next_land=land_demand.duplicate()
+   next_land[lm]=float(next_land.get(lm,0.0))+land_daily_energy(w,probe)*count
+   if land_food_deficit(land_supply,next_land)>0.0001:continue
+  elif wm==0 and not pred and daily>founder_food_available(food_budget,diet):continue
   var sites:Array=[]
-  if p.body=="aquatic":
+  var selected_basin:=""
+  if wm>0:
+   var best_capacity:=-INF
+   for basin in water_sources:
+    var row:Dictionary=water_sources[basin]
+    var candidates:Array=[]
+    for i in range(4):
+     if wm&(1<<i):candidates.append_array(row.sites[i])
+    if candidates.is_empty() or not w.Entities.Basins.supports(w,probe,w.pos(candidates[0])):continue
+    var demand:Dictionary=row.demand.duplicate()
+    demand[wm]=float(demand.get(wm,0.0))+daily
+    if not water_diet_budget_ok(row.supply,demand):continue
+    var spare:=0.0
+    for i in range(4):
+     if wm&(1<<i):spare+=float(row.supply[i])
+    spare-=float(row.demand.get(wm,0.0))
+    if spare>best_capacity:best_capacity=spare;selected_basin=basin;sites=candidates
+   if selected_basin=="":continue
+  if p.body=="aquatic" and wm==0:
    if pred:
     for a in w.animals.values():
      if w.Profiles.aquatic_resident(a) and w.Profiles.prey_for({"species_id":entry.species},a):sites.append(a.cell)
@@ -693,7 +888,7 @@ static func founders(w,spec:Dictionary)->bool:
      if More.water_food_kind(w,r) in More.water_diet_for_profile(p):sites.append(r.cell)
    if sites.is_empty() and not pred:sites=wet
    sites=sites.filter(func(q):return w.Entities.Basins.supports(w,{"species_id":entry.species},w.pos(q)))
-  elif pred:
+  elif wm==0 and pred:
    # Anchor land predators to actual compatible prey populations. A water
    # bank alone is not a viable hunting habitat. Existing saved founders
    # are never relocated or regenerated by this initial admission rule.
@@ -742,7 +937,7 @@ static func founders(w,spec:Dictionary)->bool:
      var q:=habitat_origin+Vector2i(rng.randi_range(-radius,radius),rng.randi_range(-radius,radius))
      if pred and (w.distance(habitat_origin,q)<3 or w.distance(habitat_origin,q)>12):continue
      if p.body=="aquatic":
-      if not w.Entities.liquid_at(w,q) or not w.Entities.Basins.supports(w,{"species_id":entry.species},q):continue
+      if not w.Entities.liquid_at(w,q) or not w.Entities.Basins.supports(w,probe,q) or (selected_basin!="" and w.Entities.Basins.id_at(w,q)!=selected_basin):continue
      elif not w.walkable(q) or w.Caves.near_portal(w,q,2):continue
      uid=w.spawn(entry.species,q,pair_plan[i].gender if i<pair_plan.size() else roots[entry.species][i].gender,false,[],not pred)
      if uid!="":break
@@ -755,6 +950,12 @@ static func founders(w,spec:Dictionary)->bool:
    if w.Profiles.bird(w.animals[uid]) or w.Profiles.rodent(w.animals[uid]):w.Birds.remember_tackle(w,w.animals[uid])
   if p.body=="aquatic":admitted_aquatic+=admitted
   if pred:predators_count+=admitted
+  elif wm>0 and selected_basin!="":
+   var demand:Dictionary=water_sources[selected_basin].demand
+   demand[wm]=float(demand.get(wm,0.0))+float(daily)*admitted/maxi(1,count)
+  elif lm>0 and admitted>0:
+   fruit_cap=next_cap
+   land_demand[lm]=float(land_demand.get(lm,0.0))+land_daily_energy(w,probe)*admitted
   else:reserve_founder_food(food_budget,diet,float(daily)*admitted/maxi(1,count))
  if not w.totals.get("population_density_full",false):w.PopulationLimit.connect_households(w)
  w.HomeRanges.initialize(w)

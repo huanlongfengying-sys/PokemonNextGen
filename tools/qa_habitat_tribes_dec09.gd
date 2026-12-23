@@ -19,7 +19,7 @@ func run():
 			var p:=Vector2i(x,y)
 			if not w.walkable(p) or not w.walkable(p+Vector2i(2,0)) or not w.walkable(p+Vector2i(0,2)):continue
 			for q in [p,p+Vector2i(2,0),p+Vector2i(0,2)]:
-				var uid:=w.spawn("PIKACHU",q,"MALE",false,[],true)
+				var uid:=w.spawn("PIDGEY" if "--bird" in OS.get_cmdline_user_args() else "PIKACHU",q,"MALE",false,[],true)
 				if uid!="":ids.append(uid)
 			if ids.size()==3:break
 			if not ids.is_empty():quit(2);return

@@ -113,6 +113,8 @@ func tick(delta:float)->void:
 	if phase=="windup":
 		project()
 		if age<0.18:return
+		Trainer.refresh_throw_aim(world,token)
+		length=point.distance_to(token.aim)
 		phase="flight";age=0.0
 		return
 	if phase=="flight":

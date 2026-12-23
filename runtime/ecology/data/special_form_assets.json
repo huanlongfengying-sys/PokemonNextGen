@@ -1,0 +1,833 @@
+{
+  "conversion": "4 cardinal rows 0/2/6/4, 4 frames, centered 64px cells",
+  "forms": {
+    "AERODACTYL_1": {
+      "normal": {
+        "credit_log": "2024-11-15 18:56:52.716945\t<@!330751862590406656>\tCUR\tCC_BY-NC_4\tIdle,Walk,Sleep,Hurt,Attack,Charge,Shoot,Strike,Swing,Double,Rotate,Hop,Hover\n",
+        "file": "AERODACTYL_1.png",
+        "frames": 4.0,
+        "height": 64.0,
+        "output": "res://runtime/ecology/data/special_forms/AERODACTYL_1.png",
+        "source": "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/73e1dd755750de01b342f163af8657232a422d54/sprite/0142/0001/Walk-Anim.png",
+        "source_sha256": "04a898b21992a9e4d2de8ba6d07a79d14bfaace24fe8a95583f9f7740cd1b193",
+        "width": 40.0
+      },
+      "shiny": {
+        "credit_log": "2024-11-16 04:26:51.175108\t<@!350050109741858829>\tCUR\tCC_BY-NC_4\tIdle,Walk,Sleep,Hurt,Attack,Charge,Shoot,Strike,Swing,Double,Rotate,Hop,Hover\n",
+        "file": "AERODACTYL_1_shiny.png",
+        "frames": 4.0,
+        "height": 64.0,
+        "output": "res://runtime/ecology/data/special_forms/AERODACTYL_1_shiny.png",
+        "source": "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/73e1dd755750de01b342f163af8657232a422d54/sprite/0142/0001/0001/Walk-Anim.png",
+        "source_sha256": "6056173efeb2a4c37a06f48b68939e88d74de670a84041825b041bb16d456922",
+        "width": 40.0
+      }
+    },
+    "ALAKAZAM_1": {
+      "normal": {
+        "credit_log": "2024-12-21 22:41:02.694768\t<@!653416391201783856>\tCUR\tCC_BY-NC_4\tIdle,Walk,Sleep,Hurt,Attack,Charge,Shoot,Strike,SpAttack,Swing,Double,Rotate,Hop\n2024-12-27 20:16:05.477251\t<@!544245909639397378>\tCUR\tCC_BY-NC_4\tIdle,Walk,Attack,Charge,Shoot,SpAttack,Swing,Double,Rotate,Hop\n",
+        "file": "ALAKAZAM_1.png",
+        "frames": 8.0,
+        "height": 64.0,
+        "output": "res://runtime/ecology/data/special_forms/ALAKAZAM_1.png",
+        "source": "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/73e1dd755750de01b342f163af8657232a422d54/sprite/0065/0001/Walk-Anim.png",
+        "source_sha256": "4120695a626547dd3514129bbd3c24a47c7d4a13cdea817e31cecfb72a07e55a",
+        "width": 40.0
+      },
+      "shiny": {
+        "credit_log": "2025-01-31 23:13:55.165418\t<@!356635814668664832>\tCUR\tCC_BY-NC_4\tIdle,Walk,Sleep,Hurt,Attack,Charge,Shoot,Strike,SpAttack,Swing,Double,Rotate,Hop\n",
+        "file": "ALAKAZAM_1_shiny.png",
+        "frames": 8.0,
+        "height": 64.0,
+        "output": "res://runtime/ecology/data/special_forms/ALAKAZAM_1_shiny.png",
+        "source": "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/73e1dd755750de01b342f163af8657232a422d54/sprite/0065/0001/0001/Walk-Anim.png",
+        "source_sha256": "1913e43817d43de80cbff6c70a5d14f67c0f027ec0b86a969a5afe3ebb5e1bd0",
+        "width": 40.0
+      }
+    },
+    "BEEDRILL_1": {
+      "assets": {
+        "normal": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back/BEEDRILL_1.png",
+            "sha256": "872336dae38fd3da7734fa145eba629eece483130fe625035dc44b7f558f7277"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front/BEEDRILL_1.png",
+            "sha256": "bdfbbbc07aa24b6fcad4da045ed32f8cc334b37f1b521b39fcaa50a723ba6a98"
+          },
+          "output": "res://runtime/ecology/data/special_forms/BEEDRILL_1.png"
+        },
+        "shiny": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back shiny/BEEDRILL_1.png",
+            "sha256": "40b09fe4ed8aaeaf171ddb317ed03304856206fc08659630d199a4db8566920e"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front shiny/BEEDRILL_1.png",
+            "sha256": "1f08ffe884863c37ab244ea2b1dcca2892dae0fe9a1ceae532ff1177699a53b8"
+          },
+          "output": "res://runtime/ecology/data/special_forms/BEEDRILL_1_shiny.png"
+        }
+      },
+      "conversion": "original front/back static battler images, edge-connected white matte removed where present, mirrored side, no authored walk frames; local private project donor, distribution rights not verified",
+      "source_archive": "D:/PKSA-final/ecology_donors_20261203/Eclipse.zip",
+      "source_archive_sha256": "9d6269e89ad481ed4bac52e6a34ddb380f71247fea952d01da694bf50a9b293f"
+    },
+    "BLASTOISE_1": {
+      "assets": {
+        "normal": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back/BLASTOISE_1.png",
+            "sha256": "b643a1e13be7d42093b8365ff2a5e3acdcc7d2c20e29021da39acaf425d4c9da"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front/BLASTOISE_1.png",
+            "sha256": "30559b896bfa32c20b7cc0a408d74a6df8aed7561debf08b1c627da3c9bad477"
+          },
+          "output": "res://runtime/ecology/data/special_forms/BLASTOISE_1.png"
+        },
+        "shiny": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back shiny/BLASTOISE_1.png",
+            "sha256": "4d8fecf86aab6409affedf10f6a76da7cfe236626b8a7a0f435f71c06c4ae32c"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front shiny/BLASTOISE_1.png",
+            "sha256": "c2d0d6ff496a51ac59bcb0a83095aa9ac40165af2a59f595c884d1bb65736107"
+          },
+          "output": "res://runtime/ecology/data/special_forms/BLASTOISE_1_shiny.png"
+        }
+      },
+      "conversion": "original front/back static battler images, edge-connected white matte removed where present, mirrored side, no authored walk frames; local private project donor, distribution rights not verified",
+      "source_archive": "D:/PKSA-final/ecology_donors_20261203/Eclipse.zip",
+      "source_archive_sha256": "9d6269e89ad481ed4bac52e6a34ddb380f71247fea952d01da694bf50a9b293f"
+    },
+    "BLASTOISE_900": {
+      "assets": {
+        "normal": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back/BLASTOISE_gmax.png",
+            "sha256": "8338399bcc7ce9e07cb9d99f9e4cf7c9475a85fa01d086de916b12cb4f613e39"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front/BLASTOISE_gmax.png",
+            "sha256": "678cb43dfb89e8a147d2f0f645daf7a55194678d532262918789b9cf137eb715"
+          },
+          "output": "res://runtime/ecology/data/special_forms/BLASTOISE_900.png"
+        },
+        "shiny": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back shiny/BLASTOISE_gmax.png",
+            "sha256": "eb2fdb6a769278f2e203aed9db371cae71a942310b9c999355a46c5b006b0f32"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front shiny/BLASTOISE_gmax.png",
+            "sha256": "07ef934ae40920753ba90d5417b2354f9bcf3cc8b7ab1ae20823d135bfe3829a"
+          },
+          "output": "res://runtime/ecology/data/special_forms/BLASTOISE_900_shiny.png"
+        }
+      },
+      "conversion": "original front/back static battler images, edge-connected white matte removed where present, mirrored side, no authored walk frames; local private project donor, distribution rights not verified",
+      "source_archive": "D:/PKSA-final/ecology_donors_20261203/Eclipse.zip",
+      "source_archive_sha256": "9d6269e89ad481ed4bac52e6a34ddb380f71247fea952d01da694bf50a9b293f"
+    },
+    "BUTTERFREE_900": {
+      "assets": {
+        "normal": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back/BUTTERFREE_gmax.png",
+            "sha256": "e6295e442b908a8ea7f57ee79058713b422eae9c4ba0e63cf535f562239f9899"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front/BUTTERFREE_gmax.png",
+            "sha256": "ecb9c903204fc9609a71d3604685c6ecc3695717bf23fd3dd17f06ecce12a417"
+          },
+          "output": "res://runtime/ecology/data/special_forms/BUTTERFREE_900.png"
+        },
+        "shiny": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back shiny/BUTTERFREE_gmax.png",
+            "sha256": "e6295e442b908a8ea7f57ee79058713b422eae9c4ba0e63cf535f562239f9899"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front shiny/BUTTERFREE_gmax.png",
+            "sha256": "149a887ebf92b82994dad7f535844aab10e66facc8e9ad20f86453c0b1b1086e"
+          },
+          "output": "res://runtime/ecology/data/special_forms/BUTTERFREE_900_shiny.png"
+        }
+      },
+      "conversion": "original front/back static battler images, edge-connected white matte removed where present, mirrored side, no authored walk frames; local private project donor, distribution rights not verified",
+      "source_archive": "D:/PKSA-final/ecology_donors_20261203/Eclipse.zip",
+      "source_archive_sha256": "9d6269e89ad481ed4bac52e6a34ddb380f71247fea952d01da694bf50a9b293f"
+    },
+    "CHARIZARD_1": {
+      "normal": {
+        "credit_log": "2021-11-04 23:42:49.305726\tKEVIN0ITACHI\tCUR\tPMDCollab_1\tWalk,Attack,Shoot,SpAttack,Sleep,Hurt,Idle,Swing,Double,Hop,Charge,Rotate,Cringe\n2026-03-22 18:33:18.762140\t<@!350050109741858829>\tCUR\tCC_BY-NC_4\tIdle,Walk,Sleep,Hurt,Attack,Charge,Shoot,Swing,Double,Rotate,Hop,Cringe\n2026-03-29 23:00:48.129950\t<@!479925530129596426>\tCUR\tCC_BY-NC_4\tIdle,Walk,Sleep,Hurt,Attack,Charge,Shoot,Swing,Double,Rotate,Hop,Cringe\n",
+        "file": "CHARIZARD_1.png",
+        "frames": 4.0,
+        "height": 56.0,
+        "output": "res://runtime/ecology/data/special_forms/CHARIZARD_1.png",
+        "source": "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/73e1dd755750de01b342f163af8657232a422d54/sprite/0006/0001/Walk-Anim.png",
+        "source_sha256": "f7c590704a89aee35f215bfbd62ca98b4c6a657e70ea7b511d5c8575379476f1",
+        "width": 48.0
+      },
+      "shiny": {
+        "credit_log": "2021-12-21 11:23:55.047308\t<@!593113130213572610>\tCUR\tPMDCollab_1\tWalk,Attack,Shoot,SpAttack,Sleep,Hurt,Idle,Swing,Double,Hop,Charge,Rotate,Cringe\n",
+        "file": "CHARIZARD_1_shiny.png",
+        "frames": 4.0,
+        "height": 48.0,
+        "output": "res://runtime/ecology/data/special_forms/CHARIZARD_1_shiny.png",
+        "source": "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/73e1dd755750de01b342f163af8657232a422d54/sprite/0006/0001/0001/Walk-Anim.png",
+        "source_sha256": "1350424b61be5af825c3eeb6d96cf1cf4a3b8ca060006a410948d4ceaac5aeb1",
+        "width": 48.0
+      }
+    },
+    "CHARIZARD_2": {
+      "assets": {
+        "normal": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back/CHARIZARD_2.png",
+            "sha256": "6330f5b2fac4d0e98bb14bd28b7e9564b851e1899edb7bec29122c6f595abd07"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front/CHARIZARD_2.png",
+            "sha256": "1b636c97c0abce99e0ad55769b067ee239855722c8aed8bc9506828fdff27b0f"
+          },
+          "output": "res://runtime/ecology/data/special_forms/CHARIZARD_2.png"
+        },
+        "shiny": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back shiny/CHARIZARD_2.png",
+            "sha256": "a6787e822c8375d6825cfc16ec81e99c33fda68b4a9cd839f6b47ccf9e3bade3"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front shiny/CHARIZARD_2.png",
+            "sha256": "52fa7226abf4310064271aebfd4337483feb541327056b826d7392bccd479feb"
+          },
+          "output": "res://runtime/ecology/data/special_forms/CHARIZARD_2_shiny.png"
+        }
+      },
+      "conversion": "original front/back static battler images, edge-connected white matte removed where present, mirrored side, no authored walk frames; local private project donor, distribution rights not verified",
+      "source_archive": "D:/PKSA-final/ecology_donors_20261203/Eclipse.zip",
+      "source_archive_sha256": "9d6269e89ad481ed4bac52e6a34ddb380f71247fea952d01da694bf50a9b293f"
+    },
+    "CHARIZARD_900": {
+      "assets": {
+        "normal": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back/CHARIZARD_gmax.png",
+            "sha256": "f25459ff23b961dd018d4ad780d4e37c3af6be6e75384ab28a9b7c8fd4c5a49d"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front/CHARIZARD_gmax.png",
+            "sha256": "b883d8948e600cc17e743e9911a08daf27948a2aa8e1c581d1f6e1eea4adf6bd"
+          },
+          "output": "res://runtime/ecology/data/special_forms/CHARIZARD_900.png"
+        },
+        "shiny": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back shiny/CHARIZARD_gmax.png",
+            "sha256": "a6c156dca4643c00a77b40294d69673c23171200a1bce7975204fa831c8ba115"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front shiny/CHARIZARD_gmax.png",
+            "sha256": "ffb5df7a8219af1ee2626fac685148494ab9717935a1eb7c70ae8448455ccc65"
+          },
+          "output": "res://runtime/ecology/data/special_forms/CHARIZARD_900_shiny.png"
+        }
+      },
+      "conversion": "original front/back static battler images, edge-connected white matte removed where present, mirrored side, no authored walk frames; local private project donor, distribution rights not verified",
+      "source_archive": "D:/PKSA-final/ecology_donors_20261203/Eclipse.zip",
+      "source_archive_sha256": "9d6269e89ad481ed4bac52e6a34ddb380f71247fea952d01da694bf50a9b293f"
+    },
+    "EEVEE_900": {
+      "assets": {
+        "normal": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back/EEVEE_gmax.png",
+            "sha256": "25014e5174870adb663e922d39bc2e8b41ec9d6e37f6ad8098022686eeccdbf5"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front/EEVEE_gmax.png",
+            "sha256": "a4ba91204405783a038c3ed4d4077bc88f086fac148d4a822494ec459afe91a6"
+          },
+          "output": "res://runtime/ecology/data/special_forms/EEVEE_900.png"
+        },
+        "shiny": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back shiny/EEVEE_gmax.png",
+            "sha256": "787e06ebe976146dc594136032fcf75fd6efdb4bbff2fe35670f7db30c11a608"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front shiny/EEVEE_gmax.png",
+            "sha256": "9743676148bd46982e81de6bb77148fe6b03f91f65acb3840ac10833a36def9a"
+          },
+          "output": "res://runtime/ecology/data/special_forms/EEVEE_900_shiny.png"
+        }
+      },
+      "conversion": "original front/back static battler images, edge-connected white matte removed where present, mirrored side, no authored walk frames; local private project donor, distribution rights not verified",
+      "source_archive": "D:/PKSA-final/ecology_donors_20261203/Eclipse.zip",
+      "source_archive_sha256": "9d6269e89ad481ed4bac52e6a34ddb380f71247fea952d01da694bf50a9b293f"
+    },
+    "GENGAR_1": {
+      "normal": {
+        "credit_log": "2024-09-30 22:42:15.037570\t<@!653416391201783856>\tCUR\tCC_BY-NC_4\tIdle,Walk,Sleep,Hurt,Charge,Twirl,Swing,Double,Rotate\n2024-10-22 02:17:17.065530\t<@!237286997645983744>\tCUR\tCC_BY-NC_4\tIdle,Walk,Sleep,Hurt,Charge,Swing,Double,Rotate\n2024-12-21 22:32:40.814474\t<@!544245909639397378>\tCUR\tCC_BY-NC_4\tIdle,Walk,Sleep,Hurt,Attack,Charge,Shoot,Strike,Lick,Twirl,Swing,Double,Rotate,Hop\n",
+        "file": "GENGAR_1.png",
+        "frames": 4.0,
+        "height": 40.0,
+        "output": "res://runtime/ecology/data/special_forms/GENGAR_1.png",
+        "source": "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/73e1dd755750de01b342f163af8657232a422d54/sprite/0094/0001/Walk-Anim.png",
+        "source_sha256": "83118127c8534287ae2ee88e28b45db9996f61f3ac338a20929eb79313f17fb6",
+        "width": 40.0
+      },
+      "shiny": {
+        "credit_log": "2025-01-31 23:13:20.161934\t<@!356635814668664832>\tCUR\tCC_BY-NC_4\tIdle,Walk,Sleep,Hurt,Attack,Charge,Shoot,Strike,Lick,Swing,Double,Rotate,Hop\n",
+        "file": "GENGAR_1_shiny.png",
+        "frames": 4.0,
+        "height": 40.0,
+        "output": "res://runtime/ecology/data/special_forms/GENGAR_1_shiny.png",
+        "source": "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/73e1dd755750de01b342f163af8657232a422d54/sprite/0094/0001/0001/Walk-Anim.png",
+        "source_sha256": "922cacea9fb2090c9b2095cd4bd705a89afde09327ed9c540605991c28fc67d3",
+        "width": 40.0
+      }
+    },
+    "GENGAR_900": {
+      "assets": {
+        "normal": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back/GENGAR_gmax.png",
+            "sha256": "075188583d0250c9c9371f3648593c5d587418483dbfd939011abd4fea6eb310"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front/GENGAR_gmax.png",
+            "sha256": "f550a5f320c0f26ca0ed8755dc94b8a9e7dd890a76e999ecc4a8b028cb9db2c0"
+          },
+          "output": "res://runtime/ecology/data/special_forms/GENGAR_900.png"
+        },
+        "shiny": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back shiny/GENGAR_gmax.png",
+            "sha256": "b87f59971fef49489b57f8efce6655746635b0914b99533cec9125fc10c5f0cb"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front shiny/GENGAR_gmax.png",
+            "sha256": "565c3f58379e8427d92568aeff43c6ca73faee519ac0e8e539ec161400c929b6"
+          },
+          "output": "res://runtime/ecology/data/special_forms/GENGAR_900_shiny.png"
+        }
+      },
+      "conversion": "original front/back static battler images, edge-connected white matte removed where present, mirrored side, no authored walk frames; local private project donor, distribution rights not verified",
+      "source_archive": "D:/PKSA-final/ecology_donors_20261203/Eclipse.zip",
+      "source_archive_sha256": "9d6269e89ad481ed4bac52e6a34ddb380f71247fea952d01da694bf50a9b293f"
+    },
+    "GYARADOS_1": {
+      "assets": {
+        "normal": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back/GYARADOS_1.png",
+            "sha256": "f0121c9f67f9b9ae43d19a2eabf8df9169f4a05cbd8d096da752151a278dc9d5"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front/GYARADOS_1.png",
+            "sha256": "e6aefc004890c0a64c39e993eb38f040d8581d027469406e6a919c7d28ef871d"
+          },
+          "output": "res://runtime/ecology/data/special_forms/GYARADOS_1.png"
+        },
+        "shiny": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back shiny/GYARADOS_1.png",
+            "sha256": "995263b3862d21239603a27a9866bbf75e26947a4ded34b45d2ce675db579c06"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front shiny/GYARADOS_1.png",
+            "sha256": "c1f7de5d481534fd01d9963f6b45ea5688da7a8d6962b47430c505e97d4a8b79"
+          },
+          "output": "res://runtime/ecology/data/special_forms/GYARADOS_1_shiny.png"
+        }
+      },
+      "conversion": "original front/back static battler images, edge-connected white matte removed where present, mirrored side, no authored walk frames; local private project donor, distribution rights not verified",
+      "source_archive": "D:/PKSA-final/ecology_donors_20261203/Eclipse.zip",
+      "source_archive_sha256": "9d6269e89ad481ed4bac52e6a34ddb380f71247fea952d01da694bf50a9b293f"
+    },
+    "KANGASKHAN_1": {
+      "normal": {
+        "credit_log": "2024-05-11 15:25:35.069290\t<@!157796074457661440>\tCUR\tCC_BY-NC_4\tIdle,Walk,Sleep,Hurt,Attack,Charge,Shoot,Strike,SpAttack,Swing,Double,Rotate,Hop\n",
+        "file": "KANGASKHAN_1.png",
+        "frames": 4.0,
+        "height": 56.0,
+        "output": "res://runtime/ecology/data/special_forms/KANGASKHAN_1.png",
+        "source": "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/73e1dd755750de01b342f163af8657232a422d54/sprite/0115/0001/Walk-Anim.png",
+        "source_sha256": "8aed1cad2a86ce52b851776ff12550fd7aee55db7da211b9da870886e941b341",
+        "width": 40.0
+      },
+      "shiny": {
+        "credit_log": "2025-05-18 04:44:16.758946\t<@!356635814668664832>\tCUR\tCC_BY-NC_4\tIdle,Walk,Sleep,Hurt,Attack,Charge,Shoot,Strike,SpAttack,Swing,Double,Rotate,Hop\n",
+        "file": "KANGASKHAN_1_shiny.png",
+        "frames": 4.0,
+        "height": 56.0,
+        "output": "res://runtime/ecology/data/special_forms/KANGASKHAN_1_shiny.png",
+        "source": "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/73e1dd755750de01b342f163af8657232a422d54/sprite/0115/0001/0001/Walk-Anim.png",
+        "source_sha256": "bcf7cd1d6e9dcabd47038da95577e7723a10052170422a7803c5a97995d1394d",
+        "width": 40.0
+      }
+    },
+    "KINGLER_900": {
+      "assets": {
+        "normal": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back/KINGLER_gmax.png",
+            "sha256": "cdd8bdb73e5b7c4b15110f4a7717409ce14adac933e382c02bae369714fba81e"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front/KINGLER_gmax.png",
+            "sha256": "7170c98cb378f5d19d51f3629f4bb2dcbd6a43d464dbc5a0bc67b75026b4f44b"
+          },
+          "output": "res://runtime/ecology/data/special_forms/KINGLER_900.png"
+        },
+        "shiny": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back shiny/KINGLER_gmax.png",
+            "sha256": "9e41a2c4e5ed6abfbdbf7806273cdbb811194e9ae4d20386cf0751bca463066c"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front shiny/KINGLER_gmax.png",
+            "sha256": "d70fcaa817f6bc7890be59676c82e9f2719fd66d6ed11c8285a26a5640198bd7"
+          },
+          "output": "res://runtime/ecology/data/special_forms/KINGLER_900_shiny.png"
+        }
+      },
+      "conversion": "original front/back static battler images, edge-connected white matte removed where present, mirrored side, no authored walk frames; local private project donor, distribution rights not verified",
+      "source_archive": "D:/PKSA-final/ecology_donors_20261203/Eclipse.zip",
+      "source_archive_sha256": "9d6269e89ad481ed4bac52e6a34ddb380f71247fea952d01da694bf50a9b293f"
+    },
+    "LAPRAS_900": {
+      "assets": {
+        "normal": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back/LAPRAS_gmax.png",
+            "sha256": "8757ba23e65eae72e1f92ff45ea8857852744ccae2cd77a313e4f6f7cbef961b"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front/LAPRAS_gmax.png",
+            "sha256": "db8e8d799cc748dac3dd0cd0f3d53bf56d383cfedd67763b16d26e8a16401edb"
+          },
+          "output": "res://runtime/ecology/data/special_forms/LAPRAS_900.png"
+        },
+        "shiny": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back shiny/LAPRAS_gmax.png",
+            "sha256": "613883797a2ca6d8b734fc52f1098b10bf1344b6104c270e7b99755e3827f24f"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front shiny/LAPRAS_gmax.png",
+            "sha256": "9af6a3984871e70519f52ece4e7fd957bfd2ce9d24d2c463f4912e8998f537f8"
+          },
+          "output": "res://runtime/ecology/data/special_forms/LAPRAS_900_shiny.png"
+        }
+      },
+      "conversion": "original front/back static battler images, edge-connected white matte removed where present, mirrored side, no authored walk frames; local private project donor, distribution rights not verified",
+      "source_archive": "D:/PKSA-final/ecology_donors_20261203/Eclipse.zip",
+      "source_archive_sha256": "9d6269e89ad481ed4bac52e6a34ddb380f71247fea952d01da694bf50a9b293f"
+    },
+    "MACHAMP_900": {
+      "assets": {
+        "normal": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back/MACHAMP_gmax.png",
+            "sha256": "f205ac0dc61cd8f9c1c4b5490c6a38bd7ab82f2245c8b6dff67d93e796f23cb2"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front/MACHAMP_gmax.png",
+            "sha256": "ee35b85f8ab6a8106a1e6d78ce70ef13ec9064bde470c470d6aa7aba1d2717bf"
+          },
+          "output": "res://runtime/ecology/data/special_forms/MACHAMP_900.png"
+        },
+        "shiny": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back shiny/MACHAMP_gmax.png",
+            "sha256": "684431edff7fc55439c82584906d556ccd3276d875074c9e64351e8ab17eafe5"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front shiny/MACHAMP_gmax.png",
+            "sha256": "d4758e017327256ce94db05ba60fb871bb7618d398bbaa033b47bc2413f5ac56"
+          },
+          "output": "res://runtime/ecology/data/special_forms/MACHAMP_900_shiny.png"
+        }
+      },
+      "conversion": "original front/back static battler images, edge-connected white matte removed where present, mirrored side, no authored walk frames; local private project donor, distribution rights not verified",
+      "source_archive": "D:/PKSA-final/ecology_donors_20261203/Eclipse.zip",
+      "source_archive_sha256": "9d6269e89ad481ed4bac52e6a34ddb380f71247fea952d01da694bf50a9b293f"
+    },
+    "MEOWTH_900": {
+      "assets": {
+        "normal": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back/MEOWTH_gmax.png",
+            "sha256": "034795e909ac2d0e2030a9685f104651ade3134e8e2d6fc2aa52bce27c4d5367"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front/MEOWTH_gmax.png",
+            "sha256": "8aca7d974d8b0aae602751dd208d26d54311f99ccf39d4c11db382c6afdfaa68"
+          },
+          "output": "res://runtime/ecology/data/special_forms/MEOWTH_900.png"
+        },
+        "shiny": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back shiny/MEOWTH_gmax.png",
+            "sha256": "322cfd19d4c51f2e1450de799c9ef8ec9bd8a34d1351ad83e23b35a52d3f3fd8"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front shiny/MEOWTH_gmax.png",
+            "sha256": "e4d3ffbf14afe959b94e2cd38cd450d603e47fc1ab07d83d8e76dc2cb1354cf2"
+          },
+          "output": "res://runtime/ecology/data/special_forms/MEOWTH_900_shiny.png"
+        }
+      },
+      "conversion": "original front/back static battler images, edge-connected white matte removed where present, mirrored side, no authored walk frames; local private project donor, distribution rights not verified",
+      "source_archive": "D:/PKSA-final/ecology_donors_20261203/Eclipse.zip",
+      "source_archive_sha256": "9d6269e89ad481ed4bac52e6a34ddb380f71247fea952d01da694bf50a9b293f"
+    },
+    "MEWTWO_1": {
+      "assets": {
+        "normal": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back/MEWTWO_1.png",
+            "sha256": "050f96a3264f8671afc32e8875a88a85b19e7054bed5cb101f5cac36834e33b7"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front/MEWTWO_1.png",
+            "sha256": "0a6c0a3bbe9dfc8cf47cbfc26eea60ed87f246865f8adcb298b152d27b64f71b"
+          },
+          "output": "res://runtime/ecology/data/special_forms/MEWTWO_1.png"
+        },
+        "shiny": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back shiny/MEWTWO_1.png",
+            "sha256": "367c4cbb9d7ff2738f2c3f2b9ad47c56ccaa11c6d7162428b8aa7e7235d166fe"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front shiny/MEWTWO_1.png",
+            "sha256": "ce5bb5d67f783671484606d372baae2aea1f3219519478b77de6a5f5e9ec1142"
+          },
+          "output": "res://runtime/ecology/data/special_forms/MEWTWO_1_shiny.png"
+        }
+      },
+      "conversion": "original front/back static battler images, edge-connected white matte removed where present, mirrored side, no authored walk frames; local private project donor, distribution rights not verified",
+      "source_archive": "D:/PKSA-final/ecology_donors_20261203/Eclipse.zip",
+      "source_archive_sha256": "9d6269e89ad481ed4bac52e6a34ddb380f71247fea952d01da694bf50a9b293f"
+    },
+    "MEWTWO_2": {
+      "normal": {
+        "credit_log": "2021-01-26 00:31:23.245153\t<@!702275233125630042>\tCUR\tPMDCollab_1\tAttack,Charge,Double,Hop,Hurt,Idle,Pose,Rotate,Shoot,Sleep,Swing,Walk\n2021-10-11 02:41:52.936504\t<@!702275233125630042>\tCUR\tPMDCollab_1\tAttack,Charge,Double,Hop,Idle,Pose,Rotate,Shoot,Walk\n",
+        "file": "MEWTWO_2.png",
+        "frames": 6.0,
+        "height": 56.0,
+        "output": "res://runtime/ecology/data/special_forms/MEWTWO_2.png",
+        "source": "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/73e1dd755750de01b342f163af8657232a422d54/sprite/0150/0002/Walk-Anim.png",
+        "source_sha256": "91522025fe3f742514bbc286267d4fa27e60aae80ba6f2f9ad9fe5650e10d4fc",
+        "width": 40.0
+      },
+      "shiny": {
+        "credit_log": "2021-10-17 00:57:43.955923\t<@!593113130213572610>\tCUR\tPMDCollab_1\tWalk,Attack,Shoot,Pose,Sleep,Hurt,Idle,Swing,Double,Hop,Charge,Rotate\n",
+        "file": "MEWTWO_2_shiny.png",
+        "frames": 6.0,
+        "height": 56.0,
+        "output": "res://runtime/ecology/data/special_forms/MEWTWO_2_shiny.png",
+        "source": "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/73e1dd755750de01b342f163af8657232a422d54/sprite/0150/0002/0001/Walk-Anim.png",
+        "source_sha256": "8d28d183a289eb8934bdf0e2583a3ccc9caae63a44b6f1b1cc7fd4efb61fc588",
+        "width": 40.0
+      }
+    },
+    "PIDGEOT_1": {
+      "assets": {
+        "normal": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back/PIDGEOT_1.png",
+            "sha256": "d9edcfaa22f956f104b9147ac9e7590574d35b22d9f854700b985d8445d04f06"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front/PIDGEOT_1.png",
+            "sha256": "39b34e80241c2d4347d161bf24f628748e3d1e0d64d44507d5f56f44caf780c1"
+          },
+          "output": "res://runtime/ecology/data/special_forms/PIDGEOT_1.png"
+        },
+        "shiny": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back shiny/PIDGEOT_1.png",
+            "sha256": "c674e7c86bdc38e11f72ec4160744f6464630c36dd55751d05e1aa15bced91ca"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front shiny/PIDGEOT_1.png",
+            "sha256": "e471df4cd4ed2a01d61d1daec9acc9645242cd10aebb2e076848ba61b3e9c885"
+          },
+          "output": "res://runtime/ecology/data/special_forms/PIDGEOT_1_shiny.png"
+        }
+      },
+      "conversion": "original front/back static battler images, edge-connected white matte removed where present, mirrored side, no authored walk frames; local private project donor, distribution rights not verified",
+      "source_archive": "D:/PKSA-final/ecology_donors_20261203/Eclipse.zip",
+      "source_archive_sha256": "9d6269e89ad481ed4bac52e6a34ddb380f71247fea952d01da694bf50a9b293f"
+    },
+    "PIKACHU_900": {
+      "assets": {
+        "normal": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back/PIKACHU_gmax.png",
+            "sha256": "90bdbdb9d640e7b8b14debb19aaaf16ff973dade2c31a7ad9cf54f219eca5227"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front/PIKACHU_gmax.png",
+            "sha256": "b7775ffbf921b027272d237d5612b901c2e3579d14d9d116f86a31ac1c0e7529"
+          },
+          "output": "res://runtime/ecology/data/special_forms/PIKACHU_900.png"
+        },
+        "shiny": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back shiny/PIKACHU_gmax.png",
+            "sha256": "026ce416ab4594264779dfb9208a87683b6baa91fb1ad0796c702d696cd717e8"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front shiny/PIKACHU_gmax.png",
+            "sha256": "08f71a28f9d25eda54e45cd000417c6b6a033fdcc61a5b6041feda21b40ca962"
+          },
+          "output": "res://runtime/ecology/data/special_forms/PIKACHU_900_shiny.png"
+        }
+      },
+      "conversion": "original front/back static battler images, edge-connected white matte removed where present, mirrored side, no authored walk frames; local private project donor, distribution rights not verified",
+      "source_archive": "D:/PKSA-final/ecology_donors_20261203/Eclipse.zip",
+      "source_archive_sha256": "9d6269e89ad481ed4bac52e6a34ddb380f71247fea952d01da694bf50a9b293f"
+    },
+    "PINSIR_1": {
+      "assets": {
+        "normal": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back/PINSIR_1.png",
+            "sha256": "950f544e6747bf3b5e2b2c295bc1ba2ff8523a2baf7da3900b5332aab37d953a"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front/PINSIR_1.png",
+            "sha256": "917c9e78792faeb17fe32aa07eb826ab6cbe0c6d23bf57db0eb0519584dd8c9f"
+          },
+          "output": "res://runtime/ecology/data/special_forms/PINSIR_1.png"
+        },
+        "shiny": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back shiny/PINSIR_1.png",
+            "sha256": "4e7fa3d618239ea626dfba569e0e572677f43f5b3f867e548e5801ac450914ba"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front shiny/PINSIR_1.png",
+            "sha256": "840dd6c9e539bf8065af5d99800b6d7023774117ff596b957999f6b3e909ff57"
+          },
+          "output": "res://runtime/ecology/data/special_forms/PINSIR_1_shiny.png"
+        }
+      },
+      "conversion": "original front/back static battler images, edge-connected white matte removed where present, mirrored side, no authored walk frames; local private project donor, distribution rights not verified",
+      "source_archive": "D:/PKSA-final/ecology_donors_20261203/Eclipse.zip",
+      "source_archive_sha256": "9d6269e89ad481ed4bac52e6a34ddb380f71247fea952d01da694bf50a9b293f"
+    },
+    "SLOWBRO_2": {
+      "normal": {
+        "credit_log": "2025-11-15 20:48:40.856505\t<@!229131140903075840>\tCUR\tCC_BY-NC_4\tIdle,Walk,Attack,Charge,Shoot,Strike,Twirl,Swing,Double,Rotate,Hop,Special1\n2025-11-16 00:18:30.298051\t<@!356635814668664832>\tCUR\tCC_BY-NC_4\tIdle,Walk,Attack,Charge,Shoot,Strike,Twirl,Swing,Double,Rotate,Hop,Special1\n",
+        "file": "SLOWBRO_2.png",
+        "frames": 8.0,
+        "height": 64.0,
+        "output": "res://runtime/ecology/data/special_forms/SLOWBRO_2.png",
+        "source": "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/73e1dd755750de01b342f163af8657232a422d54/sprite/0080/0002/Walk-Anim.png",
+        "source_sha256": "a14346e9fc6b5bd10101dd388acc27a6ee3be7a2c3fa56b6bb41312392b92a36",
+        "width": 48.0
+      },
+      "shiny": {
+        "credit_log": "2025-11-26 00:05:01.275839\t<@!356635814668664832>\tCUR\tCC_BY-NC_4\tIdle,Walk,Attack,Charge,Shoot,Strike,Twirl,Swing,Double,Rotate,Hop,Special1\n",
+        "file": "SLOWBRO_2_shiny.png",
+        "frames": 8.0,
+        "height": 64.0,
+        "output": "res://runtime/ecology/data/special_forms/SLOWBRO_2_shiny.png",
+        "source": "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/73e1dd755750de01b342f163af8657232a422d54/sprite/0080/0002/0001/Walk-Anim.png",
+        "source_sha256": "7323c55eee3effe3529ff66010fe9447578fe89e6eea4f3b47458e943781a67a",
+        "width": 48.0
+      }
+    },
+    "SNORLAX_900": {
+      "assets": {
+        "normal": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back/SNORLAX_gmax.png",
+            "sha256": "ffb6bca708023a28ebad139a7a4ac801dee80459e59308ee0822ba63412c7bb5"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front/SNORLAX_gmax.png",
+            "sha256": "e994f1a12b560b7d12a7bc717b20a53559ec166e75c9c49c648fcffc2d673a19"
+          },
+          "output": "res://runtime/ecology/data/special_forms/SNORLAX_900.png"
+        },
+        "shiny": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back shiny/SNORLAX_gmax.png",
+            "sha256": "77c4773dc0dcdd99ca8b308436bb9275eb0b94b253645094a9b92c9fffe0d860"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front shiny/SNORLAX_gmax.png",
+            "sha256": "6189ace969bb1c177296d481d4465a2c9a4f45dcb352290f398f8b56b261c8fe"
+          },
+          "output": "res://runtime/ecology/data/special_forms/SNORLAX_900_shiny.png"
+        }
+      },
+      "conversion": "original front/back static battler images, edge-connected white matte removed where present, mirrored side, no authored walk frames; local private project donor, distribution rights not verified",
+      "source_archive": "D:/PKSA-final/ecology_donors_20261203/Eclipse.zip",
+      "source_archive_sha256": "9d6269e89ad481ed4bac52e6a34ddb380f71247fea952d01da694bf50a9b293f"
+    },
+    "VENUSAUR_1": {
+      "assets": {
+        "normal": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back/VENUSAUR_1.png",
+            "sha256": "1115f5aadb048b47a6519c938c55ef2d8e82d5f7c53decfea16578ee6a32a507"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front/VENUSAUR_1.png",
+            "sha256": "762c9b574be1100e5e2e64909f08133fb398e279030f0b8bb10cd1d5968e3267"
+          },
+          "output": "res://runtime/ecology/data/special_forms/VENUSAUR_1.png"
+        },
+        "shiny": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back shiny/VENUSAUR_1.png",
+            "sha256": "bfc2b33f4b8f4d97c129b85ecf2b55477c499e664d1b4e5785e2424d4a791704"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front shiny/VENUSAUR_1.png",
+            "sha256": "5e1badff95f061d8c342f5cbd896c652c9d50b23d99b70c31d3dba56ec2116c0"
+          },
+          "output": "res://runtime/ecology/data/special_forms/VENUSAUR_1_shiny.png"
+        }
+      },
+      "conversion": "original front/back static battler images, edge-connected white matte removed where present, mirrored side, no authored walk frames; local private project donor, distribution rights not verified",
+      "source_archive": "D:/PKSA-final/ecology_donors_20261203/Eclipse.zip",
+      "source_archive_sha256": "9d6269e89ad481ed4bac52e6a34ddb380f71247fea952d01da694bf50a9b293f"
+    },
+    "VENUSAUR_900": {
+      "assets": {
+        "normal": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back/VENUSAUR_gmax.png",
+            "sha256": "ca0b56801a1999779947e2e14cca6135cd42a5f5a6b4dda9d251c34654c09563"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front/VENUSAUR_gmax.png",
+            "sha256": "5abac1d9bf6e13e6298c6024f3933bc2987ca9547c3ebb5c4c57037f6eac04c2"
+          },
+          "output": "res://runtime/ecology/data/special_forms/VENUSAUR_900.png"
+        },
+        "shiny": {
+          "Back": {
+            "path": "resources/essentials/graphics/Pokemon/Back shiny/VENUSAUR_gmax.png",
+            "sha256": "a37d3a30039154bb21e78b442bb90314e6f85da71e02a7effacdd1a4ec892694"
+          },
+          "Front": {
+            "path": "resources/essentials/graphics/Pokemon/Front shiny/VENUSAUR_gmax.png",
+            "sha256": "687e06deb2253d336221e2a432d6c6ee9b0e974966fb6d59ac988004b53a71bf"
+          },
+          "output": "res://runtime/ecology/data/special_forms/VENUSAUR_900_shiny.png"
+        }
+      },
+      "conversion": "original front/back static battler images, edge-connected white matte removed where present, mirrored side, no authored walk frames; local private project donor, distribution rights not verified",
+      "source_archive": "D:/PKSA-final/ecology_donors_20261203/Eclipse.zip",
+      "source_archive_sha256": "9d6269e89ad481ed4bac52e6a34ddb380f71247fea952d01da694bf50a9b293f"
+    },
+    "RAICHU_2": {
+      "source_archive": "宝可梦超世代\\Pokémon Overstock_v0.1.zip",
+      "source_archive_sha256": "37db81cb5a72f5def9d8e7d67879b9947e2de98b352030aa84f64805c959f821",
+      "conversion": "Original 4x4 normal follower; shiny original front/back battlers, nearest resize, mirrored side, static frames; private local donor, redistribution rights not verified",
+      "assets": {
+        "normal": {
+          "output": "res://runtime/ecology/data/special_forms/RAICHU_2.png",
+          "source_entries": {
+            "Pokémon Overstock_v0.1/Graphics/Characters/Followers/RAICHU_2.png": "d9f0fc0b2b0bcd2f11d48ced80dadf1b13d4c2bf87d721c8edbc6770aa179476"
+          },
+          "sha256": "d9f0fc0b2b0bcd2f11d48ced80dadf1b13d4c2bf87d721c8edbc6770aa179476"
+        },
+        "shiny": {
+          "output": "res://runtime/ecology/data/special_forms/RAICHU_2_shiny.png",
+          "source_entries": {
+            "Pokémon Overstock_v0.1/Graphics/Pokemon/Front shiny/RAICHU_2.png": "22a0a8f3fbede6f2d44c36cb6f5a778f4d8dd830be743722f2a6f06c1b9f78e4",
+            "Pokémon Overstock_v0.1/Graphics/Pokemon/Back shiny/RAICHU_2.png": "d87cb6ddc0fcf242852c1c10ed2205c7632f1d7c95dc3e97c820af0fcbce4fab"
+          },
+          "sha256": "6a46c2c9c67a77286ff74900e3e2a69bd8709dfadd2ac78b9059ed595f4536f2"
+        }
+      }
+    },
+    "RAICHU_3": {
+      "source_archive": "宝可梦超世代\\Pokémon Overstock_v0.1.zip",
+      "source_archive_sha256": "37db81cb5a72f5def9d8e7d67879b9947e2de98b352030aa84f64805c959f821",
+      "conversion": "Original 4x4 normal follower; shiny original front/back battlers, nearest resize, mirrored side, static frames; private local donor, redistribution rights not verified",
+      "assets": {
+        "normal": {
+          "output": "res://runtime/ecology/data/special_forms/RAICHU_3.png",
+          "source_entries": {
+            "Pokémon Overstock_v0.1/Graphics/Characters/Followers/RAICHU_3.png": "a07dcb25f4fd1151543722b9db8d9f6fcd077adebbf6cdb0ad290069faefd777"
+          },
+          "sha256": "a07dcb25f4fd1151543722b9db8d9f6fcd077adebbf6cdb0ad290069faefd777"
+        },
+        "shiny": {
+          "output": "res://runtime/ecology/data/special_forms/RAICHU_3_shiny.png",
+          "source_entries": {
+            "Pokémon Overstock_v0.1/Graphics/Pokemon/Front shiny/RAICHU_3.png": "b90d3822655237fdb3f596e90bfea5b66bc859761076da06da26f32a246ab0b5",
+            "Pokémon Overstock_v0.1/Graphics/Pokemon/Back shiny/RAICHU_3.png": "c8198173f972be448b656698dd52287644fc6f6392911cf0f476869887b3af13"
+          },
+          "sha256": "0982415191f2934f8a3ba3b809c244451de1d9c70eea485f1dbd9f77adbff812"
+        }
+      }
+    },
+    "STARMIE_1": {
+      "source_archive": "宝可梦超世代\\Pokémon Overstock_v0.1.zip",
+      "source_archive_sha256": "37db81cb5a72f5def9d8e7d67879b9947e2de98b352030aa84f64805c959f821",
+      "conversion": "Original 4x4 normal follower; shiny original front/back battlers, nearest resize, mirrored side, static frames; private local donor, redistribution rights not verified",
+      "assets": {
+        "normal": {
+          "output": "res://runtime/ecology/data/special_forms/STARMIE_1.png",
+          "source_entries": {
+            "Pokémon Overstock_v0.1/Graphics/Characters/Followers/STARMIE_1.png": "9722e906613b83532ba2d89af5efcaca031b73dc2ebc4174931f2e06d462d9e3"
+          },
+          "sha256": "9722e906613b83532ba2d89af5efcaca031b73dc2ebc4174931f2e06d462d9e3"
+        },
+        "shiny": {
+          "output": "res://runtime/ecology/data/special_forms/STARMIE_1_shiny.png",
+          "source_entries": {
+            "Pokémon Overstock_v0.1/Graphics/Pokemon/Front shiny/STARMIE_1.png": "2dfc0b7336e6c2085c81be7cc7ef5f19dab603c5fcb3f1313843b4f310e9e120",
+            "Pokémon Overstock_v0.1/Graphics/Pokemon/Back shiny/STARMIE_1.png": "e59ad2431048c5b8a341719e40fde33cd9c7e5678c1aaf59597bf4ba880dce00"
+          },
+          "sha256": "019a325c5b365a72dc25cfe524bae5467f0106667d59d3d03d0f726c328de64d"
+        }
+      }
+    },
+    "DRAGONITE_1": {
+      "source_archive": "宝可梦超世代\\Pokémon Overstock_v0.1.zip",
+      "source_archive_sha256": "37db81cb5a72f5def9d8e7d67879b9947e2de98b352030aa84f64805c959f821",
+      "conversion": "Original 4x4 normal follower; shiny original front/back battlers, nearest resize, mirrored side, static frames; private local donor, redistribution rights not verified",
+      "assets": {
+        "normal": {
+          "output": "res://runtime/ecology/data/special_forms/DRAGONITE_1.png",
+          "source_entries": {
+            "Pokémon Overstock_v0.1/Graphics/Characters/Followers/DRAGONITE_1.png": "7e5a60df3cefce6210c4dcf9c49e4a09a73794c3aa2e5edbd92344a0289af1c7"
+          },
+          "sha256": "7e5a60df3cefce6210c4dcf9c49e4a09a73794c3aa2e5edbd92344a0289af1c7"
+        },
+        "shiny": {
+          "output": "res://runtime/ecology/data/special_forms/DRAGONITE_1_shiny.png",
+          "source_entries": {
+            "Pokémon Overstock_v0.1/Graphics/Pokemon/Front shiny/DRAGONITE_1.png": "2ee980caaaaf31f9ce2547b6da49ecc5f47c234c5171b0bc78afeecd9dd62b9f",
+            "Pokémon Overstock_v0.1/Graphics/Pokemon/Back shiny/DRAGONITE_1.png": "c23bb09866718779edf48e414b8e8f239670b75a470880364f48a3068cb7ef20"
+          },
+          "sha256": "36aadd4e84850bc74c4ae94e037cf4c63e45dbcee3b40a8b01e64aa93c448c5c"
+        }
+      }
+    }
+  },
+  "license": "CC BY-NC 4.0 for contributed art; underlying Pokemon IP retained by its owners",
+  "license_url": "https://creativecommons.org/licenses/by-nc/4.0/",
+  "policy": "https://github.com/PMDCollab/SpriteCollab/blob/73e1dd755750de01b342f163af8657232a422d54/README.md",
+  "revision": "73e1dd755750de01b342f163af8657232a422d54",
+  "schema": 1.0,
+  "source": "PMDCollab/SpriteCollab"
+}

@@ -18,6 +18,7 @@ func run():
 			if not a.alive or a.is_egg:continue
 			observed+=1
 			if a.hunger>=95 or a.thirst>=95:severe+=1;worst[a.species_id]=int(worst.get(a.species_id,0))+1
+			if "--trace-shortage" in OS.get_cmdline_user_args() and a.species_id in ["ONIX","EEVEE"] and w.minute%360==0:print("SHORTAGE ",JSON.stringify({"minute":w.minute,"uid":a.uid,"hunger":a.hunger,"thirst":a.thirst,"cell":a.cell,"energy":a.energy,"cave":a.get("underground",{}),"journey":a.get("region_journey",{})}))
 	var s:Dictionary=w.snapshot();var retained:bool=initial.all(func(uid):return s.animals.has(uid) or s.get("population_retired",{}).has(uid));var restore:bool=S.restore_native(id,JSON.parse_string(JSON.stringify(s)))!=null
 	var ok:bool=S.clock(w)==goal and retained and restore and severe<=ceili(observed*0.01)
 	print("HABITAT_DAY_RESULT ",JSON.stringify({"ok":ok,"region":id,"days":days,"elapsed_ms":(Time.get_ticks_usec()-t)/1000.0,"retained":retained,"restore":restore,"severe":severe,"observed":observed,"worst":worst,"active":w.animals.size(),"archived":w.habitat_records.size(),"meals":w.habitat_meals,"drinks":w.habitat_drinks,"births":w.habitat_births,"deaths":w.totals.deaths,"events":w.habitat_group_events}));quit(0 if ok else 1)

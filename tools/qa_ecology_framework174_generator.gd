@@ -2,6 +2,7 @@ extends "res://tools/qa_ecology_realtime_tackle.gd"
 const P=preload("res://runtime/ecology/ecology_skill_program.gd")
 const C=P.Payload.Chemistry
 func run()->void:
+	var legacy:bool="--body-only" in OS.get_cmdline_user_args()
 	var w:=fixture(); var ab:=pair(w,0.85,0.0); var a:Dictionary=ab[0]; var b:Dictionary=ab[1]
 	var u=w.individual.unit(a); u.learn_move("BUGBITE",0); u.learn_move("STRINGSHOT"); u.learn_move("WATERGUN"); u.learn_move("THUNDERSHOCK",1); a.merge(u.state,true)
 	u=w.individual.unit(b); u.learn_move("SHADOWBALL"); b.merge(u.state,true)
@@ -48,7 +49,7 @@ func run()->void:
 	var generated:=0; var generated_body:=0; var sensors:=0; var combined:=0
 	for i in range(160):
 		var next:=P.GrammarResearch.build_any(rng,w,a,P,16,[])
-		if not next.is_empty() and (not P.VM.live_keys(next.get("vm",[])).is_empty() or not P.Payload.live_keys(next.get("payload",[])).is_empty()):
+		if not legacy and not next.is_empty() and (not P.VM.live_keys(next.get("vm",[])).is_empty() or not P.Payload.live_keys(next.get("payload",[])).is_empty()):
 			sensors+=1
 			if next.get("materialize",false) and next.has("vm"): combined+=1
 			if not P.valid_program(next) or not P.knows(w,a,next): check(false,"illegal sensor grammar output")
@@ -60,8 +61,8 @@ func run()->void:
 			if not P.valid_program(next) or not P.knows(w,a,next): check(false,"illegal material grammar output")
 	check(generated>0,"generator autonomously constructs material-property programs")
 	check(generated_body>0,"autonomous grammar generates anatomical instructions")
-	check(sensors>0 and combined>0,"autonomous generator combines live sensing, material and motion")
+	if not legacy:check(sensors>0 and combined>0,"autonomous generator combines live sensing, material and motion")
 	print("SENSOR_GENERATED ",sensors," combined=",combined)
 	print("BODY_GENERATED ",generated_body)
-	print("FRAMEWORK174_GENERATOR_QA ",checks," failed=",failures," generated=",generated)
+	print("FRAMEWORK169_BODY_VM_QA " if legacy else "FRAMEWORK174_GENERATOR_QA ",checks," failed=",failures," generated=",generated)
 	quit(0 if failures.is_empty() else 1)

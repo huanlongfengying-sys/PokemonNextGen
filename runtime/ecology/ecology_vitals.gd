@@ -71,7 +71,9 @@ static func harm(w,a:Dictionary,amount:float)->float:
 static func thermal_critical(w,a:Dictionary)->bool:
 	if not a.has("body_temperature"):return false
 	var t:Dictionary=w.Profiles.get_profile(a).get("thermal",{})
-	return not t.is_empty() and absf(float(a.get("body_temperature",t.optimum))-float(t.optimum))>float(t.tolerance)+7.0
+	if t.is_empty():return false
+	var dev:=float(a.get("body_temperature",t.optimum))-float(t.optimum)
+	return absf(dev)>float(t.tolerance)+w.Combat.Traits.thermal_bonus(a,dev)+7.0
 static func recover(w,a:Dictionary)->void:
 	if thermal_critical(w,a):return
 	if not a.alive or a.is_egg or a.activity not in ["rest","sleep","pupa_rest"]: return

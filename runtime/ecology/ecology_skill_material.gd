@@ -108,6 +108,7 @@ static func apply_effect(w,contact:Dictionary)->Dictionary:
 			if loss<=0: return {}
 			r.environment.health=snappedf(before-loss,0.001)
 			result.before=before; result.after=r.environment.health
+			w.AmbientTransport.ignite(w,w.pos(contact.cell),energy)
 		"scorch_meat":
 			var source:Dictionary=w.animals.get(contact.resource,{})
 			if not source.has("meat") or contact.lot>=source.meat.lots.size(): return {}
@@ -133,6 +134,7 @@ static func apply_effect(w,contact:Dictionary)->Dictionary:
 			result.before=before; result.after=int(frozen.get(k,0))
 			if frozen.is_empty(): pond.environment.erase("frozen")
 			else: pond.environment.frozen=frozen
+			if w.has_method("surface_ice_changed"):w.surface_ice_changed(w.pos(contact.cell))
 		"contaminate_water":
 			var pond:Dictionary=w.Entities.Basins.at(w,w.pos(contact.cell))
 			if not pond.has("environment") or not w.water_cells.has(w.key(w.pos(contact.cell))): return {}

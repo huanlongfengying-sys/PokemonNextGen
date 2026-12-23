@@ -26,7 +26,7 @@ static func point(a:Dictionary)->Vector2:
 	return unpack(a.rt_position) if a.has("rt_position") else Vector2(float(a.cell[0]),float(a.cell[1]))*32.0
 static func point3(w,a:Dictionary)->Vector3:
 	if a.has("underground"): return Vector3(point(a).x,point(a).y,0.0)
-	return w.SpatialMotion.location(w,a,w.pos(a.cell),int(a.get("flight_level",0)),w.SpatialMotion.airborne(a))
+	return w.SpatialMotion.current_point(w,a)
 static func world_point3(w,a:Dictionary)->Vector3:
 	var p:=point3(w,a)
 	return p if a.has("underground") else w.Entities.Heightfield.absolute(w,p)
@@ -71,6 +71,7 @@ static func move_air(w,a:Dictionary,destination:Vector3,forced:bool=false)->bool
 	if not w.inside(cell) or (to.z<=0.0 and not (Jump.support(w,a,cell) if jumping else w.walkable(cell))): return false
 	a.cell=w.xy(cell); a.erase("rt_position")
 	if to.z>0.0:
+		if not a.has("rt_air"):w.note_motion_change(a.uid)
 		a.rt_air=pack3(to); a.space_airborne=a.hp>0 and not jumping; a.flight_level=0 if jumping else clampi(roundi((to.z-36.0)/52.0),0,4)
 	else:
 		a.erase("rt_air"); a.space_airborne=false; a.flight_level=0
@@ -155,7 +156,8 @@ static func knockout_air(w,a:Dictionary)->void:
 	a.erase("rt_space"); w.SpatialMotion.release(a)
 	w.detach(a); a.cell=w.xy(Vector2i(roundi(p.x/32.0),roundi(p.y/32.0)))
 	a.erase("rt_position"); a.space_airborne=false
-	if p.z>0.01: a.rt_air=pack3(p)
+	if p.z>0.01:
+		a.rt_air=pack3(p);w.note_motion_change(a.uid)
 	else: a.rt_position=pack(Vector2(p.x,p.y))
 static func speed(stat:float,cap:float=TEST_MAX_PX,modifier:float=1.0)->float:
 	return clampf(sqrt(clampf(stat/SPEED_REFERENCE,0.0,1.0))*maxf(0.0,modifier),0.0,1.0)*cap
@@ -164,12 +166,12 @@ static func physical_condition(a:Dictionary)->float:
 static func locomotion_speed(w,a:Dictionary,mode:String,profile:Dictionary={})->float:
 	if profile.is_empty():profile=Profiles.get_profile(a)
 	if a.has("containment") or not bool(profile.get("mobile",false)) or a.is_egg or not a.alive or int(a.hp)<=0 or a.has("underground"): return 0.0
+	if a.get("status") in ["SLEEP","FROZEN"]: return 0.0
 	var condition:=physical_condition(a)
 	if profile.get("body","")=="bird" and a.has("bird_carry"): condition*=0.85
 	if a.has("material_carry"): condition*=0.8
 	if w.environment_enabled: condition*=w.Entities.Thermal.speed(a,profile)
 	if a.get("status")=="PARALYSIS": condition*=0.5
-	if a.get("status") in ["SLEEP","FROZEN"]: return 0.0
 	return speed(w.individual.speed_stat(a),TEST_MAX_PX,float(MODE_MULTIPLIERS.get(mode,1.0))*condition)
 static func actor_speed(w,a:Dictionary,multiplier:float=1.0)->float:
 	if not Profiles.biological_mobile(a) or a.attached!="": return 0.0
@@ -222,26 +224,31 @@ static func _clear3(w,a:Dictionary,f:Vector3,t:Vector3,known_shape:Array=[])->bo
 ## One exertion calculation for walking, flying, swimming and climbing.
 static func pay_travel(w,a:Dictionary,travel:float,cost:float,inertia:float,load:float=1.0,footwear:float=1.0)->void:
 	NutritionSize.pay_energy(a,snappedf(maxf(0.0,float(a.energy)-travel/32.0*cost*inertia*load*w.movement_energy_factor()*footwear),0.000001))
-static func move(w,a:Dictionary,destination:Vector2,forced:bool=false,pay_motion:bool=true,derived_inertia:float=-1.0,known_shape:Array=[],elapsed:float=DT,habitat_arrival:bool=false,admitted_walk:bool=false)->bool:
+static func move(w,a:Dictionary,destination:Vector2,forced:bool=false,pay_motion:bool=true,derived_inertia:float=-1.0,known_shape:Array=[],elapsed:float=DT,habitat_arrival:bool=false,admitted_walk:bool=false,profile:Dictionary={})->bool:
 	if a.has("underground"): return w.Caves.combat_move(w,a,destination,forced,pay_motion)
-	if not w.animals.has(a.uid) or not is_same(w.animals[a.uid],a) or not a.alive or a.is_egg or a.attached!="" or a.has("rt_air") or w.SpatialMotion.airborne(a) or (not forced and not Profiles.mobile(a)) or not destination.is_finite(): return false
+	if not w.animals.has(a.uid) or not is_same(w.animals[a.uid],a) or not a.alive or a.is_egg or a.attached!="" or a.has("rt_air") or w.SpatialMotion.airborne(a) or (not forced and not Profiles.mobile(a,profile)) or not destination.is_finite(): return false
 	var from:=point(a); var to:=unpack(pack(destination))
 	if from.distance_to(to)>TEST_MAX_PX*elapsed+0.001: return false
 	var old:Vector2i=w.pos(a.cell);var cell:=Vector2i(roundi(to.x/32.0),roundi(to.y/32.0))
-	var aquatic:bool=Profiles.aquatic_resident(a)
+	var aquatic:bool=Profiles.aquatic_resident(a,profile)
 	# Same-cell dry movement has no terrain-entry callback; the swept
 	# admission already proved its support. No second movement executor.
 	var quick:bool=admitted_walk and elapsed==DT and old==cell and not aquatic and not known_shape.is_empty() and w.expanded_formal_kanto and w.size_variation_enabled and w.get_meta("exact_same_cell_walk",true) and w.get_meta("exact_walk_publish",true) and not a.has("rt_space") and not a.has("corpse_height") and a.leisure_id=="" and not w.activities.has("")
 	if habitat_arrival:
 		if not habitat_clear(w,a,from,to,known_shape):return false
 	elif not clear(w,a,from,to,known_shape): return false
-	if not quick and not w.Entities.surface_passable(w,a,cell): return false
+	# For a living, ordinary non-aquatic ground body, solid_clear already
+	# proves the exact same dry/support or surface-swim rule. Keep the
+	# additional medium test only for the compatibility and special media.
+	if not quick and (not w.size_variation_enabled or aquatic or a.has("rt_space")) and not w.Entities.surface_passable(w,a,cell): return false
 	commit_ground(w,a,from,to,old,cell,pay_motion and not forced,derived_inertia,known_shape,quick)
 	return true
 ## One authoritative ground-motion publication after admission. The fast
 ## same-cell and native batch paths only differ in collision admission.
 static func commit_ground(w,a:Dictionary,from:Vector2,to:Vector2,old:Vector2i,cell:Vector2i,pay_motion:bool,inertia:float,shape:Array,quick:bool=false)->void:
-	a.cell=w.xy(cell)
+	# The continuous position changes every step; the logical cell only
+	# changes at a real boundary. Keep its existing canonical record.
+	if old!=cell:a.cell=w.xy(cell)
 	var load_factor:=1.0
 	if a.leisure_id!="" or w.activities.has(""):
 		var token:String=w.activities.get(a.leisure_id,{}).get("task",{}).get("token","")
@@ -249,7 +256,7 @@ static func commit_ground(w,a:Dictionary,from:Vector2,to:Vector2,old:Vector2i,ce
 			if old!=cell:w.Habitat.follow(w,a,w.resources[token])
 			load_factor=1.0+float(w.Habitat.leaf_mass(w.resources[token]))/maxf(0.01,Profiles.Size.carry_capacity(w,a))
 	if pay_motion:
-		var wet:bool=w.Entities.surface_swimming(w,a,cell) or w.Entities.surface_swimming(w,a,old)
+		var wet:bool=w.Entities.surface_swimming(w,a,cell) or (old!=cell and w.Entities.surface_swimming(w,a,old))
 		pay_travel(w,a,from.distance_to(to),0.7 if wet else 0.16,Profiles.Size.inertia(a,Profiles.get_profile(a)) if inertia<0.0 else inertia,load_factor,1.0 if wet else w.HumanNPC.boots_factor(w,a))
 	if to.distance_to(Vector2(cell)*32.0)<0.0005: a.erase("rt_position")
 	else: a.rt_position=pack(to)
@@ -267,6 +274,9 @@ static func commit_ground(w,a:Dictionary,from:Vector2,to:Vector2,old:Vector2i,ce
 				w.SpatialMotion.grid_update(w,w.motion_grid,a,p,shape)
 		else:w.SpatialMotion.grid_update(w,w.motion_grid,a)
 static func cell_entered(w,a:Dictionary,old:Vector2i,cell:Vector2i)->void:
+	# Real native avatar arrival, at most once per crossed cell. The
+	# renderer never mutates ecological threat state.
+	if a.get("player_avatar",false):w.notice_player_step(old,cell)
 	w.totals.steps+=1
 	var d:=cell-old;a.direction=2 if d.y>0 else 8 if d.y<0 else 6 if d.x>0 else 4
 	w.Entities.step(w,a)
@@ -295,26 +305,29 @@ static func valid_position(w,a:Dictionary)->bool:
 
 # Ordinary ground travel uses the exact same continuous position and speed
 # authority as Tackle. A route edge is an intention, never a committed cell.
-static func navigation_allowed(w,a:Dictionary)->bool:
+static func navigation_allowed(w,a:Dictionary,profile:Dictionary={})->bool:
 	# A concealed actor's refuge owner must explicitly transition it out
 	# of hiding before an ordinary navigation request can take control.
 	if a.get("defense",{}).get("phase","")=="hidden":return false
-	if not Profiles.mobile(a) or a.has("rt_air"): return false
+	if not Profiles.mobile(a,profile) or a.has("rt_air"): return false
 	var id:String=w.duel_of(a.uid)
 	return id=="" or w.duels[id].phase in ["assemble","reposition"]
-static func ground_actor(a:Dictionary)->bool:
+static func ground_actor(a:Dictionary,profile:Dictionary={})->bool:
 	# Silhouette and locomotion are independent: a mobile limbless cluster
 	# can move along the ground; immobile pupae cannot acquire this gate.
-	var profile:=Profiles.get_profile(a)
-	return Body.supports(str(profile.get("body","")),"ground") or Profiles.aquatic_resident(a) or str(profile.get("body",""))=="floating" or (profile.get("body","")=="fixed" and Profiles.mobile(a))
+	if profile.is_empty():profile=Profiles.get_profile(a)
+	return Body.supports(str(profile.get("body","")),"ground") or Profiles.aquatic_resident(a,profile) or str(profile.get("body",""))=="floating" or (profile.get("body","")=="fixed" and Profiles.mobile(a,profile))
 static func ground_action(activity:String)->bool:
 	return activity in ["crawl","seek_play","chase","race_run","game_search","leaf_carry","shore_step","obstacle_step","branch_step","play_crawl","fly","hover","swim"]
 ## Short arbitrary-direction input uses the same ground motor, collision,
 ## exertion, cell-entry callbacks and canonical save as a grid route.
 static func queue_ground_point(w,a:Dictionary,dest:Vector2)->bool:
-	if not a.get("player_avatar",false) or not w.continuous_ground_enabled or not navigation_allowed(w,a) or not ground_actor(a) or a.attached!="" or a.has("rt_walk") or a.has("rt_space") or a.has("underground") or w.SpatialMotion.airborne(a):return false
+	if not w.continuous_ground_enabled or not navigation_allowed(w,a) or not ground_actor(a) or a.attached!="" or a.has("rt_walk") or a.has("rt_space") or a.has("underground") or w.SpatialMotion.airborne(a):return false
 	var from:=point(a);var here:Vector2i=w.pos(a.cell);var goal:=Vector2i(roundi(dest.x/32.0),roundi(dest.y/32.0))
 	if not dest.is_finite() or from.distance_to(dest)<0.001 or from.distance_to(dest)>24.01 or not w.inside(goal) or not w.Entities.surface_passable(w,a,goal):return false
+	# Non-player precision is a local stance adjustment only. Grid routes
+	# remain the authority for changing cells.
+	if not a.get("player_avatar",false) and goal!=here:return false
 	if not w.Entities.Heightfield.edge_allowed(w,here,goal):return false
 	if here.x!=goal.x and here.y!=goal.y:
 		for q in [Vector2i(here.x,goal.y),Vector2i(goal.x,here.y)]:
@@ -349,7 +362,9 @@ static func _perf_impl_queue_ground(w,a:Dictionary,to:Vector2i,activity:String,a
 	elif not clear(w,a,start,dest):return false
 	if not w.admit_motion(a,false):return false
 	a.rt_walk={"goal":w.xy(to),"velocity":[0.0,0.0],"blocked":0,"activity":activity}
-	if habitat:a.rt_walk.cohort_departure=w.mixed_tick()
+	if habitat:
+		a.rt_walk.cohort_departure=w.mixed_tick()
+		if w.has_method("cohort_travel_update"):w.cohort_travel_update(a.uid)
 	a.activity=activity
 	return true
 # Ordered route admission for callers that submit many independent
@@ -427,21 +442,23 @@ static func valid_lod_wait(job:Dictionary, cadence:int=60)->bool:
 	return (n is int or n is float) and is_finite(float(n)) and n==floor(float(n)) and n>=1 and n<cadence
 
 static func lod_eligible(w,a:Dictionary,job:Dictionary,space:bool)->bool:
-	if job.has("point_goal"):return false
-	var stride:int=int(w.get_meta("lod_motion_stride",1))
-	var coarse:bool=stride==6 and w.expanded_formal_kanto and a.alive and int(a.hp)>0 and not a.is_egg and a.get("custody","wild")=="wild" and a.attached=="" and not a.has("underground") and not a.has("rt_air") and not a.has("bird_hunt") and not a.has("defense") and a.leisure_id=="" and a.play_partner=="" and a.courtship.is_empty() and w.duel_of(a.uid)=="" and not w.rampage_ids.has(a.uid) and w.world_fields.is_empty() and w.field_runners.is_empty() and w.rampage_ids.is_empty()
+	if job.has("point_goal") or not job.has("cell" if space else "goal") or int(w.get_meta("lod_motion_stride",1))!=6 or not w.expanded_formal_kanto:return false
+	# First reject the detailed spatial tier. There is no reason to run
+	# the entire distant-task eligibility rule on a nearby walker.
+	var focus:Vector2i=w.get_meta("lod_motion_focus",Vector2i(-1,-1))
+	var radius:int=int(w.get_meta("lod_motion_radius",32))
+	var p:Vector2i=w.pos(a.cell)
+	if w.inside(focus):
+		if maxi(absi(p.x-focus.x),absi(p.y-focus.y))<=radius:return false
+		var q:Vector2i=w.pos(job.cell if space else job.goal)
+		if maxi(absi(q.x-focus.x),absi(q.y-focus.y))<=radius:return false
+	if w.inside(w.player_obstacle) and w.distance(p,w.player_obstacle)<=12:return false
+	var coarse:bool=a.alive and int(a.hp)>0 and not a.is_egg and a.get("custody","wild")=="wild" and a.attached=="" and not a.has("underground") and not a.has("rt_air") and not a.has("bird_hunt") and not a.has("defense") and a.leisure_id=="" and a.play_partner=="" and a.courtship.is_empty() and w.duel_of(a.uid)=="" and not w.rampage_ids.has(a.uid) and w.world_fields.is_empty() and w.field_runners.is_empty() and w.rampage_ids.is_empty()
 	if coarse:
 		if space:
 			coarse=job.action in ["fly","hover","food_approach","drink_approach"] and job.tree=="" and job.host=="" and not job.has("float_site") and not job.has("motion") and not job.returning and float(job.point[2])>=0.0
 		else:
 			coarse=job.activity in ["crawl","seek_play","game_search","play_crawl","fly","hover","swim","shore_step","obstacle_step"] and not a.has("corpse_height")
-	if coarse:
-		var focus:Vector2i=w.get_meta("lod_motion_focus",Vector2i(-1,-1))
-		var radius:int=int(w.get_meta("lod_motion_radius",32))
-		var p:Vector2i=w.pos(a.cell)
-		var q:Vector2i=w.pos(job.cell if space else job.goal)
-		if w.inside(focus) and (maxi(absi(p.x-focus.x),absi(p.y-focus.y))<=radius or maxi(absi(q.x-focus.x),absi(q.y-focus.y))<=radius):coarse=false
-		if w.inside(w.player_obstacle) and w.distance(p,w.player_obstacle)<=12:coarse=false
 	return coarse
 
 static func lod_cadence(w)->int:
@@ -478,7 +495,9 @@ static func coarse_ground_eligible(w,a:Dictionary,job:Dictionary)->bool:
 	return w.distance(w.pos(a.cell),q)<=1 and job.activity in ["crawl","seek_play","game_search","play_crawl","fly","hover","shore_step","obstacle_step"]
 
 static func cohort_travel(w,a:Dictionary,through:int)->int:
-	if not a.get("rt_walk",{}).has("cohort_departure"):return 0
+	if not a.get("rt_walk",{}).has("cohort_departure"):
+		if w.has_method("cohort_travel_update"):w.cohort_travel_update(a.uid)
+		return 0
 	var start:int=a.rt_walk.cohort_departure;var arrivals:=0
 	# Use only the elapsed biological interval; chained edges consume the
 	# same finite time budget. No per-frame acceleration or trajectory.
@@ -502,12 +521,13 @@ static func cohort_travel(w,a:Dictionary,through:int)->int:
 		cancel_walk(a);w.totals.continuous_ground_arrivals=int(w.totals.get("continuous_ground_arrivals",0))+1
 		if not w.Leisure.Games.race_arrived(w,a):w.continue_journey(a,job)
 		if a.get("rt_walk",{}).has("cohort_departure"):a.rt_walk.cohort_departure=start
+	if w.has_method("cohort_travel_update"):w.cohort_travel_update(a.uid)
 	return arrivals
 
 static func arrival_speed(w,a:Dictionary)->float:
 	var p:=Profiles.get_profile(a)
 	var mode:="bird_walk" if p.get("body","")=="bird" else "rodent_walk" if p.get("behavior","")=="burrower" else "crawl"
-	return locomotion_speed(w,a,mode,p)*w.Entities.Next.speed_factor(w,a)
+	return locomotion_speed(w,a,mode,p)*w.Entities.Next.speed_factor(w,a,p)
 
 # One admission/cadence calculation for parking and the fixed dispatcher.
 # Zero means this job must remain at the native fixed-step cadence.
@@ -538,35 +558,36 @@ static func lod_steps(w,a:Dictionary,job:Dictionary,space:bool)->int:
 static func advance_walk(w,a:Dictionary,steps:int=1)->void:
 	if not a.has("rt_walk"): return
 	a.rt_walk.erase("cohort_departure")
-	if not navigation_allowed(w,a) or not ground_actor(a) or a.attached!="": cancel_walk(a); return
-	if w.environment_enabled and not Profiles.flies(a) and float(a.energy)<8.0:
+	var profile:Dictionary=Profiles.get_profile(a) if w.get_meta("exact_walk_profile",true) else {}
+	if not navigation_allowed(w,a,profile) or not ground_actor(a,profile) or a.attached!="": cancel_walk(a); return
+	if w.environment_enabled and not Profiles.flies(a,profile) and float(a.energy)<8.0:
 		cancel_walk(a); a.activity="sleep"; return
 	if a.rt_walk.get("arrival_clock",false) and arrival_eligible(w,a,a.rt_walk):
 		var from:=point(a);var goal:Vector2i=w.pos(a.rt_walk.goal);var target:=Vector2(goal)*32.0
 		var shape:Array=w.SpatialMotion.cached_shape(w,a);var velocity:Vector2=(target-from).normalized()*arrival_speed(w,a)
 		var step:Vector2=(target-from).limit_length(velocity.length()*DT*steps)
 		var motion:Array=[from,goal,target,float(shape[3]),velocity,step,shape]
-		finish_walk(w,a,motion,null,true,steps)
+		finish_walk(w,a,motion,null,true,steps,profile)
 		w.set_meta("remote_arrival_commits",int(w.get_meta("remote_arrival_commits",0))+1)
 		return
-	var motion:=walk_proposal(w,a) if steps==1 else _perf_impl_walk_proposal(w,a,DT*steps)
-	finish_walk(w,a,motion,null,true,steps)
-static func walk_proposal(w,a:Dictionary)->Array:
+	var motion:=walk_proposal(w,a,profile) if steps==1 else _perf_impl_walk_proposal(w,a,DT*steps,profile)
+	finish_walk(w,a,motion,null,true,steps,profile)
+static func walk_proposal(w,a:Dictionary,profile:Dictionary={})->Array:
 	if not w.get_meta("detailed_perf",false):
-		return _perf_impl_walk_proposal(w, a)
+		return _perf_impl_walk_proposal(w,a,DT,profile)
 	var t:=Time.get_ticks_usec()
-	var result:Array=_perf_impl_walk_proposal(w, a)
+	var result:Array=_perf_impl_walk_proposal(w,a,DT,profile)
 	w.perf_add("detail_walk_proposal",t)
 	return result
-static func _perf_impl_walk_proposal(w,a:Dictionary,elapsed:float=DT)->Array:
+static func _perf_impl_walk_proposal(w,a:Dictionary,elapsed:float=DT,profile:Dictionary={})->Array:
 	var job:Dictionary=a.rt_walk
 	var from:=point(a); var goal:Vector2i=w.pos(job.goal); var target:=unpack(job.point_goal) if job.has("point_goal") else Vector2(goal)*32.0
 	var delta:=target-from; var remaining:=delta.length()
-	var profile:Dictionary=Profiles.get_profile(a)
-	var aquatic:bool=Profiles.aquatic_resident(a,profile) or job.activity=="swim" and Profiles.capability(a,"surface_swim")
+	if profile.is_empty():profile=Profiles.get_profile(a)
+	var aquatic:bool=Profiles.aquatic_resident(a,profile) or job.activity=="swim" and bool(profile.get("surface_swim",false))
 	var mode:String="escape" if a.get("defense",{}).get("phase","")=="flee" or job.activity in ["chase","race_run"] else "bird_walk" if profile.get("body","")=="bird" else "rodent_walk" if profile.get("behavior","")=="burrower" else "crawl"
 	var direction:=delta.normalized()
-	var vmax:float=(swim_speed(w,a,from,direction) if aquatic else locomotion_speed(w,a,mode,profile))*w.Entities.Next.speed_factor(w,a)
+	var vmax:float=(swim_speed(w,a,from,direction) if aquatic else locomotion_speed(w,a,mode,profile))*w.Entities.Next.speed_factor(w,a,profile)
 	if not aquatic:vmax*=w.Entities.Heightfield.slope_speed(w,w.pos(a.cell),goal)
 	var shape:Array=w.SpatialMotion.cached_shape(w,a)
 	var raw_inertia:float=shape[3]
@@ -580,13 +601,13 @@ static func _perf_impl_walk_proposal(w,a:Dictionary,elapsed:float=DT)->Array:
 	if elapsed>DT:step=direction*minf(remaining,velocity.length()*elapsed)
 	if step.length()>=remaining: step=delta
 	return [from,goal,target,raw_inertia,velocity,step,shape if w.get_meta("exact_motion_context",true) else []]
-static func finish_walk(w,a:Dictionary,motion:Array,accepted:Variant=null,admitted:bool=false,steps:int=1)->void:
+static func finish_walk(w,a:Dictionary,motion:Array,accepted:Variant=null,admitted:bool=false,steps:int=1,profile:Dictionary={})->void:
 	var job:Dictionary=a.rt_walk
 	var from:Vector2=motion[0];var goal:Vector2i=motion[1];var target:Vector2=motion[2];var raw_inertia:float=motion[3];var velocity:Vector2=motion[4];var step:Vector2=motion[5]
 	a.activity=job.activity
 	var moved:bool
 	if accepted==null:
-		moved=step.length()>=0.000001 and move(w,a,from+step,false,true,raw_inertia,motion[6],DT*steps,false,admitted)
+		moved=step.length()>=0.000001 and move(w,a,from+step,false,true,raw_inertia,motion[6],DT*steps,false,admitted,profile)
 	else:
 		moved=bool(accepted)
 		if moved:
@@ -615,6 +636,11 @@ static func finish_walk(w,a:Dictionary,motion:Array,accepted:Variant=null,admitt
 # crossing, arrival, task callback, special medium or unsupported actor is
 # an ordering barrier and executes through the original motor.
 static func advance_walk_batch(w,ids:Array,start:int)->int:
+	# A single eligible mover can never enter this batch. Avoid computing
+	# its entire proposal only to discard it at the next ordering barrier.
+	if start+1>=ids.size():return 0
+	var next:Dictionary=w.animals[ids[start+1]]
+	if not next.has("rt_walk") or next.has("rt_space") or next.has("rt_air") or next.has("underground") or next.has("corpse_height") or next.has("containment") or next.is_egg or not next.alive or next.attached!="" or next.leisure_id!="" or next.play_partner!="" or not next.courtship.is_empty():return 0
 	var index:Dictionary=w.motion_grid
 	if not w.SpatialMotion.native_batch_ready or not index.has("native_rows") or not index.has("native_slots"):return 0
 	var jobs:Array=[];var packed:=PackedVector3Array()
@@ -643,6 +669,10 @@ static func advance_walk_batch(w,ids:Array,start:int)->int:
 # supplies the exact live shape/terrain data and retains every event
 # boundary. No native actor, path or resource is a second owner.
 static func native_ground_eligible(w,a:Dictionary)->bool:
+	# Mixed-distance dispatch may batch only true single-step jobs. Never
+	# consume a pending remote arrival or parked elapsed interval as a tick.
+	var job:Dictionary=a.get("rt_walk",{})
+	if job.has("lod_wait") or job.has("arrival_clock") or job.has("cohort_departure") or lod_eligible(w,a,job,false) or arrival_eligible(w,a,job):return false
 	if a.get("rt_walk",{}).has("point_goal"):return false
 	if w.HumanNPC.boots_factor(w,a)!=1.0:return false
 	if a.get("rt_walk",{}).get("activity")=="swim":return false
@@ -733,6 +763,9 @@ static func advance_ground_span(w,ids:Array,steps:int)->int:
 # Same fixed-step native run for ordinary walkers interspersed with
 # complex actors. A prefix stops before every eventful/blocked actor.
 static func advance_ground_run(w,ids:Array,start:int)->int:
+	if start+1>=ids.size():return 0
+	var next:Dictionary=w.animals[ids[start+1]]
+	if not next.has("rt_walk") or next.has("rt_space") or next.has("rt_air") or next.has("underground") or next.has("corpse_height") or next.has("containment") or next.attached!="" or next.leisure_id!="" or next.play_partner!="" or not next.courtship.is_empty() or w.duel_of(next.uid)!="":return 0
 	var index:Dictionary=w.motion_grid
 	if index.is_empty() or not index.has("native_rows") or not w.space_segments.is_empty() or not w.SpatialMotion.native_context_ready or not ClassDB.class_has_method("NextGenMotionNative","ground_run"):return 0
 	var token:int=w.SpatialMotion.native_context_token(index)
@@ -818,7 +851,7 @@ static func saved_walkable(w,a:Dictionary,p:Vector2i,water:Dictionary,resources:
 	if not w.inside(p): return false
 	var wet:bool=water.has(w.key(p))
 	if Profiles.aquatic_resident(a):
-		return wet and not w.Entities.Buildings.water_support(w,p,resources) and int(w.Entities.Basins.at(w,p,resources).get("environment",{}).get("frozen",{}).get(w.key(p),0))<=now
+		return wet and (not w.Entities.Buildings.water_support(w,p,resources) or w.Entities.Buildings.TYPES.get(w.Entities.Buildings.type_of(w.Entities.Buildings.layer_from(resources,p,1)),{}).get("public_span",false)) and int(w.Entities.Basins.at(w,p,resources).get("environment",{}).get("frozen",{}).get(w.key(p),0))<=now
 	if wet: return w.Entities.Buildings.water_support(w,p,resources) or (Profiles.capability(a,"surface_swim") and int(w.Entities.Basins.at(w,p,resources).get("environment",{}).get("frozen",{}).get(w.key(p),0))<=now)
 	if saved_solids is Dictionary: return not saved_solids.has(p)
 	for r in resources.values():
@@ -840,7 +873,8 @@ static func valid_walk(w,a:Dictionary,saved_water:Variant=null,saved_resources:V
 	var passable:bool=saved_walkable(w,a,g,saved_water,saved_resources,saved_minute,saved_solids) if saved_water is Dictionary and saved_resources is Dictionary else w.Entities.surface_passable(w,a,g)
 	if not passable:return false
 	if job.has("point_goal"):
-		if not a.get("player_avatar",false) or not valid_pair(job.point_goal,maxf(w.map_width,w.map_height)*32.0) or job.has("cohort_departure") or job.has("arrival_clock") or job.has("lod_wait"):return false
+		if not valid_pair(job.point_goal,maxf(w.map_width,w.map_height)*32.0) or job.has("cohort_departure") or job.has("arrival_clock") or job.has("lod_wait"):return false
+		if not a.get("player_avatar",false) and g!=w.pos(a.cell):return false
 		var target:=unpack(job.point_goal)
 		if Vector2i(roundi(target.x/32.0),roundi(target.y/32.0))!=g or point(a).distance_to(target)>24.01:return false
 	elif w.distance(w.pos(a.cell),g)>1 or point(a).distance_to(Vector2(g)*32.0)>64.0:return false
@@ -1181,86 +1215,6 @@ static func respiration_step(w,a:Dictionary,j:Dictionary)->void:
 	if int(j.breath_used)>=cap and (int(j.breath_used)-cap)%60==0:
 		Vitals.harm(w,a,5.0)
 		w.event("dive_hypoxia",a.uid,{"used":j.breath_used,"capacity":cap})
-# Remote event span: use the existing motor integrator in scalar shadows.
-# Commit only a swept interval with no contact, cell-entry, arrival or medium
-# event. Unsupported or crowded paths fall back to ordinary fixed steps.
-static func remote_motion_plan(w,a:Dictionary,steps:int)->Dictionary:
-	if w.HumanNPC.boots_factor(w,a)!=1.0:return {}
-	if not a.alive or a.is_egg or a.hp<=0 or a.attached!="" or a.leisure_id!="" or a.play_partner!="" or not a.courtship.is_empty() or a.has("underground") or a.has("rt_air") or a.has("corpse_height") or a.has("material_carry") or a.has("bird_carry") or Profiles.aquatic_resident(a):return {}
-	var walking:bool=a.has("rt_walk")
-	if walking and (a.has("rt_space") or w.SpatialMotion.airborne(a) or not navigation_allowed(w,a) or not ground_actor(a)):return {}
-	if not walking:
-		var j:Dictionary=a.get("rt_space",{})
-		if j.is_empty() or j.action not in ["fly","hover","food_approach","drink_approach"] or j.tree!="" or j.host!="" or j.has("float_site") or j.has("breath_used"):return {}
-	var shadow:=a.duplicate()
-	var field:="rt_walk" if walking else "rt_space"
-	shadow[field]=a[field].duplicate()
-	var points:Array=[]
-	for i in range(steps):
-		if walking:
-			if w.environment_enabled and not Profiles.flies(shadow) and float(shadow.energy)<8.0:return {}
-			var motion:=walk_proposal(w,shadow)
-			var f:Vector2=motion[0];var t:=unpack(pack(f+Vector2(motion[5])))
-			var step:Vector2=motion[5];var goal:Vector2=motion[2]
-			if step.length()<0.000001 or not t.is_finite() or f.distance_to(t)>TEST_MAX_PX*DT+0.001 or Vector2i(roundi(t.x/32.0),roundi(t.y/32.0))!=w.pos(shadow.cell) or t.distance_to(goal)<0.001:return {}
-			if points.is_empty():points.append(Vector3(f.x,f.y,0))
-			points.append(Vector3(t.x,t.y,0))
-			shadow.energy=snappedf(maxf(0.0,float(shadow.energy)-f.distance_to(t)/32.0*0.16*float(motion[3])*w.movement_energy_factor()),0.000001)
-			if t.distance_to(Vector2(w.pos(shadow.cell))*32.0)<0.0005:shadow.erase("rt_position")
-			else:shadow.rt_position=pack(t)
-			shadow.rt_walk.velocity=pack(motion[4]);shadow.rt_walk.blocked=0;shadow.activity=shadow.rt_walk.activity
-			shadow.direction=(6 if step.x>0 else 4) if absf(step.x)>absf(step.y) else (2 if step.y>0 else 8)
-		else:
-			var motion:=space_motion_plan(w,shadow,false)
-			var f:Vector3=motion[0];var target:Vector3=motion[1];var delta:Vector3=motion[2];var t:Vector3=motion[3]
-			if not t.is_finite() or t.distance_to(target)<=0.001 or t.z<0.0:return {}
-			if t.z==0.0 and not w.walkable(Vector2i(roundi(t.x/32.0),roundi(t.y/32.0))):return {}
-			if points.is_empty():points.append(f)
-			points.append(t)
-			shadow.rt_space.velocity=snappedf(float(motion[4]),0.000001);shadow.rt_space.blocked=0;shadow.rt_space.point=pack3(t)
-			if absf(delta.x)+absf(delta.y)>0.01:shadow.direction=(6 if delta.x>0 else 4) if absf(delta.x)>absf(delta.y) else (2 if delta.y>0 else 8)
-			shadow.energy=snappedf(maxf(0.0,float(shadow.energy)-f.distance_to(t)/32.0*float(motion[5])*float(motion[6])*w.movement_energy_factor()),0.000001)
-	var first:Vector3=points[0];var last:Vector3=points[-1]
-	if first.distance_to(last)<0.001:return {}
-	for point_now in points:
-		if Geometry3D.get_closest_point_to_segment(point_now,first,last).distance_to(point_now)>0.001:return {}
-	var shape:Array=w.SpatialMotion.cached_shape(w,a).duplicate()
-	shape[0]=Vector3(shape[0])+Vector3.ONE*0.004;shape[2]=Vector3(shape[2])+Vector3.ONE*0.004
-	if not w.SpatialMotion.solid_clear(w,a,first,last,shape):return {}
-	return {"shadow":shadow,"field":field,"first":first,"last":last,"shape":shape}
-static func remote_bounds(w,a:Dictionary,f:Vector3,t:Vector3)->Array:
-	var shape:Array=w.SpatialMotion.cached_shape(w,a)
-	var ext:Vector3=Vector3(shape[0])+Vector3.ONE*0.006
-	var lo:Vector3=f.min(t)-ext;var hi:Vector3=f.max(t)+ext
-	return [AABB(lo,hi-lo),w.SpatialMotion.projected_bounds(shape[1],f,t).grow(0.006)]
-static func advance_remote_span(w,steps:int)->int:
-	if steps<2 or not w.duels.is_empty() or not w.isolated_motion_queue() or not w.space_segments.is_empty():return 0
-	var plans:Dictionary={};var bounds:Dictionary={}
-	for a in w.animals.values():
-		if w.motor_active(a):
-			var plan:=remote_motion_plan(w,a,steps)
-			if plan.is_empty():return 0
-			plans[a.uid]=plan;bounds[a.uid]=remote_bounds(w,a,plan.first,plan.last)
-		elif w.visible_body(a):
-			var at:=point3(w,a);bounds[a.uid]=remote_bounds(w,a,at,at)
-	if plans.is_empty():return 0
-	# All-body and all-projection separation also excludes cumulative
-	# occlusion against a common static neighbor.
-	for uid in plans:
-		for other in bounds:
-			if uid==other:continue
-			if bounds[uid][0].intersects(bounds[other][0]) or bounds[uid][1].intersects(bounds[other][1]):return 0
-	for uid in plans:
-		var a:Dictionary=w.animals[uid];var plan:Dictionary=plans[uid];var shadow:Dictionary=plan.shadow
-		NutritionSize.pay_energy(a,shadow.energy);a.direction=shadow.direction;a.activity=shadow.activity
-		a[plan.field]=shadow[plan.field]
-		if plan.field=="rt_walk":
-			a.cell=w.xy(w.pos(a.cell))
-			if shadow.has("rt_position"):a.rt_position=shadow.rt_position
-			else:a.erase("rt_position")
-	w.remote_event_spans+=1;w.remote_event_steps+=steps;w.remote_event_actor_steps+=steps*plans.size()
-	return steps
-
 static func space_motion_plan(w,a:Dictionary,exercise:bool)->Array:
 	if not w.get_meta("detailed_perf",false):
 		return _perf_impl_space_motion_plan(w, a, exercise)
@@ -1270,13 +1224,20 @@ static func space_motion_plan(w,a:Dictionary,exercise:bool)->Array:
 	return result
 static func _perf_impl_space_motion_plan(w,a:Dictionary,exercise:bool,elapsed:float=DT)->Array:
 	var j:Dictionary=a.rt_space; var from:=unpack3(j.point); var to:=unpack3(j.route[int(j.leg)]); var delta:=to-from
-	a.activity=("seek_play" if Profiles.flies(a) else "crawl") if j.action in ["drink_approach","food_approach"] else "climb" if j.action in ["rock_climb","building_cross","building_walk"] else "crawl" if j.action=="climb" and from.z==0.0 and to.z==0.0 else j.action
-	var inertia:=maxf(0.1,Profiles.Size.inertia(a,Profiles.get_profile(a)))
+	var profile:=Profiles.get_profile(a)
+	var bird:bool=profile.get("body","")=="bird"
+	a.activity=("seek_play" if Profiles.flies(a,profile) else "crawl") if j.action in ["drink_approach","food_approach"] else "climb" if j.action in ["rock_climb","building_cross","building_walk"] else "crawl" if j.action=="climb" and from.z==0.0 and to.z==0.0 else j.action
+	var inertia:=maxf(0.1,Profiles.Size.inertia(a,profile))
 	var mode:String="climb" if j.action in ["climb","rock_climb","building_cross","building_walk"] else "flight_escape" if a.get("defense",{}).get("phase","")=="flee" else "fly"
 	var crossing:bool=j.action=="surface_cross"
 	var from_world:Vector3=from;var to_world:Vector3=to
+	var heights:=PackedByteArray()
+	var edits:Dictionary={}
 	if crossing:
-		from_world=w.Entities.Heightfield.absolute(w,from);to_world=w.Entities.Heightfield.absolute(w,to)
+		if w.Entities.Heightfield.enabled(w):
+			heights=w.Entities.Heightfield.base_grid(w);edits=w.totals.get("surface_height_edits",{})
+			from_world.z+=w.Entities.Heightfield.sample_grid(w,Vector2(from.x,from.y),heights,edits)
+			to_world.z+=w.Entities.Heightfield.sample_grid(w,Vector2(to.x,to.y),heights,edits)
 		delta=to_world-from_world
 		mode="climb";a.activity="climb"
 		if delta.z< -0.01 and not w.Entities.Heightfield.can_climb(w,a):
@@ -1289,7 +1250,7 @@ static func _perf_impl_space_motion_plan(w,a:Dictionary,exercise:bool,elapsed:fl
 		mode="glide" if explicit=="glide" and absf(delta.z)<0.01 else "dive" if explicit=="dive" else "fast_fly" if explicit=="race_fly" else "flight_escape" if explicit=="chase" else "fly"
 		a.activity=explicit
 	if mode=="fly" and j.has("journey") and j.air and absf(delta.z)<0.01 and w.distance(w.pos(a.cell),w.pos(j.journey.goal))>=4: mode="fast_fly"
-	if Profiles.bird(a) and j.action=="fly" and explicit.is_empty():
+	if bird and j.action=="fly" and explicit.is_empty():
 		var horizontal:=Vector2(delta.x,delta.y)
 		var old_direction:Vector2={2:Vector2.DOWN,4:Vector2.LEFT,6:Vector2.RIGHT,8:Vector2.UP}.get(int(a.direction),Vector2.DOWN)
 		if to.z<=0.01 and from.z>0.01: mode="flare"; a.activity="land"
@@ -1307,10 +1268,10 @@ static func _perf_impl_space_motion_plan(w,a:Dictionary,exercise:bool,elapsed:fl
 		vmax=swim_speed(w,a,Vector2(from.x,from.y),Vector2(delta.x,delta.y).normalized())
 		if j.action=="water_dive" and from.z<0.0: vmax*=0.65
 	elif from.z==0.0 and to.z==0.0:
-		vmax=locomotion_speed(w,a,"bird_walk" if Profiles.bird(a) else "crawl")
+		vmax=locomotion_speed(w,a,"bird_walk" if bird else "crawl",profile)
 	else:
-		vmax=locomotion_speed(w,a,mode)
-		if Profiles.bird(a) and j.action=="fly" and from.z>0.0 and absf(delta.x)+absf(delta.y)>0.01:
+		vmax=locomotion_speed(w,a,mode,profile)
+		if bird and j.action=="fly" and from.z>0.0 and absf(delta.x)+absf(delta.y)>0.01:
 			var airflow:Vector2=w.Habitat.wind_at(w,from)
 			vmax=clampf(vmax+airflow.dot(Vector2(delta.x,delta.y).normalized()),12.0,TEST_MAX_PX)
 			if w.activities.get(a.leisure_id,{}).get("mode","")=="formation_flight" and absf(delta.z)<0.01: a.activity="formation_fly"
@@ -1321,9 +1282,14 @@ static func _perf_impl_space_motion_plan(w,a:Dictionary,exercise:bool,elapsed:fl
 	var v:=move_toward(float(j.velocity),desired,maxf(float(j.velocity),desired)/(0.18*inertia)*elapsed)
 	if crossing and mode=="dive":v=minf(TEST_MAX_PX,float(j.velocity)+96.0*elapsed)
 	var next:=from.move_toward(to,v*elapsed)
-	if crossing:next=w.Entities.Heightfield.relative(w,from_world.move_toward(to_world,v*elapsed))
-	var cost:float=0.65 if j.action in ["water_dive","skill_medium"] else 0.38 if j.action=="swim" else 0.25 if j.action in ["rock_climb","building_cross"] else 0.08 if mode=="glide" else 0.25 if mode=="dive" or (delta.z>0 and Profiles.bird(a)) else 0.16
-	return [from,to,delta,next,v,cost,inertia]
+	var distance:=from.distance_to(next)
+	if crossing and not heights.is_empty():
+		next=from_world.move_toward(to_world,v*elapsed)
+		var support:float=w.Entities.Heightfield.sample_grid(w,Vector2(next.x,next.y),heights,edits)
+		next.z-=support
+		distance=from_world.distance_to(next+Vector3(0,0,support))
+	var cost:float=0.65 if j.action in ["water_dive","skill_medium"] else 0.38 if j.action=="swim" else 0.25 if j.action in ["rock_climb","building_cross"] else 0.08 if mode=="glide" else 0.25 if mode=="dive" or (delta.z>0 and bird) else 0.16
+	return [from,to,delta,next,v,cost,inertia,distance]
 static func advance_space(w,a:Dictionary,steps:int=1)->void:
 	if not a.has("rt_space") or not a.alive: return
 	var exercise:=exercise_job(a)
@@ -1341,7 +1307,8 @@ static func advance_space(w,a:Dictionary,steps:int=1)->void:
 	var plan:=space_motion_plan(w,a,exercise) if steps==1 else _perf_impl_space_motion_plan(w,a,exercise,DT*steps)
 	var from:Vector3=plan[0];var to:Vector3=plan[1];var delta:Vector3=plan[2];var next:Vector3=plan[3]
 	var v:float=plan[4];var cost:float=plan[5];var inertia:float=plan[6]
-	if not clear3(w,a,from,next):
+	var shape:Array=w.SpatialMotion.cached_shape(w,a) if w.kanto_test_profile else []
+	if not clear3(w,a,from,next,shape):
 		j.velocity=0.0; j.blocked=mini(600,int(j.blocked)+steps)
 		if w.expanded_formal_kanto and j.returning and j.blocked>=120 and w.FoodSearch.survival_moving(w,a) and stop_stalled(w,a):return
 		if j.blocked>=60 and not j.returning:
@@ -1355,9 +1322,7 @@ static func advance_space(w,a:Dictionary,steps:int=1)->void:
 		w.Entities.More.water_contact(w,a,next)
 		if w.Entities.Next.water_contact(w,a,next) and j.has("float_site"): return
 	if not exercise and absf(delta.x)+absf(delta.y)>0.01: a.direction=(6 if delta.x>0 else 4) if absf(delta.x)>absf(delta.y) else (2 if delta.y>0 else 8)
-	var travel:float=from.distance_to(next)
-	if j.action=="surface_cross":travel=w.Entities.Heightfield.absolute(w,from).distance_to(w.Entities.Heightfield.absolute(w,next))
-	pay_travel(w,a,travel,cost,inertia)
+	pay_travel(w,a,plan[7],cost,inertia)
 	if next.distance_to(to)>0.001: return
 	if j.action=="skill_medium" and not j.returning and int(j.leg)==1:
 		w.event("skill_medium_depth",a.uid,{"session":j.skill_session,"attack":j.skill_attack,"move":j.host,"point":j.point.duplicate()})

@@ -12,6 +12,7 @@ func config(w,persistent:bool):
 func norm(w)->String:return JSON.stringify(JSON.parse_string(JSON.stringify(w.snapshot())),"",true)
 func advance(w,n:int):w.advance_realtime(maxf(0.000000001,float(n)*w.Motor.DT-w.rt_fraction),0,n)
 func run():
+	if "--active-owner-proof" in OS.get_cmdline_user_args():active_owner_proof();return
 	var id:="8,3";var w:=S.create_at_epoch(id,0)
 	if w==null:quit(2);return
 	config(w,false);var ids:Array=[]
@@ -48,4 +49,69 @@ func run():
 	advance(a,1);advance(b,1)
 	ck(norm(a)==norm(b),"focus wake and externally cancelled job match native")
 	print("DEADLINE_RESULT ",JSON.stringify({"checks":checks,"failures":failures,"jobs":ids.size(),"old_ms":old_us/1000.0,"persistent_ms":new_us/1000.0,"spans":b.persistent_deadline_spans,"ticks":b.persistent_deadline_ticks}))
+	quit(0 if failures.is_empty() else 1)
+
+# An actual multi-medium native world: compare retained active dispatch
+# against the existing every-step admission reference, including a cave
+# crossing, ordinary ground and a paid flight. No test save on disk.
+func active_owner_proof()->void:
+	var id:String=S.Atlas.ANCHOR
+	var w:=S.model(id);w.setup();w.minute=720
+	var jobs:Array=[]
+	var cave_uid:=""
+	for c in w.caves.values():
+		if c.kind!="mountain":continue
+		for i in range(c.portals.size()):
+			var uid:String=w.spawn("RATTATA",w.Caves.pos(c.portals[i].surface),"MALE",false,[],true)
+			if uid=="":continue
+			var a:Dictionary=w.animals[uid]
+			if not w.Caves.enter(w,a,c.id,i):continue
+			for d in w.DIRS:
+				var q:Vector2i=w.pos(a.underground.cell)+d
+				if not w.Caves.fits(c,q,w.Caves.required_width(a)):continue
+				w.Caves.request_move(w,a,q)
+				if a.underground.has("motion"):
+					cave_uid=uid;jobs.append(uid);break
+			if cave_uid!="":break
+		if cave_uid!="":break
+	var air_uid:=""
+	var ground_uid:=""
+	for p in [Vector2i(10,20),Vector2i(14,20),Vector2i(20,20),Vector2i(30,20),Vector2i(40,20),Vector2i(50,20)]:
+		if not w.walkable(p) or not w.SpatialMotion.player_clear(w,p,p):continue
+		if air_uid=="":
+			var uid:String=w.spawn("PIDGEY",p,"MALE",false,[],true)
+			if uid!="":
+				var a:Dictionary=w.animals[uid]
+				a.energy=95.0
+				if w.Motor.queue_space(w,a,Vector3(p.x*32,p.y*32,36),p,0,true,"fly"):
+					air_uid=uid;jobs.append(uid);continue
+		if ground_uid=="":
+			var uid:String=w.spawn("RATTATA",p,"FEMALE",false,[],true)
+			if uid!="":
+				var a:Dictionary=w.animals[uid]
+				for d in w.DIRS:
+					if w.Motor.queue_ground(w,a,p+d,"crawl"):
+						ground_uid=uid;jobs.append(uid);break
+		if air_uid!="" and ground_uid!="":break
+	ck(jobs.size()==3,"actual ground, air and cave jobs admitted")
+	if jobs.size()!=3:quit(1);return
+	var snap:Dictionary=JSON.parse_string(JSON.stringify(w.snapshot()))
+	var a:=S.model(id);var b:=S.model(id)
+	var restored:bool=a.restore(snap) and b.restore(snap)
+	ck(restored,"native multi-medium snapshot restoration")
+	if not restored:quit(1);return
+	for v in [a,b]:
+		v.set_meta("lod_motion_stride",1);v.set_meta("local_cohort_policy",false)
+		v.set_meta("mixed_motion_deadlines",false);v.set_meta("remote_macro_enabled",false)
+		v.set_meta("lod_event_queue",false)
+	a.event_motor_queue_enabled=false
+	var old_scans:int=a.activity_queue_scans;var new_scans:int=b.activity_queue_scans
+	for n in [12,48,120,120,120]:
+		advance(a,n);advance(b,n)
+		ck(norm(a)==norm(b),"shared multi-medium execution exact after %d steps"%n)
+		if not failures.is_empty():break
+	var old_count:int=a.activity_queue_scans-old_scans
+	var new_count:int=b.activity_queue_scans-new_scans
+	ck(new_count<old_count,"active owner removes repeated full admission scans")
+	print("ACTIVE_OWNER_PROOF ",JSON.stringify({"checks":checks,"failures":failures,"jobs":jobs,"full_scans":[old_count,new_count],"retained_dispatches":b.motor_queue_reuses}))
 	quit(0 if failures.is_empty() else 1)

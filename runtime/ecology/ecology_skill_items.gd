@@ -72,7 +72,13 @@ static func active_item(w,a:Dictionary)->String:
 	var env=w.Realtime.Program.EnvironmentSkill
 	return "" if not env.active(s,"items").is_empty() or not env.active(s,"target:embargo:"+a.uid).is_empty() or not env.active(s,"target:corrode:"+a.uid).is_empty() else a.held_item
 # Battle-local item lock uses the existing motor, not a new actor clock.
+static func bound_mega_stone(species:String,item:String)->bool:
+	if item=="":return false
+	for row in preload("res://runtime/ecology/ecology_battle_form_data.gd").ROWS.values():
+		if row.species==species and row.stone==item:return true
+	return false
 static func move_allowed(w,s:Dictionary,a:Dictionary,move:String)->bool:
+	if move=="FLING" and bound_mega_stone(a.species_id,a.held_item):return false
 	if not Use.held_rule(a.held_item).get("lock_move",false) or active_item(w,a)=="":return true
 	var lock:Dictionary=s.get("rt",{}).get("motors",{}).get(a.uid,{}).get("item_choice",{})
 	return lock.is_empty() or lock.item!=a.held_item or lock.move==move
@@ -90,6 +96,9 @@ static func write_held(w,a:Dictionary,item:String)->void:
 	if a.held_item==item:return
 	var m:Dictionary=w.duels.get(w.duel_of(a.uid),{}).get("rt",{}).get("motors",{}).get(a.uid,{})
 	m.erase("item_choice")
+	if not m.is_empty():
+		if item!="":m.erase("unburden")
+		elif a.held_item!="" and w.Realtime.TransformSkill.ability(a,w)=="UNBURDEN":m.unburden=true
 	a.held_item=item
 
 # Pure offer from the actual resolved elemental mix. The charged gem is
@@ -111,7 +120,7 @@ static func damage_offer(w,a:Dictionary,b:Dictionary,p:Dictionary,move:Dictionar
 		var eff:float=w.Realtime.Program.damage_effectiveness(w,a,b,p,t)
 		if eff<=0 or rule.get("super_effective",false) and eff<=1:continue
 		if pair[2]=="source" and str(p.get("base","")).ends_with("PLEDGE"):continue
-		var ripen:bool=pair[2]=="target" and w.Realtime.TransformSkill.ability(b) in ["RIPEN","GLUTTONYRIPEN"]
+		var ripen:bool=pair[2]=="target" and w.Realtime.TransformSkill.ability(b,w) in ["RIPEN","GLUTTONYRIPEN"]
 		var factor:float=float(rule.factor)*(0.5 if ripen else 1.0)
 		# Record the full per-element multiplier. Damage combines these
 		# contributions before summing, including type immunity/STAB.
@@ -128,6 +137,7 @@ static func commit_damage_charge(w,a:Dictionary,b:Dictionary,attack:Dictionary,r
 		if row.reused:continue
 		if owner.held_item!=row.item:continue
 		write_held(w,owner,"")
+		if row.role=="target":remember_berry(owner,row.item,w.minute,hit,"damage_charge",session)
 		if row.role=="source":attack.item_gem={"item":row.item,"hit":hit}
 		w.event("skill_item_damage",owner.uid,{"session":session,"attack":attack.id,"hit":hit,"source":a.uid,"target":b.uid,"rule":row.duplicate(true)})
 static func valid_charge(row:Variant)->bool:
@@ -173,10 +183,19 @@ static func heal_exact(a:Dictionary,amount:int)->void:
 	Vitals.change(a,float(amount)*100.0/maxi(1,Vitals.maximum(a)))
 static func berry_heal(item:String,cap:int)->int:
 	return Use.heal_amount(Use.effect_step(item,"heal"),cap) if Use.held_rule(item).get("consume","")=="heal" else 0
+static func heal_threshold(item:String,id:String)->int:
+	var threshold:int=Use.held_rule(item).get("threshold",50)
+	return 50 if threshold==25 and id=="GLUTTONY" else threshold
 static func cures(item:String,status:String)->bool:
 	return Use.held_rule(item).get("consume","")=="cure" and status in Use.effect_step(item,"cure").get("statuses",[])
 static func consume(w,a:Dictionary,owner:Dictionary,item:String,reason:String,hit:int,session:String)->void:
 	if active_item(w,owner)!=item or not berry(item) or not a.alive or a.hp<=0 or Use.held_rule(item).get("consume","")=="heal" and w.Realtime.Secondary.heal_blocked(w,a): return
+	var s:Dictionary=w.duels.get(w.duel_of(a.uid),{})
+	if s.get("phase")=="realtime":
+		for uid in s.ids:
+			if uid==a.uid or not w.Realtime.Group.opposing(s,uid,a.uid):continue
+			var foe:Dictionary=w.animals[uid]
+			if foe.alive and foe.hp>0 and w.Realtime.TransformSkill.ability(foe,w)=="UNNERVE":return
 	var before:float=float(a.hp)+float(a.hp_residual); var status:String=a.status; var cap:=Vitals.maximum(a)
 	var energy_before:float=a.energy
 	write_held(w,owner,"")
@@ -184,18 +203,31 @@ static func consume(w,a:Dictionary,owner:Dictionary,item:String,reason:String,hi
 	elif cures(item,status): a.status="NONE"; a.status_turns=0
 	elif Stamina.BERRY_RESTORE.has(item):Stamina.restore_berry(a,item)
 	var receipt:Dictionary={"owner":owner.uid,"item":item,"reason":reason,"hit":hit,"session":session,"before":before,"after":float(a.hp)+float(a.hp_residual),"cap":cap,"status_before":status,"status_after":a.status}
+	if reason=="threshold" and Use.held_rule(item).has("threshold"):receipt.ability=w.Realtime.TransformSkill.ability(a,w)
+	if owner.uid==a.uid:remember_berry(a,item,w.minute,hit,reason,session)
+	if Use.held_rule(item).has("flavor") and s.get("phase")=="realtime" and w.Entities.Berries.taste(a,item)<0:
+		receipt.flavor_confusion=w.Realtime.Secondary.confuse(w,a,s.rt.motors[a.uid])
 	if Stamina.BERRY_RESTORE.has(item):receipt.merge({"energy_before":energy_before,"energy_after":a.energy})
 	w.event("skill_item_consumed",a.uid,receipt)
 ## Ownership changes only on the canonical held slot.
 static func swap(a:Dictionary,b:Dictionary,w,gift:bool=false)->Dictionary:
 	var x:String=a.held_item;var y:String=b.held_item
-	var ability:String=w.Realtime.TransformSkill.ability(b)
-	var ok:bool=x!=y and (not gift or x!="" and y=="") and supported(x) and supported(y) and ability!="STICKYHOLD"
+	var ability:String=w.Realtime.TransformSkill.ability(b,w)
+	var bound:Array=[a.species_id if bound_mega_stone(a.species_id,x) else "",b.species_id if bound_mega_stone(b.species_id,y) else ""]
+	var ok:bool=x!=y and (not gift or x!="" and y=="") and supported(x) and supported(y) and ability!="STICKYHOLD" and bound==["",""]
 	if ok:write_held(w,a,y);write_held(w,b,x)
-	return {"own":x,"other":y,"ability":ability,"swapped":ok,"after":[a.held_item,b.held_item]}
+	var receipt:Dictionary={"own":x,"other":y,"ability":ability,"swapped":ok,"after":[a.held_item,b.held_item]}
+	if bound!=["",""]:receipt.bound_stones=bound
+	return receipt
 static func valid_swap(p:Dictionary,gift:bool=false)->bool:
 	if not p.get("own") is String or not p.get("other") is String or not p.get("ability") is String or not p.get("swapped") is bool or not p.get("after") is Array or p.after.size()!=2:return false
 	var ok:bool=p.own!=p.other and (not gift or p.own!="" and p.other=="") and supported(p.own) and supported(p.other) and p.ability!="STICKYHOLD"
+	if p.has("bound_stones"):
+		var bound=p.bound_stones
+		if not bound is Array or bound.size()!=2 or bound==["",""]:return false
+		for i in range(2):
+			if not bound[i] is String or bound[i]!="" and not bound_mega_stone(bound[i],[p.own,p.other][i]):return false
+		ok=false
 	return p.swapped==ok and p.after==([p.other,p.own] if ok else [p.own,p.other])
 ## Latest own consumed berry may be recovered once. The actual event,
 ## not a catalogue item name or a second inventory, funds the recovery.
@@ -206,12 +238,22 @@ static func consumed_offer(e:Dictionary)->Dictionary:
 	if e.kind=="skill_item_damage" and valid_charge(d.get("rule")) and not d.rule.reused:
 		return {"item":d.rule.item,"minute":e.minute,"hit":d.hit,"reason":"damage_charge"}
 	return {}
-static func recycle_offer(w,s:Dictionary,a:Dictionary)->Dictionary:
+static func remember_berry(a:Dictionary,item:String,minute:int,hit:int,reason:String,session:String)->void:
+	if berry(item):a.held_berry_memory={"item":item,"minute":minute,"hit":hit,"reason":reason,"session":session}
+static func valid_berry_memory(a:Dictionary)->bool:
+	if not a.has("held_berry_memory"):return true
+	var p:Variant=a.held_berry_memory
+	return p is Dictionary and (p.is_empty() or p.size()==5+int(p.has("attempt")) and berry(str(p.get("item",""))) and Stamina.integer(p.get("minute")) and p.minute>=0 and Stamina.integer(p.get("hit")) and p.hit>=0 and p.get("reason") in ["damage_charge","threshold","status","stamina"] and p.get("session") is String and (not p.has("attempt") or Stamina.integer(p.attempt) and p.attempt>p.minute and int(p.attempt)%15==0))
+static func recycle_offer(w,s:Dictionary,a:Dictionary,across:bool=false)->Dictionary:
 	if a.held_item!="":return {}
+	if a.has("held_berry_memory"):
+		var p:Dictionary=a.held_berry_memory
+		if p.is_empty() or not across and p.session!=s.id:return {}
+		var result:=p.duplicate();result.erase("session");result.erase("attempt");return result
 	for i in range(w.events.size()-1,-1,-1):
 		var e:Dictionary=w.events[i];var d:Dictionary=e.data
-		if e.uid!=a.uid or d.get("session")!=s.id:continue
-		if e.kind=="skill_item_recycled":return {}
+		if e.uid!=a.uid or not across and d.get("session")!=s.id:continue
+		if e.kind in ["skill_item_recycled","ability_harvest"]:return {}
 		var offer:=consumed_offer(e)
 		if not offer.is_empty():return offer
 	return {}
@@ -219,40 +261,55 @@ static func recycle(w,s:Dictionary,a:Dictionary,attack:Dictionary)->bool:
 	var p:=recycle_offer(w,s,a)
 	if p.is_empty() or not Stamina.valid_cost(attack,attack.program.base):return false
 	write_held(w,a,p.item)
+	a.held_berry_memory={}
 	w.event("skill_item_recycled",a.uid,{"session":s.id,"attack":attack.id,"tick":s.rt.ticks,"consumed":p})
 	return true
 static func after_hit(w,s:Dictionary,a:Dictionary,b:Dictionary,move:String,hit:int,amount:int)->void:
 	if amount<=0: return
+	w.Realtime.Program.AbilityEffects.after_hit(w,s,a,b,move,hit)
 	w.Realtime.Program.EnvironmentSkill.on_direct_ko(w,s,a,b,hit)
-	w.Realtime.StatusSkill.contact_cure(w,s,a,b,move,hit)
-	if move=="PAYDAY":w.Trainer.payday(w,s,a,hit)
+	var conversion:Dictionary=w.Realtime.TransformSkill.SpecialBattle.paid_conversion(w,s,a,move)
+	var converted:bool=not conversion.is_empty()
+	if not converted:w.Realtime.StatusSkill.contact_cure(w,s,a,b,move,hit)
+	if not converted and move=="PAYDAY":w.Trainer.payday(w,s,a,hit)
 	# Native draining/recoil is derived from the one actual HP debit,
 	# never from nominal move power or a second attack.
-	if EXCHANGE.has(move) and a.hp>0 and (EXCHANGE[move]<0 or not w.Realtime.Secondary.heal_blocked(w,a)):
+	var policy:Dictionary=w.Realtime.Program.AbilityEffects.drain_policy(w,a,b) if EXCHANGE.get(move,0)>0 else {}
+	var ooze:bool=policy.get("mode")=="harm"
+	if not converted and EXCHANGE.has(move) and a.hp>0 and (EXCHANGE[move]<0 and w.Realtime.TransformSkill.ability(a,w)!="ROCKHEAD" or EXCHANGE[move]>0 and (ooze or policy.get("allowed",false))):
 		var ratio:float=EXCHANGE[move]
 		var value:=maxi(1,floori(float(amount)*absf(ratio)))
 		var before:=float(a.hp)+float(a.hp_residual);var cap:=Vitals.maximum(a)
-		if ratio>0:heal_exact(a,value)
-		else:damage_exact(w,a,value)
-		w.event("skill_vital_exchange",a.uid,{"move":move,"hit":hit,"session":s.id,"amount":value,"damage":amount,"before":before,"after":float(a.hp)+float(a.hp_residual),"cap":cap})
+		var guarded:bool=not policy.allowed if ooze else ratio<0 and not w.Realtime.Program.AbilityEffects.indirect_allowed(w,a)
+		if ratio>0 and not ooze:heal_exact(a,value)
+		elif not guarded:damage_exact(w,a,value)
+		var exchange:Dictionary={"move":move,"hit":hit,"session":s.id,"amount":value,"damage":amount,"before":before,"after":float(a.hp)+float(a.hp_residual),"cap":cap}
+		if ooze:exchange.liquid_ooze=b.uid
+		if guarded:exchange.magic_guard=true
+		w.event("skill_vital_exchange",a.uid,exchange)
 	# BUG BITE consumes the target's actual berry before any automatic
 	# berry trigger. This is a transfer to the attacker's mouth, not loot.
-	if move in ["BUGBITE","PLUCK"] and berry(b.held_item) and a.hp>0: consume(w,a,b,b.held_item,"bugbite",hit,s.id)
-	if move in ["COVET","THIEF"] and a.hp>0 and a.held_item=="" and b.held_item!="" and supported(b.held_item) and w.Realtime.TransformSkill.ability(b)!="STICKYHOLD":
+	if not converted and move in ["BUGBITE","PLUCK"] and berry(b.held_item) and a.hp>0: consume(w,a,b,b.held_item,"bugbite",hit,s.id)
+	if not converted and move in ["COVET","THIEF"] and a.hp>0 and a.held_item=="" and b.held_item!="" and supported(b.held_item) and not bound_mega_stone(b.species_id,b.held_item) and w.Realtime.TransformSkill.ability(b,w)!="STICKYHOLD":
 		var stolen:String=b.held_item
 		write_held(w,b,"");write_held(w,a,stolen)
 		w.event("skill_item_transfer",a.uid,{"owner":b.uid,"item":stolen,"move":move,"hit":hit,"session":s.id})
-	if move=="KNOCKOFF" and b.held_item!="" and supported(b.held_item) and w.Realtime.TransformSkill.ability(b)!="STICKYHOLD":
+	if not converted and move=="KNOCKOFF" and b.held_item!="" and supported(b.held_item) and not bound_mega_stone(b.species_id,b.held_item) and w.Realtime.TransformSkill.ability(b,w)!="STICKYHOLD":
 		var dropped:String=b.held_item;write_held(w,b,"")
 		w.event("skill_item_removed",b.uid,{"source":a.uid,"item":dropped,"move":move,"hit":hit,"session":s.id})
-	if move=="INCINERATE" and berry(b.held_item):
+	if not converted and move=="INCINERATE" and berry(b.held_item):
 		var burned:String=b.held_item;write_held(w,b,"")
 		w.event("skill_item_destroyed",b.uid,{"source":a.uid,"item":burned,"move":move,"hit":hit,"session":s.id})
 	if b.hp>0:
-		if Use.held_rule(b.held_item).get("consume","")=="heal" and Vitals.percent(b)<=50: consume(w,b,b,b.held_item,"threshold",hit,s.id)
+		if Use.held_rule(b.held_item).get("consume","")=="heal" and Vitals.percent(b)<=heal_threshold(b.held_item,w.Realtime.TransformSkill.ability(b,w)): consume(w,b,b,b.held_item,"threshold",hit,s.id)
 		elif cures(b.held_item,b.status): consume(w,b,b,b.held_item,"status",hit,s.id)
-	if a.hp>0 and Use.held_rule(b.held_item).has("reactions") and move in ["TACKLE","QUICKATTACK"]+w.Realtime.BodySkill.PARTS.keys():
-		trigger_reaction(w,a,b,"contact",hit,s.id,amount)
+	# The paid conversion owns the contact flag. A Max move delivered by a
+	# native body carrier does not touch a Rocky Helmet; contact-specific
+	# exclusive Z moves do, even when their native base was not in the
+	# original small contact whitelist.
+	var contact:bool=w.Realtime.TransformSkill.SpecialBattle.conversion_contact(conversion) if converted else move in ["TACKLE","QUICKATTACK"]+w.Realtime.BodySkill.PARTS.keys()
+	if a.hp>0 and Use.held_rule(b.held_item).has("reactions") and contact:
+		trigger_reaction(w,a,b,"contact",hit,s.id,amount,conversion)
 static func self_cost(move:String,reason:String,effect:String,cap:int,before:float)->float:
 	var mode:String=SELF_COSTS.get(move,"")
 	if mode=="half_hp":return minf(before,maxf(1.0,floorf(float(cap)/2.0)))
@@ -260,7 +317,8 @@ static func self_cost(move:String,reason:String,effect:String,cap:int,before:flo
 	if mode=="crash" and reason in ["missed","guard_blocked","blocked","contact"] and effect in ["miss","immune"]:return minf(before,maxf(1.0,floorf(float(cap)/2.0)))
 	return 0.0
 static func after_terminal(w,s:Dictionary,a:Dictionary,d:Dictionary)->void:
-	if a.hp<=0 or not SELF_COSTS.has(d.move):return
+	if a.hp<=0 or not SELF_COSTS.has(d.move) or w.Realtime.TransformSkill.SpecialBattle.converted_attack(w,s,a,d.move):return
+	if SELF_COSTS[d.move]=="crash" and not w.Realtime.Program.AbilityEffects.indirect_allowed(w,a):return
 	var before:float=float(a.hp)+float(a.hp_residual)
 	var cap:=Vitals.maximum(a)
 	var amount:=self_cost(d.move,d.rt.reason,d.effect,cap,before)
@@ -276,7 +334,7 @@ static func reaction_rule(item:String,reason:String)->Dictionary:
 	for rule in Use.held_rule(item).get("reactions",[]):
 		if rule.reason==reason:return rule
 	return {}
-static func trigger_reaction(w,a:Dictionary,owner:Dictionary,trigger:String,hit:int,session:String,damage:int=0)->void:
+static func trigger_reaction(w,a:Dictionary,owner:Dictionary,trigger:String,hit:int,session:String,damage:int=0,conversion:Dictionary={})->void:
 	if a.hp<=0 or not Use.held_rule(owner.held_item).has("reactions"):return
 	var item:=active_item(w,owner)
 	var rules:Array=Use.held_rule(item).get("reactions",[])
@@ -285,36 +343,90 @@ static func trigger_reaction(w,a:Dictionary,owner:Dictionary,trigger:String,hit:
 		if rule.trigger!=trigger:continue
 		var evidence:Dictionary={}
 		if rule.has("requires_type") or rule.has("excludes_type") or rule.has("excludes_ability"):
-			var types:Array=w.Realtime.TransformSkill.types(w,a);var ability:String=w.Realtime.TransformSkill.ability(a)
+			var types:Array=w.Realtime.TransformSkill.types(w,a);var ability:String=w.Realtime.TransformSkill.ability(a,w)
 			if not reaction_matches(rule,types,ability):continue
 			evidence={"types":types,"ability":ability}
 		if rule.has("status"):
 			var status:String=rule.status
-			if a.status!="NONE" or w.Realtime.StatusSkill.immune(status,item,w.Realtime.TransformSkill.types(w,a),w.Realtime.TransformSkill.ability(a),item) or not w.Realtime.Program.EnvironmentSkill.status_guard(w,a,status).is_empty():continue
+			if a.status!="NONE" or w.Realtime.StatusSkill.immune(status,item,w.Realtime.TransformSkill.types(w,a),w.Realtime.TransformSkill.ability(a,w),item) or not w.Realtime.Program.EnvironmentSkill.status_guard(w,a,status).is_empty():continue
 			a.status=status;a.status_turns=w.Realtime.StatusSkill.DURATIONS[status]
-			w.event("skill_item_status",a.uid,{"item":item,"session":session,"status":status,"turns":a.status_turns,"types":w.Realtime.TransformSkill.types(w,a),"ability":w.Realtime.TransformSkill.ability(a)})
+			w.event("skill_item_status",a.uid,{"item":item,"session":session,"status":status,"turns":a.status_turns,"types":w.Realtime.TransformSkill.types(w,a),"ability":w.Realtime.TransformSkill.ability(a,w)})
 			continue
 		if rule.heal and Vitals.percent(a)>=100:continue
+		if trigger=="contact" and not conversion.is_empty():evidence.conversion=conversion.duplicate(true)
 		react(w,a,owner,item,rule.reason,hit,session,reaction_amount(rule,Vitals.maximum(a),damage),rule.heal,evidence)
 static func after_move(w,s:Dictionary,a:Dictionary,hit:int,damage:int)->void:
 	if damage>0 and a.hp>0:trigger_reaction(w,a,a,"after_move",hit,s.id,damage)
 static func react(w,a:Dictionary,owner:Dictionary,item:String,reason:String,hit:int,session:String,amount:int,heal:bool,evidence:Dictionary={})->void:
 	if active_item(w,owner)!=item or a.hp<=0 or heal and w.Realtime.Secondary.heal_blocked(w,a):return
+	if not heal and not w.Realtime.Program.AbilityEffects.indirect_allowed(w,a):return
 	var before:float=float(a.hp)+float(a.hp_residual);var cap:=Vitals.maximum(a)
 	if heal:heal_exact(a,amount)
 	else:damage_exact(w,a,amount)
 	w.event("skill_item_reacted",a.uid,{"owner":owner.uid,"item":item,"reason":reason,"hit":hit,"session":session,"before":before,"after":float(a.hp)+float(a.hp_residual),"cap":cap,"amount":amount}.merged(evidence))
 static func tick(w,a:Dictionary)->void:
-	if not a.alive or a.is_egg or a.hp<=0 or a.held_item=="":return
-	if cures(a.held_item,a.status):consume(w,a,a,a.held_item,"status",0,"")
+	if not a.alive or a.is_egg or a.hp<=0:return
+	if a.held_item=="":
+		if w.minute%15==0 and w.Realtime.TransformSkill.ability(a,w)=="HARVEST":harvest(w,a)
+		return
+	if cures(a.held_item,a.status):consume(w,a,a,a.held_item,"status",0,w.duel_of(a.uid))
+	elif Use.held_rule(a.held_item).get("consume","")=="heal" and Vitals.percent(a)<=heal_threshold(a.held_item,w.Realtime.TransformSkill.ability(a,w)):consume(w,a,a,a.held_item,"threshold",0,w.duel_of(a.uid))
 	if Stamina.BERRY_RESTORE.has(a.held_item) and a.energy<=20.0:consume(w,a,a,a.held_item,"stamina",0,w.duel_of(a.uid))
 	# Same existing 15-minute battle-period owner, no independent item timer.
 	if w.minute%15==0 and Use.held_rule(a.held_item).has("reactions"):
 		var session:String=w.duel_of(a.uid)
 		if session!="":trigger_reaction(w,a,a,"periodic",0,session)
+static func harvest(w,a:Dictionary)->bool:
+	if a.held_item!="" or not a.alive or a.is_egg or a.hp<=0 or w.Realtime.TransformSkill.ability(a,w)!="HARVEST" or w.minute%15!=0:return false
+	var session:String=w.duel_of(a.uid)
+	var s:Dictionary=w.duels.get(session,{"id":session})
+	var p:=recycle_offer(w,s,a,true)
+	if p.is_empty() or not berry(p.item) or int(p.minute)>=w.minute:return false
+	if int(a.get("held_berry_memory",{}).get("attempt",-1))>=w.minute:return false
+	if not a.has("held_berry_memory"):
+		for i in range(w.events.size()-1,-1,-1):
+			var e:Dictionary=w.events[i]
+			if e.uid==a.uid and consumed_offer(e)==p:
+				a.held_berry_memory=p.merged({"session":e.data.get("session","")});break
+	if not a.has("held_berry_memory"):return false
+	a.held_berry_memory.attempt=w.minute
+	var sunny:bool=w.Realtime.Program.EnvironmentSkill.weather(s,w)=="sun"
+	if session=="":sunny=w.Climate.sunbathe(w)
+	var roll:int=w.rng.randi_range(1,100)
+	if not sunny and roll>50:return false
+	write_held(w,a,p.item)
+	var consumed_session:String=a.get("held_berry_memory",{}).get("session",session)
+	if not a.has("held_berry_memory"):
+		for i in range(w.events.size()-1,-1,-1):
+			var e:Dictionary=w.events[i]
+			if e.uid==a.uid and consumed_offer(e)==p:
+				consumed_session=e.data.get("session","");break
+	a.held_berry_memory={}
+	w.event("ability_harvest",a.uid,{"session":session,"consumed_session":consumed_session,"consumed":p,"sunny":sunny,"roll":roll})
+	return true
 static func valid_history(w,actors:Dictionary,events:Array)->bool:
 	var hits:Dictionary={}; var used:Dictionary={}; var first:=0;var consumed:Dictionary={};var recovered:Dictionary={};var releases:Dictionary={};var terminals:Dictionary={};var paid_costs:Dictionary={};var flings:Dictionary={};var charged:Dictionary={};var charge_hits:Dictionary={}
+	var pressure:Dictionary={};var pickups:Dictionary={}
 	for e in events:
+		if e.kind=="ability_pressure":
+			var d:Dictionary=e.data
+			if not actors.has(e.uid) or not d.get("session") is String or not Stamina.integer(d.get("attack")) or d.attack<1 or not d.get("targets") is Array or d.targets.is_empty():return false
+			var distinct:Dictionary={}
+			for uid in d.targets:
+				if not actors.has(uid) or uid==e.uid or distinct.has(uid):return false
+				distinct[uid]=true
+			for f in ["before","after","cost","cast_cost"]:
+				if not Stamina.integer(d.get(f)) or d[f]<0:return false
+			if d.before>Stamina.MAX or d.cost<=0 or d.cost!=d.cast_cost*d.targets.size() or d.before-d.after!=d.cost:return false
+			var k:String=d.session+"|"+str(int(d.attack))
+			if pressure.has(k):return false
+			pressure[k]=e
+		if e.kind=="ability_pickup":
+			var d:Dictionary=e.data
+			if not actors.has(e.uid) or not d.get("session") is String or not d.get("resource") is String or not d.resource.begins_with("berry:") or not berry(str(d.get("item",""))) or not Stamina.integer(d.get("before")) or d.before<1 or d.get("after")!=d.before-1 or not d.get("cell") is Array or d.cell.size()!=2:return false
+			var k:String=d.session+"|"+e.uid
+			if pickups.has(k):return false
+			pickups[k]=true
 		if e.kind=="hit":
 			if first==0: first=int(e.data.serial)
 			hits[int(e.data.serial)]=e
@@ -342,6 +454,10 @@ static func valid_history(w,actors:Dictionary,events:Array)->bool:
 			paid_costs[int(d.serial)]=true
 		if e.kind=="rt_move_released":
 			var d:Dictionary=e.data
+			var pk:String=d.session+"|"+str(int(d.attack))
+			if pressure.has(pk):
+				var p:Dictionary=pressure[pk]
+				if p.uid!=e.uid or p.data.before!=d.stamina_after or p.data.cast_cost!=d.stamina_cost:return false
 			if d.has("item_choice") and (not valid_lock(w,d.item_choice,int(d.attack)) or d.item_choice.move!=d.move or d.item_choice.attack!=d.attack):return false
 			if d.move=="RECYCLE":releases[d.session+"|"+str(int(d.attack))]=e
 			if d.move=="NATURALGIFT":
@@ -370,6 +486,13 @@ static func valid_history(w,actors:Dictionary,events:Array)->bool:
 			var d:Dictionary=e.data
 			var offer:=consumed_offer(e)
 			if not offer.is_empty():consumed[d.session+"|"+e.uid]=offer
+		elif e.kind=="dynamax_effect_applied" and e.data.get("move")=="GMAXREPLENISH":
+			var d:Dictionary=e.data
+			if not load("res://runtime/ecology/ecology_special_battle.gd").valid_max_effect(d):return false
+			for row in d.special:
+				var k:String=d.session+"|"+row.uid
+				if not actors.has(row.uid) or not consumed.has(k) and events.size()<500 or consumed.has(k) and consumed[k]!=row.consumed:return false
+				if row.applied:consumed.erase(k)
 		elif e.kind=="skill_item_recycled":
 			var d:Dictionary=e.data
 			var k:String=d.get("session","")+"|"+e.uid
@@ -378,6 +501,14 @@ static func valid_history(w,actors:Dictionary,events:Array)->bool:
 			var release:Dictionary=releases.get(rk,{})
 			if release.is_empty() or release.uid!=e.uid or release.data.tick>d.tick or recovered.has(rk):return false
 			consumed.erase(k);recovered[rk]=e.uid
+		elif e.kind=="ability_harvest":
+			var d:Dictionary=e.data
+			var k:String=str(d.get("consumed_session",d.get("session","")))+"|"+e.uid
+			if not actors.has(e.uid) or not d.get("session") is String or not d.get("consumed") is Dictionary or not berry(str(d.consumed.get("item",""))) or not d.get("sunny") is bool or not Stamina.integer(d.get("roll")) or d.roll<1 or d.roll>100 or not d.sunny and d.roll>50 or int(e.minute)%15!=0:return false
+			if consumed.has(k):
+				if consumed[k]!=d.consumed:return false
+				consumed.erase(k)
+			elif events.size()<500 or int(d.consumed.get("minute",-1))>=int(events[0].minute):return false
 		elif e.kind=="battle_action" and e.data.get("rt",{}).get("field_condition",{}).get("kind")=="recycle":
 			var d:Dictionary=e.data
 			if recovered.get(d.session+"|"+str(int(d.rt.attack)))!=e.uid:return false
@@ -405,10 +536,13 @@ static func valid_history(w,actors:Dictionary,events:Array)->bool:
 			if used.has(key):return false
 			used[key]=true
 			var ratio:float=EXCHANGE[d.move];var value:=maxi(1,floori(float(d.damage)*absf(ratio)))
-			if d.get("amount")!=value or absf(float(d.after)-clampf(float(d.before)+(value if ratio>0 else -value),0,float(d.cap)))>0.00001:return false
+			if d.has("liquid_ooze") and (ratio<=0 or not actors.has(d.liquid_ooze) or d.liquid_ooze==e.uid):return false
+			if d.has("magic_guard") and (d.magic_guard!=true or ratio>0 and not d.has("liquid_ooze")):return false
+			var expected:float=float(d.before) if d.get("magic_guard",false) else clampf(float(d.before)+(value if ratio>0 and not d.has("liquid_ooze") else -value),0,float(d.cap))
+			if d.get("amount")!=value or absf(float(d.after)-expected)>0.00001:return false
 			if first>0 and d.hit>=first:
 				var h:Dictionary=hits.get(int(d.hit),{})
-				if h.is_empty() or h.data.get("attacker")!=e.uid or h.data.get("session")!=d.session or h.data.get("move")!=d.move or h.data.get("amount")!=d.damage:return false
+				if h.is_empty() or h.data.get("attacker")!=e.uid or h.data.get("session")!=d.session or h.data.get("move")!=d.move or h.data.get("amount")!=d.damage or d.has("liquid_ooze") and h.uid!=d.liquid_ooze:return false
 			continue
 		if e.kind=="skill_item_transfer":
 			var t:Dictionary=e.data
@@ -439,14 +573,23 @@ static func valid_history(w,actors:Dictionary,events:Array)->bool:
 				var h:Dictionary=hits.get(int(d.hit),{})
 				if h.is_empty() or h.data.session!=d.session or e.uid not in [h.uid,h.data.attacker] or d.owner not in [h.uid,h.data.attacker]: return false
 				if d.reason=="bugbite" and (h.data.move not in ["BUGBITE","PLUCK"] or e.uid!=h.data.attacker or d.owner!=h.uid): return false
-				if d.reason=="contact" and (e.uid!=h.data.attacker or d.owner!=h.uid or h.data.move not in ["TACKLE","QUICKATTACK"]+w.Realtime.BodySkill.PARTS.keys()): return false
-		elif d.reason not in ["status","periodic","periodic_harm","stamina"]: return false
+				if d.reason=="contact":
+					if e.uid!=h.data.attacker or d.owner!=h.uid:return false
+					if d.has("conversion"):
+						var c:Variant=d.conversion
+						if not c is Dictionary or c.get("base")!=h.data.move or not w.Realtime.TransformSkill.SpecialBattle.conversion_contact(c):return false
+						# Only an actual terminal Z receipt may authorize this
+						# contact, not a copied move name or a crafted item event.
+						if not events.any(func(row):return row.kind=="battle_action" and row.uid==e.uid and row.data.get("session")==d.session and row.data.get("rt",{}).get("attack")==h.data.rt.attack and row.data.get("z_conversion",{})==c):return false
+					elif h.data.move not in ["TACKLE","QUICKATTACK"]+w.Realtime.BodySkill.PARTS.keys():return false
+		elif d.reason not in ["status","periodic","periodic_harm","stamina","threshold"]: return false
 		if e.kind=="skill_item_sash":
 			if d.item!="FOCUSSASH" or d.reason!="survive" or d.owner!=e.uid or d.before!=d.cap or d.after!=1 or d.hit<=0: return false
 		elif e.kind=="skill_item_consumed":
 			if not berry(d.item) or d.reason not in ["bugbite","threshold","status","stamina"] or not d.get("status_before") is String or not d.get("status_after") is String: return false
 			if d.reason!="bugbite" and d.owner!=e.uid: return false
-			if d.reason=="threshold" and (Use.held_rule(d.item).get("consume","")!="heal" or d.before>float(d.cap)/2.0): return false
+			if d.reason=="threshold" and (Use.held_rule(d.item).get("consume","")!="heal" or d.before>float(d.cap)*heal_threshold(d.item,str(d.get("ability","")))/100.0): return false
+			if d.has("flavor_confusion") and (not Use.held_rule(d.item).has("flavor") or d.session=="" or not preload("res://runtime/ecology/ecology_skill_secondary.gd").valid_confusion(d.flavor_confusion)):return false
 			if d.reason=="status" and not cures(d.item,d.status_before): return false
 			if d.reason=="stamina" and (not Stamina.BERRY_RESTORE.has(d.item) or d.hit!=0):return false
 			if Stamina.BERRY_RESTORE.has(d.item):

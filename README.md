@@ -1,10 +1,8 @@
-# 宝可梦新世代 / Pokémon Next Generation
+# Pok?mon Next Generation
 
-**GodotMaker 接管入口（2026-12-04）：** [`PLAN.md`](PLAN.md)。先读属性用途与精简候选、即时反应/闪避规则、任务依赖和验收要求，再读原生态总纲及最新进度；禁止新建工程覆盖既有实现。下文早期范围及进度记录是历史基线，不代替最新证据。
+Current authority: [AGENTS.md](AGENTS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [PROGRESS.md](PROGRESS.md), [ACCEPTANCE.md](ACCEPTANCE.md). The sole formal project is this directory. PLAN.md and early ecology plans are historical, not competing instructions.
 
-**当前工作入口（2026-12-03）：** [`runtime/ecology/CATERPIE_DEVELOPMENT_PLAN.md`](runtime/ecology/CATERPIE_DEVELOPMENT_PLAN.md)，唯一当前目标为绿毛虫家族完整生态；进度与周期验收记录见 [`runtime/ecology/CATERPIE_PROGRESS.md`](runtime/ecology/CATERPIE_PROGRESS.md)。暂停剧情、其他家族、捕食者和大规模道具移植。下面保留早期导入阶段记录，不能代替最新施工状态。
-
-独立 Godot 4.7.2 迁移工程。第 1 阶段：原始数据与素材导入。无剧情运行器、战斗、存档迁移或正式游戏逻辑。旧超世代工程仅作读取来源。
+## Historical import reference (2026-12-03; not current scope)
 
 ## 文件布局
 - `tools/import_rpgxp.rb`：批量导出可信本地 Ruby Marshal 数据。保留地图编号、尺寸、三层原始 uint16 图块、事件页、指令、图块属性及数据库类型。Ruby 事件脚本仅作为文本保存，绝不执行。专用封装无法直接解析则明确阻断；不自动解密、不假造数据。
@@ -13,7 +11,6 @@
 - `tools/prepare_native.py`：按地图导入原图块、自动图块和第一事件页行走图，以 SHA-256 验证复制文件；不重新绘图。按需复制，禁止把封装文件作为 PNG。
 - `tools/build_native.gd`：原生 Godot TileMapLayer、TileSetAtlasSource、原图块分块与事件节点转换。图块保留 ID、优先级、四向通行掩码与地形标记。保存后重新加载，逐坐标核对原 ID 和图块属性。缺失原始图块的场景不发布。第一帧自动图块预览、首事件页静态角色预览，不等于原引擎完整遮挡、动画或条件页解释。
 - `generated/`：已通过 Godot 原生场景往返验收的地图，可用 Godot 编辑器直接打开。
-- `quarantine/`：不合格的第一次 Map_33 测试，绝非正式可用场景。
 - `tools/verify_import.py`：独立核对全地图文件覆盖、原始/导出哈希、尺寸、事件/页/指令统计及数据库源文件。生成 `verification.json`。
 
 ## 复现

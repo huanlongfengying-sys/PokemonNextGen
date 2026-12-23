@@ -182,7 +182,7 @@ static func acuity(a:Dictionary)->float:
 	var aptitude:=clampf(float(a.get("birth_aptitude",{}).get("reaction",50))/100.0,0.0,1.0)
 	var fatigue:=0.18*clampf(float(a.get("sleep_pressure",0))/100.0,0.0,1.0)+0.22*(1.0-clampf(float(a.get("energy",100))/100.0,0.0,1.0))
 	var pain:=clampf(Injury.pain(a)/100.0,0.0,1.0)
-	return clampf(1.0+0.22*level+0.10*(talent-0.5)+0.10*(aptitude-0.5)-fatigue-0.15*pain,0.55,1.35)
+	return clampf(1.0+0.22*level+0.10*(talent-0.5)+0.10*(aptitude-0.5)+0.12*clampf((aptitude-0.85)/0.15,0.0,1.0)-fatigue-0.15*pain,0.55,1.35)
 static func recognition(a:Dictionary)->float:
 	var smart:=clampf(float(a.get("contest",{}).get("smart",0))/255.0,0.0,1.0)
 	var practice:=1.0-exp(-float(a.get("practice_minutes",{}).get("observe",0))/240.0)
@@ -222,16 +222,23 @@ static func signal_clear(w,from:Vector3,to:Vector3)->bool:
 		var r:Dictionary=w.resources.get(w.resource_at(cell),{})
 		if not r.is_empty() and w.Entities.solid(r) and at.z<w.Entities.trunk(r).z*2.0:return false
 	return true
-static func direct(w,a:Dictionary,b:Dictionary,limit:float=-1.0)->bool:
-	if a.uid==b.uid or not b.alive or b.hp<=0 or a.has("containment") or b.has("containment") or a.has("underground") or b.has("underground") or w.Defense.concealed(w,b):return false
-	if int(grant_for(w,a,b).get("mask",0))>=50:return false
-	var p:Vector3=w.Motor.point3(w,a);var q:Vector3=w.Motor.point3(w,b);var d:=p.distance_to(q)
-	if limit>=0.0 and d>limit:return false
-	# Query-local inputs: no stale cache across movement, climate or injury.
+# One read-only sensory sample for directional admission and its exact
+# occlusion ray. No persisted knowledge or sensor refresh interval.
+static func direct_sample(w,a:Dictionary,p:Vector3)->Array:
 	var wet:=Profiles.aquatic_resident(a);var senses:=channels(a);var quality:=acuity(a)
 	var from:=eye_at(w,a,p,wet)
-	var vision:=scaled_range(vision_base(w,a,senses.vision,from,wet),quality)
-	var echo:=scaled_range(senses.echo,quality);var psychic:=scaled_range(senses.psychic,quality);var thermal:=scaled_range(senses.thermal,quality)
+	return [wet,from,scaled_range(vision_base(w,a,senses.vision,from,wet),quality),scaled_range(senses.echo,quality),scaled_range(senses.psychic,quality),scaled_range(senses.thermal,quality)]
+static func direct(w,a:Dictionary,b:Dictionary,limit:float=-1.0,known:Array=[])->bool:
+	if a.uid==b.uid or not b.alive or b.hp<=0 or a.has("containment") or b.has("containment") or a.has("underground") or b.has("underground") or w.Defense.concealed(w,b):return false
+	if int(grant_for(w,a,b).get("mask",0))>=50:return false
+	var p:Vector3=w.Motor.point3(w,a) if known.is_empty() else known[0]
+	var q:Vector3=w.Motor.point3(w,b) if known.is_empty() else known[1]
+	var d:=p.distance_to(q)
+	if limit>=0.0 and d>limit:return false
+	# Query-local inputs: no stale cache across movement, climate or injury.
+	var senses:Array=direct_sample(w,a,p) if known.is_empty() else known[2]
+	var wet:bool=senses[0];var from:Vector3=senses[1]
+	var vision:float=senses[2];var echo:float=senses[3];var psychic:float=senses[4];var thermal:float=senses[5]
 	if d>maxf(vision,maxf(echo,maxf(psychic,thermal))):return false
 	if wet:
 		if not Profiles.aquatic_resident(b) or w.Entities.Basins.id_at(w,w.pos(a.cell))!=w.Entities.Basins.id_at(w,w.pos(b.cell)):return false
@@ -251,35 +258,25 @@ static func direct(w,a:Dictionary,b:Dictionary,limit:float=-1.0)->bool:
 static func candidates(w,a:Dictionary,radius:float)->Array:
 	var p:Vector3=w.Motor.point3(w,a);var grid:Dictionary=w.motion_grid
 	if not grid.is_empty() and grid.has("physical") and grid.has("rows"):
-		var ids:Dictionary={};var out:Array=[]
-		var bins:Dictionary=grid.physical
+		var out:Array=[]
 		var area:=Rect2(Vector2(p.x-radius,p.y-radius),Vector2(radius*2.0,radius*2.0))
-		var size:float=w.SpatialMotion.GRID_PX
-		var lo:=Vector2i(floori(area.position.x/size),floori(area.position.y/size))
-		var hi:=Vector2i(floori(area.end.x/size),floori(area.end.y/size))
-		if (hi.x-lo.x+1)*(hi.y-lo.y+1)>bins.size()*2:
-			# Sparse broad phase: visit only occupied bins, retaining the old
-			# row-major order and therefore candidate tie-breaking order.
-			var occupied:Array=[]
-			for k:Vector2i in bins:
-				if k.x>=lo.x and k.x<=hi.x and k.y>=lo.y and k.y<=hi.y:occupied.append(k)
-			occupied.sort_custom(func(x:Vector2i,y:Vector2i):return x.y<y.y if x.y!=y.y else x.x<y.x)
-			for k in occupied:ids.merge(bins[k],true)
-		else:
-			for k in w.SpatialMotion.grid_keys(area):
-				if bins.has(k):ids.merge(bins[k],true)
+		var ids:Dictionary=w.SpatialMotion.grid_members(grid.physical,area)
 		for uid in ids:
 			if w.animals.has(uid):out.append(w.animals[uid])
 		return out
 	# No stale index is reused when the motor owner has no live grid.
 	var out:Array=[]
-	for b in w.animals.values():
+	for uid in w.animals:
+		var b:Dictionary=w.animals[uid]
 		if not b.alive or b.has("containment") or b.has("underground"):continue
-		if b.attached=="" and not b.has("rt_position") and not b.has("rt_air") and not b.has("rt_space"):
-			var cell:Vector2i=w.pos(b.cell)
-			if absf(cell.x*32.0-p.x)>radius or absf(cell.y*32.0-p.y)>radius:continue
-		var q:Vector3=w.Motor.point3(w,b)
-		if absf(q.x-p.x)<=radius and absf(q.y-p.y)<=radius:out.append(b)
+		# The ordinary body's XY is exactly its logical cell. Reject it
+		# without resolving full height/flight geometry. Exceptional poses
+		# retain the authoritative current_point path and original ordering.
+		if b.attached=="" and not b.has("rt_air") and not b.has("rt_space") and not b.has("rt_position"):
+			if absf(float(b.cell[0])*32.0-p.x)<=radius and absf(float(b.cell[1])*32.0-p.y)<=radius:out.append(b)
+		else:
+			var q:Vector3=w.SpatialMotion.current_point(w,b)
+			if absf(q.x-p.x)<=radius and absf(q.y-p.y)<=radius:out.append(b)
 	return out
 ## Living prey emits scent. Return only a coarse observed bearing along
 ## a traversable diffusion path, never the body coordinate or a target UID.

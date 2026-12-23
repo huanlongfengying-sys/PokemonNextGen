@@ -17,10 +17,17 @@ uniform bool projected = false;
 uniform bool billboard_local = false;
 uniform bool world_billboard = false;
 uniform bool instance_billboard = false;
+uniform bool instance_physical_face = false;
+uniform bool physical_vertex_normal = false;
+uniform bool physical_scope_masked = false;
+uniform sampler2D physical_scope_mask : filter_nearest, repeat_disable;
 uniform bool instance_world = false;
 uniform bool instance_atlas_frame = false;
+uniform bool instance_masked = false;
+uniform bool instance_auto_scope = false;
 uniform vec3 billboard_anchor;
 uniform bool encoded_terrain_height = false;
+uniform bool resident_native_terrain = false;
 uniform float depth_bias = 0.0;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform vec2 animation_step;
@@ -37,6 +44,9 @@ uniform float side_view = 1.0;
 uniform float wing_flex = 0.0;
 uniform float facing_sign = 1.0;
 uniform float hit_flash = 0.0;
+uniform float tera_strength = 0.0;
+uniform vec4 tera_color : source_color = vec4(1.0);
+uniform sampler2D tera_pattern : repeat_enable, filter_linear;
 uniform float crawl_compress = 0.0;
 uniform float crawl_arch = 0.0;
 uniform float head_pitch = 0.0;
@@ -63,6 +73,7 @@ uniform vec3 face_normal = vec3(0.0);
 uniform vec3 billboard_origin;
 uniform vec2 billboard_foot;
 varying vec3 solar_world;
+varying flat vec3 physical_normal;
 float light_depth(vec3 p){return dot(p-solar_center,solar_direction);}
 vec2 light_xy(vec3 p){vec3 q=p-solar_center;return vec2(dot(q,solar_right),dot(q,solar_up));}
 // Receiver-plane correction: a neighboring texel on the same slope
@@ -99,6 +110,7 @@ vec3 physical_billboard(vec3 origin,vec2 offset,float foot,vec2 b,float vp,float
     return vec3(vec2(r.x+16.0,r.y*vp+16.0+anchor-origin.z)+offset,r.y*dy+origin.z*vp+anchor/vp*dy-offset.y*vp);
 }
 void vertex() {
+    physical_normal=physical_vertex_normal?CUSTOM0.xyz:face_normal;
     vec2 view_basis=basis;
     float view_pitch=pitch;
     float view_depth_y=depth_y;
@@ -107,6 +119,8 @@ void vertex() {
     vec2 view_origin=canvas_origin;
     vec2 view_half=screen_half;
     float view_focus=focus_depth;
+    bool native_camera=false;
+    float native_zoom=1.0;
     if(use_pose_packet){
         vec4 a=texelFetch(pose_packet,ivec2(0,0),0);
         vec4 b=texelFetch(pose_packet,ivec2(1,0),0);
@@ -114,6 +128,9 @@ void vertex() {
         view_basis=a.xy;view_pitch=a.z;view_depth_y=a.w;
         view_canvas_x=b.xy;view_canvas_y=b.zw;view_origin=c.xy;view_half=c.zw;
         view_focus=texelFetch(pose_packet,ivec2(3,0),0).x;
+        vec4 camera_info=texelFetch(pose_packet,ivec2(7,0),0);
+        native_camera=camera_info.x>0.5;
+        native_zoom=max(0.001,camera_info.y);
     }
     if(encoded_terrain_height){COLOR.a=1.0;}
     if (particle_geometry) {
@@ -123,6 +140,8 @@ void vertex() {
         VERTEX=vec3(p3.xy,p3.z);
         UV=particle_uv.xy+UV*particle_uv.zw;
     }
+    if(instance_physical_face && !physical_vertex_normal){VERTEX=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
+    vec3 original_vertex=VERTEX;
     vec2 p = VERTEX.xy;
     float d = VERTEX.z;
     if(instance_billboard){
@@ -171,8 +190,58 @@ void vertex() {
     }
     }
     vec2 screen = view_canvas_x*p.x+view_canvas_y*p.y+view_origin-view_half;
-    VERTEX = vec3(screen.x,-screen.y,d-view_focus+depth_bias-16384.0);
+    VERTEX = vec3(screen.x/native_zoom,-screen.y/native_zoom,d-view_focus+depth_bias-16384.0);
+    if(native_camera && !shadow_capture && !projected && !instance_billboard && !particle_geometry){
+        // Native camera view for physical world vertices. Preserve the
+        // established relative depth convention at the billboard seam.
+        vec3 physical=vec3(original_vertex.x-16.0,16.0-original_vertex.y,original_vertex.z/view_depth_y);
+        vec3 in_view=(VIEW_MATRIX*vec4(physical,1.0)).xyz;
+        // Orthographic native view is exactly the physical screen basis
+        // (up is scaled only at the very shallow depth_y clamp).
+        VERTEX.xy=in_view.xy*vec2(1.0,length(vec2(view_pitch,view_depth_y)));
+    }
     if(shadow_capture){VERTEX=vec3(light_xy(solar_world),light_depth(solar_world)-2048.0);}
+    // A resident physical face is never re-submitted when the camera
+    // rotates. The light pass still receives both orientations.
+    if(resident_native_terrain && !shadow_capture && length(physical_normal.xy)>(instance_physical_face?0.0:0.1) &&
+        dot(physical_normal.xy,vec2(view_basis.y,view_basis.x))*(instance_physical_face?view_pitch:1.0)<=0.0001){
+        VERTEX=vec3(10000000.0);
+    }
+    if(physical_scope_masked){
+        int slot=int(CUSTOM0.w);
+        if(texelFetch(physical_scope_mask,ivec2(slot%1024,slot/1024),0).r<0.5){VERTEX=vec3(10000000.0);}
+    }
+    // A resident slot keeps its canonical geometry, including offscreen
+    // instances; inactive slots are clipped before either raster pass.
+    if(instance_masked){
+        bool admitted=MODEL_MATRIX[3].z>=-1000000.0;
+        if(admitted && instance_auto_scope){
+            // One exact physical envelope for both native passes. The
+            // static donor no longer follows the old CanvasItem camera.
+            vec4 area=texelFetch(pose_packet,ivec2(4,0),0);
+            vec4 scope=texelFetch(pose_packet,ivec2(5,0),0);
+            vec4 light_scope=texelFetch(pose_packet,ivec2(6,0),0);
+            vec3 origin=MODEL_MATRIX[2].xyz;
+            admitted=all(greaterThanEqual(origin.xy,scope.xy))&&all(lessThan(origin.xy,scope.zw));
+            if(admitted){
+                vec2 base=physical_billboard(origin,vec2(MODEL_MATRIX[0].z,MODEL_MATRIX[1].z),MODEL_MATRIX[3].z,view_basis,view_pitch,view_depth_y).xy;
+                vec2 x=MODEL_MATRIX[0].xy;
+                vec2 y=MODEL_MATRIX[1].xy;
+                vec2 lo=base+min(vec2(0.0),x)+min(vec2(0.0),y)-vec2(12.0);
+                vec2 hi=base+max(vec2(0.0),x)+max(vec2(0.0),y)+vec2(12.0);
+                admitted=all(lessThan(lo,area.zw))&&all(greaterThan(hi,area.xy));
+                if(!admitted && any(notEqual(light_scope.xy,vec2(0.0)))){
+                    vec2 size=hi-lo;
+                    float padding=max(16.0,size.x*0.5);
+                    vec2 delta=light_scope.xy*(light_scope.z+max(64.0,size.y)+32.0);
+                    lo+=min(vec2(0.0),delta)-vec2(padding);
+                    hi+=max(vec2(0.0),delta)+vec2(padding);
+                    admitted=all(lessThan(lo,area.zw))&&all(greaterThan(hi,area.xy));
+                }
+            }
+        }
+        if(!admitted){VERTEX=vec3(10000000.0,10000000.0,10000000.0);}
+    }
     UV += animation_step*floor(mod(TIME/max(animation_duration,0.001),animation_frames));
 }
 void fragment() {
@@ -200,7 +269,16 @@ void fragment() {
         at=q/atlas_factor;
     }
     vec4 c=texture(source_tex,at)*COLOR*tint;
-    if (effect_kind==1) c.rgb=mix(c.rgb,vec3(1.0),hit_flash);
+    if (effect_kind==1) {
+        if (tera_strength > 0.0 && !shadow_capture) {
+            vec2 q = ((at-frame_uv.xy)/frame_uv.zw-opaque_min)/max(opaque_size,vec2(0.001));
+            vec2 crystal_uv = q * 1.8 + vec2(TIME * 0.09, -TIME * 0.035);
+            float sheen = smoothstep(0.68, 0.98, texture(tera_pattern, crystal_uv).r);
+            vec3 crystal = mix(c.rgb * 0.55, tera_color.rgb, 0.55) + vec3(sheen * 0.65);
+            c.rgb = mix(c.rgb, crystal, tera_strength);
+        }
+        c.rgb=mix(c.rgb,vec3(1.0),hit_flash);
+    }
     if (effect_kind==3) {
         float value=dot(c.rgb,vec3(0.299,0.587,0.114));
         c.rgb=mix(energy_color.rgb*0.35,mix(energy_color.rgb,vec3(1.0),0.75),value);
@@ -212,7 +290,7 @@ void fragment() {
         c.rgb=vec3(floor(value*255.0)/255.0,fract(value*255.0),0.0);
     }else if(solar_enabled && surface_kind>0){
         float incidence=1.0;
-        vec3 n=face_normal;
+        vec3 n=physical_normal;
         if(length(n)<0.01){n=normalize(cross(dFdx(solar_world),dFdy(solar_world)));if(n.z<0.0)n=-n;}
         if(surface_kind==1){incidence=clamp(dot(n,solar_direction),0.0,1.0);}
         float shade=1.0-solar_strength*(0.44*(1.0-incidence)+0.62*shadow_amount(solar_world,n));

@@ -1,9 +1,10 @@
-﻿extends "res://tools/qa_ecology_skill_capability112.gd"
+extends "res://tools/qa_ecology_skill_capability112.gd"
 func new_model()->Model:
 	var w:=super.new_model()
 	w.individual.load_family(true)
 	return w
 func run()->void:
+	var all_success:bool="--all-success" in OS.get_cmdline_user_args()
 	var w:=new_model(); w.setup(20261203); w.animals.clear(); w.tribes.clear(); w.activities.clear(); w.space_segments.clear()
 	for r in w.resources.values(): r.occupants.clear()
 	w.minute=420
@@ -11,6 +12,7 @@ func run()->void:
 	var a:Dictionary=w.animals[w.spawn("PIKACHU",pos,"FEMALE",false,[],true)]
 	var b:Dictionary=w.animals[w.spawn("PIKACHU",pos+Vector2i.RIGHT,"FEMALE",false,[],true)]
 	for v in [a,b]:
+		if all_success:w.individual.update_level(v,40)
 		v.moves=[]; v.size_value=0.5; v.energy=98.0; v.hunger=5.0; v.thirst=5.0; v.activity="rest"; v.stress=0.0; v.sleep_pressure=0.0; v.entertainment=25.0; v.social=25.0; v.nature="JOLLY"
 	a.relationships[b.uid]={"affinity":85,"trust":85,"contact_minutes":300,"last_contact":w.minute}; b.relationships[a.uid]=a.relationships[b.uid].duplicate(true)
 	var u=w.individual.unit(a);u.learn_move("IRONTAIL");a.merge(u.state,true)
@@ -41,10 +43,10 @@ func run()->void:
 	if not receipt.is_empty():
 		check(Stamina.valid_cost(receipt,p.base) and releases(w).filter(func(e):return e.uid==a.uid).size()==1,"exactly one SP debit")
 		var rows:Dictionary=a.skill_research.get("lane_experience",{})
-		check(rows.size()==3 and rows.values().all(func(x):return x.contacts==1) and rows["0"].success==0 and rows["1"].success==1 and rows["2"].success==1,"each actual lane has distinct earned progress")
+		check(rows.size()==3 and rows.values().all(func(x):return x.contacts==1) and rows["0"].success==int(all_success) and rows["1"].success==1 and rows["2"].success==1,"each actual lane has distinct earned progress")
 		var shares:=P.Energy.success_shares(w,p,receipt,p.mix,true)
 		print("LANE_ENERGY ",shares," ",a.get("energy_mastery",{}))
-		check(shares=={"ELECTRIC":65} and P.Energy.row(a,"STEEL").control==0 and P.Energy.row(a,"ELECTRIC").control>0,"actual resisted lane gains no control while two successful lanes do")
+		check(shares==(p.mix if all_success else {"ELECTRIC":65}) and ((P.Energy.row(a,"STEEL").control>0) if all_success else P.Energy.row(a,"STEEL").control==0) and P.Energy.row(a,"ELECTRIC").control>0,"actual resisted lane gains no control while two successful lanes do")
 		var missing:Dictionary=receipt.duplicate(true)
 		missing.rt.branch_rows=missing.rt.branch_rows.filter(func(x):return P.Delivery.branch(p,int(x.index))!=0)
 		var partial:=P.Energy.success_shares(w,p,missing,p.mix,true)

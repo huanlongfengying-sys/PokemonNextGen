@@ -24,6 +24,7 @@ func run()->void:
 	var old=S.restore_native(id,base.duplicate(true))
 	var candidate=S.restore_native(id,base.duplicate(true))
 	if old==null or candidate==null:print("BIO_PACK_RESTORE_FAIL");quit(1);return
+	old.set_meta("biology_packed_admission",false)
 	candidate.set_meta("biology_packed_admission",true)
 	var old_us:=0;var candidate_us:=0;var peak_uses:=0
 	for i in range(32):

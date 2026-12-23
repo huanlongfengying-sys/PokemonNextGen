@@ -250,6 +250,68 @@ static func start_defense(w,defender:String,attacker:String)->bool:
 	Realtime.begin(w,session)
 	w.event("defense_counter_started",defender,{"source":attacker,"session":id,"kind":d.kind})
 	return true
+# Reuse the original hostile contact graph. One prey, independent paid
+# actions, no shared HP, and exactly one eventual carcass.
+static func pack_candidate(w,leader:Dictionary,prey:Dictionary,mate:Dictionary,holders:Array,engaged:bool=false)->bool:
+	if mate.uid in [leader.uid,prey.uid] or not w.Birds.raid_mates(w,leader,mate) or not Profiles.prey_for(mate,prey) or not Realtime.Group.live_member(w,mate) or w.duel_of(mate.uid)!="" or not w.Birds.contact_ready(w,mate) or not Realtime.native_ready(mate) or not legal_spacing(mate,prey,w.pos(prey.cell)-w.pos(mate.cell),true) or not Realtime.connected_pair(w,mate,prey):return false
+	var h:Dictionary=mate.get("bird_hunt",{})
+	if not h.is_empty() and (h.get("prey")!=prey.uid or h.get("caught",false)):return false
+	if not w.Birds.shared_claim(w,mate,prey,holders,engaged):return false
+	if not h.is_empty():return true
+	return w.Birds.hunt_ready(w,mate) and w.Birds.Life.seen(w,mate,prey,w.Birds.Life.hunt_radius(w,mate)) and w.Birds.hunt_value(w,mate,prey,0.0).get("viable",false)
+static func pack_edge(w,hunter:Dictionary,prey:Dictionary)->Dictionary:
+	var edge:Dictionary={"source":hunter.uid,"target":prey.uid,"self_intent":true}
+	w.event("actor_engagement_intent",hunter.uid,{"edge":edge,"reason":"pack_hunt"})
+	return edge
+static func start_pack(w,ids:Array,edges:Array,parents:Array,prey:Dictionary,center:Array)->bool:
+	if not Realtime.Group.start(w,ids,true,edges,parents):return false
+	var hunters:Array=ids.slice(0,-1)
+	for uid in hunters:w.Birds.join_claim(w,w.animals[uid],prey,center)
+	var sid:String=w.duel_of(prey.uid)
+	w.duels[sid].pack_prey=prey.uid
+	w.event("pack_hunt_started",hunters[0],{"session":sid,"prey":prey.uid,"hunters":hunters})
+	return true
+static func start_pack_hunt(w,a:Dictionary,b:Dictionary)->bool:
+	if not w.expanded_formal_kanto or not w.Birds.formal_hunts(w) or w.Birds.raid_center(a).is_empty() or not Realtime.Group.live_member(w,a) or not Realtime.Group.live_member(w,b):return false
+	var holders:Array=[a];var ids:Array=[a.uid]
+	# All candidates are local; actual contact space and available meal size
+	# determine participation, subject to the common combat work budget.
+	for mate in w.Birds.Life.Perception.candidates(w,a,160.0):
+		if not pack_candidate(w,a,b,mate,holders):continue
+		if not w.admit_combat(ids+[mate.uid,b.uid],true):continue
+		holders.append(mate);ids.append(mate.uid)
+	var edges:Array=[]
+	for hunter in holders:edges.append(pack_edge(w,hunter,b))
+	return start_pack(w,ids+[b.uid],edges,[],b,w.Birds.raid_center(a))
+static func pack_join_possible(w,a:Dictionary,b:Dictionary)->bool:
+	if not w.expanded_formal_kanto or a.is_empty() or b.is_empty() or w.Birds.raid_center(a).is_empty() or not b.alive or b.hp<=0:return false
+	var sid:String=w.duel_of(b.uid);var s:Dictionary=w.duels.get(sid,{})
+	if s.get("pack_prey","")!=b.uid or s.rt.ending!="" or not s.rt.get("retired",{}).is_empty():return false
+	var holders:Array=s.ids.filter(func(uid):return uid!=s.pack_prey).map(func(uid):return w.animals[uid])
+	return pack_candidate(w,holders[0],b,a,holders,true)
+static func request_pack_join(w,a:Dictionary,b:Dictionary)->bool:
+	if not pack_join_possible(w,a,b):return false
+	if w.field_requests.any(func(q):return q.edge.source==a.uid and q.edge.target==b.uid):return true
+	return Realtime.Group.queue_admitted(w,pack_edge(w,a,b))
+static func settle_pack_hunt(w,s:Dictionary,result:String)->void:
+	var prey:Dictionary=w.animals[s.pack_prey]
+	var hunters:Array=s.ids.filter(func(uid):return uid!=s.pack_prey)
+	var killer:=""
+	for e in w.recent_events("hit"):
+		if e.uid==prey.uid and e.data.get("session")==s.id and e.data.get("attacker") in hunters and e.data.get("hp_after",-1)==0:killer=e.data.attacker
+	# Only the actual knockout hit can cause predation. One death, one
+	# carcass; each hunter debits its own physical meal through Meat.
+	if result=="knockout" and prey.alive and prey.hp==0 and killer!="" and w.animals[killer].alive and w.animals[killer].hp>0:
+		prey.caught_by=killer;prey.predation_consumed=true
+		w.die(prey,"predation",killer)
+		w.event("hunt_kill",killer,{"prey":prey.uid,"session":s.id})
+	for uid in hunters:
+		var a:Dictionary=w.animals[uid]
+		w.Birds.learn_contact(w,a,prey,s.id)
+		var fed:bool=not prey.alive and a.alive and a.hp>0 and w.Meat.eat_ground(w,a,prey)
+		if a.get("bird_hunt",{}).get("prey")==prey.uid:w.Birds.end_hunt(w,a,"fed" if fed else "meat_left" if not prey.alive else result)
+		if not fed and not prey.alive and a.alive and prey.has("meat") and not prey.meat.lots.is_empty():a.target=prey.uid
+	w.event("pack_hunt_ended",s.ids[0],{"session":s.id,"prey":prey.uid,"hunters":hunters,"killer":killer if not prey.alive else "","result":result})
 static func start_hunt(w,a:Dictionary,b:Dictionary)->bool:
 	if not w.realtime_combat_enabled or not w.continuous_space_enabled or not load_types(): return false
 	if not Profiles.prey_for(a,b) or a.get("bird_hunt",{}).get("prey","")!=b.uid or a.bird_hunt.caught: return false
@@ -257,6 +319,7 @@ static func start_hunt(w,a:Dictionary,b:Dictionary)->bool:
 	if w.duel_of(a.uid)!="" or w.duel_of(b.uid)!="" or not w.Defense.grounded(a) or not w.Defense.grounded(b) or w.Defense.concealed(w,b): return false
 	if not w.Birds.contact_ready(w,a) or not legal_spacing(a,b,w.pos(b.cell)-w.pos(a.cell),true): return false
 	w.wake_cohort_actor(a.uid);w.wake_cohort_actor(b.uid)
+	if start_pack_hunt(w,a,b):return true
 	if CohortConflict.resolve_hostile(w,a,b,"predation"):return true
 	if not w.admit_combat([a.uid,b.uid],true):return false
 	for p in [a,b]:
@@ -347,18 +410,19 @@ static func start_air(w,a:Dictionary,b:Dictionary,kind:String)->bool:
 static func stage(value:int)->float:
 	return (2.0+value)/2.0 if value>=0 else 2.0/(2.0-value)
 static func effectiveness(w,a:Dictionary,b:Dictionary,type:String)->float:
+	if Realtime.Program.AbilityEffects.immune_element(w,a,b,type):return 0.0
 	var force:bool=type=="GROUND" and Realtime.Program.EnvironmentSkill.forced_ground(w.duels.get(w.duel_of(b.uid),{}),b.uid)
-	if type=="GROUND" and not force and (Realtime.TransformSkill.ability(b)=="LEVITATE" or not Realtime.Program.EnvironmentSkill.magnetic(w.duels.get(w.duel_of(b.uid),{}),b.uid).is_empty()):return 0.0
+	if type=="GROUND" and not force and (Realtime.Program.AbilityEffects.defender_ability(w,a,b)=="LEVITATE" or not Realtime.Program.EnvironmentSkill.magnetic(w.duels.get(w.duel_of(b.uid),{}),b.uid).is_empty()):return 0.0
 	var s:Dictionary=w.duels.get(w.duel_of(b.uid),{})
 	var rule:="grounded" if force else "identified_ghost" if not Realtime.Program.EnvironmentSkill.active(s,"target:identified_ghost:"+b.uid).is_empty() else "identified_dark" if not Realtime.Program.EnvironmentSkill.active(s,"target:identified_dark:"+b.uid).is_empty() else ""
-	return effectiveness_types(Realtime.TransformSkill.types(w,b),type,Realtime.TransformSkill.ability(a),rule)
+	return effectiveness_types(Realtime.TransformSkill.types(w,b),type,Realtime.TransformSkill.ability(a,w),rule)
 static func effectiveness_types(defenders:Array,type:String,ability:String="",rule:String="")->float:
 	if not load_types(): return 0.0
 	var mult:=1.0
 	for defender in defenders:
 		if rule=="water_weakness" and type=="ICE" and defender=="WATER":mult*=2.0;continue
 		var row:Dictionary=type_chart.get(defender,{})
-		if type in row.get("immunities",[]) and not (rule=="grounded" and type=="GROUND" and defender=="FLYING" or rule=="identified_ghost" and type in ["NORMAL","FIGHTING"] and defender=="GHOST" or rule=="identified_dark" and type=="PSYCHIC" and defender=="DARK"): return 0.0
+		if type in row.get("immunities",[]) and not (rule=="grounded" and type=="GROUND" and defender=="FLYING" or (rule=="identified_ghost" or ability=="SCRAPPY") and type in ["NORMAL","FIGHTING"] and defender=="GHOST" or rule=="identified_dark" and type=="PSYCHIC" and defender=="DARK"): return 0.0
 		if type in row.get("weaknesses",[]): mult*=2.0
 		if type in row.get("resistances",[]): mult*=0.5
 	if mult<1.0 and ability=="TINTEDLENS": mult*=2.0
@@ -390,7 +454,7 @@ static func turn(w,s:Dictionary,a:Dictionary,b:Dictionary,id:String)->bool:
 	a.activity=SUPPORTED[id]; a.target=b.uid
 	a.battle_action_minute=w.minute
 	b.activity="game_ready"; b.target=a.uid
-	var accuracy:float=float(m.accuracy)*(1.3 if a.ability=="COMPOUNDEYES" else 1.0)
+	var accuracy:float=float(m.accuracy)*(1.3 if Realtime.TransformSkill.ability(a,w)=="COMPOUNDEYES" else 1.0)
 	var landed:bool=(m.accuracy==0 or w.rng.randf()*100.0<accuracy) and w.SpatialMotion.attack_corridor(w,a,b,id)
 	var amount:=0; var before:int=b.hp; var effect:="miss"
 	if landed:
@@ -440,6 +504,9 @@ static func finish(w,id:String,result:String)->void:
 	if rt: Realtime.EntityRuntime.prune(w)
 	if rt:w.Trainer.settle_payday(w,s,result)
 	w.Experience.settle_combat(w,s,result)
+	if rt and int(s.turn)>0 and result in ["knockout","round_limit","interrupted"]:
+		for uid in s.ids:
+			if not s.rt.get("retired",{}).has(uid):Realtime.Program.AbilityEffects.pickup(w,w.animals[uid],id)
 	var replacement:Dictionary=s.get("rt",{}).get("switch_request",{})
 	if not replacement.is_empty() and w.Trainer.settle_switch(w,s,replacement):return
 	for uid in s.ids: Realtime.Program.prune_chain(w,w.animals[uid])
@@ -457,7 +524,8 @@ static func finish(w,id:String,result:String)->void:
 		return
 	if s.get("hostile",false):
 		for uid in s.ids: w.animals[uid].spar_retry=w.minute+COOLDOWN
-		if Realtime.Group.ecological_contest(s):w.Competition.settle_group(w,s,result)
+		if s.has("pack_prey"):settle_pack_hunt(w,s,result)
+		elif Realtime.Group.ecological_contest(s):w.Competition.settle_group(w,s,result)
 		w.event("group_conflict_ended",s.ids[0],{"session":id,"result":result,"participants":s.ids.duplicate()})
 		return
 	if s.has("predator"):
@@ -604,6 +672,15 @@ static func valid(w,duels:Dictionary,actors:Dictionary,now:int,next_id:int)->boo
 		elif s.ids.size()!=2: return false
 		if s.has("rampage") and (s.rampage!=s.ids[0] or s.phase!="realtime" or s.has("group") or s.has("defender") or s.has("predator") or s.has("bird_conflict") or s.has("cave") or not s.get("physical_spacing",false) or not actors.has(s.ids[0]) or not actors.has(s.ids[1]) or w.distance(w.pos(s.slots[0]),w.pos(s.slots[1]))>6): return false
 		if s.has("hostile") and (s.hostile!=true or not s.get("group",false) or not s.get("conflict_edges") is Array or s.conflict_edges.is_empty()): return false
+		if s.has("pack_prey"):
+			if not s.get("hostile",false) or s.ids.size()<2 or (s.pack_prey not in s.ids or s.pack_prey==s.ids[0]) or not actors.has(s.pack_prey) or s.conflict_edges.size()!=s.ids.size()-1:return false
+			if not actors.has(s.ids[0]):return false
+			var leader:Dictionary=actors[s.ids[0]]
+			if w.Birds.raid_center(leader).is_empty():return false
+			for uid in s.ids:
+				if uid==s.pack_prey:continue
+				if not actors.has(uid) or not Profiles.prey_for(actors[uid],actors[s.pack_prey]) or actors[uid].get("bird_hunt",{}).get("prey")!=s.pack_prey or not s.conflict_edges.has({"source":uid,"target":s.pack_prey,"self_intent":true}):return false
+				if w.Birds.raid_center(actors[uid])!=w.Birds.raid_center(leader) or w.HomeRanges.family(w,actors[uid])!=w.HomeRanges.family(w,leader):return false
 		if s.has("competition") and (s.phase!="realtime" or s.ids.size()!=2 or not s.competition is Dictionary or s.has("group") or s.has("predator") or s.has("defender") or s.has("rampage") or s.has("bird_conflict") or s.has("airborne_combat") or s.has("cave") or not s.get("physical_spacing",false)): return false
 		if not integral(s.get("turn")) or not integral(s.get("started")) or int(s.turn)<0 or int(s.turn)>(Realtime.MAX_RECORD_ATTACKS if s.phase=="realtime" and Realtime.open_fight(s) else MAX_ACTIONS if s.phase=="realtime" else MAX_ACTIONS-1) or int(s.started)<0 or int(s.started)>now or (s.phase!="realtime" and now-int(s.started)>75): return false
 		if not integral(s.get("last_action",-1)) or int(s.get("last_action",-1))>now: return false
@@ -652,6 +729,8 @@ static func integral(v:Variant)->bool:
 	return (v is int or v is float) and is_finite(float(v)) and v==floor(float(v))
 static func valid_receipts(w,receipts:Array,actors:Dictionary,totals:Dictionary,now:int)->bool:
 	var counters:Dictionary={"hit":0,"battle_action":0}; var rt_results:Dictionary={}; var releases:Dictionary={}
+	var last_hit:Dictionary={};var last_sturdy:=0
+	var partner_actions:Dictionary={};var partner_guards:Dictionary={};var first_partner_action:=0
 	var evades:Dictionary={}; var guards:Dictionary={}; var material_used:Dictionary={}; var delivery_partial:Dictionary={}
 	for field in ["hit_serial","battle_serial"]:
 		if not integral(totals.get(field,0)) or totals.get(field,0)<0: return false
@@ -682,19 +761,40 @@ static func valid_receipts(w,receipts:Array,actors:Dictionary,totals:Dictionary,
 		if e.kind in ["grip_escape","grip_released"] and not Realtime.Grip.valid_event(e,actors): return false
 		if e.kind=="skill_selfcare" and not Realtime.Recovery.valid_selfcare(w,e,actors): return false
 		if e.kind=="skill_excavation" and not w.Caves.valid_excavation(e,actors): return false
-		if e.kind in ["skill_irrigation","skill_thaw"] and not w.SkillWork.valid_receipt(w,e,actors): return false
+		if e.kind in ["skill_irrigation","skill_thaw","skill_deposit"] and not w.SkillWork.valid_receipt(w,e,actors): return false
 		if e.kind=="skill_material_contact":
 			var d:Dictionary=e.data
 			if not Realtime.Carrier.Reactions.valid_event(w,e,actors,releases,material_used,delivery_partial): return false
 		if e.kind=="skill_area_contact" and not Realtime.Group.valid_effect_receipt(w,e,actors,releases):return false
+		if e.kind=="ability_sturdy":
+			var h:Dictionary=e.data
+			if not actors.has(e.uid) or not actors.has(h.get("source")) or not integral(h.get("hit")) or h.hit<=last_sturdy or h.hit>int(totals.get("hit_serial",0)) or not integral(h.get("cap")) or h.cap<=1 or h.get("before")!=h.cap or h.get("after")!=1:return false
+			if not last_hit.is_empty() and (last_hit.uid!=e.uid or last_hit.data.serial!=h.hit or last_hit.data.attacker!=h.source or last_hit.data.hp_before!=h.before or last_hit.data.hp_after!=h.after):return false
+			last_sturdy=int(h.hit)
 		if e.kind not in counters: continue
 		var d:Dictionary=e.data
 		if d.has("rt") and (not d.has("body_size") or not d.has("body_species") or not d.has("from") or not d.has("to") or not d.get("session") is String or not d.session.begins_with("spar:")): return false
 		if not actors.has(e.get("uid")) or not integral(d.get("serial")) or int(d.serial)<=int(counters[e.kind]): return false
 		var field:String="hit_serial" if e.kind=="hit" else "battle_serial"
 		if int(d.serial)>int(totals.get(field,0)): return false
+		if e.kind=="battle_action" and d.get("rt",{}).has("partner_guard"):
+			if d.rt.get("reason")!="guard_blocked" or not d.get("target") is String or not Realtime.Program.Partner.valid_soft_guard(w,d):return false
+			var g:Dictionary=d.rt.partner_guard
+			var key:String=d.session+":"+d.target+":"+str(g.kind)
+			if partner_guards.has(key):return false
+			var prior:Dictionary=partner_actions.get(int(g.source),{})
+			if prior.is_empty():
+				if first_partner_action>0 and int(g.source)>=first_partner_action:return false
+			elif prior.data.session!=d.session or prior.data.damage<=0 or prior.data.rt.tick!=g.tick:return false
+			elif g.kind=="sky" and (prior.uid!=d.target or prior.data.move!="HYPERBEAM"):return false
+			elif g.kind=="soft" and (prior.uid!=e.uid or prior.data.target!=d.target or prior.data.move!=d.move):return false
+			partner_guards[key]=true
+		if e.kind=="battle_action":
+			if first_partner_action==0:first_partner_action=int(d.serial)
+			partner_actions[int(d.serial)]=e
 		counters[e.kind]=int(d.serial)
 		if e.kind=="hit":
+			last_hit=e
 			# A player projection is deliberately not a duplicate world animal.
 			# Its native hit receipt has its own paid-contact proof envelope.
 			if d.has("player_contact"):
@@ -780,7 +880,7 @@ static func valid_receipts(w,receipts:Array,actors:Dictionary,totals:Dictionary,
 					if e.kind=="hit" and d.rt.get("area_strike",false): key+=":"+e.uid
 					if rt_results.has(key): return false
 					rt_results[key]=true
-					if d.rt.get("reason") in ["intercept","guard_blocked"] and not d.rt.has("field_block") and not d.rt.has("substitute"):
+					if d.rt.get("reason") in ["intercept","guard_blocked"] and not d.rt.has("field_block") and not d.rt.has("substitute") and not d.rt.has("partner_guard"):
 						var g:Dictionary=d.rt.guard
 						var guard_key:String=d.session+":"+str(int(g.shield))
 						if d.rt.reason=="intercept":

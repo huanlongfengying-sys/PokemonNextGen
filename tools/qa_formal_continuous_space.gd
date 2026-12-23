@@ -20,6 +20,7 @@ func sample_route(w:Model,a:Dictionary,threshold:float,timeout:float,vertical:bo
 	while a.has("rt_space") and Time.get_ticks_msec()<deadline:
 		await process_frame
 		var p:=pos3(w,a); var view=game.ecology_view
+		if "--follow-camera" in OS.get_cmdline_user_args():game.camera.zoom=Vector2(2.6,2.6); game.camera.global_position=Vector2(p.x+16,p.y+12-p.z*0.65); game.camera.force_update_scroll()
 		if not view.actors.has(a.uid): legal=false
 		else:
 			var node:Node2D=view.actors[a.uid]

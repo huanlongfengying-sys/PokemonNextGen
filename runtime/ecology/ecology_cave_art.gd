@@ -3,6 +3,12 @@ extends RefCounted
 ## generated replacement art; the build script can materialize its PNG.
 const SOURCE="res://runtime/ecology/data/cave_native_atlas.b64.txt"
 static var atlas:Texture2D
+static var ice:Texture2D
+static func ice_floor()->Texture2D:
+	if ice==null:
+		var im:=Image.load_from_file(ProjectSettings.globalize_path("res://runtime/ecology/data/ice_cave_tiles.png"))
+		if im!=null and not im.is_empty():ice=ImageTexture.create_from_image(im)
+	return ice
 static func load_atlas()->Texture2D:
 	if atlas!=null: return atlas
 	var packed:String=FileAccess.get_file_as_string(SOURCE).replace("\n","").replace("\r","").strip_edges()

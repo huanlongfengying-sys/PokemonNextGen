@@ -34,6 +34,10 @@ func run()->void:
 		result();return
 	var due:int=a.human_job.due
 	check(not w.HabitatOwner.eligible(w,a,{}) and not w.LiveArchive.can_archive(w,a),"active production cannot be archived midway")
+	if due>w.minute+5:
+		var job:Dictionary=a.human_job.duplicate(true);var held:Dictionary=E.counts(w,who).duplicate()
+		until_minute(w,due-5)
+		check(a.human_job==job and E.counts(w,who)==held,"unfinished paid job retains exclusive ownership and no premature outputs")
 	until_minute(w,due)
 	check(E.counts(w,who).get("ECO_SLEEPING_BAG",0)==1 and E.counts(w,who).get("ECO_FIBER",0)==0 and E.counts(w,who).get("ECO_WOOD",0)==0,"actual timed completion consumes finite inputs")
 	until_minute(w,w.minute+5)

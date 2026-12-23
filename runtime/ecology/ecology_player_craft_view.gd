@@ -18,9 +18,11 @@ var slots:Dictionary={}
 var elapsed:=0.0
 var stamp:=""
 const B=preload("res://runtime/ecology/ecology_buildings.gd")
-const GROUPS=["全部","材料与食物","装备与工具","结构与通路","家具与生活","水务","能源与机关","生产与其他"]
+const GROUPS=["全部","材料与食物","装备与工具","结构与通路","家具与生活","水务","能源与机关","生产与其他","特殊战斗"]
+const SPECIAL_GROUP=8
 var page:="craft"
 var category:OptionButton
+var material_filter:OptionButton
 var search:LineEdit
 var equip_strip:GridContainer
 var body:VBoxContainer
@@ -31,6 +33,7 @@ var catalog_rows:Array=[]
 var mode_tabs:Dictionary={}
 func recipe_group(id:String)->int:
 	var out:String=E.RECIPES[id].out
+	if id.begins_with("special_"):return SPECIAL_GROUP
 	if not B.TYPES.has(out):return 2 if E.gear(out) else 1
 	var r:Dictionary=B.TYPES[out]
 	if r.has("power") or r.has("transmission") or r.has("sensor") or r.has("actuator") or r.has("work_capacity") or r.has("mechanical_output"):return 6
@@ -44,13 +47,15 @@ func recipe_name(id:String)->String:
 func rebuild()->void:
 	if not is_instance_valid(recipes):return
 	var wanted:=category.get_selected_id()
+	var material:String=str(material_filter.get_item_metadata(material_filter.selected)) if page=="build" and is_instance_valid(material_filter) and material_filter.selected>=0 else ""
 	var query:=search.text.strip_edges().to_lower()
 	recipes.clear()
 	for row in catalog_rows:
-		if page=="build" and row.group<3:continue
-		if page=="craft" and row.group>=3:continue
+		if page=="build" and (row.group<3 or row.group==SPECIAL_GROUP):continue
+		if page=="craft" and row.group>=3 and row.group!=SPECIAL_GROUP:continue
 		if page=="gear" and row.group!=2:continue
 		if wanted!=0 and wanted!=row.group:continue
+		if material!="" and B.TYPES.get(E.RECIPES[row.id].out,{}).get("material","")!=material:continue
 		if query!="" and not (str(row.name).to_lower().contains(query) or str(row.id).to_lower().contains(query)):continue
 		recipes.add_item(row.name,UI.item_icon(E.RECIPES[row.id].out));recipes.set_item_metadata(recipes.item_count-1,row.id)
 	var idx:=-1
@@ -65,15 +70,16 @@ func configure_mode(next:String)->void:
 	page=next;title={"craft":"制作","build":"建造","gear":"装备"}.get(page,"制作")
 	for key in mode_tabs:mode_tabs[key].set_pressed_no_signal(key==page)
 	equip_strip.visible=page=="gear"
+	material_filter.visible=page=="build";material_filter.select(0)
 	category.clear()
 	for i in range(GROUPS.size()):
-		if i==0 or (page=="build" and i>=3) or (page=="craft" and i in [1,2]) or (page=="gear" and i==2):category.add_item(GROUPS[i],i)
+		if i==0 or (page=="build" and i>=3 and i!=SPECIAL_GROUP) or (page=="craft" and i in [1,2,SPECIAL_GROUP]) or (page=="gear" and i==2):category.add_item(GROUPS[i],i)
 	category.select(1 if page=="build" else 0)
 	search.text="";selected="build_floor" if page=="build" else "plank" if page=="craft" else "";rebuild()
 func select_recipe(id:String)->void:
 	if not E.RECIPES.has(id):return
 	var group:=recipe_group(id)
-	configure_mode("build" if group>=3 else "craft")
+	configure_mode("build" if group>=3 and group!=SPECIAL_GROUP else "craft")
 	category.select(category.get_item_index(group))
 	selected=id
 	rebuild()
@@ -101,7 +107,11 @@ func _ready()->void:
 		slots[slot]={"art":art,"button":button,"bar":bar,"label":label}
 	var filters:=HBoxContainer.new();box.add_child(filters)
 	category=OptionButton.new();category.size_flags_horizontal=Control.SIZE_EXPAND_FILL;filters.add_child(category);category.item_selected.connect(func(_i):rebuild())
-	search=LineEdit.new();search.placeholder_text="搜索";search.custom_minimum_size.x=94;filters.add_child(search)
+	material_filter=OptionButton.new();filters.add_child(material_filter)
+	for pair in [["全部材质",""],["木材","wood"],["石材","stone"],["砖材","brick"],["铁材","iron"],["钢铁","steel"],["玻璃","glass"]]:
+		material_filter.add_item(pair[0]);material_filter.set_item_metadata(material_filter.item_count-1,pair[1])
+	material_filter.select(0);material_filter.item_selected.connect(func(_i):rebuild())
+	search=LineEdit.new();search.placeholder_text="搜索";search.custom_minimum_size.x=80;filters.add_child(search)
 	search.text_changed.connect(func(v):
 		if v.strip_edges()!="":category.select(0)
 		rebuild()
@@ -159,6 +169,15 @@ func refresh(force:bool=false)->void:
 	var out:String=r.out;var row:Dictionary=E.GOODS.get(out,{})
 	var lines:Array[String]=[]
 	lines.append("%s ×%d"%[world.individual.catalog.display_name("items",out),r.quantity])
+	if B.TYPES.has(out) and B.TYPES[out].has("material"):
+		var spec:Dictionary=B.TYPES[out]
+		lines.append("耐久 %d · 隔热 %.0f%%"%[spec.hp,float(spec.insulation)*100.0])
+		if spec.has("move_cost"):lines.append("移动消耗 %.0f%%"%(float(spec.move_cost)*100.0))
+		if spec.has("daylight") or spec.has("roof_daylight"):lines.append("透光材质")
+	if r.get("powered",false):lines.append("需要持续供电的电子工作台")
+	if selected.begins_with("special_"):
+		lines.append("共鸣装配 · 石英矿与太晶洞穴提供原料")
+		lines.append("进化石由对应伙伴携带" if selected.begins_with("special_stone_") else "原背包持有即可使用，不随发动消耗")
 	for id in r["in"]:
 		lines.append("%s %d/%d"%[world.individual.catalog.display_name("items",id),counts.get(id,0),r["in"][id]])
 	var duration:int=E.station_duration(world,game.cell,r)

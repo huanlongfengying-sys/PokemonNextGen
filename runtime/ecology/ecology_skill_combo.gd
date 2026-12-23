@@ -16,7 +16,7 @@ static func variable(move:String)->bool:
 static func choose(w,a:Dictionary,move:String)->int:
 	if not variable(move):return count(move)
 	if move in RAMPAGE:return w.rng.randi_range(2,3)
-	if a.ability=="SKILLLINK":return count(move)
+	if w.Realtime.TransformSkill.ability(a,w)=="SKILLLINK":return count(move)
 	var r:int=w.rng.randi_range(1,20)
 	return 2 if r<=7 else 3 if r<=14 else 4 if r<=17 else 5
 static func valid_count(move:String,n:Variant)->bool:

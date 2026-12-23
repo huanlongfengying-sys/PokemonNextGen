@@ -73,3 +73,27 @@ The fan-game donor tiles are reused locally; this file does not assert redistrib
 Solar panel replacement: Pixor / Frakassets, CC0, https://pixor.art/library/scifi/sci-solar-panel/ ; source sheet SHA256 41E7167DD47A543FA507786FF1B6E31B07EE266F2ABFF4757475DCD7637A5C0A ; second 64px original frame, crop only.
 
 - se_building_alarm.ogg: local original Audio/SE/HS_buzzer.ogg, copied without modification. Local-only donor, no redistribution-right claim.
+ 
+## 2026-12-13 material and technology sources
+- stone_floor, steel_floor, glass_floor, stone_wall, brick_wall, steel_wall, glass_wall: direct (64,64,64,64) crops from the corresponding Stone 1, Metal 1, Glass 1 and Brick 1 tile sheets in "Top Down Dungeon Pack" (Screaming Brain Studios), CC0, https://opengameart.org/content/top-down-dungeon-pack . Download: https://opengameart.org/sites/default/files/sbs_-_top_down_dungeon_pack_0.zip
+- brick_floor: same CC0 brick texture reused for the paved floor.
+- pokemon_healer, pokemon_pc: local donor Graphics/Tilesets/FA_Poke Centre interior.png (160,768,64,64), (224,176,32,64).
+- pokemon_incubator: local donor Graphics/Characters/HS_0000Healing.png (0,0,38,64); existing machine sprite repurposed, no redraw.
+
+## Material expansion 2026-12-13
+- brick_floor.png replaced by independent crop (64,64,64,64) from Wall - Brick 2 64x64.png in the same CC0 Top Down Dungeon Pack (Screaming Brain Studios, source above). Brick wall keeps the Brick 1 crop.
+- Files ending __wood, __stone, __brick, __steel, __glass are palette transformations of the corresponding existing attributed base sprite; alpha and existing silhouette are retained. No manually drawn sprites. Bed fabrics and window panes retain the original colors where possible.
+- tm_writer.png: original Graphics/Characters/HS_0000computer.png frame (32,0,32,48), local donor; no redraw.
+- radio_terminal.png: local donor HS_0000computer.png (0,0,32,48); teleport_pad.png: IN_teleporter.png (0,0,32,32). Ball press and laboratory reuse attributed press and training_target sprites.
+- tech_portal0..2, tech_pc0..2, tech_heal0..2: original donor character sheet frames XZ_teleport.png, HS_0000computer.png, HS_0000Healing.png. Operation receipts trigger short visible-only frame animations; press reuses its existing sprite and actual output icon.
+
+
+Kanto urban finishes: original local donor Graphics/Tilesets/FA_Outside.png, 32x32 direct crops. city_roof_green (32,5632), slate (32,5776), violet (128,5888), aqua (64,6016), gold (64,6176), red (64,6336), blue (192,6336), jade (192,6592); city_window_blue (32,6400), gold (96,5696), white (32,6240); city_medical_sign (32,5664). No generated replacement artwork.
+
+Kanto landscaping: city_streetlamp = DMResidence_DistrictLamp.png frame (0,0,32,96); city_garden_bench = DMResidence_DistrictBench.png (0,0,64,32); city_flowerbed = DMResidence_DistrictPlanter.png (0,0,64,32); city_memorial = NH_Object_Statue.png (0,0,32,48). All from local older game Graphics/Characters, no generated art.
+
+city_fountain and city_fountain_still: PA_Fuente Agua 2.png, frames at x=144 and x=0, y=0, 144x144. city_fountain_dry: same source first frame, blue water hues desaturated for empty basin state. Local donor, no hand-drawn assets.
+
+city_fountain_frames: same original PA_Fuente Agua 2.png, complete first 576x144 four-frame strip, used only when powered and visible.
+
+Facade fixtures: city_entry_lamp from DMResidence_lamp.png (0,0,32,32), city_port_beacon from XZ_ledlight.png (0,0,32,32). city_window_*_lit are color transforms of the existing donor window crops; original geometry and non-glass pixels preserved.

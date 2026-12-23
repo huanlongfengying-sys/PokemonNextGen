@@ -2,6 +2,14 @@ extends "res://tools/qa_perf_high_activity_dec06.gd"
 ## Real scene, ordinary ecology and optional legal high-activity admissions.
 ## Retain actual wall-clock debt and report measured speed, not the target.
 func dispatch(w)->int:
+	var args:=OS.get_cmdline_user_args()
+	if "--cohort-policy" in args:
+		for key in ["local_cohort_policy","remote_cohort_enabled","lod_event_queue"]:w.set_meta(key,true)
+	if "--legacy-landing-query" in args:w.set_meta("exact_landing_search_context",false)
+	if "--profile-detail" in args:w.set_meta("detailed_perf",true)
+	if "--native-ground-run" in args:
+		w.set_meta("native_ground_run",true)
+		print("NATIVE_GROUND_LIVE actors=",w.get_meta("native_ground_run_actors",0)," packed_reuses=",w.get_meta("native_ground_packed_reuses",0))
 	if OS.get_environment("ECOLOGY_QA_ORDERED")!="1":return super.dispatch(w)
 	var requests:Array=[]
 	for a in w.animals.values():

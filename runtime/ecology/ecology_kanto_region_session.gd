@@ -3,62 +3,108 @@ const Atlas=preload("res://runtime/ecology/ecology_kanto_region_atlas.gd")
 const Gen=preload("res://runtime/ecology/ecology_kanto_region_generation.gd")
 const W=preload("res://runtime/ecology/caterpie_world.gd")
 const SnapshotCohorts=preload("res://runtime/ecology/ecology_snapshot_cohorts.gd")
+const Migration=preload("res://runtime/ecology/ecology_kanto_migration.gd")
+static func departure(s:Dictionary,w:W=null)->Dictionary:
+ for a in s.animals.values():
+  if not Migration.departure_hint(a,int(s.minute)):continue
+  if w!=null and (not w.animals.has(a.uid) or not Migration.ready(w,w.animals[a.uid])):continue
+  return {"uid":a.uid,"target":a.region_journey.to,"species":a.species_id}
+ return {}
 const REMOTE_BATCH_STEPS:=480*24
 static func remote_goal(base:int,now:int)->int:
  return mini(now,base+REMOTE_BATCH_STEPS)
+# A transfer cannot replace ordinary ecological catch-up. Only submit a
+# bounded two-region transaction once the lagging owner has caught up.
+static func transfer_lagging(from:String,to:String,source_clock:int,dest_clock:int,destination_exists:bool)->String:
+ if not destination_exists or absi(source_clock-dest_clock)<=REMOTE_BATCH_STEPS:return ""
+ return from if source_clock<dest_clock else to
+
 ## The regional envelope contains only inactive native snapshots. The
 ## currently visible native model is still the single active authority.
-static func model(id:String,modern:bool=true)->W:
+static func model(id:String,modern:bool=true,planned:bool=true,revised:bool=true)->W:
  var w:=W.new();w.configure_kanto_test_profile(true)
  w.set_meta("region_id",id);w.set_meta("regional_migration_enabled",true)
  w.formal_predation_enabled=true;w.spatial_motion_enabled=true;w.size_variation_enabled=true;w.realtime_combat_enabled=true;w.continuous_ground_enabled=true;w.continuous_space_enabled=true
  w.bird_family_enabled=true;w.caves_enabled=true;w.environment_enabled=true;w.rodent_family_enabled=true
  var size:=Atlas.dimensions(id);w.map_width=size.x;w.map_height=size.y
- if id!=Atlas.ANCHOR:w.set_meta("regional_climate",Atlas.tile(id,Atlas.SEED,modern))
+ if id!=Atlas.ANCHOR:w.set_meta("regional_climate",Atlas.tile(id,Atlas.SEED,modern,planned,revised))
  return w
 static func clock(w)->int:return int(w.minute/5)*int(w.realtime_clock_steps())+int(w.rt_subtick)
 static func snapshot_clock(s:Dictionary)->int:
  return int(s.get("minute",-5)/5)*480+int(s.get("rt_subtick",-1))
 static func create(id:String,minute:int,subtick:int)->W:
  if not Atlas.valid_id(id) or id==Atlas.ANCHOR:return null
- var w:=model(id);var spec:=Atlas.tile(id)
+ var w:=model(id);var spec:Dictionary=w.get_meta("regional_climate")
  w.setup(int(spec.seed))
  if not w.initialized:return null
  w.minute=minute;w.rt_subtick=subtick
  w.next_uid=Atlas.initial_uid(id)
  if not Gen.founders(w,spec):return null
+ preload("res://runtime/ecology/ecology_world_legacy.gd").install_relic(w)
  return upgrade_rivers(w)
 static func restore_native(id:String,s:Variant,known:Dictionary={})->W:
  if not s is Dictionary or s.get("test_profile","")!="kanto_large_v3" or not Atlas.valid_namespace(id,s) or not s.get("totals",{}).get("kanto_founders_installed",false):return null
- var w:=model(id,s.get("totals",{}).get(Atlas.GEOGRAPHY,false));w.set_meta("regional_known_ids",known)
+ var w:=model(id,s.get("totals",{}).get(Atlas.GEOGRAPHY,false),s.get("totals",{}).get(Atlas.PlanGeo.VERSION,false),s.get("totals",{}).get(Atlas.PlanGeo.COAST_REVISION,false));w.set_meta("regional_known_ids",known)
  if not w.restore(s):return null
  return w
 static func upgrade_rivers(w:W,player:Vector2i=Vector2i(-100,-100))->W:
  var id:String=w.get_meta("region_id","")
  var migrated:Dictionary=preload("res://runtime/ecology/ecology_river_migration.gd").candidate(w,player)
- if migrated.is_empty():return w
+ if migrated.is_empty():
+  preload("res://runtime/ecology/ecology_kanto_urban.gd").populate(w,player)
+  return w
  var replacement:=restore_native(id,migrated,w.get_meta("regional_known_ids",{}))
  if replacement==null:
   push_warning("Conservative river migration rejected by native restore; original retained: "+id)
+  preload("res://runtime/ecology/ecology_kanto_urban.gd").populate(w,player)
   return w
+ preload("res://runtime/ecology/ecology_kanto_urban.gd").populate(replacement,player)
  return replacement
 static func validate_native(id:String,s:Variant,known:Dictionary)->bool:
  if not s is Dictionary or s.get("test_profile","")!="kanto_large_v3" or not Atlas.valid_namespace(id,s) or not s.get("totals",{}).get("kanto_founders_installed",false):return false
- var w:=model(id,s.get("totals",{}).get(Atlas.GEOGRAPHY,false));w.set_meta("regional_known_ids",known)
+ var w:=model(id,s.get("totals",{}).get(Atlas.GEOGRAPHY,false),s.get("totals",{}).get(Atlas.PlanGeo.VERSION,false),s.get("totals",{}).get(Atlas.PlanGeo.COAST_REVISION,false));w.set_meta("regional_known_ids",known)
  return w.restore(s,false)
+# Internal, synchronous live-to-live transaction proof. This is not a
+# save/load certificate: files and remote IPC always use the full validator.
+# The static terrain is not modified by the transfer primitive. Compare the
+# actual immutable before-image, including all static ledger inputs, then
+# run the native actor, dependency, history, inventory and conservation checks.
+static func transfer_static_proof(w:W)->Dictionary:
+ if not w.initialized or not w.expanded_formal_kanto or not w.has_meta("region_id") or w.biology_pending():return {}
+ return {"region":w.get_meta("region_id"),"minute":w.minute,"resources":w.resources.duplicate(true),"soil":w.soil.duplicate(true),"water_cells":w.water_cells.duplicate(true),"caves":w.caves.duplicate(true),"totals":w.totals.duplicate(true)}
+static func unchanged_transfer_static(id:String,s:Dictionary,prior:Dictionary)->bool:
+ if prior.is_empty() or prior.get("region")!=id or prior.get("minute")!=s.get("minute") or int(s.get("schema",0))!=4:return false
+ for k in ["resources","soil","water_cells","caves"]:
+  if not prior.has(k) or prior[k]!=s.get(k,{}):return false
+ var a:Dictionary=prior.totals.duplicate();var b:Dictionary=s.totals.duplicate()
+ # The exact two transfer accounting entries and history serial are the
+ # only totals this primitive is allowed to change. They are still checked
+ # by the affected dynamic validators below.
+ for k in ["residue_migrated_in","residue_migrated_out","battle_serial"]:
+  a.erase(k);b.erase(k)
+ return a==b
+static func validate_transfer_delta(id:String,s:Dictionary,known:Dictionary,prior:Dictionary)->bool:
+ if not unchanged_transfer_static(id,s,prior):return validate_native(id,s,known)
+ if s.get("test_profile","")!="kanto_large_v3" or not Atlas.valid_namespace(id,s) or not s.get("totals",{}).get("kanto_founders_installed",false):return false
+ var w:=model(id,s.get("totals",{}).get(Atlas.GEOGRAPHY,false),s.get("totals",{}).get(Atlas.PlanGeo.VERSION,false),s.get("totals",{}).get(Atlas.PlanGeo.COAST_REVISION,false));w.set_meta("regional_known_ids",known)
+ return w.restore(s,false,true)
+static func _envelope_failure(reason:String)->bool:
+ if "--restore-diagnostics" in OS.get_cmdline_user_args():print("REGION_RESTORE_REJECT ",reason)
+ return false
+
 static func validate_envelope(meta:Variant,active:Dictionary,derived:Variant=null,materialize_dormant:bool=false,stream_mode:int=-1)->bool:
- if not meta is Dictionary or not W.Combat.integral(meta.get("version")) or int(meta.version) not in [1,2,3] or meta.get("seed")!=Atlas.SEED or not Atlas.valid_id(meta.get("active")) or not meta.get("dormant") is Dictionary:return false
- if meta.version==1 and meta.size()!=4:return false
+ if not meta is Dictionary or not W.Combat.integral(meta.get("version")) or int(meta.version) not in [1,2,3] or meta.get("seed")!=Atlas.SEED or not Atlas.valid_id(meta.get("active")) or not meta.get("dormant") is Dictionary:return _envelope_failure("86: if not meta is Dictionary or not W.Combat.integral(meta.get(\"version\")) or int(meta.version) not in [1,2,3] or meta.get(\"seed\")!=Atlas.SEED or not Atlas.valid_id(meta.get(\"active\")) or not meta.get(\"d")
+ if meta.version==1 and meta.size()!=4:return _envelope_failure("87: if meta.version==1 and meta.size()!=4:")
  if meta.version>=2:
-  if meta.size()!=6 or not W.Combat.integral(meta.get("epoch")) or meta.epoch<0 or meta.epoch>snapshot_clock(active) or not meta.get("visited") is Array:return false
+  if meta.size()!=6 or not W.Combat.integral(meta.get("epoch")) or meta.epoch<0 or meta.epoch>snapshot_clock(active) or not meta.get("visited") is Array:return _envelope_failure("89: if meta.size()!=6 or not W.Combat.integral(meta.get(\"epoch\")) or meta.epoch<0 or meta.epoch>snapshot_clock(active) or not meta.get(\"visited\") is Array:")
   var seen:Dictionary={}
   for k in meta.visited:
-   if not Atlas.valid_id(k) or (meta.version<3 and not Atlas.legacy_id(k)) or seen.has(k) or (k!=meta.active and not meta.dormant.has(k)):return false
+   if not Atlas.valid_id(k) or (meta.version<3 and not Atlas.legacy_id(k)) or seen.has(k) or (k!=meta.active and not meta.dormant.has(k)):return _envelope_failure("92: if not Atlas.valid_id(k) or (meta.version<3 and not Atlas.legacy_id(k)) or seen.has(k) or (k!=meta.active and not meta.dormant.has(k)):")
    seen[k]=true
-  if not seen.has(meta.active) or not seen.has(Atlas.ANCHOR):return false
+  if not seen.has(meta.active) or not seen.has(Atlas.ANCHOR):return _envelope_failure("94: if not seen.has(meta.active) or not seen.has(Atlas.ANCHOR):")
  var id:String=meta.active
- if not Atlas.valid_namespace(id,active) or meta.dormant.has(id) or (meta.version<3 and (not Atlas.legacy_id(id) or meta.dormant.size()>=Atlas.WIDTH*Atlas.HEIGHT)):return false
- if id!=Atlas.ANCHOR and not meta.dormant.has(Atlas.ANCHOR):return false
+ if not Atlas.valid_namespace(id,active) or meta.dormant.has(id) or (meta.version<3 and (not Atlas.legacy_id(id) or meta.dormant.size()>=Atlas.WIDTH*Atlas.HEIGHT)):return _envelope_failure("96: if not Atlas.valid_namespace(id,active) or meta.dormant.has(id) or (meta.version<3 and (not Atlas.legacy_id(id) or meta.dormant.size()>=Atlas.WIDTH*Atlas.HEIGHT)):")
+ if id!=Atlas.ANCHOR and not meta.dormant.has(Atlas.ANCHOR):return _envelope_failure("97: if id!=Atlas.ANCHOR and not meta.dormant.has(Atlas.ANCHOR):")
  # High-memory loads retain their single-decode fast path. Under
  # pressure, keep only the exact identity proof fields of dormant maps.
  # All native validators still run, and the compressed original is
@@ -68,41 +114,37 @@ static func validate_envelope(meta:Variant,active:Dictionary,derived:Variant=nul
  var states:Dictionary={id:active}
  for k in meta.dormant:
   var value:Variant=meta.dormant[k]
-  if not Atlas.valid_id(k) or (meta.version<3 and not Atlas.legacy_id(k)) or not value is String or value.length()>64000000:return false
+  if not Atlas.valid_id(k) or (meta.version<3 and not Atlas.legacy_id(k)) or not value is String or value.length()>64000000:return _envelope_failure("107: if not Atlas.valid_id(k) or (meta.version<3 and not Atlas.legacy_id(k)) or not value is String or value.length()>64000000:")
   var saved:Variant=decode(value)
-  if not saved is Dictionary or snapshot_clock(saved)>snapshot_clock(active) or (meta.version>=2 and snapshot_clock(saved)<int(meta.epoch)) or not saved.get("trainers",{}) is Dictionary or saved.get("trainers",{}).has("trainer:player"):return false
+  if not saved is Dictionary or snapshot_clock(saved)>snapshot_clock(active) or (meta.version>=2 and snapshot_clock(saved)<int(meta.epoch)) or not saved.get("trainers",{}) is Dictionary or saved.get("trainers",{}).has("trainer:player"):return _envelope_failure("109: if not saved is Dictionary or snapshot_clock(saved)>snapshot_clock(active) or (meta.version>=2 and snapshot_clock(saved)<int(meta.epoch)) or not saved.get(\"trainers\",{}) is Dictionary or saved.get(\"tr")
   if streaming:
    var compact:=compact_directory_state(saved)
-   if compact.is_empty():return false
+   if compact.is_empty():return _envelope_failure("112: if compact.is_empty():")
    states[k]=compact
   else:states[k]=saved
  var directory:=identity_directory(states)
- if not directory.get("ok",false):return false
+ if not directory.get("ok",false):return _envelope_failure("116: if not directory.get(\"ok\",false):")
  var ids_to_validate:Array=states.keys()
  var indexes:Dictionary={}
  var active_model:W
  for k in ids_to_validate:
   var saved:Variant=decode(meta.dormant[k]) if streaming and k!=id else states[k]
-  if not saved is Dictionary:return false
+  if not saved is Dictionary:return _envelope_failure("122: if not saved is Dictionary:")
   if k!=id and not materialize_dormant:
-   if not validate_native(k,saved,directory.known):return false
+   if not validate_native(k,saved,directory.known):return _envelope_failure("124: if not validate_native(k,saved,directory.known):")
   else:
    var restored:=restore_native(k,saved,directory.known)
-   if restored==null:return false
+   if restored==null:return _envelope_failure("127: if restored==null:")
    if derived is Dictionary and k==id:active_model=restored
    restored=null
   if derived is Dictionary and k!=id:
    var identities:Dictionary={}
-   var departure:Dictionary={}
+   var pending_departure:=departure(saved)
    for uid in saved.animals:
     identities[uid]=true
-    var actor:Dictionary=saved.animals[uid]
-    var j:Dictionary=actor.get("region_journey",{})
-    if departure.is_empty() and not j.is_empty() and actor.cell==j.goal and not actor.has("rt_walk") and not actor.has("rt_space") and not actor.has("rt_air"):
-     departure={"uid":uid,"target":j.to}
    for trainer in saved.get("trainers",{}):identities[trainer]=true
    for uid in saved.get("population_retired",{}):identities[uid]=true
-   indexes[k]={"snapshot":meta.dormant[k],"identities":identities,"departure":departure,"clock":snapshot_clock(saved)}
+   indexes[k]={"snapshot":meta.dormant[k],"identities":identities,"departure":pending_departure,"clock":snapshot_clock(saved)}
   states.erase(k)
   saved=null
  if derived is Dictionary:
@@ -117,6 +159,7 @@ static func compact_actor_identity(a:Variant)->Dictionary:
  if not a is Dictionary or a.is_empty():return {}
  var out:Dictionary={"personal_id":a.get("personal_id")}
  if a.has("size_value"):out.size_value=a.size_value
+ if a.has("birth_acclimation"):out.birth_acclimation=a.birth_acclimation
  return out
 static func compact_directory_state(s:Dictionary)->Dictionary:
  for field in ["animals","population_retired","trainers","totals","regional_history"]:
@@ -176,6 +219,9 @@ static func identity_directory(states:Dictionary)->Dictionary:
    var old:Dictionary=archive[uid].actor
    var current:Dictionary=states[owners[uid]].animals.get(uid,states[owners[uid]].get("population_retired",{}).get(uid,{}))
    if current.is_empty() or old.get("personal_id")!=current.get("personal_id") or not W.Profiles.Size.valid(old) or not W.Profiles.Size.valid(current) or JSON.stringify(old.get("size_value",0.5))!=JSON.stringify(current.get("size_value",0.5)):return {}
+   # Innate thermal variants are fixed at birth. The historical witness
+   # and live owner must agree even when only compact identities are loaded.
+   if JSON.stringify(old.get("birth_acclimation",{}),"",true)!=JSON.stringify(current.get("birth_acclimation",{}),"",true):return {}
  return {"ok":true,"known":known,"owners":owners}
 static func known_ids(active:Dictionary,dormant:Dictionary)->Dictionary:
  var out:Dictionary={}
@@ -246,7 +292,6 @@ static func resume_local(w)->void:
  w.set_meta("habitat_owner_enabled",false)
  w.cohort_focus_changed()
  w.set_meta("remote_cohort_enabled",false)
- w.set_meta("remote_event_span",0)
  w.set_meta("lod_event_queue",false)
  w.set_meta("lod_motion_stride",1)
  w.set_meta("lod_motion_focus",Vector2i(-1,-1))
@@ -264,14 +309,12 @@ static func remote_tier(active:String,id:String)->int:
 # One authoritative habitat clock for both off-camera and detached maps.
 # Only ordinary records archive; sensitive actions retain native ownership.
 static func configure_remote_habitat(w)->void:
- w.set_meta("remote_event_span",0)
  w.configure_cohort_policy(Vector2i(-1,-1),32,"")
 
 static func advance_remote_toward(w,goal:int,budget:int,tier:int)->bool:
  if tier>=2:
   configure_remote_habitat(w)
   return advance_native_toward(w,goal,budget)
- w.set_meta("remote_event_span",0)
  w.set_meta("lod_motion_stride",6)
  w.set_meta("lod_motion_focus",Vector2i(-1,-1))
  w.set_meta("lod_event_queue",true)

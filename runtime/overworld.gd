@@ -55,6 +55,8 @@ var autosave_last: Dictionary = {}
 var save_queue:RefCounted
 var ecology:RefCounted
 var ecology_view:Node2D
+# Detached terrain resources have the lifetime of this game, not a view.
+var terrain_region_residency:Dictionary={}
 var ecology_clock_enabled:=true
 # Internal transaction barrier is not a player-requested pause.
 var live_clock_deferred:=false
@@ -377,6 +379,7 @@ func enter_forest(id:int,target:Vector2i,facing:int)->bool:
 	if not ecology.walkable(target) and (native.is_empty() or not ecology.Entities.surface_passable(ecology,native,target)):return false
 	if not (native.get("player_avatar",false) and not native.has("underground") and ecology.pos(native.cell)==target) and not ecology.SpatialMotion.player_clear(ecology,target,target): return false
 	var view:=EcologyView.instantiate() as Node2D
+	view.terrain_region_residency=terrain_region_residency
 	view.world=ecology; view.embedded=true; view.save_enabled=false; view.simulation_enabled=false; view.player_cell=target; view.render_region=region
 	view.region_name=get_map_data(id).map.name
 	view.embedded_speed=ecology_time_multiplier
@@ -715,6 +718,12 @@ func _commit_autosave() -> bool:
 	location_label.text = "%s  ·  %d  ·  已保存" % [current.name,map_id]
 	return true
 
+# The base runtime retains the same synchronous executor. Formal scenes
+# may lease the authoritative model to the independent simulation owner.
+func execute_live_frame(seconds:float,budget_usec:int)->Dictionary:
+	var before:=fixed_clock_position()
+	var flags:int=ecology.advance_realtime(seconds,budget_usec)
+	return {"flags":flags,"steps":fixed_clock_position()-before}
 func _process(delta: float) -> void:
 	if frame_profile_enabled:frame_profile={}
 	var profile_start:=Time.get_ticks_usec() if frame_profile_enabled else 0
@@ -745,15 +754,17 @@ func _process(delta: float) -> void:
 			# Keep every requested tick as debt until actually executed. No
 			# silent clipping to 0.25s and no fake clock/biological progress.
 			var seconds:=requested_ecology_seconds(wall_delta if live else delta)
-			var before:int=fixed_clock_position() if live else 0
 			profile_start=Time.get_ticks_usec() if frame_profile_enabled else 0
 			live_last_sim_budget_usec=live_simulation_budget() if live else 0
-			var flags:=0
+			var flags:=0;var completed_steps:=0
 			if live_clock_deferred:
 				if live:ecology.rt_fraction+=seconds
+			elif live:
+				var outcome:=execute_live_frame(seconds,live_last_sim_budget_usec)
+				flags=int(outcome.flags);completed_steps=int(outcome.steps)
 			else:flags=ecology.advance_realtime(seconds,live_last_sim_budget_usec)
 			profile_frame_stage("simulation",profile_start)
-			if live:sample_live_speed(wall_delta,fixed_clock_position()-before)
+			if live:sample_live_speed(wall_delta,completed_steps)
 			if live and not live_clock_deferred:
 				live_view_elapsed+=delta; live_save_elapsed+=delta
 				live_view_dirty=live_view_dirty or flags!=0; live_save_dirty=live_save_dirty or flags!=0

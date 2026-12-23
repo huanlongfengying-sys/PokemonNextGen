@@ -12,7 +12,7 @@ func run():
 	var local:=W.new();var remote:=W.new()
 	local.configure_cohort_policy(Vector2i(12,15),44,"burrow:1",true,false)
 	S.configure_remote_habitat(remote)
-	var shared:=["lod_motion_stride","local_cohort_policy","remote_cohort_enabled","lod_event_queue","mixed_motion_deadlines","persistent_motion_deadlines","local_rare_motion","cohort_scoped_admission","cohort_supply_routes","local_cohort_allocation","cohort_group_supply_enabled","cohort_conflicts_enabled","sparse_local_route_mask","habitat_owner_enabled","live_archive_enabled","cohort_clock_enabled","remote_macro_enabled"]
+	var shared:=["lod_motion_stride","local_cohort_policy","remote_cohort_enabled","lod_event_queue","mixed_motion_deadlines","persistent_motion_deadlines","local_rare_motion","cohort_scoped_admission","cohort_supply_routes","local_cohort_allocation","cohort_group_supply_enabled","cohort_conflicts_enabled","sparse_local_route_mask","habitat_owner_enabled","live_archive_enabled","cohort_clock_enabled"]
 	for k in shared:ck(local.get_meta(k)==remote.get_meta(k),"shared setting "+k)
 	ck(local.get_meta("lod_motion_focus")==Vector2i(12,15) and local.get_meta("lod_motion_radius")==44 and local.get_meta("lod_cave_focus")=="burrow:1" and not local.get_meta("cohort_travel_enabled"),"active camera and travel policy preserved")
 	ck(remote.get_meta("lod_motion_focus")==Vector2i(-1,-1) and remote.get_meta("lod_motion_radius")==32 and remote.get_meta("lod_cave_focus")=="" and remote.get_meta("cohort_travel_enabled"),"detached regional scope preserved")

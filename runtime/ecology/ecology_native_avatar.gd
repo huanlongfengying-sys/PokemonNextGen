@@ -3,11 +3,13 @@ extends RefCounted
 ## Canonical body lives in world.animals, all physical work stays native.
 const Identity=preload("res://runtime/ecology/ecology_player_identity.gd")
 const H=preload("res://runtime/ecology/ecology_human_skill.gd")
+const CaveExpeditions=preload("res://runtime/ecology/ecology_cave_expeditions.gd")
 var uid:=""
 var world_ref:WeakRef
 var published:Dictionary={}
 var queued:Dictionary={}
 var moving:=false
+var expedition_return_cave:String=""
 func body(g)->Dictionary:
 	return g.ecology.animals.get(uid,{}) if uid!="" and g.ecology!=null else {}
 func active()->bool:
@@ -22,6 +24,10 @@ func attach(g,id:String)->bool:
 	var a:Dictionary=w.animals[id]
 	if a.species_id!="HUMAN" or a.get("player_avatar",false)!=true or not at_view(g,a,g.map_id,g.cell):return false
 	uid=id;world_ref=weakref(w);published={};queued={};moving=false
+	expedition_return_cave=str(a.get("underground",{}).get("cave",""))
+	if expedition_return_cave=="" and w.caves_enabled:
+		var nearby_portal:Dictionary=w.Caves.portal_at(w,w.pos(a.cell),true)
+		if not nearby_portal.is_empty():expedition_return_cave=str(nearby_portal.cave)
 	w.set_meta("native_player_uid",uid)
 	w.set_meta("direct_control_uid",uid)
 	g.sprite.hide()
@@ -211,14 +217,61 @@ func sync_control(g)->void:
 	elif not C.directly_controlled(w,a) and a.hp>0:
 		C.bind_direct(w,uid)
 		if not a.get("human_job",{}).is_empty():
-			var recipe:String=a.human_job.recipe
-			a.human_job={}
-			w.HumanNPC.receipt(w,a,"craft:"+recipe,false)
+			w.HumanNPC.cancel_job(w,a,false)
+# E at a solid adjacent mountain wall uses the existing paid cave dig job.
+func mine_wall(g)->bool:
+	var a:=body(g)
+	if a.is_empty() or not a.has("underground") or g.busy or fighting():return false
+	var w=g.ecology;var u:Dictionary=a.underground
+	var c:Dictionary=w.caves.get(u.cave,{})
+	if c.get("kind","")!="mountain" or not c.get("mountain_expansion_v2",false):return false
+	var here:Vector2i=w.pos(u.cell)
+	if c.portals.any(func(e):return w.pos(e.inside)==here):return false
+	var d:Vector2i={2:Vector2i.DOWN,4:Vector2i.LEFT,6:Vector2i.RIGHT,8:Vector2i.UP}.get(int(a.direction),Vector2i.ZERO)
+	var target:=here+d
+	if d==Vector2i.ZERO or not w.Caves.inside(c,target) or not w.Caves.tile(c,target).is_empty():return false
+	var tool:Dictionary=w.Caves.mining_tool(w,a)
+	if tool.is_empty():return false
+	if u.has("motion") or u.has("point_goal"):return true
+	if u.has("local_point"):
+		w.Caves.request_point(w,a,Vector2(here)*32.0)
+		g.message_label.text="先站稳，再按E开采岩壁";return true
+	push_ui(g)
+	if w.Caves.excavate(w,a,c.id,target):
+		g.message_label.text="岩壁开采完成，前方已露出真实矿料" if not w.Caves.tile(c,target).is_empty() else "开采岩壁 %d/30（每5生态分钟可继续按E）"%int(c.dig.work)
+		g.live_save_dirty=true
+		publish(g)
+	else:g.message_label.text="岩壁暂不能开采：等待5生态分钟、恢复体力或让正在开采的个体离开"
+	return true
+
 func sync_view(g)->void:
 	var a:=body(g)
 	if a.is_empty():return
 	var w=g.ecology;var old:Vector2i=g.cell
 	g.cell=w.pos(a.underground.cell) if a.has("underground") else w.pos(a.cell);g.direction=int(a.direction)
+	if a.has("underground"):
+		expedition_return_cave=str(a.underground.cave)
+		if old!=g.cell or not w.caves.get(a.underground.cave,{}).has("expedition") or CaveExpeditions.goal(w.caves[a.underground.cave])==g.cell or CaveExpeditions.reward_pending(w.caves[a.underground.cave],a):
+			var expedition_news:String=CaveExpeditions.visit(w,a)
+			if expedition_news!="":g.message_label.text=expedition_news;g.live_save_dirty=true
+			elif old!=g.cell:
+				var expedition_hint:String=CaveExpeditions.description(w.caves[a.underground.cave],g.cell)
+				if expedition_hint!="":g.message_label.text=expedition_hint
+	else:
+		if expedition_return_cave=="" and w.caves_enabled and old!=g.cell:
+			var nearby_portal:Dictionary=w.Caves.portal_at(w,g.cell,true)
+			if not nearby_portal.is_empty():expedition_return_cave=str(nearby_portal.cave)
+		var return_cave:Dictionary=w.caves.get(expedition_return_cave,{})
+		if not return_cave.is_empty():
+			var at_mouth:bool=return_cave.portals.any(func(e):return not e.get("aquatic",false) and w.pos(e.surface)==g.cell)
+			var boss_notice:String=CaveExpeditions.surface(w,a,return_cave) if at_mouth else CaveExpeditions.settle(w,a,return_cave)
+			if boss_notice!="" and g.message_label.text!=boss_notice:g.message_label.text=boss_notice;g.live_save_dirty=true
+			var loot_nearby:bool=return_cave.portals.any(func(e):return not e.get("aquatic",false) and w.distance(w.pos(e.surface),g.cell)<=2) and return_cave.get("expedition",{}).get("boss_result","")!="" and not return_cave.get("expedition",{}).get("boss_rewarded",false)
+			# Retain the exact originating cave while the real battle can move
+			# its contestants away from the portal. Settle from the native combat
+			# receipt once; on distant idle travel drop the transient view cache.
+			if not at_mouth and not loot_nearby and not return_cave.get("expedition",{}).get("boss_started",false):expedition_return_cave=""
+		else:expedition_return_cave=""
 	var target_map:int=w.Caves.cave_map(a.underground.cave) if a.has("underground") else w.region_id(g.cell)
 	if g.map_id!=target_map:g.load_map(target_map,g.cell,g.direction)
 	g.player.position=w.Entities.Heightfield.cave_project(w,w.Caves.render_point(a)) if a.has("underground") else w.Entities.Heightfield.project(w,w.Motor.point3(w,a))

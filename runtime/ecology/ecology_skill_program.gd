@@ -1,5 +1,7 @@
 extends RefCounted
 const Operations=preload("res://runtime/ecology/ecology_skill_operations.gd")
+const Partner=preload("res://runtime/ecology/ecology_partner.gd")
+const AbilityEffects=preload("res://runtime/ecology/ecology_ability_effects.gd")
 const Human=preload("res://runtime/ecology/ecology_human_skill.gd")
 const Framework=preload("res://runtime/ecology/ecology_skill_framework.gd")
 const Capability=preload("res://runtime/ecology/ecology_skill_capabilities.gd")
@@ -641,6 +643,10 @@ static func records(a:Dictionary)->Dictionary:
 	var rows:Dictionary=a.get("skill_library",{}).duplicate()
 	if a.has("skill_research"): rows[recipe_key(a.skill_research.recipe)]=a.skill_research
 	return rows
+static func record_for(a:Dictionary,key:String)->Dictionary:
+	var active:Dictionary=a.get("skill_research",{})
+	if not active.is_empty() and recipe_key(active.recipe)==key:return active
+	return a.get("skill_library",{}).get(key,{})
 # Heritable technique predispositions are canonical recipe references,
 # not learned records. A child still needs its own anatomy, elements,
 # move knowledge and paid training. Keep at most four per individual.
@@ -738,9 +744,9 @@ static func chain_leaves(node:Dictionary)->Array:
 	return leaves
 static func chain_allowed(w,a:Dictionary,p:Dictionary)->bool:
 	if not knows(w,a,p,false): return false
-	if Human.is_actor(a):return Human.baseline(w.Realtime.Program,p) or records(a).get(recipe_key(p),{}).get("equipped",false)
+	if Human.is_actor(a):return Human.baseline(w.Realtime.Program,p) or record_for(a,recipe_key(p)).get("equipped",false)
 	if native_valid(w,p): return true
-	var row:Dictionary=records(a).get(recipe_key(p),{})
+	var row:Dictionary=record_for(a,recipe_key(p))
 	return row.get("equipped",false) and int(row.get("hits",0))>=MASTERY_HITS and Energy.can_equip(w,a,p)
 static func plan_allowed(w,a:Dictionary,plan:Dictionary)->bool:
 	return chain_shape(plan) and chain_leaves(plan).all(func(p):return chain_allowed(w,a,p))
@@ -900,13 +906,14 @@ static func selected(w,s:Dictionary,a:Dictionary)->Dictionary:
 	if w.Realtime.Command.move_pending(s,a): return w.Realtime.Command.recipe(w,s,a)
 	var planned:=chain_selected(w,s,a)
 	if chain_active(s,a): return planned
-	var custom:=research_selected(w,s,a)
 	var active:Dictionary=a.get("skill_research",{})
-	# Explicit commands, fixed plans and experiments retain their owner.
-	# A mastered autonomous researcher can recall older proven moves,
-	# even when the current recipe's release guard is false.
-	if active.get("origin","")=="grammar" and active.get("equipped",false) and not s.get("research_pair",false) and not s.has("trainer_bout") and not s.has("field_trainer") and a.has("combat_lessons") and not a.has("battle_transform") and not s.rt.motors[a.uid].has("copied"):
+	# Mastered recipes are capabilities, not an unconditional AI order.
+	# Explicit orders, chains, copy/transform and unfinished experiments
+	# retain their existing owners. The same utility ranks native and
+	# mastered actions, including voluntary retreat and recovery.
+	if active.get("equipped",false) and not a.has("battle_transform") and not s.rt.motors[a.uid].has("copied"):
 		return autonomous_native(w,s,a,true)
+	var custom:=research_selected(w,s,a)
 	if not custom.is_empty():return custom
 	if a.has("battle_transform") or s.get("rt",{}).get("motors",{}).get(a.uid,{}).has("copied"): return {}
 	return autonomous_native(w,s,a)
@@ -938,31 +945,51 @@ static func native_combat_choices(w,s:Dictionary,a:Dictionary)->Array:
 			if recovery(p.base) and not Recovery.permits(a,p.base):continue
 			out.append(p)
 		elif knows(w,a,p):out.append(p)
+	var active:Dictionary=a.get("skill_research",{})
+	if active.get("equipped",false) and not a.has("battle_transform"):
+		var p:Dictionary=compile(active.get("recipe",{}))
+		if not p.is_empty() and venue_permits(s,p.base) and chain_allowed(w,a,p) and not out.any(func(q):return same_recipe(q,p)):out.append(p)
 	if w.perf_collect:w.perf_add("combat_native_choices",stamp)
 	return out
 static func native_attack_ready(w,s:Dictionary,a:Dictionary)->bool:
 	for p in native_combat_choices(w,s,a):
-		if attack_power(w,p)>0 and w.Realtime.Stamina.available(a,p.base,Energy.discount(w,a,p),p) and executable(w,s,a,p): return true
+		if attack_power(w,p)*Operations.damage_fraction(p)>0 and w.Realtime.Stamina.available(a,p.base,Energy.discount(w,a,p),p) and executable(w,s,a,p): return true
 	var custom:=research_selected(w,s,a)
-	return not custom.is_empty() and attack_power(w,custom)>0 and w.Realtime.Stamina.available(a,custom.base,Energy.discount(w,a,custom),custom)
+	return not custom.is_empty() and attack_power(w,custom)*Operations.damage_fraction(custom)>0 and w.Realtime.Stamina.available(a,custom.base,Energy.discount(w,a,custom),custom)
 static func native_offensive(w,s:Dictionary,a:Dictionary)->bool:
 	for p in native_combat_choices(w,s,a):
-		if attack_power(w,p)>0: return true
+		if attack_power(w,p)*Operations.damage_fraction(p)>0: return true
 	return false
+static func decision_damage(w,a:Dictionary,b:Dictionary,p:Dictionary)->float:
+	if p.get("carrier")=="compound":
+		var total:=0.0
+		for i in range(p.split.size()):
+			total+=decision_damage(w,a,b,Capability.compound_leaf(p,i))*float(p.split[i].share)/100.0
+		return total
+	var power:=attack_power(w,p)*Operations.damage_fraction(p)
+	if power<=0:return 0.0
+	return power*weighted_multiplier(w,a,b,p)
+static func decision_effectiveness(w,a:Dictionary,b:Dictionary,p:Dictionary,power:float)->float:
+	if power<=0.0:return 0.0
+	if p.carrier=="compound":return decision_damage(w,a,b,p)/power
+	var row:Dictionary=w.individual.catalog.get_record("moves",p.base)
+	if not Capability.internal(p.base) and p.mix.size()==1 and damage_mix(w,a,p).has(row.get("type","NORMAL")):
+		return w.Combat.effectiveness(w,a,b,str(row.get("type","NORMAL")))
+	return weighted_multiplier(w,a,b,p)
 static func native_utility(w,s:Dictionary,a:Dictionary,b:Dictionary,p:Dictionary,m:Dictionary,has_attack:bool)->float:
 	var move:String=p.base
 	var dist:float=w.Motor.point3(w,a).distance_to(w.Motor.point3(w,b))
-	var power:=attack_power(w,p)
+	var power:=attack_power(w,p)*Operations.damage_fraction(p)
 	if Counter.RULES.has(move):
 		var prior:=Counter.offer(w,s,a,move)
 		if prior.is_empty():return -INF
 		power=2.0*float(prior.amount)
 	if power>0:
-		var row:Dictionary=w.individual.catalog.get_record("moves",move)
-		var effectiveness:float=w.Combat.effectiveness(w,a,b,str(row.get("type","NORMAL"))) if not Capability.internal(move) and p.mix.size()==1 and p.mix.has(row.get("type","NORMAL")) else weighted_multiplier(w,a,b,p)
+		var effectiveness:=decision_effectiveness(w,a,b,p,power)
 		if effectiveness<=0: return -INF
 		var reach:float=144.0
-		if p.carrier=="part_contact": reach=BodySkill.reach(a,b,move)*0.7
+		if p.carrier=="compound":reach=w.Realtime.Tactics.attack_reach(w,a,b,p)*0.7
+		elif p.carrier=="part_contact": reach=BodySkill.reach(a,b,move)*0.7
 		elif p.carrier=="body_contact": reach=maxf(w.SpatialMotion.volume(a).x+w.SpatialMotion.volume(b).x,w.SpatialMotion.volume(a).y+w.SpatialMotion.volume(b).y)+float(w.Realtime.SKILLS.get(move,w.Realtime.SKILLS.TACKLE).launch_gap)
 		elif ranged(move): reach=float(w.Realtime.Carrier.spec(p.carrier).speed)*0.6
 		elif area(move): reach=Area.radius(p)
@@ -976,9 +1003,9 @@ static func native_utility(w,s:Dictionary,a:Dictionary,b:Dictionary,p:Dictionary
 		if p.get("space",{}).get("direction")!="away": return -INF
 		var danger:bool=w.Realtime.open_fight(s) or s.has("defender")
 		if not danger: return -INF
-		var need:bool=not has_attack or w.Realtime.Vitals.percent(a)<35.0 or a.energy<22.0
+		var need:bool=not has_attack or w.Realtime.Vitals.percent(a)<35.0 or a.energy<22.0 or w.Realtime.Traits.fear(a,b.uid,w.minute)>0.15
 		return 120.0 if need and dist<112.0 else -INF
-	if recovery(move): return 105.0 if w.Realtime.Vitals.percent(a)<45.0 else -INF
+	if recovery(move): return 105.0 if w.Realtime.Vitals.percent(a)<Partner.recovery_threshold(a,Partner.combat_specialties(w,a)) else -INF
 	if EnvironmentSkill.has(move):return 24.0 if has_attack and EnvironmentSkill.ready(s,a,move) else -INF
 	if boost(move):
 		if not has_attack or m.has("body_boost") or a.energy<45.0: return -INF
@@ -996,6 +1023,7 @@ static func native_utility(w,s:Dictionary,a:Dictionary,b:Dictionary,p:Dictionary
 	if barrier(move):
 		return 84.0 if w.Realtime.Cognition.live(s,m) and m.threat.get("cautious",false) else -INF
 	if move in Registry.STATUS_CONTACT:
+		if move=="STUNSPORE" and b.get("status")=="SLEEP" and not Partner.powder_witness(w,s,a,b).is_empty():return 85.0
 		return 38.0 if b.get("status","NONE")=="NONE" and has_attack and a.energy>=35.0 else -INF
 	if Registry.DEBUFFS.has(move):
 		var kind:String=Registry.DEBUFFS[move].effect
@@ -1011,22 +1039,35 @@ static func autonomous_native(w,s:Dictionary,a:Dictionary,use_archive:bool=false
 	var choices:=native_combat_choices(w,s,a)
 	var target:String=Group.opponent(s,a.uid)
 	if target=="" or not w.animals.has(target): return {}
-	if use_archive:
+	if use_archive and not a.get("skill_library",{}).is_empty():
 		var active:Dictionary=a.get("skill_research",{})
 		var keys:Array=Wisdom.archive_keys(w.Realtime.Cognition.mind(w,a),target)
 		var active_key:=recipe_key(active.get("recipe",{}))
-		if active_key not in keys:keys.push_front(active_key)
 		var locked_key:String=m.get("intent_program","") if m.phase=="windup" else ""
 		if not locked_key.is_empty() and locked_key not in keys:keys.push_front(locked_key)
 		for k in keys:
-			var r:Dictionary=active if k==active_key else a.get("skill_library",{}).get(k,{})
+			if k==active_key:continue
+			var r:Dictionary=a.skill_library.get(k,{})
 			if not r.get("equipped",false):continue
-			var p:Dictionary=r.recipe
-			if chain_allowed(w,a,p) and executable(w,s,a,p) and not native_valid(w,p):choices.append(p)
+			var p:Dictionary=compile(r.recipe)
+			if chain_allowed(w,a,p) and executable(w,s,a,p) and not native_valid(w,p) and not choices.any(func(q):return same_recipe(q,p)):choices.append(p)
 	var b:Dictionary=w.animals[target]
 	var locked:String=m.get("intent_program","") if m.phase=="windup" else ""
-	var has_attack:=choices.any(func(p):return attack_power(w,p)>0)
+	# An immune target is not a usable offensive option. The same damage
+	# estimate governs fallback decisions, irrespective of move identity.
+	var has_attack:=choices.any(func(p):return decision_effectiveness(w,a,b,p,attack_power(w,p)*Operations.damage_fraction(p))>0.0)
 	var best:Dictionary={}; var score:=-INF
+	var partner_traits:Array[String]=[]
+	if m.phase!="windup":partner_traits=Partner.combat_specialties(w,a)
+	var tactical_sample:=Operations.decision_sample(w,s,a,w.Realtime.Program,partner_traits)
+	var temperament:=Operations.temperament_context(w,a,b)
+	var learned:Dictionary=Operations.lived_context(a)
+	var available_roles:Array=[]
+	if not tactical_sample.is_empty():
+		for p in choices:
+			if not w.Realtime.Stamina.available(a,p.base,Energy.discount(w,a,p),p) or not executable(w,s,a,p):continue
+			for role in Operations.decision_roles(w,w.Realtime.Program,p):
+				if role not in available_roles:available_roles.append(role)
 	var stamp:=Time.get_ticks_usec() if w.perf_collect else 0
 	for p in choices:
 		if not w.get_meta("exact_native_skill_cache",true):
@@ -1037,6 +1078,13 @@ static func autonomous_native(w,s:Dictionary,a:Dictionary,use_archive:bool=false
 				if not w.get_meta("exact_native_skill_cache",true) or executable(w,s,a,p):return {} if p.base=="TACKLE" and locked=="" else p
 			continue
 		var merit:=native_utility(w,s,a,b,p,m,has_attack)
+		if not partner_traits.is_empty():merit=Partner.move_preference(w,a,b,p,partner_traits,merit)
+		merit=Operations.decision_utility(w,w.Realtime.Program,p,tactical_sample,partner_traits,merit,available_roles)
+		merit=Operations.temperament_utility(w,w.Realtime.Program,p,merit,temperament)
+		merit=Operations.lived_utility(w,w.Realtime.Program,p,merit,learned)
+		# Old exclusive and learned tactic receipts remain readable/executable
+		# in the existing motor until their locked owner is migrated. They
+		# no longer determine the autonomous candidate shortlist.
 		# Native utility and eligibility are read-only. An inferior score
 		# cannot win even if its expensive collision/receipt gate passes.
 		if merit>score and (not w.get_meta("exact_native_skill_cache",true) or executable(w,s,a,p)):score=merit;best=p
@@ -1158,7 +1206,11 @@ static func venue_permits(s:Dictionary,move:String)->bool:
 	if Combo.ranged(move) and (s.get("group",false) or s.get("spatial_bout",false) or s.get("water_combat",false)):return false
 	if spatial_shift(move): return not s.has("cave") and not s.get("airborne_combat",false) and not s.get("water_combat",false) and (not s.get("group",false) or s.get("hostile",false))
 	if s.get("water_combat",false): return ranged(move) or (melee(move) and move.begins_with(Capability.PREFIX))
-	if s.get("group",false): return Group.permits(move)
+	if s.get("group",false):
+		# Native barrier already uses the original intercept executor. Admit it
+		# in Max sessions; no fabricated protection on a status cast.
+		if barrier(move) and s.get("rt",{}).get("special_forms",{}).values().any(func(p):return p.get("kind")=="dynamax"):return true
+		return Group.permits(move)
 	if s.has("cave"): return not area(move) and not morph(move) and not transform(move)
 	if s.get("airborne_combat",false): return move in ["TACKLE","QUICKATTACK","MIMIC","TRANSFORM"] or barrier(move) or boost(move) or sound(move) or ranged(move) or (melee(move) and move!="WRAP")
 	return true
@@ -1178,13 +1230,16 @@ static func condition_met(w,s:Dictionary,a:Dictionary,recipe:Dictionary)->bool:
 		"unbound": return not bound
 	return false
 static func resolved_mix(w,a:Dictionary,recipe:Dictionary)->Dictionary:
+	var c:Dictionary=w.Realtime.TransformSkill.SpecialBattle.damage_conversion(w,a,recipe)
+	if not c.is_empty():return {str(c.type):100}
 	var mix:Dictionary=recipe.get("mix",{})
 	var rule:String=Registry.POWER_RULES.get(recipe.get("base",""),"")
 	var s:Dictionary=EnvironmentSkill.current(w,a)
 	if mix.size()==1 and mix.values()[0]==100:
 		var type:=""
+		if rule=="tera_normal":type=str(w.Realtime.TransformSkill.tera_state(w,a).get("type",""))
 		if rule=="natural_gift":type=s.get("rt",{}).get("motors",{}).get(a.uid,{}).get("attack",{}).get("natural_gift",w.Realtime.Items.gift_info(a.held_item)).get("type","")
-		if rule=="weather_type":type={"sun":"FIRE","rain":"WATER","sand":"ROCK","hail":"ICE","snow":"ICE"}.get(EnvironmentSkill.weather(s),"")
+		if rule=="weather_type":type={"sun":"FIRE","rain":"WATER","sand":"ROCK","hail":"ICE","snow":"ICE"}.get(EnvironmentSkill.weather(s,w),"")
 		if rule=="terrain_type" and EnvironmentSkill.grounded(w,a):type={"grass":"GRASS","electric":"ELECTRIC","psychic":"PSYCHIC","misty":"FAIRY"}.get(EnvironmentSkill.active(s,"terrain").get("kind",""),"")
 		if rule=="iv_type":
 			var n:=0
@@ -1192,6 +1247,7 @@ static func resolved_mix(w,a:Dictionary,recipe:Dictionary)->Dictionary:
 			for i in range(axes.size()):n+=(int(a.iv[axes[i]])%2)<<i
 			type=["FIGHTING","FLYING","POISON","GROUND","ROCK","BUG","GHOST","STEEL","FIRE","WATER","GRASS","ELECTRIC","PSYCHIC","ICE","DRAGON","DARK"][floori(float(n)*15.0/63.0)]
 		if not type.is_empty():mix={type:100}
+	if mix=={"NORMAL":100} and AbilityEffects.aerilate(w,a,recipe):mix={"FLYING":100}
 	if mix.has("NORMAL") and not EnvironmentSkill.active(s,"ion").is_empty():
 		mix=mix.duplicate();mix.ELECTRIC=int(mix.get("ELECTRIC",0))+int(mix.NORMAL);mix.erase("NORMAL")
 	return mix
@@ -1204,8 +1260,9 @@ static func damage_mix(w,a:Dictionary,recipe:Dictionary)->Dictionary:
 		if types.size()>1:mix={types[1]:100}
 	return mix
 static func damage_effectiveness(w,a:Dictionary,b:Dictionary,recipe:Dictionary,t:String)->float:
+	if t=="STELLAR":return 2.0 if not w.Realtime.TransformSkill.tera_state(w,b).is_empty() else 1.0
 	var rule:String=Registry.POWER_RULES.get(recipe.get("base",""),"")
-	var effectiveness:float=w.Combat.effectiveness_types(w.Realtime.TransformSkill.types(w,b),t,w.Realtime.TransformSkill.ability(a),rule) if rule=="water_weakness" else w.Combat.effectiveness(w,a,b,t)
+	var effectiveness:float=w.Combat.effectiveness_types(w.Realtime.TransformSkill.types(w,b),t,w.Realtime.TransformSkill.ability(a,w),rule) if rule=="water_weakness" else w.Combat.effectiveness(w,a,b,t)
 	if rule=="flying_press":effectiveness*=w.Combat.effectiveness(w,a,b,"FLYING")
 	return effectiveness
 static func weighted_multiplier(w,a:Dictionary,b:Dictionary,recipe:Dictionary,element_factors:Dictionary={})->float:
@@ -1213,9 +1270,9 @@ static func weighted_multiplier(w,a:Dictionary,b:Dictionary,recipe:Dictionary,el
 	var mix:=damage_mix(w,a,recipe)
 	var types:Array=w.Realtime.TransformSkill.types(w,a)
 	for t in mix:
-		var stab:=1.5 if t in types else 1.0
+		var stab:=AbilityEffects.stab(w,a,t)
 		var effectiveness:=damage_effectiveness(w,a,b,recipe,t)
-		var part:float=float(mix[t])/100.0*stab*effectiveness*w.Realtime.Items.type_factor(a,t,w)*w.Realtime.Items.effectiveness_factor(w,a,b,effectiveness)*EnvironmentSkill.element_factor(w,a,b,t,recipe.base)
+		var part:float=float(mix[t])/100.0*stab*effectiveness*w.Realtime.Items.type_factor(a,t,w)*w.Realtime.Items.effectiveness_factor(w,a,b,effectiveness)*EnvironmentSkill.element_factor(w,a,b,t,recipe.base)*AbilityEffects.element(w,a,b,t,effectiveness)
 		total+=part*float(element_factors.get(t,1.0))
 	return total
 static func valid_terminal(w,s:Dictionary,a:Dictionary,attack:Dictionary,receipt:Dictionary)->bool:
@@ -1234,9 +1291,20 @@ static func successful_terminal(receipt:Dictionary)->bool:
 static func settle(w,s:Dictionary,a:Dictionary,attack:Dictionary,receipt:Dictionary)->void:
 	chain_settle(w,s,a,attack,receipt)
 	if not valid_terminal(w,s,a,attack,receipt):return
+	w.Realtime.TransformSkill.SpecialBattle.settle_stellar(w,s,a,attack,receipt)
+	w.Realtime.TransformSkill.SpecialBattle.settle_max(w,s,a,attack,receipt)
+	w.Realtime.TransformSkill.SpecialBattle.z_settle(w,s,a,attack,receipt)
 	var success:=successful_terminal(receipt)
 	Energy.settle(w,s,a,attack,receipt,success)
 	Wisdom.settle(w,a,receipt,success)
+	if success and not attack.get("copy_origin",{}) and not attack.get("transform_origin",{}):
+		var program:Dictionary=attack.get("program",{})
+		if program.is_empty():program=native_recipe(w,str(receipt.move))
+		var roles:=Operations.decision_roles(w,w.Realtime.Program,program) if not program.is_empty() else []
+		if demonstrated_damage(receipt):
+			w.Realtime.Traits.learn_lived(a,"contact" if "contact" in roles else "ranged",5)
+			w.Experience.rescue_contact(w,a,s,receipt)
+		elif receipt.effect=="defense" and receipt.rt.get("reason")=="intercept":w.Realtime.Traits.learn_lived(a,"guard",5)
 	if attack.has("copy_origin") or attack.has("transform_origin") or attack.get("native_origin",false): return
 	if not attack.has("program") or not a.has("skill_research"): return
 	var r:Dictionary=records(a).get(recipe_key(attack.program),{})
@@ -1252,7 +1320,19 @@ static func settle(w,s:Dictionary,a:Dictionary,attack:Dictionary,receipt:Diction
 		if damage>int(r.get("performance",{}).get("damage",0)):
 			r.performance={"serial":int(receipt.serial),"damage":damage,"cost":int(receipt.stamina_cost)}
 	if success:r.hits=int(r.hits)+1
-	if r.hits==MASTERY_HITS and receipt.effect in ["damage","defense","speed","heal","combo","debuff","morph","area_multi","copy","transform","status","branch_multi","space"]:
+	if r.trials==12 and r.hits<MASTERY_HITS:
+		w.Realtime.Traits.learn_lived(a,"bottleneck",1)
+		w.event("partner_research_bottleneck",a.uid,{"recipe":r.recipe,"trials":r.trials,"hits":r.hits})
+	# A research recipe used successfully against a real, sufficiently
+	# challenging opponent counts toward the same training interval as a
+	# target. No extra bond for repeated casts, or unchallenging opponents.
+	if success and (demonstrated_damage(receipt) or receipt.effect in ["heal","defense","status","debuff","speed"] and (receipt.rt.get("reason")=="heal" or receipt.rt.get("reason")=="intercept" or receipt.rt.get("status_effect",{}).get("applied",false) or receipt.rt.get("secondary",{}).get("applied",false))) and a.get("custody","")=="trainer":
+		var owner:String=a.get("trainer_id","")
+		var foe:Dictionary=w.animals.get(receipt.target,{})
+		if owner!="" and owner in [str(s.get("trainer_bout","")),str(s.get("field_trainer",""))] and not foe.is_empty() and int(foe.level)>=maxi(1,int(a.level)-5) and Partner.reward_due(a,owner,"training",w.minute):
+			if Partner.earned(w,a,owner,"training",describe(attack.program)+" · 实战",foe.uid,720):
+				w.event("partner_training_progress",a.uid,{"trainer":owner,"serial":receipt.serial,"move":receipt.move,"hits":r.hits})
+	if success and r.hits==MASTERY_HITS and receipt.effect in ["damage","defense","speed","heal","combo","debuff","morph","area_multi","copy","transform","status","branch_multi","space"]:
 		w.event("skill_mastered",a.uid,{"recipe":r.recipe,"serial":receipt.serial})
 static func lane_contacts(p:Dictionary,d:Dictionary)->Dictionary:
 	var result:Dictionary={}
@@ -1455,12 +1535,86 @@ static func target_sweep(w,a:Dictionary,r:Dictionary,p:Dictionary,origin:Vector2
 	if not terrain.has("cell") or r.is_empty() or w.pos(terrain.cell)!=w.pos(r.cell) or blocker<0 or blocker+0.00001<float(terrain.fraction):return {"reason":"blocked"}
 	if not carrier.contact_enabled(attack,heading,age):return {"reason":"blocked"}
 	return {"reason":"contact","contact":f.lerp(t,float(terrain.fraction)),"age":age,"shape":shape}
+## Read-only physical candidate evaluation, shared by the actual cast and
+## a trainer's approach intent. A candidate cannot create a hit or SP debit.
+static func target_lane(w,a:Dictionary,r:Dictionary,p:Dictionary,origin:Vector2)->Dictionary:
+	var B=w.Entities.Buildings;var center:=Vector2(w.pos(r.cell)*32)
+	var projectile:bool=p.carrier!="part_contact"
+	var distance:=origin.distance_to(center)
+	if distance<1 or distance>(192.0 if projectile else 48.0):return {}
+	var heading:=origin.direction_to(center)
+	if projectile:
+		for age in range(1,Delivery.max_age(p)+1):
+			var hit:=target_sweep(w,a,r,p,origin,heading,age)
+			if hit.is_empty():continue
+			return hit if hit.reason=="contact" else {}
+	else:
+		var prev:Vector2=BodySkill.program_state(a,p,origin,heading,0).point
+		for age in range(1,BodySkill.ACTIVE+1):
+			var next:Vector2=BodySkill.program_state(a,p,origin,heading,age).point
+			var hit:float=w.Realtime.Carrier.swept_box(prev,next,center,Vector2.ONE*B.trunk(r).x)
+			if hit>=0:
+				var contact:=prev.lerp(next,hit)
+				return {"contact":contact} if w.Habitat.sight_clear(w,Vector3(origin.x,origin.y,8),Vector3(contact.x,contact.y,8)) else {}
+			prev=next
+	return {}
+## Use the existing native motion queue and route owner to find a clear
+## release position. No state is committed until ordinary motion accepts
+## a step. The caller retains its existing bounded interaction intent.
+static func target_prepare(w,a:Dictionary,r:Dictionary,trainer:String,at:Vector2i,authorized:bool=false)->String:
+	if a.is_empty() or not a.alive or a.hp<=0 or not w.Trainer.owned(a,trainer) or not w.visible_body(a) or not w.Profiles.mobile(a) or a.attached!="" or a.has("underground") or a.has("rt_air") or a.has("rt_space") or w.SpatialMotion.airborne(a) or w.duel_of(a.uid)!="" or w.Defense.active(a):return "blocked"
+	var contact:bool=w.Trainer.contact(w,trainer,at,a,6)
+	# A previously heard bounded command can survive a short obstruction
+	# while walking. Casting itself still requires renewed physical contact.
+	if not contact and (not authorized or w.distance(at,w.pos(a.cell))>8):return "blocked"
+	if a.has("rt_walk"):return "moving"
+	var p:=compile(a.get("skill_research",{}).get("recipe",{}))
+	if not target_recipe(p) or not knows(w,a,p) or not stage_ready(w,a,p) or target_cast_active(w,a.uid):return "blocked"
+	if contact and not target_lane(w,a,r,p,w.Motor.point(a)).is_empty():return "ready"
+	if a.hunger>=39 or a.thirst>=50 or a.energy<30 or a.sleep_pressure>=75 or w.Injury.needs_rest(a):return "blocked"
+	# The shared motion owner permits only one settled segment per biological
+	# boundary. A legal first step is not a failed multi-step approach.
+	if w.space_segments.get(a.uid,{}).get("minute",-1)==w.minute:return "moving"
+	var here:Vector2i=w.pos(a.cell);var center:Vector2i=w.pos(r.cell)
+	# Small bodies often cannot strike from a 32px tile center. Seek a
+	# legal stance inside the current cell via the existing continuous
+	# motor; no teleport or hit-radius increase.
+	if contact and p.carrier=="part_contact" and w.distance(here,center)==1:
+		var origin:Vector2=w.Motor.point(a);var heading:=origin.direction_to(Vector2(center*32))
+		for i in range(2,17,2):
+			var point:Vector2=origin+heading*float(i)
+			if Vector2i(roundi(point.x/32.0),roundi(point.y/32.0))!=here:continue
+			if target_lane(w,a,r,p,point).is_empty():continue
+			if w.Motor.queue_ground_point(w,a,point):return "moving"
+	var radius:=1 if p.carrier=="part_contact" else 6
+	var options:Array[Vector2i]=[]
+	for y in range(-radius,radius+1):
+		for x in range(-radius,radius+1):
+			var q:=center+Vector2i(x,y)
+			if q==here or q==center or q==at or w.distance(at,q)>6 or not w.inside(q) or not w.Entities.surface_passable(w,a,q):continue
+			options.append(q)
+	options.sort_custom(func(x,y):return w.distance(here,x)<w.distance(here,y))
+	var blocked:Dictionary={}
+	for b in w.animals.values():
+		if b.uid!=a.uid and w.visible_body(b) and b.attached=="" and not w.SpatialMotion.airborne(b):blocked[w.key(w.pos(b.cell))]=true
+	var goals:Array=[]
+	for q in options:
+		if blocked.has(w.key(q)) or not w.Habitat.sight_clear(w,Vector3(at.x*32.0,at.y*32.0,16),Vector3(q.x*32.0,q.y*32.0,8)):continue
+		if target_lane(w,a,r,p,Vector2(q*32)).is_empty():continue
+		goals.append(q)
+	if goals.is_empty():return "blocked"
+	var origin:Vector2=w.Motor.point(a)
+	var route:Array=w.Motor.LocalReach.physical_path(w,here,goals,12,blocked,func(f:Vector2i,t:Vector2i):
+		return w.Entities.surface_passable(w,a,t) and w.Motor.clear(w,a,origin if f==here else Vector2(f*32),Vector2(t*32)))
+	if not route.is_empty() and w.Motor.queue_ground(w,a,route[0],"crawl"):return "moving"
+	return "blocked"
 static func target_practice(w,a:Dictionary,r:Dictionary)->bool:
 	if a.is_empty() or not w.animals.has(a.uid) or not is_same(w.animals[a.uid],a) or not a.alive or a.is_egg or a.hp<=0 or not w.visible_body(a) or a.attached!="" or a.has("rt_walk") or a.has("rt_space") or a.has("rt_air") or a.has("underground") or w.SpatialMotion.airborne(a) or w.duel_of(a.uid)!="":return false
 	var B=w.Entities.Buildings
 	if not B.is_building(r) or not w.resources.has(r.id) or not is_same(w.resources[r.id],r) or not B.TYPES.get(B.type_of(r),{}).get("training",false) or r.building.hp<=1:return false
+	if B.TYPES[B.type_of(r)].get("research_lab",false) and not B.power_active(w,r):return false
 	var row:Dictionary=a.get("skill_research",{})
-	var p:Dictionary=row.get("recipe",{})
+	var p:Dictionary=compile(row.get("recipe",{}))
 	if not target_recipe(p) or not knows(w,a,p) or not stage_ready(w,a,p) or int(row.trials)>=MAX_TRIALS or target_cast_active(w,a.uid):return false
 	var origin:Vector2=w.Motor.point(a);var center:=Vector2(w.pos(r.cell)*32)
 	var projectile:bool=p.carrier!="part_contact"
@@ -1468,26 +1622,13 @@ static func target_practice(w,a:Dictionary,r:Dictionary)->bool:
 	var move:Dictionary=Capability.damage_record(p) if Capability.internal(p.base) else w.individual.catalog.get_record("moves",p.base)
 	if int(move.get("base_damage",0))<=0:return false
 	var heading:=origin.direction_to(center)
-	var contact:Vector2=origin;var found:=false
+	var contact:Vector2=origin
 	var witness:Dictionary={}
 	if projectile:
 		if w.world_fields.size()>=w.WorldFields.MAX_FIELDS or not w.admit_carrier(a,p):return false
-		for age in range(1,Delivery.max_age(p)+1):
-			var hit:=target_sweep(w,a,r,p,origin,heading,age)
-			if hit.is_empty():continue
-			if hit.reason!="contact":return false
-			found=true
-			break
-	else:
-		var prev:Vector2=BodySkill.program_state(a,p,origin,heading,0).point
-		for age in range(1,BodySkill.ACTIVE+1):
-			var next:Vector2=BodySkill.program_state(a,p,origin,heading,age).point
-			var hit:float=w.Realtime.Carrier.swept_box(prev,next,center,Vector2.ONE*B.trunk(r).x)
-			if hit>=0:
-				contact=prev.lerp(next,hit);found=true;break
-			prev=next
-		if not w.Habitat.sight_clear(w,Vector3(origin.x,origin.y,8),Vector3(contact.x,contact.y,8)):return false
-	if not found:return false
+	var lane:=target_lane(w,a,r,p,origin)
+	if lane.is_empty():return false
+	contact=lane.contact
 	var paid:=Stamina.spend(a,p.base,0,p)
 	if paid.is_empty():return false
 	paid.program=p.duplicate(true)
@@ -1511,13 +1652,25 @@ static func settle_target(w,a:Dictionary,r:Dictionary,p:Dictionary,paid:Dictiona
 		strength=sqrt(float(stats.get("SPECIAL_ATTACK" if int(move.get("category",0))==1 else "ATTACK",1)))*float(move.base_damage)/20.0*Energy.factor(w,a,p)
 	var damage:=mini(before-1,clampi(roundi(strength*float(Stamina.output_percent(p))/100.0),1,60))
 	r.building.hp-=damage
+	w.Entities.Buildings.notice_damage(w,r,before)
 	var serial:=int(w.totals.get("battle_serial",0))+1
 	w.totals.battle_serial=serial
 	row.trials+=1;row.hits+=1;row.last_serial=serial
-	var receipt:Dictionary={"serial":serial,"program":p.duplicate(true),"target":r.id,"before":before,"after":r.building.hp,"damage":damage,"payment":paid,"origin":w.Motor.pack(origin),"contact":w.Motor.pack(contact)}
+	var receipt:Dictionary={"serial":serial,"program":p.duplicate(true),"target":r.id,"target_type":w.Entities.Buildings.type_of(r),"before":before,"after":r.building.hp,"damage":damage,"payment":paid,"origin":w.Motor.pack(origin),"contact":w.Motor.pack(contact)}
 	if projectile:receipt.carrier_witness=witness
 	if cast!="":receipt.cast=cast
 	w.event("skill_target_contact",a.uid,receipt)
+	if row.hits>=MASTERY_HITS:observe_target(w,a,receipt)
+	var owner:String=a.get("trainer_id","")
+	var trainer:Dictionary=w.Entities.Buildings.owner_body(w,owner)
+	var at:Vector2i=w.player_obstacle if owner==w.Trainer.PLAYER else w.pos(trainer.cell) if not trainer.is_empty() and trainer.alive and trainer.hp>0 else Vector2i(-100,-100)
+	if owner!="" and w.inside(at) and w.Trainer.contact(w,owner,at,a,6):
+		var due:=Partner.reward_due(a,owner,"training",w.minute)
+		if due and Partner.note(w,a,owner,"training",describe(p)):
+			var stat:="SPECIAL_ATTACK" if int(move.get("category",0))==1 else "ATTACK"
+			var ev_before:int=a.ev[stat]
+			w.individual.unit(a).add_ev(stat,Partner.training_gain(a,owner))
+			w.event("partner_training_gain",a.uid,{"trainer":owner,"serial":serial,"stat":stat,"gain":int(a.ev[stat])-ev_before,"hits":row.hits,"move":p.base})
 	if row.hits==MASTERY_HITS:w.event("skill_mastered",a.uid,{"recipe":p,"serial":serial})
 	return true
 ## WorldFields owns time, identity, persistence and the normal GAS runner.
@@ -1586,13 +1739,25 @@ static func valid_target_fields(snapshot:Dictionary,actors:Dictionary,now:int,pe
 		if not ended.has(id) and not snapshot.get("world_fields",{}).has(id):return false
 	return true
 static func target_recipe(p:Dictionary)->bool:
-	return p.get("carrier") in ["part_contact","ball","line","net","cloud"] and p.keys().all(func(k):return k in ["base","carrier","mix","output","payload","vm"]) and (not p.has("payload") or p.payload==[{"kind":"damage","share":100}]) and valid_program(p) and (not p.has("vm") or (p.carrier!="part_contact" and not VM.reactive(p.vm))) and not p.get("base","") in ["COUNTER","BIND","WRAP"] and not Counter.RULES.has(p.get("base","")) and not Registry.ACTION_RULES.has(p.get("base","")) and Combo.count(p.base)==0
+	# JSON journals represent integral fields as floats. Use the same
+	# canonical compiler as every other recipe consumer before inspecting
+	# the allocated effects; do not reject a saved legal recipe by type.
+	var q:=compile(p)
+	return q.get("carrier") in ["part_contact","ball","line","net","cloud"] and q.keys().all(func(k):return k in ["base","carrier","mix","output","payload","vm"]) and (not q.has("payload") or q.payload==[{"kind":"damage","share":100}]) and (not q.has("vm") or (q.carrier!="part_contact" and not VM.reactive(q.vm))) and not q.get("base","") in ["COUNTER","BIND","WRAP"] and not Counter.RULES.has(q.get("base","")) and not Registry.ACTION_RULES.has(q.get("base","")) and Combo.count(q.base)==0
+static func training_recipe(w,a:Dictionary,move:String)->Dictionary:
+	var p:=native_recipe(w,move)
+	if p.is_empty() or p.base=="TACKLE" or not valid_program(p) or not (attack_power(w,p)>0.0 or recovery(move) or barrier(move) or move in Registry.STATUS_CONTACT or Registry.DEBUFFS.has(move)) or not knows(w,a,p) or p.mix.keys().any(func(t):return Energy.blocked(w,a,t)):return {}
+	return p
 static func valid_target_receipt(a:Dictionary,d:Dictionary)->bool:
 	if not d.get("program") is Dictionary or not target_recipe(d.program) or (a.get("species_id","")=="HUMAN" and not Human.physical_recipe(d.program)) or not d.get("payment") is Dictionary or d.payment.get("program")!=d.program or not Stamina.valid_cost(d.payment,d.program.base):return false
 	if not d.get("target") is String or not d.target.begins_with("structure:"):return false
 	for k in ["serial","before","after","damage"]:
 		if not integral(d.get(k)) or d[k]<1:return false
-	if d.before>120 or d.before-d.after!=d.damage or d.damage>60:return false
+	var kind:Variant=d.get("target_type","ECO_BUILD_TRAINING_TARGET")
+	if not kind is String:return false
+	var B=load("res://runtime/ecology/ecology_buildings.gd")
+	var spec:Dictionary=B.TYPES.get(kind,{})
+	if not spec.get("training",false) or d.before>int(spec.hp) or d.before-d.after!=d.damage or d.damage>60:return false
 	if not BodySkill.Motor.valid_pair(d.get("origin"),10000000) or not BodySkill.Motor.valid_pair(d.get("contact"),10000000):return false
 	var xy:Array=d.target.get_slice(":",1).split("_")
 	if xy.size()!=2 or not str(xy[0]).is_valid_int() or not str(xy[1]).is_valid_int():return false
@@ -1614,7 +1779,7 @@ static func valid_target_receipt(a:Dictionary,d:Dictionary)->bool:
 	return origin.distance_to(center)<=48.001 and origin.distance_to(contact)<=48.001 and maxf(offset.x,offset.y)<=10.01
 static func valid_research_receipts(actors:Dictionary,events:Array)->bool:
 	var counts:Dictionary={}; var started:Dictionary={}; var first_serial:=0; var by_actor:Dictionary={}; var lane_witness:Dictionary={}
-	var demonstrations:Dictionary={};var arrivals:Dictionary={};var index:=0
+	var demonstrations:Dictionary={};var target_demonstrations:Dictionary={};var target_observations:Dictionary={};var arrivals:Dictionary={};var index:=0
 	for a in actors.values():
 		if a.has("skill_research"): by_actor[a.uid]=records(a)
 	for a in actors.values():
@@ -1635,6 +1800,18 @@ static func valid_research_receipts(actors:Dictionary,events:Array)->bool:
 			if e.kind=="skill_research_started":
 				if started.has(id): return false
 				started[id]=index
+		if e.kind=="skill_target_observed":
+			if not actors.has(e.uid) or not d.get("mentor") is String or d.mentor==e.uid or not integral(d.get("serial")) or d.serial<1 or not d.get("lesson") is String or d.lesson!=target_lesson_session(d.mentor,int(e.minute)) or not BodySkill.Motor.valid_pair(d.get("point"),10000000):return false
+			var key:String=e.uid+"|"+str(int(d.serial))
+			if target_observations.has(key):return false
+			var prior:Dictionary=target_demonstrations.get(int(d.serial),{})
+			if prior.is_empty():
+				if events.size()<500 or (first_serial>0 and int(d.serial)>=first_serial):return false
+			else:
+				if prior.uid!=d.mentor or prior.minute!=e.minute:return false
+				var at:=BodySkill.Motor.unpack(d.point)
+				if at.distance_to(BodySkill.Motor.unpack(prior.data.origin))>160.001 or at.distance_to(BodySkill.Motor.unpack(prior.data.contact))>192.001:return false
+			target_observations[key]=d
 		if e.kind=="skill_mentored":
 			var k:=recipe_key(d.get("recipe"))
 			if not by_actor.get(e.uid,{}).has(k) or not by_actor.get(d.get("mentor",""),{}).has(k) or not d.get("serials") is Array or not d.get("sessions") is Array or d.serials.size()!=d.sessions.size() or d.serials.size()<MENTOR_SESSIONS: return false
@@ -1643,8 +1820,13 @@ static func valid_research_receipts(actors:Dictionary,events:Array)->bool:
 				if not integral(d.serials[i]) or d.serials[i]<1 or not d.sessions[i] is String or sessions.has(d.sessions[i]): return false
 				sessions[d.sessions[i]]=true
 				if first_serial>0 and d.serials[i]>=first_serial:
-					var prior:Dictionary=demonstrations.get(int(d.serials[i]),{})
-					if prior.is_empty() or prior.uid!=d.mentor or not demonstrated_damage(prior.data,e.uid) or prior.data.session!=d.sessions[i] or not same_recipe(prior.data.program,d.recipe): return false
+					if d.sessions[i].begins_with("target_lesson:"):
+						var proof:Dictionary=target_observations.get(e.uid+"|"+str(int(d.serials[i])),{})
+						var prior:Dictionary=target_demonstrations.get(int(d.serials[i]),{})
+						if proof.is_empty() or prior.is_empty() or proof.mentor!=d.mentor or proof.lesson!=d.sessions[i] or prior.uid!=d.mentor or not same_recipe(prior.data.program,d.recipe):return false
+					else:
+						var prior:Dictionary=demonstrations.get(int(d.serials[i]),{})
+						if prior.is_empty() or prior.uid!=d.mentor or not demonstrated_damage(prior.data,e.uid) or prior.data.session!=d.sessions[i] or not same_recipe(prior.data.program,d.recipe): return false
 		if e.kind=="skill_target_contact":
 			if not actors.has(e.uid) or not valid_target_receipt(actors[e.uid],d):return false
 			if first_serial==0:first_serial=int(d.serial)
@@ -1654,6 +1836,7 @@ static func valid_research_receipts(actors:Dictionary,events:Array)->bool:
 			var row:Dictionary=counts.get(id,{"trials":0,"hits":0,"last":0})
 			if d.serial<=row.last:return false
 			row.trials+=1;row.hits+=1;row.last=int(d.serial);counts[id]=row
+			target_demonstrations[int(d.serial)]=e
 			continue
 		if e.kind!="battle_action": continue
 		if first_serial==0: first_serial=int(d.get("serial",0))
@@ -2035,6 +2218,14 @@ static func efficiency_candidate(w,a:Dictionary,b:Dictionary)->Dictionary:
 		if value>score+0.000001: best=p; score=value
 	return best
 static func prepare_autonomous(w,a:Dictionary,partner:Dictionary={})->bool:
+	var before:=recipe_key(a.get("skill_research",{}).get("recipe",{}))
+	if not prepare_autonomous_impl(w,a,partner):return false
+	var r:Dictionary=a.get("skill_research",{});var after:=recipe_key(r.get("recipe",{}))
+	if after!="" and after!=before and int(r.get("trials",-1))==0 and r.get("origin","")=="grammar":
+		w.Relations.remember(a,{"kind":"life_research_plan","minute":w.minute,"data":{"recipe":after}})
+		w.event("partner_research_proposed",a.uid,{"recipe":r.recipe})
+	return true
+static func prepare_autonomous_impl(w,a:Dictionary,partner:Dictionary={})->bool:
 	if not w.realtime_combat_enabled or not w.Combat.eligible(w,a,not partner.is_empty()) or a.energy<70 or a.hunger>=35 or a.thirst>=40 or w.Realtime.Traits.curiosity(a)<58: return false
 	# A retired human supernatural recipe must not stall the common research loop.
 	if a.get("species_id","")=="HUMAN" and not Human.physical_recipe(a.get("skill_research",{}).get("recipe",{})) and a.has("skill_research"):
@@ -2063,6 +2254,19 @@ static func prepare_autonomous(w,a:Dictionary,partner:Dictionary={})->bool:
 		if not plan.is_empty() and configure_chain(w,a,plan,true):
 			a.skill_composed_serial=int(w.totals.get("battle_serial",0))
 			return true
+	# Establish a measurable, affordable baseline before proposing a complex
+	# first experiment. This is the same existing innate grammar and energy
+	# legality, not a fixed species or move-specific research path.
+	if records(a).is_empty() and not partner.is_empty():
+		var baseline:Dictionary={};var merit:float=-INF
+		for seed in Capability.candidates(a,w):
+			var candidate:=compile(seed)
+			if candidate.is_empty() or candidate.has("delivery") or candidate.has("vm") or not knows(w,a,candidate) or not stage_ready(w,a,candidate):continue
+			var damage:=decision_damage(w,a,partner,candidate)
+			if damage<=0:continue
+			var value:=damage/maxf(1.0,float(Energy.battle_cost(w,a,candidate)))
+			if value>merit:merit=value;baseline=candidate
+		if not baseline.is_empty() and configure(w,a,baseline,"grammar"):return true
 	if not partner.is_empty():
 		var specific:=Wisdom.repair(w,a,partner,w.Realtime.Program,records(a),true)
 		if not specific.is_empty() and configure(w,a,specific,"grammar"):return true
@@ -2100,6 +2304,7 @@ static func can_learn_base(w,a:Dictionary,move:String)->bool:
 ## A local prospective teacher is only a scheduling preference. It
 ## grants no recipe or mastery until actual paid demonstrations exist.
 static func mentor_compatible(w,a:Dictionary,p:Dictionary)->bool:
+	if a.get("species_id","")=="HUMAN" and not Human.physical_recipe(p):return false
 	if p.is_empty() or records(a).has(recipe_key(p)) or not can_learn_base(w,a,p.base):return false
 	if Capability.internal(p.base):return knows(w,a,p)
 	var known:Dictionary={}
@@ -2116,6 +2321,31 @@ static func mentor_prospect(w,a:Dictionary,b:Dictionary)->bool:
 	if a.uid==b.uid or int(a.relationships.get(b.uid,{}).get("trust",0))<45:return false
 	var r:Dictionary=b.get("skill_research",{})
 	return r.get("equipped",false) and int(r.get("hits",0))>=MASTERY_HITS and not b.has("skill_chain") and mentor_compatible(w,a,r.recipe)
+# Observation is earned at contact time, not inferred from current proximity.
+# The original journal is the only proof; a new recipe still needs practice.
+static func target_lesson_session(teacher:String,minute:int)->String:
+	return "target_lesson:"+teacher+":"+str(minute)
+static func mentor_near(w,a:Dictionary,b:Dictionary)->bool:
+	return not b.is_empty() and b.alive and b.hp>0 and not b.get("is_egg",false) and w.visible_body(a) and w.visible_body(b) and not b.has("underground") and w.distance(w.pos(a.cell),w.pos(b.cell))<=5 and int(a.relationships.get(b.uid,{}).get("trust",0))>=45 and w.Realtime.Traits.willing(a,b,"social") and w.Realtime.Traits.willing(b,a,"social")
+static func observe_target(w,b:Dictionary,receipt:Dictionary)->void:
+	var session:=target_lesson_session(b.uid,w.minute)
+	var seen:Dictionary={}
+	for e in w.recent_events("skill_target_observed"):
+		if e.data.get("lesson","")==session:seen[e.uid]=true
+	var origin:=BodySkill.Motor.unpack(receipt.origin)
+	var contact:=BodySkill.Motor.unpack(receipt.contact)
+	var count:=0
+	for uid in b.relationships:
+		if count>=4:break
+		var a:Dictionary=w.animals.get(uid,{})
+		if a.is_empty() or a.uid==b.uid or seen.has(uid) or not a.alive or a.hp<=0 or a.is_egg or a.has("containment") or not mentor_near(w,a,b) or not w.Combat.eligible(w,a) or not mentor_compatible(w,a,receipt.program):continue
+		var pos:Vector3=w.Motor.point3(w,a)
+		var at:=Vector2(pos.x,pos.y)
+		if at.distance_to(origin)>160 or at.distance_to(contact)>192:continue
+		if not w.Habitat.sight_clear(w,pos+Vector3(0,0,12),Vector3(contact.x,contact.y,12)):continue
+		w.Profiles.Size.pay_energy(a,maxf(0.0,a.energy-0.5))
+		w.event("skill_target_observed",uid,{"mentor":b.uid,"serial":receipt.serial,"lesson":session,"point":w.Motor.pack(at)})
+		count+=1
 static func mentor_offer(w,a:Dictionary)->Dictionary:
 	if not w.Combat.eligible(w,a): return {}
 	var observed:Dictionary={}; var existing:=records(a)
@@ -2132,6 +2362,23 @@ static func mentor_offer(w,a:Dictionary)->Dictionary:
 		var item:Dictionary=observed.get(id,{"mentor":e.uid,"recipe":compile_contact(d.program),"sessions":{},"serials":[]})
 		if not item.sessions.has(d.session):
 			item.sessions[d.session]=true; item.serials.append(int(d.serial))
+		observed[id]=item
+	var contacts:Dictionary={}
+	for e in w.recent_events("skill_target_contact"):contacts[int(e.data.serial)]=e
+	for e in w.recent_events("skill_target_observed"):
+		if e.uid!=a.uid:continue
+		var d:Dictionary=e.data
+		var prior:Dictionary=contacts.get(int(d.serial),{})
+		if prior.is_empty() or prior.uid!=d.mentor or prior.minute!=e.minute or d.lesson!=target_lesson_session(d.mentor,e.minute):continue
+		var mentor:Dictionary=w.animals.get(d.mentor,{})
+		if not mentor_near(w,a,mentor):continue
+		var p:Dictionary=prior.data.program
+		var key:=recipe_key(p)
+		if not mentor_compatible(w,a,p) or int(records(mentor).get(key,{}).get("hits",0))<MASTERY_HITS:continue
+		var id:String=d.mentor+"|"+key
+		var item:Dictionary=observed.get(id,{"mentor":d.mentor,"recipe":compile_contact(p),"sessions":{},"serials":[]})
+		if not item.sessions.has(d.lesson):
+			item.sessions[d.lesson]=true;item.serials.append(int(d.serial))
 		observed[id]=item
 	var best:Dictionary={};var rank:=-1
 	for item in observed.values():

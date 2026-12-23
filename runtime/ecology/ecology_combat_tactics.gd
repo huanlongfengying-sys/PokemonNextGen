@@ -11,7 +11,7 @@ const MAX_PLAN_TICKS:=84
 const MIN_PLAN_TICKS:=18
 const SEARCH_RANGE:=192.0
 static func enabled(w,s:Dictionary,a:Dictionary,m:Dictionary)->bool:
-	return not s.has("defender") and not s.has("competition") and not s.has("predator") and not s.get("research_pair",false) and not w.Realtime.Program.chain_active(s,a) and not (a.has("skill_research") and not a.skill_research.get("equipped",false)) and not a.has("battle_transform") and not m.has("copied") and not m.has("trainer_order") and m.get("trainer_tactic","auto") in ["auto","attack"] and not w.Realtime.AirSkill.Water.submerged(a) and not M.Jump.active(a)
+	return not s.has("defender") and not s.has("competition") and not s.has("predator") and not s.get("research_pair",false) and not w.Realtime.Program.chain_active(s,a) and not (a.has("skill_research") and not a.skill_research.get("equipped",false) and not a.has("battle_transform")) and not m.has("copied") and not m.has("trainer_order") and m.get("trainer_tactic","auto") in ["auto","attack"] and not w.Realtime.AirSkill.Water.submerged(a) and not M.Jump.active(a)
 static func valid(s:Dictionary,m:Dictionary)->bool:
 	if m.has("tactical_retry") and (not w_int(m.tactical_retry) or m.tactical_retry<0 or m.tactical_retry>s.rt.ticks+12): return false
 	if m.has("tactical_memory"):
@@ -27,6 +27,13 @@ static func w_int(v:Variant)->bool:
 	return (v is int or v is float) and is_finite(float(v)) and float(v)==floorf(float(v))
 static func attack_reach(w,a:Dictionary,b:Dictionary,p:Dictionary)->float:
 	var rt=w.Realtime
+	if p.get("carrier")=="compound":
+		var reach:=0.0
+		for i in range(p.split.size()):
+			var leaf:Dictionary=rt.Program.Capability.compound_leaf(p,i)
+			if rt.Program.decision_damage(w,a,b,leaf)<=0.0 and not rt.Program.Operations.decision_roles(w,rt.Program,leaf).any(func(role):return role in ["bind","status"]):continue
+			reach=maxf(reach,attack_reach(w,a,b,leaf))
+		return reach
 	var move:String=p.get("base","TACKLE")
 	var span:Vector3=w.SpatialMotion.volume(a)+w.SpatialMotion.volume(b)
 	var body:=maxf(span.x,span.y)
@@ -57,18 +64,15 @@ static func attack_reach(w,a:Dictionary,b:Dictionary,p:Dictionary)->float:
 static func option(w,s:Dictionary,a:Dictionary,b:Dictionary)->Dictionary:
 	var rt=w.Realtime
 	var best:Dictionary={}; var merit:=-INF
-	var choices:Array=rt.Program.native_combat_choices(w,s,a).duplicate()
-	var custom:Dictionary=rt.Program.research_selected(w,s,a)
-	if not custom.is_empty() and a.get("skill_research",{}).get("equipped",false): choices.append(custom)
+	var choices:Array=a.battle_transform.recipes.duplicate() if a.has("battle_transform") else rt.Program.native_combat_choices(w,s,a).duplicate()
 	for p in choices:
-		if rt.Program.attack_power(w,p)<=0.0: continue
-		var row:Dictionary=w.individual.catalog.get_record("moves",p.base)
-		var effect:float=w.Combat.effectiveness(w,a,b,str(row.get("type","NORMAL")))
-		if effect<=0: continue
+		var damage:float=rt.Program.decision_damage(w,a,b,p)
+		if damage<=0.0: continue
 		var reach:=attack_reach(w,a,b,p)
-		var value:float=rt.Program.attack_power(w,p)*effect/maxf(60.0,float(rt.Stamina.cost(p.base)))
-		if not rt.Stamina.available(a,p.base): value*=0.65
-		if value>merit: merit=value; best={"recipe":p,"reach":reach,"ranged":rt.Program.ranged(p.base),"ready":rt.Stamina.available(a,p.base) and rt.Program.executable(w,s,a,p)}
+		var ready:bool=rt.Stamina.available(a,p.base,rt.Program.Energy.discount(w,a,p),p)
+		var value:float=damage/maxf(60.0,float(rt.Program.Energy.battle_cost(w,a,p)))
+		if not ready: value*=0.65
+		if value>merit: merit=value; best={"recipe":p,"reach":reach,"ranged":rt.Program.ranged(p.base),"ready":ready and rt.Program.executable(w,s,a,p)}
 	return best
 static func face_vector(a:Dictionary)->Vector3:
 	var d:Vector2={2:Vector2.DOWN,4:Vector2.LEFT,6:Vector2.RIGHT,8:Vector2.UP}.get(int(a.direction),Vector2.DOWN)
@@ -113,8 +117,9 @@ static func context(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->Dict
 	# can guide range positioning, but cannot be launched by this planner.
 	var selected_power:float=rt.Program.attack_power(w,selected) if not selected.is_empty() else 40.0 if not rt.pp_entry(a,"TACKLE").is_empty() else 0.0
 	if selected_power>0 and selected.is_empty(): selected=rt.Program.native_recipe(w,"TACKLE")
-	if selected_power>0 and not selected.is_empty():
-		own={"recipe":selected,"reach":attack_reach(w,a,b,selected),"ranged":rt.Program.ranged(selected.base),"ready":rt.Stamina.available(a,selected.base)}
+	if not selected.is_empty():
+		var local_action:bool=rt.Program.recovery(selected.base) or rt.Program.boost(selected.base) or rt.Program.barrier(selected.base) or rt.Program.spatial_shift(selected.base)
+		own={"recipe":selected,"reach":144.0 if local_action else attack_reach(w,a,b,selected),"ranged":rt.Program.ranged(selected.base),"ready":rt.Stamina.available(a,selected.base,rt.Program.Energy.discount(w,a,selected),selected) and rt.Program.executable(w,s,a,selected),"support":selected_power<=0.0}
 	elif optimized:own=option(w,s,a,b)
 	var span:Vector3=w.SpatialMotion.volume(a)+w.SpatialMotion.volume(b)
 	var body:=maxf(span.x,span.y)
@@ -143,7 +148,7 @@ static func context(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->Dict
 	if s.get("airborne_combat",false) and Profiles.flies(a): speed=minf(M.COMBAT_MAX_PX,M.locomotion_speed(w,a,"flight_escape"))
 	var v:=M.unpack3(foe.air_velocity) if s.get("airborne_combat",false) else Vector3(float(foe.velocity[0]),float(foe.velocity[1]),0)
 	var window:bool=foe.phase=="recovery" or foe.phase=="dash" and not threat.is_empty() and not rt.Cognition.live(s,m)
-	return {"at":f,"target":t,"predicted":t+v.limit_length(M.COMBAT_MAX_PX)*0.30,"forward":face_vector(b),"own":own,"ready":own.get("ready",false) and selected_power>0,"range":reach,"ideal":goal_gap,"body":body,"enemy_reach":enemy_reach,"enemy_ranged":enemy_ranged,"caution":cautious,"speed":speed,"window":window,"escape":escape,"crowd":crowd_context(w,s,a,b),"threat":threat if rt.Cognition.live(s,m) else {},"foe_phase":foe.phase}
+	return {"at":f,"target":t,"predicted":t+v.limit_length(M.COMBAT_MAX_PX)*0.30,"forward":face_vector(b),"own":own,"ready":own.get("ready",false) and not selected.is_empty(),"range":reach,"ideal":goal_gap,"body":body,"enemy_reach":enemy_reach,"enemy_ranged":enemy_ranged,"caution":cautious,"speed":speed,"window":window,"escape":escape,"crowd":crowd_context(w,s,a,b),"threat":threat if rt.Cognition.live(s,m) else {},"foe_phase":foe.phase}
 static func score(w,a:Dictionary,b:Dictionary,c:Dictionary,p:Vector3)->float:
 	var dist:float=p.distance_to(c.predicted)
 	var error:float=absf(dist-float(c.ideal))
@@ -221,7 +226,7 @@ static func plan(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary,normal:St
 			m.tactical_plan=p;return p
 	# Use a real release window instead of continually postponing a strike.
 	var safe_fire:bool=ranged and dist>=maxf(float(c.body)+8.0,minf(float(c.ideal)-8.0,float(c.enemy_reach)*0.80)) and c.threat.is_empty()
-	if m.phase=="ready" and c.ready and in_range and (c.window or safe_fire) and not c.escape and crowd_penalty(c,at)<15.0 and (not ranged or dist>=float(c.body)+3.0):
+	if m.phase=="ready" and c.ready and in_range and (c.window or safe_fire or c.own.get("support",false) and c.threat.is_empty()) and not c.escape and crowd_penalty(c,at)<15.0 and (not ranged or dist>=float(c.body)+3.0):
 		m.erase("tactical_plan"); m.tactical_retry=now+6; return {}
 	var front:= (target-at).normalized()
 	if not Profiles.flies(a): front.z=0.0; front=front.normalized()

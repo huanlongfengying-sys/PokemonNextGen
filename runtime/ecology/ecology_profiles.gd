@@ -5,19 +5,34 @@ const Size=preload("res://runtime/ecology/ecology_size.gd")
 const Registry=preload("res://runtime/ecology/ecology_species_registry.gd")
 const FAMILY:Dictionary=Registry.PROFILES
 const HumanSpecies=preload("res://runtime/ecology/ecology_human_species.gd")
+const BattleForms=preload("res://runtime/ecology/ecology_battle_form_data.gd")
+static var FORM_PROFILES:Dictionary=build_form_profiles()
+static func build_form_profiles()->Dictionary:
+	var result:Dictionary={}
+	for id in BattleForms.ROWS:
+		var r:Dictionary=BattleForms.ROWS[id]
+		var p:Dictionary=FAMILY.get(r.species,{}).duplicate(true)
+		if p.is_empty():continue
+		# Preserve the original envelope on reversion; use a measured donor
+		# height ratio and its actual relative weight for inertia.
+		var factor:float=maxf(1.0,float(r.height_ratio))
+		p.volume=p.volume.map(func(n):return float(n)*factor)
+		p.native_weight_hg=r.weight
+		p.density_ratio=float(p.get("density_ratio",1.0))*float(r.weight_ratio)/pow(factor,float(p.get("mass_exponent",3.0)))
+		p.asset_group="special_forms/"
+		result[id]=p
+	return result
 static func supports_species(id:String)->bool:
-	return id==HumanSpecies.ID or FAMILY.has(id)
+	return id==HumanSpecies.ID or FAMILY.has(id) or FORM_PROFILES.has(id)
 static func declaration(id:String)->Dictionary:
-	return HumanSpecies.PROFILE if id==HumanSpecies.ID else FAMILY.get(id,{})
+	return HumanSpecies.PROFILE if id==HumanSpecies.ID else FORM_PROFILES.get(id,FAMILY.get(id,{}))
+static func form_shape(a:Dictionary)->String:
+	return str(a.get("special_form_id",a.get("battle_transform",{}).get("species",a.get("species_id",""))))
 static func get_profile(a:Dictionary)->Dictionary:
 	if preload("res://runtime/ecology/ecology_human_skill.gd").is_actor(a):return preload("res://runtime/ecology/ecology_human_skill.gd").profile(a)
 	if a.get("species_id","")=="HUMAN":
-		var p:Dictionary=HumanSpecies.PROFILE.duplicate()
-		p.techniques=["part_contact"]
-		p.innate_energy=["NORMAL","FIGHTING"]
-		p.surface_swim=true
-		return p
-	var original:=declaration(a.get("species_id",""))
+		return HumanSpecies.PROFILE
+	var original:=declaration(a.get("special_form_id",a.get("species_id","")))
 	var parts:Dictionary=a.get("body_shape",{}).get("parts",{})
 	if parts.is_empty():return original
 	var p:=original.duplicate()
@@ -61,26 +76,32 @@ static func territoriality(a:Dictionary)->float:
 	return float(get_profile(a).get("territoriality",15))/100.0
 static func offspring(a:Dictionary)->String:
 	return str(get_profile(a).get("offspring",""))
-static func flies(a:Dictionary)->bool:
-	return bool(get_profile(a).get("fly",false)) and not a.is_egg
-static func hovers(a:Dictionary)->bool:
-	return capability(a,"hover") and not a.get("is_egg",false)
-static func air_support(a:Dictionary)->bool:
-	return flies(a) or hovers(a)
+static func flies(a:Dictionary,p:Dictionary={})->bool:
+	if p.is_empty():p=get_profile(a)
+	return bool(p.get("fly",false)) and not a.is_egg
+static func hovers(a:Dictionary,p:Dictionary={})->bool:
+	if p.is_empty():p=get_profile(a)
+	return bool(p.get("hover",false)) and not a.get("is_egg",false)
+static func air_support(a:Dictionary,p:Dictionary={})->bool:
+	if p.is_empty():p=get_profile(a)
+	return flies(a,p) or hovers(a,p)
 static func digs(a:Dictionary)->bool:
 	return capability(a,"dig")
-static func airborne(a:Dictionary)->bool:
-	if not air_support(a) or not a.alive or int(a.hp)<=0 or a.attached!="": return false
+static func airborne(a:Dictionary,p:Dictionary={})->bool:
+	if p.is_empty():p=get_profile(a)
+	if not air_support(a,p) or not a.alive or int(a.hp)<=0 or a.attached!="": return false
 	if a.has("space_airborne"): return bool(a.space_airborne)
-	if not flies(a): return false
+	if not flies(a,p): return false
 	return a.activity in ["fly","seek_play","chase","aerial_show","play_flight","dance","emerge","takeoff","race_fly","glide","dive","pull_up","formation_fly"]
-static func mobile(a:Dictionary)->bool:
-	return biological_mobile(a) and not a.has("underground")
-static func biological_mobile(a:Dictionary)->bool:
-	return not a.has("containment") and bool(get_profile(a).get("mobile",false)) and not a.is_egg and a.alive and int(a.hp)>0
+static func mobile(a:Dictionary,p:Dictionary={})->bool:
+	return biological_mobile(a,p) and not a.has("underground")
+static func biological_mobile(a:Dictionary,p:Dictionary={})->bool:
+	if a.has("containment"):return false
+	if p.is_empty():p=get_profile(a)
+	return bool(p.get("mobile",false)) and not a.is_egg and a.alive and int(a.hp)>0
 static func asset(a:Dictionary)->String:
-	if a.get("battle_transform",{}).get("species",a.species_id)==HumanSpecies.ID:return "player"
-	return str(a.get("battle_transform",{}).get("species",a.species_id))+("_shiny" if a.get("battle_transform",{}).get("shiny",a.shiny) else "")
+	if form_shape(a)==HumanSpecies.ID:return "player"
+	return form_shape(a)+("_shiny" if a.get("battle_transform",{}).get("shiny",a.shiny) else "")
 static func clearance(a:Dictionary)->float:
 	return (0.30 if a.is_egg else float(get_profile(a).get("clearance",0.0)))*Size.scale(a)
 static func adult_lifespan_minutes(a:Dictionary)->int:
@@ -88,7 +109,7 @@ static func adult_lifespan_minutes(a:Dictionary)->int:
 	return (int(span[0])+posmod(int(a.personal_id),int(span[1])))*1440
 static func has_part(a:Dictionary,part:String)->bool:
 	if preload("res://runtime/ecology/ecology_human_skill.gd").is_actor(a):return part in get_profile(a).parts
-	return a.get("body_shape",{}).get("parts",{}).has(part) or part in declaration(a.get("battle_transform",{}).get("species",a.get("species_id",""))).get("parts",[])
+	return a.get("body_shape",{}).get("parts",{}).has(part) or part in declaration(form_shape(a)).get("parts",[])
 # Low-energy soft vegetation/root fallback; berries remain universal.
 # These families are modeled as flexible plant/omnivore feeders, not
 # every Pokemon or every carnivore. Root/leaf reserves are real grass stock.
@@ -118,23 +139,24 @@ static func name_of(id:String)->String:
 				localized_names[key]=str(row.get("real_name",key))
 	return str(localized_names.get(id,localized_names.get(id.trim_suffix("_shiny"),declaration(id).get("name",id))))
 static func asset_group(id:String)->String:
-	return str(FAMILY.get(id.trim_suffix("_shiny"),{}).get("asset_group",""))
+	return str(declaration(id.trim_suffix("_shiny")).get("asset_group",""))
 
 # Physical composition, not elemental type. Unlisted living bodies keep
 # their original organic yield; later species can declare body_material.
 const BODY_MATERIAL={"MAGNEMITE":"metal","MAGNETON":"metal","MAGNEZONE":"metal","VOLTORB":"metal","ELECTRODE":"metal","GEODUDE":"stone","GRAVELER":"stone","GOLEM":"stone","ONIX":"stone","STEELIX":"metal","GRIMER":"sludge","MUK":"sludge","GASTLY":"none","HAUNTER":"none","GENGAR":"none","PORYGON":"none"}
-static func body_material(a:Dictionary)->String:
+static func body_material(a:Dictionary,p:Dictionary={})->String:
 	if a.has("projection"):return "none"
-	return str(get_profile(a).get("body_material",BODY_MATERIAL.get(a.get("species_id",""),"organic")))
+	if p.is_empty():p=get_profile(a)
+	return str(p.get("body_material",BODY_MATERIAL.get(a.get("species_id",""),"organic")))
 
 static func egg_food(predator:Dictionary,prey:Dictionary)->bool:
 	return prey.get("is_egg",false) and prey_for(predator,prey)
 # The two modes share one pair of live profiles. Defense may request their
 # union without evaluating the same anatomy and diet twice.
-static func prey_for(predator:Dictionary,prey:Dictionary,threat:bool=false,include_hunt:bool=false)->bool:
+static func prey_for(predator:Dictionary,prey:Dictionary,threat:bool=false,include_hunt:bool=false,known_predator:Dictionary={},known_prey:Dictionary={})->bool:
 	if predator.has("containment") or prey.has("containment"):return false
 	if predator.get("uid","")!="" and predator.get("uid")==prey.get("uid",""):return false
-	var profile:=get_profile(predator);var food:=get_profile(prey)
+	var profile:=get_profile(predator) if known_predator.is_empty() else known_predator;var food:=get_profile(prey) if known_prey.is_empty() else known_prey
 	var tag:String=food.get("prey_tag","")
 	var family:String=profile.get("tribe_family","")
 	if threat and not (family!="" and family==food.get("tribe_family","")) and predator.get("species_id","")!=prey.get("species_id","") and tag!="" and tag in profile.get("threat_tags",[]):return true

@@ -39,15 +39,15 @@ func run():
 		for member in owners:
 			if w.cohort_clock_members.get(member,"")!=owners[member]:continue
 			var g:Dictionary=w.cohort_clock_groups[owners[member]]
-			if int(g.through)!=time+5 or int(g.base)>=int(g.through):continue
+			if w.CohortClock.through(w,g)!=time+5 or int(g.base)>=w.CohortClock.through(w,g):continue
 			uid=member;old=previous[member];group=g;base=int(g.base);break
 		if uid!="":break
 	ck(uid!="","group clock persists across native biology transactions")
 	if uid=="":print("WAKE_REASONS ",w.get_meta("cohort_clock_wake_reasons",{}));quit(1);return
 	ck(w.animals[uid].age==old.age and w.animals[uid].hunger==old.hunger,"checkpoint record not individually ticked")
-	var expected:=0.0;var elapsed:=int((int(group.through)-base)/5)
+	var expected:=0.0;var elapsed:=int((w.CohortClock.through(w,group)-base)/5)
 	for member in group.ids:expected+=float(w.animals[member].hunger)+float(group.rate.hunger)*elapsed
-	ck(is_equal_approx(float(group.hunger),expected),"aggregate hunger grows by actual group count")
+	ck(is_equal_approx(w.CohortClock.aggregate_hunger(w,group),expected),"aggregate hunger grows by actual group count")
 	var snap:Dictionary=w.snapshot();var projected:Dictionary=snap.animals[uid]
 	ck(projected.age==old.age+elapsed*5 and projected.hunger>old.hunger and w.animals[uid].age==old.age,"save materializes copied record without waking resident")
 	ck(S.restore_native(id,JSON.parse_string(JSON.stringify(snap)))!=null,"projected canonical save restores")

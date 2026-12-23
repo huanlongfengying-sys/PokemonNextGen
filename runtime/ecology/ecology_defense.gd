@@ -16,15 +16,15 @@ static func natural_enemy(a:Dictionary,b:Dictionary)->bool:
 	# The same legal predator relation also drives actual hunt admission.
 	# General diet/size-derived prey are real threats, not just tagged prey.
 	return not b.get("is_egg",false) and Profiles.prey_for(b,a,true,true)
-static func senses_enemy(w,a:Dictionary,b:Dictionary)->bool:
-	if not b.alive or b.hp<=0 or b.get("is_egg",false) or not natural_enemy(a,b) or w.Birds.dependent(b): return false
-	if w.expanded_formal_kanto:return w.Birds.Life.Perception.direct(w,a,b)
+static func senses_enemy(w,a:Dictionary,b:Dictionary,known:Array=[],enemy_checked:bool=false)->bool:
+	if not b.alive or b.hp<=0 or b.get("is_egg",false) or (not enemy_checked and not natural_enemy(a,b)) or w.Birds.dependent(b): return false
+	if w.expanded_formal_kanto:return w.Birds.Life.Perception.direct(w,a,b,-1.0,known)
 	var p:Vector3=w.SpatialMotion.location(w,a,w.pos(a.cell),int(a.get("flight_level",0)),w.SpatialMotion.airborne(a))
 	var q:Vector3=w.SpatialMotion.location(w,b,w.pos(b.cell),int(b.get("flight_level",0)),w.SpatialMotion.airborne(b))
 	if p.distance_to(q)>128.0: return false
 	return detectable(w,w.pos(a.cell),b) and Habitat.sight_clear(w,p,q)
 static func response_radius(w,a:Dictionary)->float:
-	return clampf(w.Birds.Life.Perception.detection_range(w,a)*0.65,128.0,512.0) if w.expanded_formal_kanto else 128.0
+	return clampf(w.Birds.Life.Perception.detection_range(w,a)*0.65*Traits.danger_readiness(a),128.0,512.0) if w.expanded_formal_kanto else 128.0
 const RISK_MEMORY_MINUTES:=720
 static func remember_enemy(w,a:Dictionary,b:Dictionary)->void:
 	var region:String=w.get_meta("region_id","")
@@ -33,13 +33,26 @@ static func remember_enemy(w,a:Dictionary,b:Dictionary)->void:
 	var data:Dictionary={"other":b.uid,"region":region,"cell":w.xy(w.pos(b.cell))}
 	w.event("predator_sighted",a.uid,data)
 	Relations.remember(a,{"kind":"predator_sighted","minute":w.minute,"uid":a.uid,"data":data})
+# One bounded memory ledger for physically experienced environmental danger.
+static func remember_hazard(w,a:Dictionary,p:Vector2i,kind:String)->void:
+	var region:String=w.get_meta("region_id","")
+	for m in a.get("memories",[]):
+		if m.kind=="hazard_sighted" and m.data.get("region")==region and m.data.get("hazard")==kind and w.distance(w.pos(m.data.cell),p)<=2 and w.minute-int(m.minute)<15:return
+	var data:Dictionary={"region":region,"cell":w.xy(p),"hazard":kind}
+	Relations.remember(a,{"kind":"hazard_sighted","minute":w.minute,"uid":a.uid,"data":data})
+	w.event("hazard_sighted",a.uid,data)
+static func hazard_memory(w,a:Dictionary,p:Vector2i)->bool:
+	for m in a.get("memories",[]):
+		if m.kind=="hazard_sighted" and m.data.get("region")==w.get_meta("region_id","") and w.minute-int(m.minute)<RISK_MEMORY_MINUTES and w.distance(w.pos(m.data.cell),p)<=4:return true
+	return false
 static func remember_relocation(w,a:Dictionary,j:Dictionary)->void:
-	w.event("predator_relocation_started",a.uid,j)
-	Relations.remember(a,{"kind":"predator_relocation_started","minute":w.minute,"uid":a.uid,"data":j})
+	var reason:="hazard_relocation_started" if hazard_memory(w,a,w.pos(a.cell)) else "predator_relocation_started"
+	w.event(reason,a.uid,j)
+	Relations.remember(a,{"kind":reason,"minute":w.minute,"uid":a.uid,"data":j})
 static func risk_cost(w,a:Dictionary,p:Vector2i)->float:
 	var risk:=0.0
 	for m in a.get("memories",[]):
-		if m.kind!="predator_sighted" or m.data.get("region")!=w.get_meta("region_id","") or w.minute-int(m.minute)>=RISK_MEMORY_MINUTES:continue
+		if m.kind not in ["predator_sighted","hazard_sighted"] or m.data.get("region")!=w.get_meta("region_id","") or w.minute-int(m.minute)>=RISK_MEMORY_MINUTES:continue
 		var age:=float(w.minute-int(m.minute))
 		var d:float=w.distance(p,w.pos(m.data.cell))
 		risk=maxf(risk,maxf(0.0,16.0-d)*3.0*(1.0-age/RISK_MEMORY_MINUTES))
@@ -54,28 +67,46 @@ static func departure_risk(w,a:Dictionary,here:Vector2i,d:Vector2i)->float:
 static func relocation_due(w,a:Dictionary)->bool:
 	var count:=0
 	for m in a.get("memories",[]):
-		if m.kind=="predator_relocation_started" and a.has("region_journey") and m.data==a.region_journey:return true
-		if m.kind=="predator_sighted" and m.data.get("region")==w.get_meta("region_id","") and w.minute-int(m.minute)<RISK_MEMORY_MINUTES:count+=1
+		if m.kind in ["predator_relocation_started","hazard_relocation_started"] and a.has("region_journey") and m.data==a.region_journey:return true
+		if m.kind in ["predator_sighted","hazard_sighted"] and m.data.get("region")==w.get_meta("region_id","") and w.minute-int(m.minute)<RISK_MEMORY_MINUTES:count+=1
 	return count>=2 and risk_cost(w,a,w.pos(a.cell))>0.0
 static func observe_enemies(w,a:Dictionary)->void:
 	if not Profiles.mobile(a) or w.duel_of(a.uid)!="": return
 	if a.get("defense",{}).get("kind")=="hit": return
 	var hidden:=concealed(w,a)
 	var nearest:Dictionary={}; var score:=INF
+	var human:Dictionary={};var human_distance:=999
 	var origin:Vector3=w.SpatialMotion.location(w,a,w.pos(a.cell),int(a.get("flight_level",0)),w.SpatialMotion.airborne(a))
 	# Perception does not equal immediate panic. Preserve feeding and
 	# ordinary life unless a predator is close enough to be a real threat.
 	var response_range:float=response_radius(w,a)
-	var candidates:Array=w.Birds.Life.Perception.candidates(w,a,response_range) if w.expanded_formal_kanto else w.animals.values()
+	var consider_humans:bool=a.get("custody","")=="wild" and a.species_id!="HUMAN" and not hidden
+	var query_range:float=maxf(response_range,float(HUMAN_SIGHT*32+32)) if consider_humans else response_range
+	var sense=w.Birds.Life.Perception
+	var candidates:Array=sense.candidates(w,a,query_range) if w.expanded_formal_kanto else w.animals.values()
+	var prey_profile:=Profiles.get_profile(a)
+	var sample:Array=[]
+	var eye:Vector3=Motor.point3(w,a)
 	for b in candidates:
 		if b.uid==a.uid or not b.alive or b.hp<=0 or b.get("is_egg",false):continue
+		if consider_humans and b.species_id=="HUMAN":
+			var hd:int=w.distance(w.pos(a.cell),w.pos(b.cell))
+			if hd<human_distance and hd<=HUMAN_SIGHT and not human_reaction(w,a,b).is_empty():human=b;human_distance=hd
 		# Stationary bodies have the exact logical-cell XY, even in flight.
 		# Transiting and attached bodies fall through to the full geometry.
 		if b.attached=="" and not b.has("rt_position") and not b.has("rt_air") and not b.has("rt_space"):
 			var cell:Vector2i=w.pos(b.cell)
 			if absf(origin.x-cell.x*32.0)>response_range or absf(origin.y-cell.y*32.0)>response_range: continue
-		if w.expanded_formal_kanto and origin.distance_to(Motor.point3(w,b))>response_range:continue
-		if not senses_enemy(w,a,b): continue
+		# Reject a non-predator before the expensive 3D sensory sample.
+		# Preserve exact diet, mass, concealment and line-of-sight gates.
+		if not Profiles.prey_for(b,a,true,true,{},prey_profile):continue
+		var known:Array=[]
+		if w.expanded_formal_kanto:
+			var point:Vector3=Motor.point3(w,b)
+			if origin.distance_to(point)>response_range:continue
+			if sample.is_empty():sample=sense.direct_sample(w,a,eye)
+			known=[eye,point,sample]
+		if not senses_enemy(w,a,b,known,true): continue
 		var d:float=Vector2(w.pos(a.cell)-w.pos(b.cell)).length()
 		remember_enemy(w,a,b)
 		if a.has("region_journey") and d>4.0:continue
@@ -90,9 +121,170 @@ static func observe_enemies(w,a:Dictionary)->void:
 			a.defense.source=nearest.uid; a.defense.kind="enemy"; a.defense.last_seen=w.minute; a.defense.cell=w.xy(w.pos(nearest.cell))
 			return
 		alert(w,a,nearest.uid,w.pos(nearest.cell),"enemy")
+	elif not human.is_empty() and not hidden:
+		var old:Dictionary=a.get("defense",{})
+		if old.get("kind")!="intruder" or old.get("source")!=human.uid:alert(w,a,human.uid,w.pos(human.cell),"intruder")
+# Derive a reaction from existing species, personality, relationships
+# and the actual locally claimed range. No new temperament meter.
+const HUMAN_SIGHT:=6
+# Parent and duty are evidence, not a species-wide protection flag.
+static func guards_nursery(w,a:Dictionary,where:Vector2i)->bool:
+	if not Profiles.stage(a,"adult"):return false
+	var p:Vector2i=w.pos(a.cell)
+	# The existing duty owns its exact site and slot.
+	var group:String=w.Tribes.group_of(w,a.uid)
+	if group!="":
+		var m:Dictionary=w.tribes[group].get("mission",{})
+		if m.get("kind")=="nursery_watch" and m.get("slots",{}).has(a.uid) and w.resources.has(m.resource):
+			var site:Vector2i=w.pos(w.resources[m.resource].cell)
+			if w.distance(p,site)<=5 and w.distance(where,site)<=4:return true
+	# Local indexed tree sites include non-bird eggs. A different parent's
+	# chick does not make every bird the guardian of the same tree.
+	for id in w.indexed_resource_ids("tree",p,5):
+		var tree:Dictionary=w.resources.get(id,{})
+		if tree.get("kind")!="tree":continue
+		var site:Vector2i=w.pos(tree.cell)
+		if w.distance(p,site)>5 or w.distance(where,site)>4:continue
+		for n in w.Nests.entries(tree):
+			var egg:Dictionary=w.SpatialMotion.resident(w,n.egg) if n.egg!="" else {}
+			if not egg.is_empty() and egg.alive and a.uid in egg.parents:return true
+		for uid in tree.occupants:
+			var child:Dictionary=w.SpatialMotion.resident(w,uid)
+			if not child.is_empty() and child.alive and a.uid in child.parents and w.Birds.dependent(child):return true
+	return false
+# Reuse the bounded lived-experience ledger. A grievance is evidence of
+# an actual hostile contact, not an automatic faction-wide vendetta.
+static func vengeance(w,a:Dictionary,who:String)->bool:
+	var record:=Relations.interaction_record(a,who,w.minute)
+	if record.is_empty() or int(record.data.weight)>-2 or record.data.reason not in ["hostile_injury","kin_killed"]:return false
+	return Profiles.mobile(a) and a.get("custody","")=="wild" and not a.has("underground") and a.energy>=40 and a.hunger<80 and a.thirst<75 and Vitals.percent(a)>=65.0 and float(Traits.traits(a).courage)>=0.60 and int(a.get("spar_retry",0))<=w.minute
+static func remember_hostile_injury(w,a:Dictionary,b:Dictionary,damage:int)->void:
+	if a.get("custody","")!="wild" or a.species_id=="HUMAN" or not a.alive or damage<=0 or b.is_empty():return
+	var who:String=w.HumanNPC.owner(b) if b.species_id=="HUMAN" else b.get("trainer_id","")
+	if who=="" or not w.trainers.has(who):return
+	if damage*5<w.Vitals.maximum(a) and a.hp>0:return
+	var record:=Relations.interaction_record(a,who,w.minute)
+	if not record.is_empty() and record.data.reason=="hostile_injury" and w.minute-int(record.minute)<60:return
+	Relations.interaction(a,who,"hostile_injury",-2,w.minute)
+	w.event("wild_grievance",a.uid,{"trainer":who,"source":b.uid,"reason":"hostile_injury"})
+# Only nearby parents/offspring/siblings who see the actual attacker
+# acquire a grievance. Remote family members do not gain telepathy.
+static func remember_kin_loss(w,victim:Dictionary,killer:Dictionary)->void:
+	if killer.is_empty() or victim.get("custody","")!="wild" or victim.has("underground"):return
+	var who:String=w.HumanNPC.owner(killer) if killer.species_id=="HUMAN" else killer.get("trainer_id","")
+	if who=="" or not w.trainers.has(who):return
+	for a in w.Birds.Life.Perception.candidates(w,victim,float(HUMAN_SIGHT*32+32)):
+		if a.uid==victim.uid or not Profiles.mobile(a) or a.get("custody","")!="wild" or a.species_id=="HUMAN" or a.has("underground"):continue
+		var kin:bool=a.uid in victim.parents or victim.uid in a.parents or victim.parents.any(func(id):return id in a.parents)
+		if not kin or w.distance(w.pos(a.cell),w.pos(victim.cell))>HUMAN_SIGHT or not human_visible(w,a,killer):continue
+		if not Habitat.sight_clear(w,Motor.point3(w,a)+Vector3(0,0,8),Motor.point3(w,victim)+Vector3(0,0,8)):continue
+		Relations.interaction(a,who,"kin_killed",-4,w.minute)
+		w.event("wild_grievance",a.uid,{"trainer":who,"source":killer.uid,"reason":"kin_killed","victim":victim.uid})
+static func human_policy(w,a:Dictionary,who:String,where:Vector2i)->Dictionary:
+	if a.get("custody","")!="wild" or a.species_id=="HUMAN" or not Profiles.mobile(a) or w.Birds.dependent(a):return {}
+	var p:Vector2i=w.pos(a.cell);var distance:int=w.distance(p,where)
+	if distance>HUMAN_SIGHT or w.region_id(p)!=w.region_id(where):return {}
+	var r:Dictionary=w.Trainer.relation(a,who);var record:=Relations.interaction_record(a,who,w.minute)
+	var memory:int=0 if record.is_empty() else signi(int(record.data.weight))
+	var familiar:bool=memory>0 and int(r.trust)>=(6 if record.get("data",{}).get("reason")=="offering" else 2)
+	var traits:=Traits.traits(a);var territorial:=Profiles.territoriality(a)
+	var claim:=false
+	if territorial>=0.50:
+		var home:Variant=w.Competition.center(w,a)
+		var limit:int=clampi(int(Profiles.get_profile(a).get("range_radius",5)),3,w.HomeRanges.RADIUS)
+		claim=home!=null and w.distance(p,home)<=limit and w.distance(where,home)<=limit
+	var guarding:=guards_nursery(w,a,where)
+	var revenge:bool=memory<0 and vengeance(w,a,who)
+	if revenge:return {"radius":HUMAN_SIGHT,"guard":true,"close":2,"revenge":true}
+	if (familiar or int(r.trust)>=12) and not guarding and (not claim or int(r.trust)>=35):return {}
+	var social:float=float(traits.social)*0.5+float(traits.cooperation)*0.5
+	var friendly:bool=social>=0.61 and not Profiles.solitary(a) and territorial<0.50 and memory>=0 and a.stress<45.0
+	if friendly and not claim and not guarding and not natural_human_enemy(a):return {}
+	var radius:int=6 if guarding else 5 if claim else 4 if memory<0 or social<0.40 or Profiles.solitary(a) else 3
+	if distance>radius:return {}
+	return {"radius":radius,"guard":guarding or claim,"close":2 if guarding or claim else 1}
+static func natural_human_enemy(a:Dictionary)->bool:
+	return Profiles.prey_for(a,{"species_id":"HUMAN","is_egg":false,"size_value":0.0},true)
+static func human_visible(w,a:Dictionary,b:Dictionary)->bool:
+	if not b.alive or b.hp<=0 or b.has("containment") or b.has("underground") or concealed(w,a):return false
+	if w.distance(w.pos(a.cell),w.pos(b.cell))>HUMAN_SIGHT:return false
+	return w.Birds.Life.Perception.direct(w,a,b,float(HUMAN_SIGHT*32+32)) if w.expanded_formal_kanto else w.Habitat.sight_clear(w,Motor.point3(w,a)+Vector3(0,0,8),Motor.point3(w,b)+Vector3(0,0,8))
+static func human_reaction(w,a:Dictionary,b:Dictionary)->Dictionary:
+	if b.is_empty() or b.species_id!="HUMAN" or a.uid==b.uid or not b.alive or b.hp<=0 or b.has("containment") or b.has("underground"):return {}
+	var policy:=human_policy(w,a,w.HumanNPC.owner(b),w.pos(b.cell))
+	return policy if not policy.is_empty() and human_visible(w,a,b) else {}
+static func human_contact_allowed(w,a:Dictionary,who:String,at:Vector2i)->bool:
+	# Physical observation and social permission are different predicates.
+	# An unfamiliar territorial animal may be seen, never handled freely.
+	if a.get("custody","")!="wild" or a.species_id=="HUMAN" or not Profiles.mobile(a):return true
+	if active(a):return false
+	var r:Dictionary=w.Trainer.relation(a,who)
+	var t:=Traits.traits(a)
+	var record:=Relations.interaction_record(a,who,w.minute)
+	var trust:bool=int(r.trust)>=12 or not record.is_empty() and int(record.data.weight)>0 and int(r.trust)>=(6 if record.data.reason=="offering" else 2)
+	var calm:bool=(float(t.social)+float(t.cooperation))*0.5>=0.61 and a.stress<45.0 and not Profiles.solitary(a) and Profiles.territoriality(a)<0.50 and not natural_human_enemy(a)
+	if not human_policy(w,a,who,at).is_empty():return false
+	return trust or calm
+static func human_notice(w,a:Dictionary,b:Dictionary)->void:
+	if a.get("custody","")!="wild" or not Profiles.mobile(a) or w.duel_of(a.uid)!="":return
+	var old:Dictionary=a.get("defense",{})
+	if old.get("kind") in ["hit","predator","enemy","competition"]:return
+	if old.get("kind")=="intruder" and old.get("source")==b.uid and old.get("cell")==b.cell and old.get("last_seen")==w.minute:return
+	if not human_reaction(w,a,b).is_empty():alert(w,a,b.uid,w.pos(b.cell),"intruder")
+static func can_confront_human(w,a:Dictionary,b:Dictionary)->bool:
+	if a.energy<35 or Vitals.percent(a)<65.0 or float(Traits.traits(a).courage)<0.48:return false
+	var own:Dictionary=w.individual.stats(a);var foe:Dictionary=w.individual.stats(b)
+	return (float(a.hp)+float(own.ATTACK)+float(own.DEFENSE))/maxf(1.0,float(b.hp)+float(foe.ATTACK)+float(foe.DEFENSE))>=0.7
+static func defend_human(w,a:Dictionary,b:Dictionary,policy:Dictionary)->bool:
+	if not policy.guard or not can_confront_human(w,a,b):return false
+	if w.distance(w.pos(a.cell),w.pos(b.cell))>int(policy.close):
+		if policy.get("revenge",false) and grounded(a):
+			# Chase only the physically perceived target; never read a hidden
+			# or remote location. Use the normal motor and collision rules.
+			var here:Vector2i=w.pos(a.cell);var there:Vector2i=w.pos(b.cell)
+			var goals:Array=[]
+			for d in w.DIRS:
+				var q:Vector2i=here+d
+				if w.walkable(q) and w.distance(q,there)<w.distance(here,there):goals.append(q)
+			goals.sort_custom(func(x,y):return w.distance(x,there)<w.distance(y,there))
+			for q in goals:
+				if Motor.queue_ground(w,a,q,"crawl"):
+					w.event("wild_pursuit_step",a.uid,{"target":b.uid,"cell":w.xy(q)})
+					return true
+			# If an immediate edge is blocked, try a legal contact stand
+			# using the ordinary path owner. At most two route admissions.
+			var stands:Array=[]
+			for d in w.DIRS:
+				var q:Vector2i=there+d*w.Combat.spacing(a,b,d)
+				if w.inside(q) and q!=here and w.walkable(q) and w.SpatialMotion.landing_clear(w,a,q):stands.append(q)
+			stands.sort_custom(func(x,y):return w.distance(x,here)<w.distance(y,here))
+			for q in stands.slice(0,2):
+				w.approach(a,{"id":"","goal":q},"crawl")
+				if a.has("rt_walk") or a.has("rt_space"):
+					w.event("wild_pursuit_step",a.uid,{"target":b.uid,"cell":w.xy(q)})
+					return true
+		# Hold the claimed area and visibly warn, rather than charge at a
+		# distant observer or abandon children.
+		a.activity="startle";return true
+	var group=w.Realtime.Group
+	if w.duel_of(a.uid)!="" or not group.live_member(w,a) or not w.Realtime.connected_pair(w,a,b):
+		a.activity="startle";return true
+	# A real moving intruder can be stopped by entering combat. Never
+	# teleport or drop an airborne/swimming body to force admission.
+	if b.has("rt_walk") and not b.has("rt_space") and not b.has("rt_air") and b.attached=="":
+		Motor.cancel_walk(b)
+	if not group.live_member(w,b):
+		a.activity="startle";return true
+	var edge={"source":a.uid,"target":b.uid,"self_intent":true}
+	if w.duel_of(b.uid)!="" and not group.bridge_possible(w,a,b):
+		a.activity="startle";return true
+	w.event("actor_engagement_intent",a.uid,{"edge":edge,"reason":"territory_intrusion"})
+	var started:bool=group.request(w,a,b,edge) if w.duel_of(b.uid)!="" else group.start(w,[a.uid,b.uid],true,[edge])
+	if not started:a.activity="startle"
+	return true
 static func willing_to_drive(w,a:Dictionary,b:Dictionary)->bool:
 	if not senses_enemy(w,a,b) or not grounded(a) or not grounded(b) or concealed(w,a): return false
-	if float(Traits.traits(a).courage)<0.60 or a.energy<65 or Vitals.percent(a)<85 or a.stress>=60: return false
+	if float(Traits.traits(a).courage)-Traits.fear(a,b.uid,w.minute)<0.60 or a.energy<65 or Vitals.percent(a)<85 or a.stress>=60: return false
 	var own:Dictionary=w.individual.stats(a); var foe:Dictionary=w.individual.stats(b)
 	# Bold, sufficiently strong larvae may drive a nearby enemy away;
 	# do not encourage a tiny larva to charge a healthy giant bird.
@@ -132,8 +324,12 @@ static func canopy_choice(w,a:Dictionary,threat:Vector2i)->Dictionary:
 	if not w.spatial_motion_enabled or (not Profiles.get_profile(a).get("climb",false) and not Profiles.flies(a)): return {}
 	var best:Dictionary={}; var cost:=999
 	var context:Dictionary={};var blockers:Dictionary={};var blockers_ready:=false
-	for r in w.resources.values():
-		if r.kind!="tree": continue
+	# The canonical tree-kind index preserves insertion order. Exclude
+	# every non-tree resource without scanning the full world dictionary.
+	var ids:Array=w.resource_kind_index.get("tree",[]) if w.kanto_test_profile else w.resources.keys()
+	for id in ids:
+		var r:Dictionary=w.resources.get(id,{})
+		if r.get("kind")!="tree": continue
 		if a.attached!=r.id and (a.attached!="" or w.distance(w.pos(a.cell),w.pos(r.cell))>7 or w.distance(threat,w.pos(r.cell))<2): continue
 		if claimed(w,r.id,a.uid) or w.Courtship.tree_reserved(w,r.id,a.uid): continue
 		if a.attached==r.id and at_refuge(w,a,r.id): return {"id":r.id,"goal":a.cell.duplicate(),"slot":w.branch_slot(a)}
@@ -187,8 +383,9 @@ static func alert(w,a:Dictionary,source:String,where:Vector2i,kind:String)->void
 	if kind=="enemy" and (not w.animals.has(source) or not senses_enemy(w,a,w.animals[source])): return
 	if kind=="competition" and (not w.animals.has(source) or source==a.uid or w.Competition.recent(a,"competition_yielded",source,w.minute,180).is_empty()): return
 	if kind=="player" and source!="player": return
+	if kind=="intruder" and (not w.animals.has(source) or w.animals[source].species_id!="HUMAN" or source==a.uid):return
 	var old:Dictionary=a.get("defense",{})
-	if old.get("kind") in ["hit","predator","enemy","competition"] and kind=="player": return
+	if old.get("kind") in ["hit","predator","enemy","competition"] and kind in ["player","intruder"]: return
 	if old.get("kind")=="predator" and kind=="enemy" and old.get("source")==source: return
 	if old.get("kind")=="hit" and kind=="enemy": return
 	if old.get("source")==source and old.get("kind")==kind:
@@ -209,14 +406,22 @@ static func clear(w,a:Dictionary,reason:String)->void:
 	a.erase("defense")
 	if reason=="safe": w.Experience.escape(w,a,ended)
 	if a.activity in ["hide","startle"]: a.activity="rest"
+static func player_approach(w,a:Dictionary,from:Vector2i,to:Vector2i)->void:
+	if a.get("trainer_id","")==w.Trainer.PLAYER or a.get("player_avatar",false):return
+	if not Profiles.mobile(a) or w.Birds.dependent(a) or w.duel_of(a.uid)!="" or not a.alive or a.hp<=0:return
+	if not w.inside(from) or not w.inside(to):return
+	var native:Dictionary=w.animals.get(w.get_meta("native_player_uid",""),{})
+	if not native.is_empty():
+		human_notice(w,a,native);return
+	if not w.player_perception_enabled:return
+	var p:Vector2i=w.pos(a.cell);var d:int=w.distance(p,to)
+	if d>4 or d>=w.distance(p,from) or concealed(w,a):return
+	var attitude:=Relations.interaction_attitude(a,w.Trainer.PLAYER,w.minute)
+	if attitude>0 and w.Trainer.relation(a,w.Trainer.PLAYER).trust>=2:return
+	if d>(4 if attitude<0 else 2) or not detectable(w,to,a):return
+	alert(w,a,"player",to,"player")
 static func observe_player(w,a:Dictionary)->void:
-	if not w.player_perception_enabled: return
-	if not Profiles.mobile(a) or w.Birds.dependent(a) or w.duel_of(a.uid)!="": return
-	if not w.inside(w.player_obstacle) or not w.inside(w.player_previous): return
-	var p:Vector2i=w.pos(a.cell)
-	var d:int=w.distance(p,w.player_obstacle)
-	if d<=2 and d<w.distance(p,w.player_previous) and not concealed(w,a):
-		alert(w,a,"player",w.player_obstacle,"player")
+	player_approach(w,a,w.player_previous,w.player_obstacle)
 static func find_refuge(w,a:Dictionary,threat:Vector2i)->String:
 	var here:Vector2i=w.pos(a.cell); var best:=""; var cost:=999
 	var context:Dictionary={};var blockers:Dictionary={};var blockers_ready:=false
@@ -277,7 +482,8 @@ static func retreat_candidates(w,a:Dictionary,threat:Vector2i,blocked:Dictionary
 static func tick(w,a:Dictionary)->bool:
 	if not w.player_perception_enabled and a.get("defense",{}).get("kind")=="player":
 		clear(w,a,"observer_disabled")
-	observe_player(w,a)
+	# The legacy coordinate-only observer is only for the old lab.
+	if not w.animals.has(w.get_meta("native_player_uid","")):observe_player(w,a)
 	observe_enemies(w,a)
 	if not active(a):
 		if not Profiles.mobile(a) or w.duel_of(a.uid)!="" or a.hunger>=85 or a.thirst>=85 or a.energy<8:return false
@@ -301,7 +507,18 @@ static func tick(w,a:Dictionary)->bool:
 	var here:Vector2i=w.pos(a.cell)
 	var threat:Vector2i=w.pos(d.cell)
 	var seen:=false
-	if d.kind=="player" and w.inside(w.player_obstacle):
+	if d.kind=="intruder":
+		var intruder:Dictionary=w.animals.get(d.source,{})
+		if intruder.is_empty() or not intruder.alive or intruder.hp<=0 or intruder.has("underground") or intruder.has("containment"):
+			clear(w,a,"intruder_gone");return false
+		var policy:=human_reaction(w,a,intruder)
+		if not policy.is_empty():
+			threat=w.pos(intruder.cell);seen=true
+			d.last_seen=w.minute;d.cell=w.xy(threat)
+			if defend_human(w,a,intruder,policy):return true
+		elif human_policy(w,a,w.HumanNPC.owner(intruder),w.pos(intruder.cell)).is_empty():
+			clear(w,a,"intruder_left");return false
+	elif d.kind=="player" and w.inside(w.player_obstacle):
 		threat=w.player_obstacle; seen=w.distance(here,threat)<=SIGHT_CELLS
 	elif d.kind in ["hit","predator","enemy","competition"] and w.animals.has(d.source):
 		var other:Dictionary=w.animals[d.source]
@@ -370,10 +587,11 @@ static func valid(w,a:Dictionary,actors:Dictionary,resources:Dictionary,now:int)
 	if not a.has("defense"): return true
 	if not Profiles.mobile(a): return false
 	var d:Variant=a.defense
-	if not d is Dictionary or d.get("kind") not in ["player","hit","predator","enemy","competition"] or d.get("phase") not in ["flee","hidden","counter"] or not d.get("source") is String or not d.get("refuge") is String or not d.get("countered") is bool: return false
+	if not d is Dictionary or d.get("kind") not in ["player","hit","predator","enemy","competition","intruder"] or d.get("phase") not in ["flee","hidden","counter"] or not d.get("source") is String or not d.get("refuge") is String or not d.get("countered") is bool: return false
 	if not w.Combat.integral(d.get("last_seen")) or d.last_seen<0 or d.last_seen>now or not d.get("cell") is Array or d.cell.size()!=2 or not w.Combat.integral(d.cell[0]) or not w.Combat.integral(d.cell[1]) or not w.inside(w.pos(d.cell)): return false
 	if d.has("origin") and (not d.origin is Array or d.origin.size()!=2 or not w.Combat.integral(d.origin[0]) or not w.Combat.integral(d.origin[1]) or not w.inside(w.pos(d.origin))): return false
 	if d.kind=="player" and d.source!="player": return false
+	if d.kind=="intruder" and (d.source==a.uid or not actors.has(d.source) or not actors[d.source] is Dictionary or actors[d.source].get("species_id")!="HUMAN"):return false
 	if d.kind in ["hit","predator","enemy","competition"] and (d.source==a.uid or not actors.has(d.source)): return false
 	if d.kind=="competition" and w.Competition.recent(a,"competition_yielded",d.source,now,180).is_empty(): return false
 	if d.kind in ["predator","enemy"] and not natural_enemy(a,actors[d.source]): return false

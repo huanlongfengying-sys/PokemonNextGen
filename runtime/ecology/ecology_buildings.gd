@@ -4,7 +4,29 @@ const S=preload("res://runtime/ecology/ecology_player_survival.gd")
 const Dynamics=preload("res://runtime/ecology/ecology_body_dynamics.gd")
 const Equipment=preload("res://runtime/ecology/ecology_player_equipment.gd")
 const ART="res://runtime/ecology/data/build_assets/"
-const TYPES={
+const MaterialCatalog=preload("res://runtime/ecology/ecology_material_catalog.gd")
+const BASE_TYPES={
+	"ECO_BUILD_ENTRY_LAMP":{"name":"入口门灯","art":"city_entry_lamp","hp":75,"solid":false,"salvage":"ECO_RAW_METAL","power":"load","demand":1,"night_light":true,"power_priority":2,"light_color":Color("ffddb0"),"light_height":22.0,"light_scale":0.57,"light_energy":0.55,"size":Vector2(26,32)},
+	"ECO_BUILD_PORT_BEACON":{"name":"港区安全标灯","art":"city_port_beacon","hp":100,"solid":false,"salvage":"ECO_RAW_METAL","power":"load","demand":1,"night_light":true,"power_priority":1,"light_color":Color("ff6960"),"light_height":20.0,"light_scale":0.64,"light_energy":0.65,"size":Vector2(24,32)},
+	"ECO_BUILD_LIT_WINDOW":{"name":"照明橱窗","base_type":"ECO_BUILD_WINDOW","art":"city_window_blue","hp":95,"solid":true,"salvage":"ECO_PLANK","support":true,"boundary":true,"daylight":0.85,"collision_height":24.0,"power":"load","demand":1,"night_light":true,"power_priority":2,"light_color":Color("ffe9ba"),"light_height":28.0,"light_scale":0.55,"light_energy":0.45,"size":Vector2(32,48)},
+	"ECO_BUILD_BURIED_CABLE":{"name":"地下电缆","art":"pipe","hp":65,"solid":false,"salvage":"ECO_RAW_METAL","power":"wire","visual_alpha":0.0,"size":Vector2(32,20)},
+	"ECO_BUILD_FOUNTAIN":{"name":"循环喷泉","art":"city_fountain","hp":150,"solid":true,"salvage":"ECO_STONE","power":"load","demand":2,"power_priority":3,"day_only":true,"requires_water":true,"water_capacity":24,"rain_collect":true,"size":Vector2(44,44)},
+	"ECO_BUILD_STREETLIGHT":{"name":"暖光街灯","art":"city_streetlamp","hp":100,"solid":true,"salvage":"ECO_RAW_METAL","power":"load","demand":1,"night_light":true,"light_color":Color("ffd39a"),"size":Vector2(24,72)},
+	"ECO_BUILD_STREETLIGHT_COOL":{"name":"冷光街灯","art":"city_streetlamp","hp":100,"solid":true,"salvage":"ECO_RAW_METAL","power":"load","demand":1,"night_light":true,"light_color":Color("b8e5ff"),"size":Vector2(24,72)},
+	"ECO_BUILD_GARDEN_BENCH":{"name":"庭院长椅","art":"city_garden_bench","hp":100,"solid":false,"salvage":"ECO_PLANK","rest_bonus":1.4,"size":Vector2(46,23)},
+	"ECO_BUILD_FLOWERBED":{"name":"绿化花坛","art":"city_flowerbed","hp":80,"solid":true,"salvage":"ECO_PLANK","size":Vector2(46,23)},
+	"ECO_BUILD_MEMORIAL":{"name":"纪念雕像","art":"city_memorial","hp":140,"solid":true,"salvage":"ECO_STONE","size":Vector2(32,48)},
+	"ECO_BUILD_PUBLIC_STAIR":{"name":"公共楼梯","art":"stairs","hp":180,"solid":false,"salvage":"ECO_STONE","size":Vector2(32,32)},
+	"ECO_BUILD_PUBLIC_BRIDGE":{"name":"公共石桥","art":"bridge","size":Vector2(32,32),"hp":180,"solid":false,"salvage":"ECO_STONE","layer":1,"water_cross":true,"public_span":true},
+	"ECO_BUILD_BALL_PRESS":{"name":"精灵球装配机","art":"press","hp":160,"solid":true,"salvage":"ECO_METAL_PLATE","power":"load","demand":6,"storage_capacity":24,"any_item":true,"automatic_recipe":true,"setting_group":"ball_press","size":Vector2(32,48)},
+	"ECO_BUILD_RESEARCH_LAB":{"name":"能量实验靶","art":"training_target","hp":240,"solid":true,"salvage":"ECO_METAL_PLATE","power":"load","demand":5,"training":true,"research_lab":true,"service":"research","collision_half_width":10,"size":Vector2(32,32)},
+	"ECO_BUILD_RADIO":{"name":"生态通信台","art":"radio_terminal","hp":120,"solid":true,"salvage":"ECO_METAL_PLATE","power":"load","demand":3,"service":"radio","size":Vector2(32,48)},
+	"ECO_BUILD_TELEPORTER":{"name":"短距传送台","art":"teleport_pad","hp":180,"solid":true,"salvage":"ECO_METAL_PLATE","power":"load","demand":12,"service":"teleport","service_budget":true,"size":Vector2(32,32)},
+	"ECO_BUILD_TM_WRITER":{"name":"招式学习机写入台","art":"tm_writer","hp":140,"solid":true,"salvage":"ECO_METAL_PLATE","power":"load","demand":5,"service":"tm_writer","service_budget":true,"size":Vector2(32,48)},
+	"ECO_BUILD_ELECTRONICS":{"name":"电子工作台","art":"bench","hp":120,"solid":true,"salvage":"ECO_METAL_PLATE","power":"load","demand":4,"station_action":"craft","station_label":"电子装配","size":Vector2(32,32)},
+	"ECO_BUILD_HEAL_MACHINE":{"name":"宝可梦治疗机器","art":"pokemon_healer","hp":180,"solid":true,"salvage":"ECO_METAL_PLATE","power":"load","demand":8,"service":"heal","service_budget":true,"size":Vector2(48,48)},
+	"ECO_BUILD_PC":{"name":"宝可梦电脑","art":"pokemon_pc","hp":120,"solid":true,"salvage":"ECO_METAL_PLATE","power":"load","demand":3,"service":"pc","size":Vector2(24,48)},
+	"ECO_BUILD_INCUBATOR":{"name":"恒温孵化机","art":"pokemon_incubator","hp":140,"solid":true,"salvage":"ECO_METAL_PLATE","power":"load","demand":4,"service":"incubator","service_budget":true,"size":Vector2(32,48)},
 	"ECO_BUILD_PONTOON":{"name":"浮筒","art":"bridge","salvage":"ECO_PLANK","layer":1,"solid":false,"water_cross":true,"floating_support":true,"hp":120,"size":Vector2(32,32)},
 	"ECO_BUILD_BUFFER":{"name":"缓冲器","art":"shaft","salvage":"ECO_RAW_METAL","solid":false,"hp":100,"transmission":1,"efficiency":0.7,"work_capacity":8,"contact_speed":0.5,"size":Vector2(32,32)},
 	"ECO_BUILD_RADIATOR":{"name":"散热器","art":"pipe","salvage":"ECO_RAW_METAL","solid":true,"hp":90,"process":"radiate","size":Vector2(32,32)},
@@ -103,7 +125,7 @@ const TYPES={
 	"ECO_BUILD_BENCH":{"name":"工作台","art":"bench","size":Vector2(32,32),"hp":100,"solid":true,"salvage":"ECO_PLANK","craft_factor":0.7,"station_action":"craft","station_label":"使用工作台"},
 	"ECO_BUILD_FIRE":{"name":"篝火","art":"fire_off","size":Vector2(32,32),"hp":80,"solid":true,"salvage":"ECO_STONE","heat":true,"duration":120,"fuel":2,"lit_art":"fire_on","station_action":"cook","station_label":"烹饪","station_hot":true},
 	"ECO_BUILD_CHEST":{"name":"储物箱","art":"chest","size":Vector2(32,32),"hp":100,"solid":true,"salvage":"ECO_PLANK","storage_capacity":24,"upper":true,"movable":true},
-	"ECO_BUILD_TENT":{"name":"帐篷","art":"tent","size":Vector2(48,48),"hp":80,"solid":false,"salvage":"ECO_CLOTH","sleep_bonus":1.25},
+	"ECO_BUILD_TENT":{"name":"帐篷","art":"tent","size":Vector2(48,48),"hp":80,"solid":false,"salvage":"ECO_CLOTH","housing":2,"sleep_bonus":1.25},
 	"ECO_BUILD_ROOF":{"name":"屋顶","art":"roof","size":Vector2(32,32),"hp":90,"solid":false,"salvage":"ECO_PLANK","layer":0,"roof_cover":true},
 	"ECO_BUILD_BED":{"name":"床","art":"bed","size":Vector2(32,45),"hp":100,"solid":false,"salvage":"ECO_PLANK","sleep_bonus":1.75,"upper":true},
 	"ECO_BUILD_CHAIR":{"name":"椅子","art":"chair","size":Vector2(30,30),"hp":70,"solid":false,"salvage":"ECO_PLANK","rest_bonus":1.35,"upper":true,"movable":true},
@@ -119,7 +141,7 @@ const TYPES={
 	"ECO_BUILD_FENCE_GATE":{"name":"栅栏门","art":"door_closed","hp":90,"solid":true,"salvage":"ECO_RAW_METAL","open_art":"door_open","collision_height":12.0,"size":Vector2(32,24)},
 	"ECO_BUILD_FOUNDATION":{"name":"地基","art":"foundation","hp":160,"solid":false,"salvage":"ECO_STONE","layer":1,"move_cost":0.9,"size":Vector2(32,32)},
 	"ECO_BUILD_ROAD":{"name":"路面","art":"road","hp":100,"solid":false,"salvage":"ECO_STONE","layer":1,"move_cost":0.75,"size":Vector2(32,32)},
-	"ECO_BUILD_SHELF":{"name":"货架","art":"shelf","hp":90,"solid":true,"salvage":"ECO_PLANK","storage_capacity":40,"size":Vector2(32,40),"upper":true},
+	"ECO_BUILD_SHELF":{"name":"货架","art":"shelf","hp":90,"solid":true,"salvage":"ECO_PLANK","storage_capacity":40,"size":Vector2(32,40),"upper":true,"setting_group":"retail"},
 	"ECO_BUILD_STOVE":{"name":"炉灶","art":"stove","hp":120,"solid":true,"salvage":"ECO_STONE","fuel":2,"duration":150,"heat":true,"station":"ECO_BUILD_FIRE","station_action":"cook","station_label":"烹饪","station_hot":true,"size":Vector2(32,40)},
 	"ECO_BUILD_SINK":{"name":"水槽","art":"sink","hp":95,"solid":true,"salvage":"ECO_RAW_METAL","water_capacity":10,"size":Vector2(32,38)},
 	"ECO_BUILD_TANK":{"name":"水箱","art":"tank","hp":150,"solid":true,"salvage":"ECO_RAW_METAL","water_capacity":160,"size":Vector2(32,48)},
@@ -157,8 +179,11 @@ const TYPES={
 	"ECO_BUILD_COOLER":{"name":"冷却器","art":"cooler","hp":100,"solid":true,"salvage":"ECO_RAW_METAL","power":"load","demand":8,"thermal":-6,"size":Vector2(24,40)},
 	"ECO_BUILD_FAN":{"name":"风扇","art":"mixer","hp":85,"solid":true,"salvage":"ECO_RAW_METAL","power":"load","demand":4,"airflow":2,"size":Vector2(24,40)},
 }
+static var TYPES:Dictionary=MaterialCatalog.variants(BASE_TYPES)
 const STORABLE=["ECO_LIMESTONE","ECO_BASALT","ECO_QUARTZ","ECO_CLAY","ECO_WOOD","ECO_STONE","ECO_RAW_METAL","ECO_RAW_STONE","ECO_RAW_SLUDGE","ECO_PLANK","ECO_FIBER","ECO_CORD","ECO_CLOTH","ECO_RATION","ECO_DRESSING","ECO_CANTEEN","ECO_CANTEEN_FULL","ECO_FRUIT_DRINK","ECO_COOKED_FRUIT","ECO_FRUIT_SALAD","ECO_CHARCOAL","ECO_REFINED_METAL","ECO_COMPOST","ECO_DRIED_FRUIT","ECO_FERMENTED_FRUIT"]
 const SETTINGS={
+	"retail":[{"label":"\u50a8\u7269","retail":false},{"label":"\u8425\u4e1a\u00b7\u539f\u4ef7\u6536\u8d2d\u4ef7","retail":true},{"label":"\u8425\u4e1a\u00b7\u63a5\u53d7\u6750\u6599\u6613\u8d27","retail":true,"barter":true}],
+	"ball_press":[{"label":"精灵球","recipe":"legacy_pokeball"},{"label":"超级球","recipe":"legacy_greatball"},{"label":"高级球","recipe":"legacy_ultraball"},{"label":"等级球","recipe":"apricorn_red"},{"label":"诱饵球","recipe":"apricorn_blue"},{"label":"月亮球","recipe":"apricorn_yellow"},{"label":"友友球","recipe":"apricorn_green"},{"label":"甜蜜球","recipe":"apricorn_pink"},{"label":"速度球","recipe":"apricorn_white"},{"label":"沉重球","recipe":"apricorn_black"}],
 	"sieve":[{"label":"石料","material":"ECO_STONE"},{"label":"原石","material":"ECO_RAW_STONE"},{"label":"木材","material":"ECO_WOOD"},{"label":"黏土","material":"ECO_CLAY"}],
 	"counter":[{"label":"1","threshold":1},{"label":"3","threshold":3},{"label":"5","threshold":5}],
 	"regulator":[{"label":"土壤 35-45","metric":"moisture","low":35.0,"high":45.0},{"label":"液位 25-75%","metric":"liquid_level","low":0.25,"high":0.75}],
@@ -186,6 +211,24 @@ static func setting(r:Dictionary)->Dictionary:
 	var options:=settings(r)
 	return {} if options.is_empty() else options[clampi(int(r.building.get("setting",0)),0,options.size()-1)]
 static var textures:Dictionary={}
+static var technology_frames:Dictionary={}
+static func technology_animation(kind:String)->SpriteFrames:
+	if technology_frames.has(kind):return technology_frames[kind]
+	var source:Dictionary={
+		"teleport":["tech_portal0","tech_portal1","tech_portal2","tech_portal1"],
+		"heal":["tech_heal0","tech_heal1","tech_heal2","tech_heal1"],
+		"incubator":["tech_heal0","tech_heal1","tech_heal2","tech_heal1"],
+		"pc":["tech_pc0","tech_pc1","tech_pc2","tech_pc1"],
+		"tm_writer":["tech_pc0","tech_pc1","tech_pc2","tech_pc1"],
+		"ball_press":["press","press","press"]
+	}
+	var frames:=SpriteFrames.new()
+	frames.set_animation_speed("default",7.0);frames.set_animation_loop("default",false)
+	for key in source.get(kind,[]):
+		var tex:=texture(key)
+		if tex!=null:frames.add_frame("default",tex)
+	technology_frames[kind]=frames
+	return frames
 static var fire_frames:SpriteFrames
 static var smelter_frames:SpriteFrames
 static func smelter_animation()->SpriteFrames:
@@ -227,17 +270,29 @@ static func upper_at(p:Vector2i,rs:Dictionary)->Dictionary:
 static func upper_blocked(p:Vector2i,rs:Dictionary)->bool:
 	var r:=upper_at(p,rs)
 	return upper(r) and TYPES[type_of(r)].solid
+# The caller publishes this bag only after the physical action succeeds.
+static func take_input(w,owner:String,bag,item:String,n:int=1)->bool:
+	if bag==null or n<=0:return false
+	if owner.begins_with("trainer:human:"):
+		var actor:=owner_body(w,owner)
+		if actor.is_empty() or bag.quantity(item)-n<w.HumanNPC.Settlement.committed_stock(actor,item,w.minute):return false
+	return bag.remove(item,n)
+
 static func owner_body(w,owner:String)->Dictionary:
 	var uid:String=w.get_meta("native_player_uid","") if owner==w.Trainer.PLAYER else owner.trim_prefix("trainer:human:") if owner.begins_with("trainer:human:") else ""
 	return w.animals.get(uid,{})
 ## One live reservation query for manual, native and resumed production.
+# The same calendar lane is populated on job start and world restore.
+static func worker_station(w,actor_id:String)->String:
+	var worker:Dictionary=w.animals.get(actor_id,{})
+	if worker.is_empty() or not worker.alive or worker.hp<=0:return ""
+	return worker.get("human_job",{}).get("station","")
+
 static func station_busy(w,a:Dictionary,uid:String)->bool:
-	if uid!="" and not a.get("player_avatar",false) and w.get_meta("manual_craft_station","")==uid:return true
-	for who in w.trainers:
-		if who!=w.Trainer.PLAYER and not who.begins_with("trainer:human:"):continue
-		var other:=owner_body(w,who)
-		if other.is_empty() or other.get("uid","")==a.get("uid","") or not other.alive or other.hp<=0:continue
-		if other.get("human_job",{}).get("station","")==uid:return true
+	if uid=="":return false
+	if not a.get("player_avatar",false) and w.get_meta("manual_craft_station","")==uid:return true
+	for actor_id in w.task_calendar.lane("human_work").members:
+		if actor_id!=a.get("uid","") and worker_station(w,actor_id)==uid:return true
 	return false
 static func actor_upper(w,owner:String)->bool:
 	return deck_supported(w,owner_body(w,owner))
@@ -248,7 +303,7 @@ static func furniture_at(w,a:Dictionary)->Dictionary:
 	return upper_at(p,w.resources) if deck_supported(w,a) else w.resources.get(w.resource_at(p),{})
 static func upper_place_allowed(w,p:Vector2i,item:String)->bool:
 	var r:=elevated_at(p,w.resources)
-	return upper_allowed(item) and type_of(r)=="ECO_BUILD_PLATFORM" and upper_at(p,w.resources).is_empty() and r.occupants.is_empty() and body_clear(w,p)
+	return upper_allowed(item) and base_type(r)=="ECO_BUILD_PLATFORM" and upper_at(p,w.resources).is_empty() and r.occupants.is_empty() and body_clear(w,p)
 static func layer_at(w,p:Vector2i,l:int)->Dictionary:
 	return layer_from(w.resources,p,l)
 static func layer_from(rs:Dictionary,p:Vector2i,l:int)->Dictionary:
@@ -284,15 +339,58 @@ static func roof_supported(w,p:Vector2i,rs:Dictionary={})->bool:
 			if int(distance[at])>=3 or distance.has(n) or not (roof_cover(t) or TYPES.get(t,{}).get("span_support",false)):continue
 			distance[n]=int(distance[at])+1;queue.append(n)
 	return false
-static func collapse_unsupported(w)->void:
+# Only a nearby owner observes damage. Packing and deliberate removal
+# never create replacement work. Use the existing bounded personal memory.
+static func out_of_service(r:Dictionary)->bool:
+	if int(r.get("building",{}).get("hp",0))>1:return false
+	var spec:Dictionary=TYPES.get(type_of(r),{})
+	return spec.get("automatic_recipe",false) or spec.get("service_budget",false)
+
+static func apply_wear(w,r:Dictionary,loss:int=1)->void:
+	var before:int=r.building.hp
+	if before<=1 or loss<=0:return
+	r.building.hp=maxi(1,before-loss)
+	notice_damage(w,r,before)
+
+static func notice_damage(w,r:Dictionary,before:int,collapsed:bool=false)->void:
+	var item:=type_of(r)
+	var hp:int=0 if collapsed else r.building.hp
+	if upper(r) or (hp>0 and (hp*2>int(TYPES[item].hp) or before*2<=int(TYPES[item].hp))):return
+	remember_damage(w,r,hp)
+
+static func remember_damage(w,r:Dictionary,hp:int)->void:
+	var item:=type_of(r)
+	var builder:String=r.building.get("builder","")
+	if not builder.begins_with("trainer:human:"):return
+	var a:=owner_body(w,builder)
+	if a.is_empty() or not a.alive or a.get("player_avatar",false) or not a.has("human_mind") or w.distance(w.pos(a.cell),w.pos(r.cell))>12:return
+	var p:Vector2i=w.pos(r.cell)
+	var task:String=("lost:" if hp<=0 else "worn:")+item+":"+str(p.x)+":"+str(p.y)
+	var region:String=str(w.get_meta("region_id","local"))
+	if a.human_mind.memories.any(func(m):return m.region==region and m.task==task):
+		w.HumanNPC.wake(w,a.uid)
+		return
+	w.HumanNPC.Brain.remember(a.human_mind,task,false,region,w.minute)
+	w.HumanNPC.wake(w,a.uid)
+	if "changed_record" in w and w.changed_record.is_valid():w.changed_record.call(a.uid)
+
+static func collapse_unsupported(w)->Array:
 	var removed:Array=[]
 	for id in w.resource_kind_index.get("structure",[]):
 		var r:Dictionary=w.resources.get(id,{})
 		if (roof_cover(type_of(r)) or TYPES.get(type_of(r),{}).has("shade") or TYPES.get(type_of(r),{}).get("span_support",false)) and not roof_supported(w,w.pos(r.cell)):removed.append(id)
 	for id in removed:
 		var r:Dictionary=w.resources[id]
+		notice_damage(w,r,0,true)
 		w.event("building_roof_collapsed","",{"id":id,"cell":r.cell.duplicate(),"lost":type_of(r)})
 		w.resources.erase(id)
+	return removed
+static func commit_geometry(w,ids:Array)->void:
+	if w.has_method("commit_structure_geometry"):w.commit_structure_geometry(ids)
+	else:w._rebuild_geometry()
+static func base_type(r:Dictionary)->String:
+	var t:=type_of(r)
+	return TYPES.get(t,{}).get("base_type",t)
 static func type_of(r:Dictionary)->String:
 	var b:Variant=r.get("building",{})
 	return str(b.get("type","")) if b is Dictionary else ""
@@ -535,40 +633,102 @@ static func body_clear(w,p:Vector2i)->bool:
 			var t:=Vector2(float(route[i][0]),float(route[i][1]))
 			if Geometry2D.get_closest_point_to_segment(Vector2(p)*32,f,t).distance_to(Vector2(p)*32)<48:return false
 	return true
-static func worker_ready(w,a:Dictionary,p:Vector2i,at:Vector2i,owner:String="trainer:player")->bool:
-	if not w.Trainer.owned(a,owner) or not w.Profiles.mobile(a) or w.Profiles.airborne(a) or a.attached!="" or a.energy<8 or a.hunger>=65 or a.thirst>=65:return false
-	if w.Defense.active(a) or not w.Defense.grounded(a) or w.duel_of(a.uid)!="" or w.rampage_ids.has(a.uid) or a.has("material_job") or a.has("material_carry") or a.has("meat_carry") or a.has("bird_hunt") or a.has("caught_by"):return false
+static func worker_ready(w,a:Dictionary,p:Vector2i,at:Vector2i,owner:String="trainer:player",action:String="build")->bool:
+	return worker_grade(w,a,p,at,owner,action)>=0
+
+static func worker_grade(w,a:Dictionary,p:Vector2i,at:Vector2i,owner:String,action:String)->int:
+	if a.is_empty() or not a.alive or a.hp<=0 or w.Trainer.contained(a) or w.Trainer.stored(a):return -1
+	if not w.Trainer.owned(a,owner) or not w.Profiles.mobile(a) or w.Profiles.airborne(a) or a.attached!="" or a.energy<8 or a.hunger>=65 or a.thirst>=65:return -1
+	if w.Defense.active(a) or not w.Defense.grounded(a) or w.duel_of(a.uid)!="" or w.rampage_ids.has(a.uid) or a.has("material_job") or a.has("material_carry") or a.has("meat_carry") or a.has("bird_hunt") or a.has("caught_by"):return -1
 	var here:Vector2i=w.pos(a.cell)
-	if here==p or w.distance(here,p)!=1 or w.distance(here,at)>3:return false
-	if w.Motor.point(a).distance_to(Vector2(p)*32.0)>48.0:return false
-	return w.Profiles.has_part(a,"claw") or w.Profiles.has_part(a,"talon") or (w.Profiles.has_part(a,"wrap") and w.Profiles.Size.mass_kg(w,a)>=4.0)
-static func worker(w,p:Vector2i,at:Vector2i,owner:String="trainer:player")->Dictionary:
+	if here==p or w.distance(here,p)!=1 or w.distance(here,at)>3:return -1
+	if w.Motor.point(a).distance_to(Vector2(p)*32.0)>48.0:return -1
+	var grip:bool=w.Profiles.has_part(a,"hand") or w.Profiles.has_part(a,"claw") or w.Profiles.has_part(a,"talon") or w.Profiles.has_part(a,"wrap") and w.Profiles.Size.mass_kg(w,a)>=4.0
+	if not w.Materials.free_hands(w,a):return -1
+	if not grip and not WORK_CONTACT.has(action):return -1
+	if (not grip or owner!=w.Trainer.PLAYER) and practiced_contact(w,a,action):return 1
+	return 0 if grip else -1
+# Physical practice guides assignment only. No cast, free outputs or training hits.
+const WORK_CONTACT={"break":["claw","talon","body","foot","tail"],"demolish":["claw","talon","body","foot","tail"],"gather":["claw","talon","hand","beak"],"moisture":["hand","claw","talon"],"fertility":["hand","claw","talon","foot"]}
+static func practiced_contact(w,a:Dictionary,action:String)->bool:
+	if not a.has("skill_library") and not a.has("skill_research"):return false
+	var program=w.Realtime.Program
+	var parts:Array=WORK_CONTACT.get(action,["hand","claw","talon"])
+	for record in program.records(a).values():
+		if record.hits<program.MASTERY_HITS:continue
+		var recipe:Dictionary=record.recipe
+		if not program.stage_ready(w,a,recipe) or not program.knows(w,a,recipe):continue
+		# Compiled techniques encode their actuator in the opcode, not a part field.
+		var compound:bool=recipe.carrier=="compound"
+		for i in range(recipe.split.size() if compound else 1):
+			var lane:Dictionary=program.Capability.compound_leaf(recipe,i) if compound else recipe
+			if lane.carrier not in ["part_contact","body_contact"]:continue
+			var part:String="body" if lane.carrier=="body_contact" else program.Capability.part_for(lane.base)
+			if part=="":part=program.BodySkill.part_for(a,lane.base)
+			if part in parts and w.Profiles.has_part(a,part):return true
+	return false
+
+static func worker(w,p:Vector2i,at:Vector2i,owner:String="trainer:player",action:String="build")->Dictionary:
+	var manual:bool=owner==w.Trainer.PLAYER
+	var person:=owner_body(w,owner)
+	if not manual and person.is_empty():return {}
+	var remote:bool=w.has_method("coarse_human_move")
+	var budget:Dictionary=w.get_meta("labor_budget",{})
+	var best:Dictionary={}
+	var grade:=-1
 	for uid in w.Trainer.team(w,owner):
-		var a:Dictionary=w.animals[uid]
-		if worker_ready(w,a,p,at,owner):return a
-	return {}
+		if remote and int(budget.get(uid,0))<5:continue
+		var a:Dictionary=w.animals.get(uid,{})
+		if a.is_empty() or not manual and a.energy<person.energy:continue
+		var skill:=worker_grade(w,a,p,at,owner,action)
+		if skill<0:continue
+		if manual:return a
+		if not w.Tribes.Traits.willing(a,person,"social"):continue
+		if skill>grade or skill==grade and (a.energy>best.energy or a.energy==best.energy and a.party_slot<best.party_slot):
+			best=a;grade=skill
+	return best
+static func volunteer(w,needs:Dictionary,p:Vector2i,at:Vector2i,owner:String,action:String="build")->Dictionary:
+	if not owner.begins_with("trainer:human:") or needs.energy>=75 or actor_upper(w,owner):return {}
+	return worker(w,p,at,owner,action)
+
 static func pay_worker(w,a:Dictionary,p:Vector2i,action:String,cost:float)->void:
 	var before:float=a.energy
 	w.Profiles.Size.pay_energy(a,maxf(0.0,before-cost))
 	var d:Vector2i=p-w.pos(a.cell)
 	a.direction=6 if d.x>0 else 4 if d.x<0 else 2 if d.y>0 else 8
 	a.activity="rodent_nibble" if w.Profiles.rodent(a) else "rest"
+	if w.has_method("coarse_human_move"):
+		var budget:Dictionary=w.get_meta("labor_budget")
+		budget[a.uid]-=5
+		if w.changed_record.is_valid():w.changed_record.call(a.uid)
 	w.event("building_team_work",a.uid,{"action":action,"cell":w.xy(p),"energy_before":before,"energy_after":a.energy})
-static func place(w,needs:Dictionary,item:String,p:Vector2i,at:Vector2i,assist:bool=false,owner:String="trainer:player")->bool:
+static func initial_state(item:String,minute:int,owner:String)->Dictionary:
+	var b:Dictionary={"type":item,"hp":int(TYPES[item].hp),"open":TYPES[item].get("portal_gate",false),"fuel_until":0,"storage":{},"builder":owner}
+	if water_capacity(item)>0:b.water=0
+	if TYPES[item].has("work_capacity"):b.work=0
+	if hourly_state(item) or periodic_production(item) or scheduled_facility(item):b.work_at=minute
+	for field in process_fields(item):b[field]=false if field=="signal_prev" else 0
+	var role:String=TYPES[item].get("power","")
+	if role!="":
+		b.power_at=minute
+		if role=="battery":b.charge=0
+		if role=="switch":b.enabled=true
+		if role=="load":b.powered_until=0
+	return b
+static func place(w,needs:Dictionary,item:String,p:Vector2i,at:Vector2i,assist:bool=false,owner:String="trainer:player",donate:bool=false)->bool:
 	var upstairs:=actor_upper(w,owner)
 	if w.biology_pending() or not TYPES.has(item) or not w.inside(at) or w.distance(at,p)>1 or (at==p and layer(item)==2):return false
 	if upstairs:
 		if assist or not upper_place_allowed(w,p,item):return false
 	elif not safe_cell(w,p,item):return false
-	var helper:Dictionary=worker(w,p,at,owner) if assist else {}
+	var helper:Dictionary=worker(w,p,at,owner,"build") if assist else volunteer(w,needs,p,at,owner)
 	if assist and helper.is_empty():return false
 	var energy:=2.0 if helper.is_empty() else 0.5
 	var bag=w.Trainer.bag(w,owner)
-	if bag==null or not bag.remove(item) or not S.spend(needs,energy):return false
+	if not take_input(w,owner,bag,item) or not S.spend(needs,energy):return false
 	var id:=id_at(p)+":upper" if upstairs else placement_id(w,p,item)
 	w.add_resource(id,"structure",p,1)
-	w.resources[id].building={"type":item,"hp":int(TYPES[item].hp),"open":false,"fuel_until":0,"storage":{}}
-	if TYPES[item].get("portal_gate",false):w.resources[id].building.open=true
+	w.resources[id].building=initial_state(item,w.minute,"trainer:public_works" if donate else owner)
 	if TYPES[item].get("cellar",false):
 		var cid:=new_cellar_id(w)
 		var c:Dictionary=w.Caves.make(cid,"mountain",[w.xy(p)])
@@ -578,21 +738,10 @@ static func place(w,needs:Dictionary,item:String,p:Vector2i,at:Vector2i,assist:b
 		c.created=w.minute;c.last_used=w.minute
 		w.caves[cid]=c
 		w.event("building_cellar_created","",{"id":id,"cave":cid})
-	if water_capacity(item)>0:w.resources[id].building.water=0
-	if TYPES[item].has("work_capacity"):w.resources[id].building.work=0
-	if hourly_state(item) or periodic_production(item) or scheduled_facility(item):w.resources[id].building.work_at=w.minute
 	if TYPES[item].get("rain_collect",false):w.Entities.soil_at(w,p)
-	for field in process_fields(item):w.resources[id].building[field]=false if field=="signal_prev" else 0
-	var role:String=TYPES[item].get("power","")
-	if role!="":
-		var electrical:Dictionary=w.resources[id].building
-		electrical.power_at=w.minute
-		if role=="battery":electrical.charge=0
-		if role=="switch":electrical.enabled=true
-		if role=="load":electrical.powered_until=0
-		power_invalidate(w,w.resources[id])
+	if power_role(w.resources[id])!="":power_invalidate(w,w.resources[id])
 	w.trainers[owner].bag=bag.snapshot()
-	w._rebuild_geometry()
+	commit_geometry(w,[id])
 	if not helper.is_empty():pay_worker(w,helper,p,"build",4.0)
 	w.event("player_built" if owner==w.Trainer.PLAYER else "human_built","",{"owner":owner,"id":id,"item":item,"cell":w.xy(p),"energy":energy,"helper":helper.get("uid","")})
 	return true
@@ -601,13 +750,46 @@ static func duration(item:String)->int:
 static func storage_capacity(item:String)->int:
 	return int(TYPES.get(item,{}).get("storage_capacity",0))
 static func lit(w,r:Dictionary)->bool:return duration(type_of(r))>0 and int(r.building.fuel_until)>w.minute
-static func visual_lit(w,r:Dictionary)->bool:return (lit(w,r) and power_role(r)!="source" and not TYPES.get(type_of(r),{}).has("process")) or (TYPES.get(type_of(r),{}).get("signal_lamp",false) and power_active(w,r))
+static func night_requested(w,at:int=-1)->bool:
+	return w.Climate.light(w,at)<0.30
+static func electric_light(w,r:Dictionary,at:int=-1,exclude_indicators:bool=false)->bool:
+	var spec:Dictionary=TYPES.get(type_of(r),{})
+	return power_active(w,r,at) and (spec.get("night_light",false) or (not exclude_indicators and spec.get("signal_lamp",false)))
+static func visual_lit(w,r:Dictionary)->bool:return (lit(w,r) and power_role(r)!="source" and not TYPES.get(type_of(r),{}).has("process")) or electric_light(w,r)
+# Derive settlement services from the same facility declarations used by
+# actual production, sleep and storage. No building-ID lists.
+static func capabilities(r:Dictionary)->Dictionary:
+	var t:=type_of(r);var spec:Dictionary=TYPES.get(t,{})
+	var out:Dictionary={}
+	if sleep_bonus(r)>1.0:out.sleep=true
+	if rest_bonus(r)>1.0:out.rest=true
+	if spec.get("heat",false):out.heat=true
+	if spec.has("craft_factor") or spec.get("station_action","")=="craft":out.craft=true
+	if storage_capacity(t)>0:
+		out.storage=true;out.storage_items=true
+	if water_capacity(t)>0:
+		out.storage=true;out.water_storage=true
+	if spec.get("station_action","")=="cook":out.cook=true
+	if spec.get("training",false):out.training=true
+	if spec.get("power","")=="source":out.power=true
+	if spec.get("pump",false):out.water=true
+	var service:String=spec.get("service","")
+	if service!="":out[service]=true
+	if spec.has("production") or spec.has("process") or spec.has("production_recipe") or spec.get("automatic_recipe",false):out.production=true
+	return out
 static func sleep_bonus(r:Dictionary)->float:
 	return float(TYPES.get(type_of(r),{}).get("sleep_bonus",1.0))
 static func rest_bonus(r:Dictionary)->float:
 	return float(TYPES.get(type_of(r),{}).get("rest_bonus",1.0))
 static func art(r:Dictionary,now:int)->String:
 	var id:=type_of(r)
+	if TYPES.get(id,{}).get("requires_water",false):
+		if int(r.building.get("water",0))<=0:return "city_fountain_dry"
+		if int(r.building.get("powered_until",0))<=now:return "city_fountain_still"
+	if r.building.has("finish"):
+		var finish:String=r.building.finish
+		if id=="ECO_BUILD_LIT_WINDOW" and int(r.building.power_at)<=now and int(r.building.powered_until)>now:return finish+"_lit"
+		return finish
 	if TYPES.get(id,{}).has("enabled_art") and r.building.get("enabled",false):return str(TYPES[id].enabled_art)
 	if TYPES.get(id,{}).has("axis_art") and setting(r).direction.y!=0:return str(TYPES[id].axis_art)
 	if gate(id) and r.building.open:return str(TYPES[id].open_art)
@@ -619,14 +801,31 @@ static func texture(name:String)->Texture2D:
 	if not textures.has(name):
 		var path:String="res://runtime/pokemon_art/items/"+name.trim_prefix("item:")+".png" if name.begins_with("item:") else ("res://runtime/ecology/data/" if name.begins_with("env17_") else ART)+name+".png"
 		var im:=Image.load_from_file(ProjectSettings.globalize_path(path))
-		if im!=null and not im.is_empty():textures[name]=ImageTexture.create_from_image(im)
+		if im!=null and not im.is_empty():
+			textures[name]=ImageTexture.create_from_image(im)
+			# Original on-disk art is never updated in place. The common
+			# shadow owner may reuse its capture until actual inputs change.
+			textures[name].set_meta("immutable_native_art",true)
 	return textures.get(name)
 static func station_matches(r:Dictionary,item:String)->bool:
 	var t:=type_of(r)
 	return t!="" and item!="" and (t==item or TYPES.get(t,{}).get("station","")==item)
-static func station_catalog(w,center:Vector2i,radius:int)->Dictionary:
+static func station_catalog(w,center:Vector2i,radius:int,recipe_only:bool=false,actor:Dictionary={})->Dictionary:
 	var out:Dictionary={}
-	for id in w.indexed_resource_ids("structure",center,radius):
+	var occupied:Dictionary={}
+	var interval:Dictionary=w.get_meta("work_interval",{})
+	if not interval.is_empty():
+		for id in interval.used:
+			if interval.used[id]>=interval.minutes:occupied[id]=true
+	var manual:String=w.get_meta("manual_craft_station","")
+	if manual!="":occupied[manual]=true
+	for uid in w.task_calendar.lane("human_work").members:
+		var station:=worker_station(w,uid)
+		if station!="":occupied[station]=true
+	var machines:Dictionary=provider_ids(w,"station") if recipe_only or not actor.is_empty() else {}
+	var ids:Variant=machines if recipe_only else w.indexed_resource_ids("structure",center,radius)
+	for id in ids:
+		if not w.resources.has(id):continue
 		var r:Dictionary=w.resources[id];var item:=type_of(r)
 		if item=="" or upper(r):continue
 		var d:int=w.distance(center,w.pos(r.cell))
@@ -634,12 +833,25 @@ static func station_catalog(w,center:Vector2i,radius:int)->Dictionary:
 		var keys:Array=[item]
 		var alias:String=TYPES.get(item,{}).get("station","")
 		if alias!="" and alias!=item:keys.append(alias)
+		var remaining:=maxi(0,int(r.building.fuel_until)-w.minute)
+		var fee:int=0 if actor.is_empty() or not machines.has(id) else w.HumanNPC.Settlement.access_cost(w,actor,r)
+		var available:=fee>=0 and not occupied.has(id) and not out_of_service(r)
+		var external:=available and remaining==0 and usable_heat(w,r)>0
 		for key in keys:
-			var remaining:=maxi(0,int(r.building.fuel_until)-w.minute)
+			var count:=1
 			if out.has(key):
 				var prior:Dictionary=out[key]
-				if (prior.remaining>0 and remaining==0) or ((prior.remaining>0)==(remaining>0) and prior.distance<=d):continue
-			out[key]={"distance":d,"remaining":remaining,"uid":id}
+				prior.count+=1;count=prior.count
+				if prior.reachable!=available:
+					if not available:continue
+				elif prior.fee!=fee:
+					if fee>prior.fee:continue
+				elif (prior.remaining>0)!=(remaining>0):
+					if remaining==0:continue
+				elif prior.external_heat!=external:
+					if not external:continue
+				elif prior.distance<=d:continue
+			out[key]={"distance":d,"remaining":remaining,"external_heat":external,"uid":id,"type":item,"reachable":available,"fee":fee,"count":count,"busy":occupied.has(id)}
 	return out
 static func nearby(w,at:Vector2i,item:String)->Dictionary:
 	var fallback:Dictionary={}
@@ -686,14 +898,51 @@ static func light_path_clear(w,origin:Vector2i,target:Vector2i)->bool:
 		if p!=target and boundary(w,p):return false
 		prior=p
 	return true
+static func topology_owner(w):
+	return w.building_topology_owner() if w.has_method("building_topology_owner") else null
+
+static func topology_epoch(w)->int:
+	var source=topology_owner(w)
+	if source!=null:return topology_epoch(source)
+	var dirty:int=w.native_ground_static_epoch
+	if w.get_meta("building_topology_seen",-1)==dirty:return int(w.get_meta("building_topology_epoch",0))
+	var rows:Array=[w.map_width,w.map_height]
+	for id in w.resource_kind_index.get("structure",[]):
+		var r:Dictionary=w.resources.get(id,{})
+		if not is_building(r):continue
+		var p:Vector2i=w.pos(r.cell)
+		rows.append([id,p,type_of(r),r.building.get("open",false),r.building.get("enabled",true),w.resource_at(p)])
+	w.set_meta("building_topology_seen",dirty)
+	if w.get_meta("building_topology_rows",[])!=rows:
+		w.set_meta("building_topology_rows",rows)
+		w.set_meta("building_topology_epoch",int(w.get_meta("building_topology_epoch",0))+1)
+		for key in ["building_rooms","building_heat_sites","building_water_components","building_power_paths"]:
+			if w.has_meta(key):w.remove_meta(key)
+	return int(w.get_meta("building_topology_epoch",0))
+
+static func power_topology_changed(w)->void:
+	var source=topology_owner(w)
+	if source!=null:power_topology_changed(source)
+	w.set_meta("building_topology_seen",-1)
+	if w.has_meta("building_power_paths"):w.remove_meta("building_power_paths")
+
 static func rooms(w)->Dictionary:
+	var revision:=topology_epoch(w)
+	var source=topology_owner(w)
+	if source!=null:
+		if w.get_meta("building_room_source_revision",-1)!=revision or not w.has_meta("building_rooms"):
+			rooms(source)
+			for key in ["building_rooms","building_heat_sites","building_insulation","building_ventilation","building_daylight","building_light_sites"]:
+				w.set_meta(key,source.get_meta(key,{}))
+			w.set_meta("building_room_source_revision",revision)
+		return w.get_meta("building_rooms",{})
 	if w.has_meta("building_rooms"):return w.get_meta("building_rooms")
-	var roofs:Dictionary={};var heat:Dictionary={};var windows:Array=[];var lights:Dictionary={}
+	var roofs:Dictionary={};var heat:Dictionary={};var windows:Array=[];var lights:Dictionary={};var roof_light:Dictionary={}
 	for id in w.resource_kind_index.get("structure",[]):
 		var r:Dictionary=w.resources.get(id,{})
 		var typ:=type_of(r)
 		if TYPES.get(typ,{}).has("daylight"):windows.append(r)
-		if (duration(typ)>0 and TYPES[typ].get("power","")!="source" and not TYPES[typ].has("process")) or TYPES.get(typ,{}).get("signal_lamp",false):
+		if (duration(typ)>0 and TYPES[typ].get("power","")!="source" and not TYPES[typ].has("process")) or TYPES.get(typ,{}).get("signal_lamp",false) or TYPES.get(typ,{}).get("night_light",false):
 			var center:Vector2i=w.pos(r.cell)
 			for y in range(-4,5):
 				for x in range(-4,5):
@@ -705,7 +954,9 @@ static func rooms(w)->Dictionary:
 					lights[q].append([id,0.85/(1.0+0.5*dist)])
 		if roof_cover(typ):
 			var p:Vector2i=w.pos(r.cell)
-			if not boundary(w,p):roofs[p]=true
+			if not boundary(w,p):
+				roofs[p]=true
+				if TYPES[typ].has("roof_daylight"):roof_light[p]=float(TYPES[typ].roof_daylight)
 		elif TYPES.get(type_of(r),{}).get("heat",false) or TYPES.get(typ,{}).has("thermal") or TYPES.get(typ,{}).has("airflow") or TYPES.get(typ,{}).has("solar_thermal"):
 			var p:Vector2i=w.pos(r.cell)
 			for y in range(-2,3):
@@ -731,6 +982,18 @@ static func rooms(w)->Dictionary:
 		if closed:
 			for p in queue:result[p]=seed
 	w.set_meta("building_rooms",result)
+	var insulation:Dictionary={};var samples:Dictionary={}
+	for p in result:
+		var room_id:Vector2i=result[p]
+		for q in [p]+w.DIRS.map(func(d):return p+d):
+			var layer_num:=0 if q==p else 2
+			var piece:=layer_at(w,q,layer_num)
+			var spec:Dictionary=TYPES.get(type_of(piece),{})
+			if not spec.has("insulation"):continue
+			insulation[room_id]=float(insulation.get(room_id,0.0))+float(spec.insulation)
+			samples[room_id]=int(samples.get(room_id,0))+1
+	for id in insulation:insulation[id]/=float(samples[id])
+	w.set_meta("building_insulation",insulation)
 	w.set_meta("building_heat_sites",heat)
 	var vents:Dictionary={}
 	for id in w.resource_kind_index.get("structure",[]):
@@ -746,6 +1009,8 @@ static func rooms(w)->Dictionary:
 	# Multi-source bounded flood fill over the existing room partition.
 	# Window rays cannot leak through an opaque wall into another room.
 	var daylight:Dictionary={};var lit_cells:Array=[]
+	for p in roof_light:
+		if result.has(p):daylight[p]=roof_light[p];lit_cells.append(p)
 	for window in windows:
 		var p:Vector2i=w.pos(window.cell)
 		var exposed:=false
@@ -771,6 +1036,10 @@ static func rooms(w)->Dictionary:
 	w.set_meta("building_daylight",daylight)
 	w.set_meta("building_light_sites",lights)
 	return result
+static func housing(w,p:Vector2i)->int:
+	if not w.inside(p):return 0
+	var r:Dictionary=w.resources.get(w.resource_at(p),{})
+	return int(TYPES.get(type_of(r),{}).get("housing",0)) if live(w,r) and not out_of_service(r) else 0
 static func indoor(w,p:Vector2i)->bool:
 	return rooms(w).has(p)
 static func daylight_factor(w,p:Vector2i)->float:
@@ -789,13 +1058,13 @@ static func local_light(w,p:Vector2i,at:int=-1,exclude_indicators:bool=false)->f
 	var now:int=w.minute if at<0 else at
 	for entry in w.get_meta("building_light_sites",{}).get(p,[]):
 		var r:Dictionary=w.resources.get(entry[0],{})
-		if not r.is_empty() and (int(r.building.fuel_until)>now or (not exclude_indicators and TYPES[type_of(r)].get("signal_lamp",false) and power_active(w,r,now))) and room.get(p)==room.get(w.pos(r.cell)):
+		if not r.is_empty() and (int(r.building.fuel_until)>now or electric_light(w,r,now,exclude_indicators)) and room.get(p)==room.get(w.pos(r.cell)):
 			brightness+=float(entry[1])
 	return clampf(brightness,0.0,1.0)
 static func local_temperature(w,p:Vector2i,outside:float,at:int=-1)->float:
 	if w.resource_kind_index.get("structure",[]).is_empty():return outside
 	var inside_room:=indoor(w,p)
-	var t:=lerpf(outside,float(w.Climate.daily(w,at).temperature),0.65) if inside_room else outside
+	var t:=lerpf(outside,float(w.Climate.daily(w,at).temperature),float(w.get_meta("building_insulation",{}).get(rooms(w).get(p),0.65))) if inside_room else outside
 	var now:int=w.minute if at<0 else at
 	var airflow:=0.0
 	# Bounded local search only when constructed objects exist.
@@ -863,9 +1132,12 @@ static func network_stores(w,r:Dictionary)->Array:
 	# Only topology is cached. Every debit reads the live authoritative
 	# reservoir. Geometry rebuild already invalidates topology on placement,
 	# destruction, migration and restore. No independent simulation clock.
+	var source=topology_owner(w)
+	if source!=null:return network_stores(source,r)
+	var revision:=topology_epoch(w)
 	var cache:Dictionary=w.get_meta("building_water_components",{})
-	if cache.get("epoch",-1)!=w.native_ground_static_epoch:
-		cache={"epoch":w.native_ground_static_epoch,"nodes":{}}
+	if cache.get("epoch",-1)!=revision:
+		cache={"epoch":revision,"nodes":{}}
 		w.set_meta("building_water_components",cache)
 	var nodes:Dictionary=cache.nodes
 	if not nodes.has(r.id):
@@ -910,11 +1182,103 @@ static func water_head(w,r:Dictionary)->float:
 	return float(w.Entities.Heightfield.height(w,w.pos(r.cell)))/32.0+float(r.building.water)/float(capacity) if capacity>0 else 0.0
 static func hydraulic_distance(w,source:Dictionary,target:Dictionary)->int:
 	return int(connected(w,source,hydraulic_pass).get(target.id,-1))
-static func flow_hourly(w)->void:
+## Calendar membership follows actual construction, removal and relocation.
+## Hourly physical flows, six-hour production and daily storage settlement
+## retain their existing deterministic order and persisted transaction stamps.
+static func facility_cadence(t:String)->int:
+	var spec:Dictionary=TYPES.get(t,{})
+	if spec.is_empty():return -1
+	if spec.get("water_capacity",0)>0 or spec.get("power","")!="" or hourly_state(t) or scheduled_facility(t):return 0
+	if spec.get("storage_capacity",0)>0:return 1 if periodic_production(t) else 2
+	return -1
+# A derived reverse index on the same owner as the physical facilities.
+# Catalog membership changes on geometry receipts. Power and access remain live.
+static var recipe_stations:Dictionary={}
+static func station_key(t:String)->String:
+	if recipe_stations.is_empty():
+		for recipe in Equipment.RECIPES.values():
+			var key:String=recipe.get("station","")
+			if key=="":continue
+			if not recipe_stations.has(key):recipe_stations[key]=[]
+			recipe_stations[key].append(recipe)
+	if recipe_stations.has(t):return t
+	var alias:String=TYPES.get(t,{}).get("station","")
+	return alias if recipe_stations.has(alias) else ""
+
+static func index_services(w,index:Dictionary,id:String)->void:
+	for lane in index.values():lane.erase(id)
+	var r:Dictionary=w.resources.get(id,{})
+	var t:=type_of(r)
+	if t=="" or upper(r):return
+	var spec:Dictionary=TYPES.get(t,{})
+	var service:String=spec.get("service","")
+	if station_key(t)!="":index.station[id]=true
+	if service!="":index.service[id]=service
+	if spec.get("training",false):index.training[id]=true
+	if spec.get("automatic_recipe",false) or spec.get("power","")=="source":index.industry[id]=true
+	if spec.get("automatic_recipe",false) or spec.get("feed",false):index.employment[id]=true
+
+static func provider_ids(w,lane:String)->Dictionary:
+	var source=topology_owner(w)
+	if source!=null:return provider_ids(source,lane)
+	if not w.has_meta("facility_services"):
+		var initial:Dictionary={"station":{},"service":{},"training":{},"industry":{},"employment":{}}
+		for id in w.resource_kind_index.get("structure",[]):index_services(w,initial,id)
+		w.set_meta("facility_services",initial)
+	var index:Dictionary=w.get_meta("facility_services")
+	for id in w.facility_pending:index_services(w,index,id)
+	return index[lane]
+
+static func providers(w,lane:String,here:Vector2i,radius:int)->Array:
+	var out:Array=[]
+	for id in provider_ids(w,lane):
+		var r:Dictionary=w.resources.get(id,{})
+		if not r.is_empty() and w.distance(here,w.pos(r.cell))<=radius:out.append(r)
+	return out
+
+static func facility_register(w,id:String,reappend:bool=false)->void:
+	if w.has_meta("facility_services"):index_services(w,w.get_meta("facility_services"),id)
+	# Removal/replacement invalidates the job attached to that actual
+	# building identity, not the unrelated facility deadlines.
+	var job:Dictionary=w.resources.get(id,{}).get("building",{}).get("production_job",{})
+	w.task_calendar.schedule("production",id,int(job.get("due",-1)))
+	var previous:int=w.facility_membership.get(id,-1)
+	var cadence:=facility_cadence(type_of(w.resources.get(id,{})))
+	if not reappend and previous==cadence:return
+	if previous>=0:
+		for i in range(previous,3):w.facility_calendar[i].erase(id)
+		w.facility_membership.erase(id)
+	if cadence<0:return
+	w.facility_membership[id]=cadence
+	for i in range(cadence,3):
+		var row:Array=w.facility_calendar[i]
+		if reappend:row.append(id);continue
+		# A type conversion at an existing cell must retain its old resource
+		# order. This is paid only at the actual mutation, not at settlement.
+		var all:Array=w.resource_kind_index.get("structure",[])
+		var at:=all.find(id);var j:=row.size()
+		while j>0 and all.find(row[j-1])>at:j-=1
+		row.insert(j,id)
+static func facility_rebuild(w)->void:
+	if w.has_meta("facility_services"):w.remove_meta("facility_services")
+	w.task_calendar.clear_phase("production")
+	w.facility_membership.clear()
+	for row in w.facility_calendar:row.clear()
+	for id in w.resource_kind_index.get("structure",[]):facility_register(w,id,true)
+	w.facility_pending.clear()
+static func facility_due_ids(w)->Array:
+	# Raw resource creation completes its building record before settlement.
+	# Consume only those pending construction receipts, never scan all inert
+	# buildings or reconstruct a new list every ecological hour.
+	for id in w.facility_pending:facility_register(w,id,true)
+	w.facility_pending.clear()
+	return w.facility_calendar[2 if w.minute>0 and w.minute%1440==0 else (1 if w.minute>0 and w.minute%360==0 else 0)].duplicate()
+static func flow_hourly(w,admitted:Variant=null)->void:
 	# Existing native and dormant resource clocks call this once per hour.
 	# One conservative flux per component; never run per actor/frame.
 	var seen:Dictionary={}
-	for id in w.resource_kind_index.get("structure",[]):
+	var ids:Array=facility_due_ids(w) if admitted==null else admitted
+	for id in ids:
 		if seen.has(id):continue
 		var r:Dictionary=w.resources.get(id,{})
 		if water_capacity(type_of(r))<=0:continue
@@ -941,12 +1305,41 @@ static func flow_hourly(w)->void:
 		if amount<=0:continue
 		high.building.water-=amount;low.building.water+=amount
 		w.event("building_water_flow","",{"from":high.id,"to":low.id,"amount":amount,"distance":distance,"head":difference})
-	facility_hourly(w)
+	facility_hourly(w,ids)
 ## Finite electricity ledger; one connected-component settlement per hour.
 static func power_role(r:Dictionary)->String:
 	return str(TYPES.get(type_of(r),{}).get("power",""))
 static func power_connected(r:Dictionary)->bool:
 	return not upper(r) and power_role(r)!="" and (power_role(r)!="switch" or r.building.enabled)
+# Membership and rooted distances share the same topology receipt. The
+# hourly ledger and invalidation need only membership; the worker's
+# nearest-source planner alone needs a root-specific distance traversal.
+static func power_paths(w)->Dictionary:
+	var revision:=topology_epoch(w)
+	var cache:Dictionary=w.get_meta("building_power_paths",{})
+	if cache.get("epoch",-1)!=revision:
+		cache={"epoch":revision,"paths":{},"members":{}}
+		w.set_meta("building_power_paths",cache)
+	return cache
+static func power_network(w,r:Dictionary)->Dictionary:
+	if not live(w,r) or not power_connected(r):return {}
+	var source=topology_owner(w)
+	if source!=null:return power_network(source,r)
+	var cache:=power_paths(w);var paths:Dictionary=cache.paths
+	if not paths.has(r.id):
+		if paths.size()>=128:paths.clear()
+		var component:=connected(w,r,power_connected)
+		paths[r.id]=component
+		for id in component:
+			if not cache.members.has(id):cache.members[id]=component
+	return paths[r.id]
+static func power_component(w,r:Dictionary)->Dictionary:
+	if not live(w,r) or not power_connected(r):return {}
+	var source=topology_owner(w)
+	if source!=null:return power_component(source,r)
+	var cache:=power_paths(w)
+	if cache.members.has(r.id):return cache.members[r.id]
+	return power_network(w,r)
 static func power_active(w,r:Dictionary,at:int=-1)->bool:
 	var now:int=w.minute if at<0 else at
 	return power_role(r)=="load" and int(r.building.power_at)<=now and int(r.building.powered_until)>now
@@ -974,49 +1367,96 @@ static func capture_ambient(w,r:Dictionary)->int:
 		w.event("building_energy_captured","",{"id":r.id,"cell":w.xy(p),"channel":spec.channel,"input":amount*ratio,"charge":amount})
 	if w.ambient_energy.is_empty():w.ambient_minute=-1
 	return taken
+static func wake_operator(w,r:Dictionary)->void:
+	var title:String=r.building.get("builder","")
+	if title.begins_with("trainer:human:"):w.HumanNPC.wake(w,title.trim_prefix("trainer:human:"))
+
 static func power_invalidate(w,start:Dictionary)->void:
 	# A topology edit only affects the connected component it touches.
 	# Call before opening a closed circuit or removing a node, and after reconnecting.
-	for id in connected(w,start,power_connected):
+	for id in power_component(w,start):
 		var r:Dictionary=w.resources[id]
-		if power_role(r)=="load":r.building.powered_until=0
-static func power_hourly(w)->void:
+		if power_role(r)=="load":
+			if int(r.building.powered_until)>0:wake_operator(w,r)
+			r.building.powered_until=0
+			cancel_production(w,r)
+# One demand policy for planning, settlement and diagnostics. Daylight
+# lamps and dry pumps are not unmet demand.
+static func power_requested(w,r:Dictionary)->bool:
+	if not live(w,r) or power_role(r)!="load" or out_of_service(r):return false
+	var spec:Dictionary=TYPES[type_of(r)]
+	return not ((spec.get("night_light",false) and not night_requested(w)) or (spec.get("day_only",false) and night_requested(w)) or (spec.get("requires_water",false) and int(r.building.get("water",0))<=0))
+static func power_priority(w,r:Dictionary)->int:
+	var spec:Dictionary=TYPES[type_of(r)]
+	# Medical service precedes ordinary PC/storage demand. Existing
+	# batteries accumulate finite energy when an expensive load cannot run.
+	if w.get_meta("essential_power_reserve",true) and spec.get("service","")=="heal":return -1
+	return int(spec.get("power_priority",1 if spec.get("night_light",false) else 0))
+# Both forecasts and settlement integrate the same finite operating interval.
+static func source_output(w,r:Dictionary,start:int,end:int)->int:
+	var spec:Dictionary=TYPES[type_of(r)]
+	start=maxi(start,end-60)
+	if end<=start:return 0
+	if spec.get("ambient_power","")=="light":
+		var light:=float(w.Climate.light(w,end-int((end-start)/2)))*daylight_factor(w,w.pos(r.cell))
+		return floori(float(spec.generate)*light*float(end-start)/60.0)
+	var until:=int(r.building.fuel_until)
+	start=maxi(start,until-duration(type_of(r)))
+	return floori(float(spec.generate)*maxi(0,mini(end,until)-start)/60.0)
+
+static func power_hourly(w,ids:Variant=null)->void:
 	var seen:Dictionary={};var actions:Array=[];var drives:Array=[]
-	for id in w.resource_kind_index.get("structure",[]):
+	for id in (w.resource_kind_index.get("structure",[]) if ids==null else ids):
 		var first:Dictionary=w.resources.get(id,{})
 		if seen.has(id) or not power_connected(first):continue
 		var nodes:Array=[]
-		for member in connected(w,first,power_connected):
+		for member in power_component(w,first):
 			seen[member]=true;nodes.append(w.resources[member])
 		if nodes.any(func(n):return int(n.building.power_at)>=w.minute):continue
 		nodes.sort_custom(func(a,b):return str(a.id)<str(b.id))
 		var supply:=0;var stored:=0;var batteries:Array=[];var consumers:Array=[]
 		for r in nodes:
 			var role:=power_role(r);var spec:Dictionary=TYPES[type_of(r)];var b:Dictionary=r.building
-			if role=="source" and spec.get("ambient_power","")=="light":
-				var elapsed:=clampi(w.minute-int(b.power_at),0,60)
-				var solar:=float(w.Climate.light(w,w.minute-int(elapsed/2)))*daylight_factor(w,w.pos(r.cell))
-				supply+=floori(float(spec.generate)*solar*float(elapsed)/60.0)
-			elif role=="source" and int(b.fuel_until)>0:
-				var start:=maxi(maxi(int(b.power_at),w.minute-60),int(b.fuel_until)-duration(type_of(r)))
-				var minutes:=maxi(0,mini(w.minute,int(b.fuel_until))-start)
-				supply+=floori(float(spec.generate)*minutes/60.0)
+			if role=="source":
+				supply+=source_output(w,r,int(b.power_at),w.minute)
 			elif role=="battery":
 				capture_ambient(w,r)
 				batteries.append(r);stored+=int(b.charge)
 			elif role=="load":
-				consumers.append(r);b.powered_until=0
+				consumers.append(r)
 			b.power_at=w.minute
+		# Essential devices retain their existing deterministic ordering.
+		# Exterior lighting only uses remaining power and only at dusk/night.
+		consumers.sort_custom(func(a,b):
+			var x:=power_priority(w,a);var y:=power_priority(w,b)
+			return x<y if x!=y else str(a.id)<str(b.id))
 		var available:=supply+stored;var spent:=0
+		var reserve_priority:=2147483647;var reserve:=0;var capacity:=0
+		for battery in batteries:capacity+=int(TYPES[type_of(battery)].charge_capacity)
+		var reserve_enabled:bool=w.get_meta("essential_power_reserve",true) and capacity>0 and nodes.any(func(n):return power_role(n)=="source")
 		for r in consumers:
-			var demand:int=TYPES[type_of(r)].demand
-			if available-spent<demand:continue
+			var prior:bool=int(r.building.powered_until)>0
+			r.building.powered_until=0
+			if not power_requested(w,r):
+				if prior:wake_operator(w,r)
+				continue
+			var spec:Dictionary=TYPES[type_of(r)];var priority:=power_priority(w,r)
+			var demand:int=spec.demand
+			if priority>reserve_priority and available-spent-reserve<demand:
+				if prior:wake_operator(w,r)
+				continue
+			if available-spent<demand:
+				if prior:wake_operator(w,r)
+				if reserve_enabled and priority<0 and demand<=capacity:
+					reserve_priority=mini(reserve_priority,priority);reserve=maxi(reserve,demand)
+				continue
 			spent+=demand;r.building.powered_until=w.minute+60
+			if not prior:wake_operator(w,r)
 			if TYPES[type_of(r)].get("actuator",false) or TYPES[type_of(r)].get("signal_output",false):actions.append(r)
 			if TYPES[type_of(r)].has("drive_force"):drives.append(r)
 		var net:=stock_delta(batteries,"charge",supply-spent,func(t):return int(TYPES[t].charge_capacity))
 		if supply>0 or spent>0:w.event("building_power_settled","",{"generated":supply,"consumed":spent,"stored_before":stored,"stored_after":stored+supply-spent-maxi(0,net),"spill":maxi(0,net)})
-	sample_counters(w)
+	sample_counters(w,ids)
 	for actuator in actions:
 		automate(w,actuator,true)
 	for drive in drives:
@@ -1065,6 +1505,7 @@ static func control(w,r:Dictionary,command:String,value:bool,at:Vector2i=Vector2
 		if r.building.enabled==value:return false
 		if r.building.enabled:power_invalidate(w,r)
 		r.building.enabled=value
+		power_topology_changed(w)
 		if value:power_invalidate(w,r)
 		return true
 	if command!="gate" or not gate(type_of(r)) or r.building.open==value:return false
@@ -1076,7 +1517,7 @@ static func control(w,r:Dictionary,command:String,value:bool,at:Vector2i=Vector2
 	if not value and (TYPES[type_of(r)].solid or water_cross(type_of(r))) and (p==at or p==w.player_obstacle or not body_clear(w,p)):return false
 	r.building.open=value
 	if not portal.is_empty():portal.entry.open=value
-	w._rebuild_geometry()
+	commit_geometry(w,[r.id])
 	return true
 static func signal_value(w,r:Dictionary,visited:Dictionary={},exclude_indicators:bool=false)->bool:
 	var spec:Dictionary=TYPES.get(type_of(r),{})
@@ -1250,7 +1691,7 @@ static func relocate(w,r:Dictionary,q:Vector2i,rider:Dictionary={})->bool:
 	if not rider.is_empty():
 		rider.cell=w.xy(q);rider.attached=new_id
 		if rider.uid==w.get_meta("native_player_uid",""):w.player_obstacle=q;w.player_previous=q
-	w._rebuild_geometry()
+	commit_geometry(w,[old_id,new_id])
 	return true
 ## Shared swept-box collision for moving loads; no secondary physics world.
 static func relocation_clear(w,r:Dictionary,q:Vector2i,rider:String="")->bool:
@@ -1368,18 +1809,68 @@ static func animal_supply(w,a:Dictionary,water:bool,contact_only:bool=false)->bo
 		if (trough_drink(w,a,r) if water else feed_from_trough(w,a,r)):return true
 		if not contact_only and w.SpecialFood.approach_source(w,a,w.pos(r.cell)):return true
 	return false
-static func belt_move(w,src:Dictionary,dst:Dictionary)->bool:
-	if upper(src) or upper(dst):return false
-	return storage_move(w,src,dst)
+# One directed topology primitive serves actual dispatch and upstream
+# ingredient selection. Occupancy is settled separately in the hourly phase.
+static func belt_outputs(w,belt:Dictionary)->Array:
+	var p:Vector2i=w.pos(belt.cell)
+	var spec:Dictionary=TYPES[type_of(belt)]
+	var direction:Vector2i=setting(belt).direction
+	var side:=Vector2i(-direction.y,direction.x)
+	var dirs:Array=[side] if spec.get("turn",false) else [direction,side] if spec.get("split",false) else [direction]
+	if spec.get("split",false) and int(w.minute/60)%2==1:dirs.reverse()
+	var result:Array=[]
+	for d:Vector2i in dirs:
+		var dst:=layer_at(w,p+d,2)
+		if dst.is_empty():continue
+		if spec.get("downhill",false) and w.Entities.Heightfield.height(w,p)<=w.Entities.Heightfield.height(w,p+d):continue
+		result.append(dst)
+	return result
+
+static func belt_sinks(w,belt:Dictionary,cache:Dictionary)->Array:
+	if cache.has(belt.id):return cache[belt.id]
+	var queue:Array=[belt];var seen:Dictionary={belt.id:true};var out:Array=[];var cursor:=0
+	while cursor<queue.size():
+		var row:Dictionary=queue[cursor];cursor+=1
+		for dst in belt_outputs(w,row):
+			if seen.has(dst.id):continue
+			seen[dst.id]=true
+			if TYPES[type_of(dst)].get("belt",false):queue.append(dst)
+			elif storage_capacity(type_of(dst))>0 and storage_policy(dst).get("deposit",true):out.append(dst)
+	cache[belt.id]=out
+	return out
+
+static func flow_accepts(w,dst:Dictionary,id:String,bounded:bool=true)->bool:
+	if not accepts_storage(w,dst,id):return false
+	if not TYPES.get(type_of(dst),{}).get("automatic_recipe",false):return true
+	var recipe:Dictionary=Equipment.RECIPES.get(setting(dst).get("recipe",""),{})
+	if recipe.is_empty() or not recipe["in"].has(id):return false
+	return not bounded or int(dst.building.storage.get(id,0))<int(recipe["in"][id])*2
+
+static func belt_move(w,src:Dictionary,dst:Dictionary,cache:Dictionary={},gravity:bool=false)->bool:
+	if (upper(src) and not gravity) or upper(dst):return false
+	# Machine buffers contain actual inputs, outputs and possibly payroll.
+	# A conveyor may extract only the selected recipe's output, and supply
+	# only ingredients to an assembler. Ordinary storage retains free routing.
+	var from_recipe:Dictionary=Equipment.RECIPES.get(setting(src).get("recipe",""),{}) if TYPES.get(type_of(src),{}).get("automatic_recipe",false) else {}
+	if TYPES.get(type_of(src),{}).get("automatic_recipe",false) and from_recipe.is_empty():return false
+	var sinks:Array=belt_sinks(w,dst,cache) if TYPES.get(type_of(dst),{}).get("belt",false) else []
+	var items:Array=[from_recipe.out] if not from_recipe.is_empty() else src.get("building",{}).get("storage",{}).keys()
+	items.sort()
+	for id in items:
+		if not flow_accepts(w,dst,id):continue
+		if not sinks.is_empty() and not sinks.any(func(r):return flow_accepts(w,r,id,not TYPES.get(type_of(src),{}).get("belt",false))):continue
+		if storage_move(w,src,dst,id):return true
+	return false
 static func storage_move(w,src:Dictionary,dst:Dictionary,only:String="")->bool:
 	# Reject self-transfers before creating two independent inventory snapshots.
-	if src.get("id","")==dst.get("id",""):return false
+	if src.get("id","")==dst.get("id","") or not storage_policy(dst).get("deposit",true):return false
 	var a=storage_bag(w,src);var b=storage_bag(w,dst)
 	if a==null or b==null or a.counts.is_empty():return false
 	if TYPES[type_of(dst)].get("belt",false) and not b.counts.is_empty():return false
 	var ids:Array=a.counts.keys();ids.sort()
 	for id in ids:
 		if only!="" and id!=only:continue
+		if not w.HumanNPC.wage_withdrawal(w,src,id,1,""):continue
 		if not accepts_storage(w,dst,id):continue
 		if not b.counts.has(id) and b.counts.size()>=storage_capacity(type_of(dst)):continue
 		# A durable item has exactly one wear record per inventory.
@@ -1393,7 +1884,11 @@ static func storage_move(w,src:Dictionary,dst:Dictionary,only:String="")->bool:
 			if wear.is_empty():src.building.erase("wear")
 			else:src.building.wear=wear
 		src.building.storage=a.snapshot();dst.building.storage=b.snapshot()
+		automatic_craft(w,dst)
+		var receipt:String=storage_policy(src).get("receipt","")
+		if receipt!="":w.event(receipt,"",{"id":src.id,"item":id,"cell":src.cell.duplicate(),"amount":1,"to":dst.id})
 		w.event("building_item_flow","",{"from":src.id,"to":dst.id,"item":id,"amount":1})
+		w.HumanNPC.Accounts.funded(w,dst,id,1)
 		return true
 	return false
 static func perishable(w,id:String)->bool:
@@ -1505,7 +2000,10 @@ static func pump_water(w,r:Dictionary,limit:int,needs:Dictionary={},owner:String
 	if source.is_empty():return 0
 	var stores:=network_stores(w,r)
 	var amount:=mini(limit,mini(int(source.stock),network_room(stores)))
-	if amount<=0 or (not needs.is_empty() and not S.spend(needs,2.0)):return 0
+	if amount<=0:return 0
+	if not needs.is_empty():
+		var at:Vector2i=w.pos(needs.cell) if needs.has("cell") else w.pos(r.cell)
+		if not S.labor(w,needs,owner,at,w.pos(r.cell),"pump",2.0):return 0
 	amount=network_credit(stores,amount);source.stock-=amount
 	w.Entities.More.log_flow(w,"spring","used",amount)
 	var receipt:Dictionary={"id":r.id,"source":source.id,"amount":amount}
@@ -1517,7 +2015,7 @@ static func periodic_production(t:String)->bool:
 	return spec.get("hivebox",false) or spec.get("organic",false) or spec.get("nestbox",false)
 static func scheduled_facility(t:String)->bool:
 	var spec:Dictionary=TYPES.get(t,{})
-	return spec.get("pump",false) or spec.get("irrigate",false) or spec.get("belt",false)
+	return spec.get("pump",false) or spec.get("irrigate",false) or spec.get("belt",false) or spec.get("service_budget",false) or spec.get("automatic_recipe",false)
 ## Hourly callers share one persisted stamp, including dormant ledger replay.
 ## Old snapshots without the optional facility stamp are admitted once.
 static func claim_work(r:Dictionary,now:int)->bool:
@@ -1534,9 +2032,9 @@ static func process_fields(t:String)->Array:
 		if spec.has(f+"_capacity"):out.append(f)
 	if spec.get("process","")=="count":out.append_array(["count","signal_prev"])
 	return out
-static func ambient_work_hourly(w)->void:
+static func ambient_work_hourly(w,admitted:Variant=null)->void:
 	var used:Dictionary={}
-	var ids:Array=w.resource_kind_index.get("structure",[]).duplicate();ids.sort()
+	var ids:Array=(w.resource_kind_index.get("structure",[]) if admitted==null else admitted).duplicate();ids.sort()
 	for id in ids:
 		var r:Dictionary=w.resources.get(id,{});var spec:Dictionary=TYPES.get(type_of(r),{})
 		if not spec.has("ambient_drive") or int(r.building.get("work_at",w.minute))>=w.minute:continue
@@ -1568,8 +2066,8 @@ static func rain_capture(w,p:Vector2i,rain:int)->int:
 		r.building.water+=n
 		w.event("building_rain_collected","",{"id":r.id,"amount":n})
 	return n
-static func sample_counters(w)->void:
-	for id in w.resource_kind_index.get("structure",[]):
+static func sample_counters(w,ids:Variant=null)->void:
+	for id in (w.resource_kind_index.get("structure",[]) if ids==null else ids):
 		var r:Dictionary=w.resources.get(id,{})
 		if TYPES.get(type_of(r),{}).get("process","")!="count" or int(r.building.work_at)>=w.minute or not power_active(w,r):continue
 		r.building.work_at=w.minute
@@ -1582,6 +2080,15 @@ static func sample_counters(w)->void:
 			else:active=true
 		if pulse or (active and not r.building.signal_prev):r.building.count=mini(999999,int(r.building.count)+1)
 		r.building.signal_prev=active
+# Capture only a complete heating cycle at the actual station. The
+# ambient ledger pays at least one fuel equivalent per hour of operation.
+static func usable_heat(w,r:Dictionary)->int:
+	var t:=type_of(r)
+	var spec:Dictionary=TYPES.get(t,{})
+	if not spec.get("heat",false) or spec.has("power") or not spec.has("fuel") or duration(t)<=0 or lit(w,r) or w.ambient_energy.is_empty():return 0
+	var cost:int=maxi(int(spec.fuel),ceili(float(duration(t))/60.0))*w.AmbientTransport.FUEL_HEAT
+	return cost if w.AmbientTransport.node_amount(w,thermal_port(w,w.pos(r.cell)),"heat")>=cost else 0
+
 static func thermal_port(w,p:Vector2i)->String:
 	return w.key(p) if w.AmbientTransport.medium(w,p)>0 else w.AmbientTransport.air_key(w,p)
 static func transfer_heat(w,source:String,target:String,limit:int)->int:
@@ -1591,8 +2098,8 @@ static func transfer_heat(w,source:String,target:String,limit:int)->int:
 	w.AmbientTransport.add_node(w,source,"heat",-n)
 	w.AmbientTransport.add_node(w,target,"heat",n)
 	return n
-static func process_hourly(w)->void:
-	var ids:Array=w.resource_kind_index.get("structure",[]).duplicate();ids.sort()
+static func process_hourly(w,admitted:Variant=null)->void:
+	var ids:Array=(w.resource_kind_index.get("structure",[]) if admitted==null else admitted).duplicate();ids.sort()
 	var vapor_ready:Dictionary={}
 	for id in ids:
 		var r:Dictionary=w.resources.get(id,{})
@@ -1640,20 +2147,85 @@ static func process_hourly(w)->void:
 					src.building.vapor-=n;vapor_ready[src.id]-=n;b.water+=n
 					break
 		if n>0:w.event("building_processed","",{"id":id,"process":process,"amount":n})
-static func facility_hourly(w)->void:
-	power_hourly(w)
-	ambient_work_hourly(w)
-	process_hourly(w)
+static func production_reserved(r:Dictionary,item:String)->int:
+	var job:Dictionary=r.get("building",{}).get("production_job",{})
+	if job.is_empty():return 0
+	return int(Equipment.RECIPES.get(job.get("recipe",""),{}).get("in",{}).get(item,0))
+static func cancel_production(w,r:Dictionary)->void:
+	if not r.get("building",{}).has("production_job"):return
+	r.building.erase("production_job");w.task_calendar.cancel("production",r.id)
+static func automatic_craft(w,r:Dictionary)->bool:
+	if not live(w,r) or not TYPES[type_of(r)].get("automatic_recipe",false) or out_of_service(r) or not power_active(w,r) or int(r.building.get("work_at",-1))>=int(r.building.power_at) or r.building.has("production_job"):return false
+	var key:String=setting(r).get("recipe","")
+	var recipe:Dictionary=Equipment.RECIPES.get(key,{})
+	if recipe.is_empty() or Equipment.gear(recipe.out) or int(recipe.minutes)<=0 or int(recipe.minutes)%5!=0 or not accepts_storage(w,r,recipe.out):return false
+	var due:int=w.minute+int(recipe.minutes)
+	if due>int(r.building.powered_until):return false
+	for item in recipe["in"]:
+		if not w.HumanNPC.wage_withdrawal(w,r,item,int(recipe["in"][item]),""):return false
+	# Probe the existing finite inventory transaction. Do not publish
+	# the probe: the real exchange is owned only by its completion event.
+	var bag=storage_bag(w,r)
+	if bag==null or not bag.exchange(recipe["in"],{recipe.out:int(recipe.quantity)},storage_capacity(type_of(r))):return false
+	r.building.production_job={"recipe":key,"started":w.minute,"due":due,"cycle":int(r.building.power_at)}
+	w.task_calendar.schedule("production",r.id,due)
+	return true
+static func production_changed(w,r:Dictionary)->void:
+	if not r.get("building",{}).has("production_job"):automatic_craft(w,r);return
+	if r.building.production_job.recipe!=setting(r).get("recipe",""):
+		cancel_production(w,r);automatic_craft(w,r)
+static func advance_jobs(w)->void:
+	var through:int=w.minute
+	var at:int=w.task_calendar.next_due("production")
+	while at>=0 and at<=through:
+		w.minute=at
+		for id in w.task_calendar.take("production",at):
+			var r:Dictionary=w.resources.get(id,{})
+			var job:Dictionary=r.get("building",{}).get("production_job",{})
+			if job.is_empty() or int(job.due)!=at:continue
+			r.building.erase("production_job")
+			complete_production(w,r,job)
+		w.minute=through;at=w.task_calendar.next_due("production")
+static func complete_production(w,r:Dictionary,job:Dictionary)->bool:
+	if not live(w,r) or not TYPES[type_of(r)].get("automatic_recipe",false) or out_of_service(r) or int(r.building.power_at)!=int(job.cycle) or int(r.building.powered_until)<w.minute or int(r.building.get("work_at",-1))>=int(job.cycle):return false
+	var key:String=job.recipe;var recipe:Dictionary=Equipment.RECIPES.get(key,{})
+	if recipe.is_empty() or key!=setting(r).get("recipe","") or int(job.started)+int(recipe.minutes)!=w.minute:return false
+	for item in recipe["in"]:
+		if not w.HumanNPC.wage_withdrawal(w,r,item,int(recipe["in"][item]),""):return false
+	var bag=storage_bag(w,r)
+	if bag==null or not bag.exchange(recipe["in"],{recipe.out:int(recipe.quantity)},storage_capacity(type_of(r))):return false
+	var data:Dictionary={"id":r.id,"recipe":key,"inputs":recipe["in"].duplicate(),"item":recipe.out,"quantity":recipe.quantity,"started":int(job.started),"finished":w.minute}
+	var title:String=r.building.get("builder","")
+	var producer:=title.trim_prefix("trainer:human:") if title.begins_with("trainer:human:") else ""
+	if title==w.Trainer.PLAYER or producer!="":
+		var relevant:Dictionary=recipe["in"].duplicate();relevant[recipe.out]=0
+		var before:Dictionary={};var after:Dictionary={}
+		for item in relevant:
+			before[item]=int(r.building.storage.get(item,0))
+			after[item]=bag.quantity(item)
+		data.merge({"facility":r.id,"owner":title,"accounted":1,"cycle":int(r.building.power_at),"before":before,"after":after})
+	r.building.storage=bag.snapshot();r.building.work_at=w.minute
+	apply_wear(w,r)
+	w.event("building_automatic_craft",producer,data)
+	return true
+static func facility_hourly(w,admitted:Variant=null)->void:
+	advance_jobs(w)
+	var ids:Array=facility_due_ids(w) if admitted==null else admitted
+	if ids.is_empty():return
+	power_hourly(w,ids)
+	ambient_work_hourly(w,ids)
+	process_hourly(w,ids)
 	# Powered pumps draw from the same finite spring stock as manual wells.
-	for id in w.resource_kind_index.get("structure",[]):
+	for id in ids:
 		var r:Dictionary=w.resources.get(id,{})
 		if not TYPES.get(type_of(r),{}).get("pump",false) or not power_active(w,r) or not claim_work(r,w.minute):continue
 		pump_water(w,r,12)
 	var belts:Array=[];var ready:Dictionary={}
-	for id in w.resource_kind_index.get("structure",[]):
+	for id in ids:
 		var r:Dictionary=w.resources.get(id,{})
 		var spec:Dictionary=TYPES.get(type_of(r),{})
 		storage_hourly(w,r)
+		if spec.get("automatic_recipe",false):automatic_craft(w,r)
 		if spec.get("belt",false):
 			if not r.building.storage.is_empty():ready[r.id]=true
 			if claim_work(r,w.minute):belts.append(r)
@@ -1661,38 +2233,179 @@ static func facility_hourly(w)->void:
 	# Only items present at the start of the transport phase may leave a belt.
 	# Independent of orientation, corners, cycles or processing order.
 	belts.sort_custom(func(a,b):return str(a.id)<str(b.id))
+	var sink_cache:Dictionary={}
 	for belt in belts:
 		if not ready.has(belt.id):continue
-		var p:Vector2i=w.pos(belt.cell)
-		var spec:Dictionary=TYPES[type_of(belt)]
-		var direction:Vector2i=setting(belt).direction
-		var side:=Vector2i(-direction.y,direction.x)
-		var dirs:Array=[side] if spec.get("turn",false) else [direction,side] if spec.get("split",false) else [direction]
-		if spec.get("split",false) and int(w.minute/60)%2==1:dirs.reverse()
-		for d:Vector2i in dirs:
-			var dst:=layer_at(w,p+d,2)
-			if dst.is_empty():continue
+		for dst in belt_outputs(w,belt):
 			# Start-of-phase occupancy is authoritative: an occupied destination
 			# cannot receive from a belt just because it was visited earlier.
 			if ready.has(dst.id):continue
-			if spec.get("downhill",false) and w.Entities.Heightfield.height(w,p)<=w.Entities.Heightfield.height(w,p+d):continue
-			if belt_move(w,belt,dst):break
+			if belt_move(w,belt,dst,sink_cache):break
 	for belt in belts:
 		var p:Vector2i=w.pos(belt.cell)
 		var src:=layer_at(w,p-setting(belt).direction,2)
 		if TYPES[type_of(belt)].get("gravity_input",false):
 			for d in w.DIRS:
 				var high:=upper_at(p+d,w.resources)
-				if not high.is_empty() and storage_move(w,high,belt):break
+				if not high.is_empty() and belt_move(w,high,belt,sink_cache,true):break
 			continue
-		if not src.is_empty() and not TYPES[type_of(src)].get("belt",false):belt_move(w,src,belt)
+		if not src.is_empty() and not TYPES[type_of(src)].get("belt",false):belt_move(w,src,belt,sink_cache)
+const FOSSIL_SPECIES={"HELIXFOSSIL":"OMANYTE","DOMEFOSSIL":"KABUTO","OLDAMBER":"AERODACTYL"}
+static func fossil_restore(w,r:Dictionary,at:Vector2i,owner:String,item:String)->String:
+	if not FOSSIL_SPECIES.has(item) or w.Trainer.slot(w,owner)<0 or not near(w,r,at) or not same_level(w,r,owner) or TYPES[type_of(r)].get("service","")!="incubator" or not power_active(w,r) or int(r.building.get("work_at",-1))>=int(r.building.power_at):return ""
+	var bag=w.Trainer.bag(w,owner)
+	if bag==null or not bag.exchange({item:1,"POKEBALL":1},{}):return ""
+	var species:String=FOSSIL_SPECIES[item]
+	# Reuse the species' biological gender distribution, not a fixed male.
+	var gender:String=w.KantoRules.egg_gender(w.kanto_catalog,species,w.rng.randi())
+	var aquatic:bool=w.Profiles.declaration(species).get("body","")=="aquatic"
+	var center:Vector2i=w.pos(r.cell)
+	for radius in range(1,4):
+		for y in range(-radius,radius+1):
+			for x in range(-radius,radius+1):
+				if maxi(absi(x),absi(y))!=radius:continue
+				var p:=center+Vector2i(x,y)
+				if not w.inside(p) or p==at or (not aquatic and not w.walkable(p)):continue
+				if aquatic and not w.Entities.liquid_at(w,p):continue
+				var uid:String=w.spawn(species,p,gender,false,[],false)
+				if uid=="":continue
+				w.trainers[owner].bag=bag.snapshot()
+				w.Trainer.bind(w,w.animals[uid],owner,"POKEBALL",true)
+				w.event("fossil_revived",uid,{"fossil":item,"item":item,"owner":owner,"facility":r.id,"resource":r.id,"species":species,"cell":r.cell.duplicate()})
+				return uid
+	return ""
+# Live wireless readout only: bounded queries at actual powered receivers.
+# No fabricated sightings, remote-region simulation, or parallel knowledge store.
+static func radio_report(w,r:Dictionary)->Array:
+	if not live(w,r) or TYPES[type_of(r)].get("service","")!="radio" or not power_active(w,r):return []
+	var result:Array=[]
+	var here:Vector2i=w.pos(r.cell)
+	for id in w.indexed_resource_ids("structure",here,48):
+		var other:Dictionary=w.resources.get(id,{})
+		if not power_active(w,other) or upper(other):continue
+		var spec:Dictionary=TYPES[type_of(other)]
+		if not spec.get("sensor",false) and spec.get("service","")!="radio":continue
+		var p:Vector2i=w.pos(other.cell)
+		if w.distance(here,p)>48:continue
+		var row:Dictionary={"id":id,"cell":other.cell.duplicate(),"temperature":local_temperature(w,p,w.Climate.air_temperature(w)),"light":local_light(w,p),"charge":w.AmbientTransport.amount(w,p,"charge")}
+		if spec.get("sensor",false):
+			row.metric=setting(other).get("metric","");row.signal=signal_value(w,other)
+		result.append(row)
+	result.sort_custom(func(a,b):return w.distance(here,w.pos(a.cell))<w.distance(here,w.pos(b.cell)))
+	return result.slice(0,12)
+# The dormant checkpoint already passed canonical admission. A historical
+# bulletin never constructs a full native model, navigation grids or nodes.
+static func radio_incidents_from_snapshot(s:Dictionary,size:Vector2i)->Dictionary:
+	var L=preload("res://runtime/ecology/ecology_world_legacy.gd")
+	var minute:int=int(s.get("minute",-1))
+	if minute<0 or not s.get("totals") is Dictionary or not s.get("resources") is Dictionary or not L.valid(s.totals,minute):return {}
+	for r in s.resources.values():
+		if not is_building(r) or upper(r) or TYPES[type_of(r)].get("service","")!="radio" or power_role(r)!="load":continue
+		if int(r.building.get("power_at",minute+1))>minute or int(r.building.get("powered_until",0))<=minute:continue
+		return {"minute":minute,"rows":L.incident_rows(s.totals,minute,size)}
+	return {}
+static func radio_incidents(w,r:Dictionary)->Dictionary:
+	if not live(w,r) or upper(r) or TYPES[type_of(r)].get("service","")!="radio" or not power_active(w,r):return {}
+	return {"minute":w.minute,"rows":w.LegacyWorld.incident_rows(w.totals,w.minute,Vector2i(w.map_width,w.map_height))}
+static func portal_ready(w,r:Dictionary,owner:String)->bool:
+	return live(w,r) and not upper(r) and TYPES[type_of(r)].get("service","")=="teleport" and r.building.get("builder","")==owner and power_active(w,r) and int(r.building.get("work_at",-1))<int(r.building.power_at)
+static func portal_entry(w,r:Dictionary,a:Dictionary)->Vector2i:
+	if not portal_ready(w,r,"trainer:player"):return Vector2i(-1,-1)
+	for d in w.DIRS:
+		var p:Vector2i=w.pos(r.cell)+d
+		if w.inside(p) and not w.Caves.near_portal(w,p,2) and w.SpatialMotion.landing_clear(w,a,p):return p
+	return Vector2i(-1,-1)
+static func teleport_options(w,r:Dictionary)->Array:
+	if not live(w,r) or TYPES[type_of(r)].get("service","")!="teleport" or not power_active(w,r):return []
+	var out:Array=[]
+	var here:Vector2i=w.pos(r.cell)
+	for id in w.indexed_resource_ids("structure",here,48):
+		var target:Dictionary=w.resources.get(id,{})
+		if id==r.id or upper(target) or TYPES.get(type_of(target),{}).get("service","")!="teleport" or not power_active(w,target):continue
+		if target.building.get("builder","")!=r.building.get("builder",""):continue
+		if w.distance(here,w.pos(target.cell))<=48 and int(target.building.get("work_at",-1))<int(target.building.power_at):out.append(id)
+	out.sort();return out
+static func teleport(w,r:Dictionary,at:Vector2i,owner:String,target_id:String)->bool:
+	if target_id not in teleport_options(w,r) or int(r.building.get("work_at",-1))>=int(r.building.power_at) or r.building.get("builder","")!=owner:return false
+	var a:=owner_body(w,owner)
+	if a.is_empty() or not w.Trainer.quiet(w,a) or a.hp<=0 or a.energy<4.0 or w.Defense.active(a) or w.pos(a.cell)!=at or a.has("rt_position") or actor_upper(w,owner) or not a.get("human_job",{}).is_empty():return false
+	for uid in w.Trainer.team(w,owner):
+		if not w.Trainer.contained(w.animals[uid]):return false
+	var dst:Dictionary=w.resources[target_id]
+	var from:Array=a.cell.duplicate()
+	for d in w.DIRS:
+		var p:Vector2i=w.pos(dst.cell)+d
+		if not w.inside(p) or w.Caves.near_portal(w,p,2) or not w.SpatialMotion.landing_clear(w,a,p):continue
+		a.cell=w.xy(p);a.target="";a.activity="rest"
+		w.FoodSearch.abandon(a)
+		w.motion_grid.clear();w.motion_index_cache={}
+		if a.get("player_avatar",false):w.player_obstacle=p;w.player_previous=Vector2i(-1,-1)
+		w.Profiles.Size.pay_energy(a,maxf(0.0,float(a.energy)-4.0))
+		r.building.work_at=w.minute;dst.building.work_at=w.minute
+		w.event("building_teleport",a.uid,{"from":from,"to":a.cell.duplicate(),"source":r.id,"destination":dst.id,"owner":owner})
+		return true
+	return false
 static func operate(w,needs:Dictionary,r:Dictionary,at:Vector2i,action:String,owner:String="trainer:player")->bool:
 	if w.biology_pending() or not near(w,r,at) or not same_level(w,r,owner) or needs.hp<=0:return false
 	var t:=type_of(r);var b:Dictionary=r.building
+	if action.begins_with("service:"):
+		if not power_active(w,r) or out_of_service(r):return false
+		var args:PackedStringArray=action.split(":",false,2)
+		if args.size()!=3:return false
+		var service:String=TYPES[t].get("service","")
+		if service=="heal":
+			var a:Dictionary=w.animals.get(args[2],{})
+			if a.is_empty() or not w.Trainer.owned(a,owner) or w.Trainer.stored(a) or not (w.Trainer.contained(a) or w.Trainer.contact(w,owner,at,a,3)):return false
+			if args[1]=="restore":
+				if not a.alive or a.is_egg or a.hp<=0 or w.duel_of(a.uid)!="" or int(b.get("work_at",-1))>=int(b.power_at):return false
+				var hp:float=w.Vitals.percent(a);var energy:float=a.energy
+				w.Vitals.change(a,20.0);w.Vitals.restore_energy(a,20.0,true)
+				if w.Vitals.percent(a)<=hp and a.energy<=energy:return false
+				b.work_at=w.minute
+			else:
+				if args[1] not in ["POTION","SUPERPOTION","HYPERPOTION","MAXPOTION","FULLRESTORE","FULLHEAL","REVIVE"]:return false
+				var result:Dictionary=w.Trainer.use_party_item(w,owner,args[2],args[1])
+				if not result.ok:return false
+		elif service=="incubator":
+			if int(b.get("work_at",-1))>=int(b.power_at):return false
+			if args[1]=="fossil":
+				if fossil_restore(w,r,at,owner,args[2])=="":return false
+			else:
+				var egg:Dictionary=w.animals.get(args[2],{})
+				if args[1]!="warm" or egg.is_empty() or not egg.alive or not w.Trainer.owned(egg,owner) or not w.Trainer.incubating(egg):return false
+				var duration:int=w.Reproduction.incubation(egg)
+				if duration<=maxi(720,int(egg.stage_age)+1):return false
+				egg.incubation_minutes=maxi(maxi(720,int(egg.stage_age)+1),duration-15)
+				egg.egg_steps=w.individual.remaining_egg_steps(egg)
+			b.work_at=w.minute
+		elif service=="teleport":
+			if args[1]!="travel" or not teleport(w,r,at,owner,args[2]):return false
+		elif service=="tm_writer":
+			if int(b.get("work_at",-1))>=int(b.power_at) or not w.Trainer.write_machine(w,owner,at,args[2],args[1]):return false
+			b.work_at=w.minute
+		elif service=="pc":
+			if args[1] not in ["deposit","withdraw"] or not w.Trainer.pc_move(w,owner,args[2],args[1]=="deposit"):return false
+		else:return false
+		if TYPES[t].get("service_budget",false):apply_wear(w,r)
+		w.event("building_service",args[2],{"owner":owner,"id":r.id,"service":service,"action":args[1]})
+		return true
+	if action.begins_with("team_practice_skill:"):
+		var uid:String=action.trim_prefix("team_practice_skill:")
+		var a:Dictionary=w.animals.get(uid,{})
+		return TYPES[t].get("training",false) and not a.is_empty() and w.Trainer.owned(a,owner) and w.Profiles.mobile(a) and not w.Defense.active(a) and w.Trainer.contact(w,owner,at,a,6) and w.Realtime.Program.target_practice(w,a,r)
+	if action.begins_with("team_select_skill:"):
+		var args:PackedStringArray=action.trim_prefix("team_select_skill:").split("|",false,1)
+		if args.size()!=2 or not TYPES[t].get("training",false):return false
+		var a:Dictionary=w.animals.get(args[0],{})
+		if a.is_empty() or not w.Trainer.owned(a,owner) or not w.Profiles.mobile(a) or w.Defense.active(a) or not w.Trainer.contact(w,owner,at,a,6):return false
+		var p:Dictionary=w.Realtime.Program.training_recipe(w,a,args[1])
+		return not p.is_empty() and w.Realtime.Program.configure(w,a,p)
 	if action.begins_with("configure:"):
+		if TYPES[t].get("setting_group","")=="retail" and b.get("builder","")!=owner:return false
 		var raw:=action.trim_prefix("configure:")
 		if not raw.is_valid_int() or int(raw)<0 or int(raw)>=settings(r).size():return false
 		b.setting=int(raw)
+		production_changed(w,r)
 		w.event("building_configured","",{"id":r.id,"setting":b.setting,"owner":owner})
 		return true
 	match action:
@@ -1712,9 +2425,11 @@ static func operate(w,needs:Dictionary,r:Dictionary,at:Vector2i,action:String,ow
 				b.sediment=0;flushed=true;break
 			if not flushed:return false
 		"configure":
+			if TYPES[t].get("setting_group","")=="retail" and b.get("builder","")!=owner:return false
 			var options:=settings(r)
 			if options.is_empty():return false
 			b.setting=(int(b.get("setting",0))+1)%options.size()
+			production_changed(w,r)
 		"capture_energy":
 			if capture_ambient(w,r)<=0:return false
 		"store_work","release_work":
@@ -1734,7 +2449,7 @@ static func operate(w,needs:Dictionary,r:Dictionary,at:Vector2i,action:String,ow
 			var a:=owner_body(w,owner)
 			if not TYPES[t].get("training",false) or a.is_empty() or not w.Profiles.mobile(a) or w.duel_of(a.uid)!="" or b.hp<=1 or not S.spend(needs,4.0):return false
 			var loss:=mini(int(b.hp)-1,clampi(roundi(sqrt(float(w.Profiles.Size.mass_kg(w,a)))*2.0),1,15))
-			b.hp-=loss
+			apply_wear(w,r,loss)
 			w.Experience.grant(w,a,10,float(loss)*w.Experience.repetition(w,a,"exercise"),"target_practice",true,{"id":r.id,"damage":loss})
 			w.event("building_target_practice",a.uid,{"id":r.id,"damage":loss,"energy":4})
 		"practice_skill":
@@ -1750,7 +2465,7 @@ static func operate(w,needs:Dictionary,r:Dictionary,at:Vector2i,action:String,ow
 			if not practiced:return false
 		"crank","team_crank":
 			if not mechanical_relay(r):return false
-			var helper:Dictionary=worker(w,w.pos(r.cell),at,owner) if action=="team_crank" else {}
+			var helper:Dictionary=worker(w,w.pos(r.cell),at,owner,"crank") if action=="team_crank" else volunteer(w,needs,w.pos(r.cell),at,owner,"crank")
 			if action=="team_crank" and helper.is_empty():return false
 			if not S.spend(needs,4.0 if helper.is_empty() else 0.5):return false
 			var force:=2.0 if helper.is_empty() else clampf(sqrt(float(w.Profiles.Size.mass_kg(w,helper)))*0.8,1.0,6.0)
@@ -1789,7 +2504,7 @@ static func operate(w,needs:Dictionary,r:Dictionary,at:Vector2i,action:String,ow
 				if n>units:units=n;water=p
 			if units<=0:return false
 			var bag=w.Trainer.bag(w,owner)
-			if bag==null or not bag.remove("ECO_CHARCOAL",1) or not S.spend(needs,2.0):return false
+			if not take_input(w,owner,bag,"ECO_CHARCOAL",1) or not S.spend(needs,2.0):return false
 			var removed:=mini(30,units)
 			w.AmbientTransport.add(w,water,"solute",-removed)
 			if w.ambient_energy.is_empty():w.ambient_minute=-1
@@ -1802,9 +2517,17 @@ static func operate(w,needs:Dictionary,r:Dictionary,at:Vector2i,action:String,ow
 			if not control(w,r,"gate",not b.open,at):return false
 		"fuel":
 			if duration(t)<=0 or int(b.fuel_until)>w.minute:return false
-			var bag=w.Trainer.bag(w,owner)
-			if bag==null or not bag.remove(str(TYPES[t].get("fuel_item","ECO_WOOD")),int(TYPES[t].fuel)):return false
-			w.trainers[owner].bag=bag.snapshot();b.fuel_until=w.minute+duration(t)
+			var energy:=usable_heat(w,r)
+			if energy>0:
+				w.AmbientTransport.add_node(w,thermal_port(w,w.pos(r.cell)),"heat",-energy)
+				w.totals.ambient_heat_sink=int(w.totals.get("ambient_heat_sink",0))+energy
+				if w.ambient_energy.is_empty():w.ambient_minute=-1
+			else:
+				var bag=w.Trainer.bag(w,owner)
+				if not take_input(w,owner,bag,str(TYPES[t].get("fuel_item","ECO_WOOD")),int(TYPES[t].fuel)):return false
+				w.trainers[owner].bag=bag.snapshot()
+			b.fuel_until=w.minute+duration(t)
+			if energy>0:w.event("building_heat_captured",owner,{"id":r.id,"input":energy,"until":b.fuel_until})
 		"extinguish":
 			if not lit(w,r):return false
 			b.fuel_until=0
@@ -1831,10 +2554,14 @@ static func operate(w,needs:Dictionary,r:Dictionary,at:Vector2i,action:String,ow
 			if not TYPES[t].get("drain",false):return false
 			return water_to_soil(w,r,5,100,false,owner)>0
 		"repair":
-			if b.hp>=TYPES[t].hp:return false
+			if b.hp>=TYPES[t].hp or not TYPES[t].has("salvage"):return false
 			var bag=w.Trainer.bag(w,owner)
-			if bag==null or not bag.remove(TYPES[t].salvage) or not S.spend(needs,3):return false
+			if not take_input(w,owner,bag,TYPES[t].salvage):return false
+			var helper:=volunteer(w,needs,w.pos(r.cell),at,owner,"repair")
+			if not S.spend(needs,3.0 if helper.is_empty() else 1.0):return false
+			if not helper.is_empty():pay_worker(w,helper,w.pos(r.cell),"repair",4.0)
 			w.trainers[owner].bag=bag.snapshot();b.hp=mini(int(TYPES[t].hp),int(b.hp)+30)
+			if TYPES[t].get("automatic_recipe",false):production_changed(w,r)
 		"pack","demolish","team_demolish":
 			if TYPES[t].get("cellar",false):return false
 			if TYPES[t].get("axis",false) and TYPES.get(type_of(layer_at(w,w.pos(r.cell),0)),{}).get("mobile_platform",false):return false
@@ -1848,7 +2575,7 @@ static func operate(w,needs:Dictionary,r:Dictionary,at:Vector2i,action:String,ow
 			if action=="pack":
 				if b.hp!=TYPES[t].hp or not bag.add(t) or not S.spend(needs,2):return false
 			else:
-				var helper:Dictionary=worker(w,w.pos(r.cell),at,owner) if action=="team_demolish" else {}
+				var helper:Dictionary=worker(w,w.pos(r.cell),at,owner,"demolish") if action=="team_demolish" else {}
 				if action=="team_demolish" and helper.is_empty():return false
 				var damage:=30 if helper.is_empty() else clampi(roundi(12.0+sqrt(w.Profiles.Size.mass_kg(w,helper))*3.0),12,60)
 				if int(b.hp)<=damage and not bag.can_add(TYPES[t].salvage,1):return false
@@ -1863,15 +2590,34 @@ static func operate(w,needs:Dictionary,r:Dictionary,at:Vector2i,action:String,ow
 			if TYPES[t].get("portal_gate",false):
 				var portal:=portal_link(w,w.pos(r.cell))
 				if not portal.is_empty():portal.entry.open=true
+			# Only a completed intentional withdrawal changes the requested
+			# equipment count. Damage and failed attempts leave it untouched.
+			if b.get("builder","")=="trainer:public_works" and not upper(r) and layer(t)==2:
+				for room in w.totals.get("kanto_urban_v1",[]):
+					if t not in room.get("devices",[]):continue
+					var box:=Rect2i(int(room.rect[0]),int(room.rect[1]),int(room.rect[2]),int(room.rect[3]))
+					if not box.has_point(w.pos(r.cell)):continue
+					room.devices.erase(t)
+					break
 			w.resources.erase(r.id)
-			collapse_unsupported(w);w._rebuild_geometry()
+			var removed:=collapse_unsupported(w);removed.append(r.id);commit_geometry(w,removed)
 		_:return false
 	w.event("player_building_action" if owner==w.Trainer.PLAYER else "human_building_action","",{"owner":owner,"id":r.id,"type":t,"action":action})
 	return true
+static func storage_policy(r:Dictionary)->Dictionary:
+	var b:Dictionary=r.get("building",{})
+	if b.has("storage_policy"):return b.storage_policy
+	if b.get("builder","")=="trainer:ancient":return {"deposit":false,"any_item":true,"receipt":"relic_recovered"}
+	return {}
 static func storable(w,id:String,r:Dictionary={})->bool:
+	if storage_policy(r).get("any_item",false):return w.individual.catalog.has_record("items",id) and not "KeyItem" in w.individual.catalog.get_record("items",id).get("flags",[]) and not Equipment.gear(id)
 	if Equipment.gear(id):return storage_capacity(type_of(r))>0
 	if TYPES.get(type_of(r),{}).get("any_item",false):return not w.individual.catalog.get_record("items",id).is_empty()
-	return id in STORABLE or id in ["ECO_SHELL","ECO_HONEY","ECO_SOIL"] or w.Entities.Berries.plantable(id)
+	# Saleable original Pokemon goods can travel through the same finite
+	# storage and transport system; old storage-only shelves remain valid.
+	if type_of(r)=="ECO_BUILD_SHELF" or TYPES.get(type_of(r),{}).get("belt",false):
+		if w.Trainer.trade_price(w,id,true)>0:return true
+	return id in STORABLE or Equipment.GOODS.get(id,{}).get("material",false) or id in ["ECO_SHELL","ECO_HONEY","ECO_SOIL"] or w.Entities.Berries.plantable(id)
 static func gnaw(w,a:Dictionary,r:Dictionary)->bool:
 	if not live(w,r):return false
 	if a.get("custody","")!="wild" or not w.Profiles.rodent(a) or not w.Entities.reachable(w,a,r) or a.energy<8 or a.hunger>=65 or a.thirst>=65:return false
@@ -1879,21 +2625,22 @@ static func gnaw(w,a:Dictionary,r:Dictionary)->bool:
 	if w.Motor.point(a).distance_to(Vector2(w.pos(a.cell))*32.0)>0.01:return false
 	if a.get("activity")=="rodent_nibble":return false
 	var before:int=r.building.hp
-	r.building.hp=maxi(0,before-2)
+	r.building.hp=maxi(0,before-2);notice_damage(w,r,before)
 	w.Profiles.Size.pay_energy(a,maxf(0.0,float(a.energy)-0.5))
 	a.activity="rodent_nibble"
 	w.event("building_gnawed",a.uid,{"id":r.id,"cell":r.cell.duplicate(),"before":before,"after":r.building.hp,"energy":0.5})
 	if r.building.hp==0:
-		w.resources.erase(r.id);collapse_unsupported(w);w._rebuild_geometry()
+		w.resources.erase(r.id);var removed:=collapse_unsupported(w);removed.append(r.id);commit_geometry(w,removed)
 	return true
-static func transfer(w,r:Dictionary,at:Vector2i,id:String,n:int,deposit:bool,owner:String="trainer:player")->bool:
+static func transfer(w,r:Dictionary,at:Vector2i,id:String,n:int,deposit:bool,owner:String="trainer:player",paid_uid:String="",defer_craft:bool=false)->bool:
 	if w.biology_pending() or not near(w,r,at) or not same_level(w,r,owner) or storage_capacity(type_of(r))<=0 or n<=0 or not storable(w,id,r):return false
+	if not deposit and not w.HumanNPC.wage_withdrawal(w,r,id,n,owner,paid_uid,true):return false
 	var player=w.Trainer.bag(w,owner)
 	if player==null:return false
 	var box=NextGenPokemonBag.new(w.individual.catalog)
 	if not box.restore(r.building.storage):return false
 	if deposit and TYPES[type_of(r)].get("belt",false) and (n!=1 or not box.counts.is_empty()):return false
-	if deposit and not accepts_storage(w,r,id):return false
+	if deposit and (not storage_policy(r).get("deposit",true) or not accepts_storage(w,r,id)):return false
 	var state:Dictionary={}
 	var wear:Dictionary=r.building.get("wear",{}).duplicate()
 	if Equipment.gear(id):
@@ -1912,7 +2659,11 @@ static func transfer(w,r:Dictionary,at:Vector2i,id:String,n:int,deposit:bool,own
 		if wear.is_empty():r.building.erase("wear")
 		else:r.building.wear=wear
 	r.building.storage=box.snapshot();w.trainers[owner].bag=player.snapshot()
+	if deposit and not defer_craft:automatic_craft(w,r)
+	var receipt:String=storage_policy(r).get("receipt","")
+	if not deposit and receipt!="":w.event(receipt,"",{"owner":owner,"id":r.id,"item":id,"cell":r.cell.duplicate(),"amount":n})
 	w.event("player_storage_transfer" if owner==w.Trainer.PLAYER else "human_storage_transfer","",{"owner":owner,"id":r.id,"item":id,"amount":n,"deposit":deposit})
+	if deposit:w.HumanNPC.Accounts.funded(w,r,id,n)
 	return true
 static func valid(w,r:Dictionary,now:int)->bool:
 	if not is_building(r) or r.has("environment") or r.stock!=1 or r.capacity!=1 or r.occupants.size()>(1 if elevated(r) else 0) or r.get("pollinated",-1)!=0:return false
@@ -1927,8 +2678,19 @@ static func valid(w,r:Dictionary,now:int)->bool:
 	var fields:=6 if water_capacity(type_of(r))>0 else 5
 	if work_capacity(type_of(r))>0:fields+=1
 	if role!="":fields+=1+int(role in ["battery","switch","load"])
-	if not r.building is Dictionary or r.building.size()!=fields+int(r.building.has("food_decay_at"))+int(r.building.has("setting"))+int(r.building.has("wear"))+int(r.building.has("work_at"))+process_fields(type_of(r)).size():return false
+	if not r.building is Dictionary or r.building.size()!=fields+int(r.building.has("food_decay_at"))+int(r.building.has("setting"))+int(r.building.has("wear"))+int(r.building.has("work_at"))+int(r.building.has("builder"))+int(r.building.has("storage_policy"))+int(r.building.has("finish"))+int(r.building.has("roof_rise"))+int(r.building.has("tower"))+int(r.building.has("production_job"))+process_fields(type_of(r)).size():return false
 	var b:Dictionary=r.building;var t:=type_of(r)
+	if b.has("finish") and (b.get("builder","")!="trainer:public_works" or not b.finish is String or not preload("res://runtime/ecology/ecology_kanto_style.gd").permitted(base_type(r),b.finish) or TYPES[t].get("roof_daylight",0.0)>0.0):return false
+	if b.has("tower") and (b.get("builder","")!="trainer:public_works" or not b.tower is String or not preload("res://runtime/ecology/ecology_kanto_floors.gd").COUNTS.has(b.tower) or not (TYPES[t].get("roof_cover",false) or TYPES[t].get("boundary",false))):return false
+	if b.has("roof_rise"):
+		if b.get("builder","")!="trainer:public_works" or not roof_cover(t) or not b.roof_rise is Array or b.roof_rise.size()!=4:return false
+		if not b.roof_rise.all(func(n):return w.Combat.integral(n) and n>=0 and n<=24):return false
+	if TYPES[t].get("public_span",false) and b.get("builder","")!="trainer:public_works":return false
+	if b.has("builder") and (not b.builder is String or not b.builder.begins_with("trainer:") or b.builder.length()>100):return false
+	if b.has("storage_policy"):
+		var policy:Variant=b.storage_policy
+		if storage_capacity(t)<=0 or not policy is Dictionary or policy.size()!=3 or not policy.get("deposit") is bool or not policy.get("any_item") is bool or not policy.get("receipt") is String or policy.receipt.length()>64:return false
+		if policy.receipt!="" and policy.deposit:return false
 	if b.has("work_at") and (not (hourly_state(t) or periodic_production(t) or scheduled_facility(t)) or not w.Combat.integral(b.work_at) or b.work_at<0 or b.work_at>now):return false
 	if hourly_state(t) and not b.has("work_at"):return false
 	for f in process_fields(t):
@@ -1937,6 +2699,13 @@ static func valid(w,r:Dictionary,now:int)->bool:
 		elif not w.Combat.integral(b.get(f)) or int(b[f])<0 or int(b[f])>int(TYPES[t].get(f+"_capacity",999999)):return false
 	if work_capacity(t)>0 and (not w.Combat.integral(b.get("work")) or b.work<0 or b.work>work_capacity(t)):return false
 	if b.has("setting") and (not w.Combat.integral(b.setting) or int(b.setting)<0 or int(b.setting)>=settings(r).size()):return false
+	if b.has("production_job"):
+		var j:Variant=b.production_job
+		if not TYPES[t].get("automatic_recipe",false) or not j is Dictionary or j.size()!=4 or not j.get("recipe") is String or j.recipe!=setting(r).get("recipe",""):return false
+		if not w.Combat.integral(j.get("started")) or not w.Combat.integral(j.get("due")) or not w.Combat.integral(j.get("cycle")):return false
+		var recipe:Dictionary=Equipment.RECIPES.get(j.recipe,{})
+		if recipe.is_empty() or int(j.cycle)!=int(b.get("power_at",-1)) or int(j.started)<int(j.cycle) or int(j.started)>now or int(j.due)<=now or int(j.due)!=int(j.started)+int(recipe.minutes) or int(j.due)>int(b.get("powered_until",0)) or int(b.get("work_at",-1))>=int(j.cycle):return false
+		if not b.get("storage") is Dictionary or not recipe["in"].keys().all(func(item):return int(b.storage.get(item,0))>=int(recipe["in"][item])):return false
 	if role!="":
 		if not w.Combat.integral(b.get("power_at")) or b.power_at<0 or b.power_at>now:return false
 		if role=="battery" and (not w.Combat.integral(b.get("charge")) or b.charge<0 or b.charge>TYPES[t].charge_capacity):return false

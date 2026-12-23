@@ -1,13 +1,14 @@
 extends "res://tools/qa_ecology_native_level_moves_dec10.gd"
 func run()->void:
+	var reflect:bool="--magic-coat" in OS.get_cmdline_user_args()
 	var w:=fixture();w.individual.load_kanto()
-	for move in ["FUTURESIGHT"]:
+	for move in (["MAGICCOAT"] if reflect else ["FUTURESIGHT"]):
 		var p:=P.native_recipe(w,move)
 		check(not p.is_empty() and P.native_valid(w,p) and P.compile(P.graph_for(p))==p,"native volatile graph "+move)
-	for c in [["KADABRA","FUTURESIGHT",45]]:test_guard(c[0],c[1],c[2])
-	print("NATIVE_FUTURE_DEC10 ",checks," failures=",failures)
+	for c in ([["PORYGON","MAGICCOAT",50]] if reflect else [["KADABRA","FUTURESIGHT",45]]):test_guard(c[0],c[1],c[2],reflect)
+	print("NATIVE_REFLECT_DEC10 " if reflect else "NATIVE_FUTURE_DEC10 ",checks," failures=",failures)
 	quit(0 if failures.is_empty() else 1)
-func test_guard(species:String,move:String,level:int)->void:
+func test_guard(species:String,move:String,level:int,reflect:bool=false)->void:
 	var w:=fixture();w.continuous_ground_enabled=true;w.individual.load_kanto()
 	var first:=w.spawn(species,point(w),"FEMALE",false,[],true)
 	var second:=w.spawn(species,point(w)+Vector2i(1,0),"FEMALE",false,[],true)
@@ -46,14 +47,24 @@ func test_guard(species:String,move:String,level:int)->void:
 	var f:Dictionary=row.rt.get("field_condition",{})
 	check(not f.is_empty() and P.EnvironmentSkill.valid_state(f),"valid volatile state")
 	if f.is_empty():return
-	check(b.hp==Vitals.maximum(b),"no early damage")
-	var mid:=Model.new();mid.spatial_motion_enabled=true;mid.realtime_combat_enabled=true;mid.continuous_ground_enabled=true;mid.individual.load_kanto()
-	check(mid.restore(JSON.parse_string(JSON.stringify(w.snapshot()))),"pending delayed restore")
-	for i in range(119):w.advance_realtime(Motor.DT)
-	check(w.recent_events("skill_delayed_impact").is_empty(),"not before due")
-	w.advance_realtime(Motor.DT)
-	var impacts:Array=w.recent_events("skill_delayed_impact")
-	check(impacts.size()==1 and impacts[0].data.contact and impacts[0].data.amount>0 and b.hp<Vitals.maximum(b),"real delayed damage")
+	if reflect:
+		var u=w.individual.unit(b);check(u.learn_move("THUNDERWAVE"),"legal thunder wave");b.merge(u.state,true)
+		a.status="SLEEP";a.status_turns=3
+		b.status="NONE";b.status_turns=0;Stamina.ensure(b).cooldowns.clear()
+		check(RT.Command.bind_direct(w,b.uid),"bind opposing caster")
+		var strike:=cast_move(w,s,b,a,"THUNDERWAVE")
+		print("STRIKE ",strike," TICK ",s.rt.ticks," FIELD ",f," STATUS ",a.status," ",b.status," REFLECT ",P.EnvironmentSkill.reflectable("THUNDERWAVE"))
+		check(not strike.is_empty() and strike.rt.has("magic_coat") and strike.rt.status_effect.applied,"actual reflected contact")
+		check(a.status=="SLEEP" and b.status=="PARALYSIS","reflected status changes original caster")
+	else:
+		check(b.hp==Vitals.maximum(b),"no early damage")
+		var mid:=Model.new();mid.spatial_motion_enabled=true;mid.realtime_combat_enabled=true;mid.continuous_ground_enabled=true;mid.individual.load_kanto()
+		check(mid.restore(JSON.parse_string(JSON.stringify(w.snapshot()))),"pending delayed restore")
+		for i in range(119):w.advance_realtime(Motor.DT)
+		check(w.recent_events("skill_delayed_impact").is_empty(),"not before due")
+		w.advance_realtime(Motor.DT)
+		var impacts:Array=w.recent_events("skill_delayed_impact")
+		check(impacts.size()==1 and impacts[0].data.contact and impacts[0].data.amount>0 and b.hp<Vitals.maximum(b),"real delayed damage")
 	var o:=Model.new();o.spatial_motion_enabled=true;o.realtime_combat_enabled=true;o.continuous_ground_enabled=true;o.individual.load_kanto()
 	check(o.restore(JSON.parse_string(JSON.stringify(w.snapshot()))),"canonical volatile restore "+move)
 func cast_move(w:Model,s:Dictionary,a:Dictionary,b:Dictionary,move:String)->Dictionary:

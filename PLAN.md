@@ -1,3 +1,6 @@
+# Historical plan and evidence only (2026-12-15)
+Current requirements, implementation map, active checkpoint and test routing are in AGENTS.md, ARCHITECTURE.md, PROGRESS.md and ACCEPTANCE.md. Do not treat historical entries as new tasks.
+
 # 2026-12-09 - Owner: one formal local project only
 - All future changes and QA use D:\PKSA-final\PokemonNextGen and the production scene. Git synchronization uses the same root. Independent user saves permitted, no duplicate game projects. Legacy preview saves archived separately, not converted. See AGENTS.md highest-priority directive.
 

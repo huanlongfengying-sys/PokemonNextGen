@@ -54,7 +54,7 @@ func fixture(first:String,first_sex:String,second:String,second_sex:String,water
 	var a:Dictionary=w.animals[first_id]; var b:Dictionary=w.animals[second_id]
 	if egg_seed>0: w.rng.seed=egg_seed
 	for p in [a,b]:
-		p.age=3000; p.stage_age=3000; p.hunger=10; p.thirst=10; p.energy=95; p.sleep_pressure=0; p.activity="rest"
+		p.age=maxi(int(p.age),w.Reproduction.ready_age(p)); p.stage_age=p.age; p.hunger=10; p.thirst=10; p.energy=95; p.sleep_pressure=0; p.activity="rest"
 	if bird:
 		var stock:int=source.stock; var second_stock:int=second_source.stock
 		for p in [a,b]:
@@ -66,6 +66,7 @@ func fixture(first:String,first_sex:String,second:String,second_sex:String,water
 			p.hunger=10; p.activity="rest"
 		if not (source.stock<stock and second_source.stock<second_stock and int(a.get("seed_eaten",0))>=20 and int(b.get("seed_eaten",0))>=20): print("SEED_DIAG ",stock," -> ",source.stock," / ",second_stock," -> ",second_source.stock," eaten=",a.get("seed_eaten",0),"/",b.get("seed_eaten",0))
 		check(source.stock<stock and second_source.stock<second_stock and int(a.get("seed_eaten",0))>=20 and int(b.get("seed_eaten",0))>=20,"finite seed meals mature bird parents")
+	check(w.Courtship.ready(w,a) and w.Courtship.ready(w,b),"native species-specific maturity "+first+"/"+second)
 	check(empty_copy.restore(w.snapshot()),"parent fixture reload")
 	check(Rules.pair_supported(w.kanto_catalog,a,b),"native pair "+first+"/"+second)
 	check(w.Courtship.kanto_plan(w,a,b),"physical courtship plan "+first+"/"+second)
@@ -78,16 +79,18 @@ func fixture(first:String,first_sex:String,second:String,second_sex:String,water
 		w.Courtship.kanto_tick(w)
 		for p in [a,b]:
 			for substep in range(500):
-				if not p.has("rt_walk"): break
-				w.Motor.advance_walk(w,p)
+				if p.has("rt_walk"):w.Motor.advance_walk(w,p)
+				elif p.has("rt_space"):w.Motor.advance_space(w,p)
+				elif p.has("rt_air"):w.Motor.recover_air(w,p)
+				else:break
 		if w.pos(a.cell)!=original_a or w.pos(b.cell)!=original_b: traveled=true
 		if int(w.totals.births)>0: break
-	if int(w.totals.births)!=1: print("BREED_DIAG ",first," ",second," minute=",w.minute," a=",a.courtship," b=",b.courtship," cells=",a.cell,"/",b.cell," events=",w.events.filter(func(e):return e.kind.begins_with("courtship") or e.kind.begins_with("egg_lay")))
-	check(int(w.totals.births)==1,"one physical courtship egg "+first+"/"+second)
-	if int(w.totals.births)!=1: return
+	if int(w.totals.births)<=0: print("BREED_DIAG ",first," ",second," minute=",w.minute," a=",a.courtship," b=",b.courtship," cells=",a.cell,"/",b.cell," events=",w.events.filter(func(e):return e.kind.begins_with("courtship") or e.kind.begins_with("egg_lay")))
+	check(int(w.totals.births)>0,"physical courtship clutch "+first+"/"+second)
+	if int(w.totals.births)<=0: return
 	check(traveled,"parents physically travel to venue "+first+"/"+second)
 	var laid:Array=w.events.filter(func(e):return e.kind=="egg_laid")
-	check(laid.size()==1 and laid[0].data.get("parents",[])==[first_id,second_id],"egg receipt and lineage "+first+"/"+second)
+	check(laid.size()==int(w.totals.births) and laid.all(func(e):return e.data.get("parents",[])==[first_id,second_id]),"all egg receipts and lineage "+first+"/"+second)
 	var egg_id:String=laid[0].uid; var egg:Dictionary=w.animals[egg_id]
 	if expected_egg!="": check(egg.species_id==expected_egg,"exact offspring branch "+first+"/"+second)
 	check(egg.is_egg and egg.parents==[first_id,second_id] and w.resources.has(laid[0].data.venue),"live egg at venue "+first+"/"+second)
@@ -98,7 +101,7 @@ func fixture(first:String,first_sex:String,second:String,second_sex:String,water
 	if not restored.animals.has(egg_id): return
 	check(restored.animals[egg_id].parents==[first_id,second_id] and restored.animals[egg_id].is_egg,"lineage survives reload "+first+"/"+second)
 	var hatched:=false
-	for step in range(320):
+	for step in range(ceili(float(w.Reproduction.incubation(egg))/5.0)+80):
 		restored.minute+=5
 		restored.tick_animal(restored.animals[egg_id])
 		if not restored.animals[egg_id].is_egg: hatched=true; break

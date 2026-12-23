@@ -1,14 +1,15 @@
 extends "res://tools/qa_ecology_native_level_moves_dec10.gd"
 func run()->void:
+	var confuse:bool="--stage-confusion" in OS.get_cmdline_user_args()
 	var w:=fixture();w.individual.load_kanto()
-	for move in ["EXPLOSION","SELFDESTRUCT","FINALGAMBIT","MEMENTO","AXEKICK","HIGHJUMPKICK"]:
+	for move in (["SWAGGER","FLATTER"] if confuse else ["EXPLOSION","SELFDESTRUCT","FINALGAMBIT","MEMENTO","AXEKICK","HIGHJUMPKICK"]):
 		var p:=P.native_recipe(w,move)
-		check(not p.is_empty() and P.native_valid(w,p) and P.compile(P.graph_for(p))==p,"native vital cost graph "+move)
-	for c in [["GEODUDE","EXPLOSION",36],["GEODUDE","SELFDESTRUCT",24],["MANKEY","FINALGAMBIT",48],["KOFFING","MEMENTO",48]]:
-		test_stage(c[0],c[1],c[2])
-	print("NATIVE_COSTS_DEC10 ",checks," failures=",failures)
+		check(not p.is_empty() and P.native_valid(w,p) and P.compile(P.graph_for(p))==p,("native compound stage graph " if confuse else "native vital cost graph ")+move)
+	for c in ([["MANKEY","SWAGGER",17],["NIDOQUEEN","FLATTER",25]] if confuse else [["GEODUDE","EXPLOSION",36],["GEODUDE","SELFDESTRUCT",24],["MANKEY","FINALGAMBIT",48],["KOFFING","MEMENTO",48]]):
+		test_stage(c[0],c[1],c[2],confuse)
+	print("NATIVE_STAGE_CONFUSION_DEC10 " if confuse else "NATIVE_COSTS_DEC10 ",checks," failures=",failures)
 	quit(0 if failures.is_empty() else 1)
-func test_stage(species:String,move:String,level:int)->void:
+func test_stage(species:String,move:String,level:int,confuse:bool=false)->void:
 	var w:=fixture();w.continuous_ground_enabled=true;w.individual.load_kanto()
 	var first:=w.spawn(species,point(w),"FEMALE",false,[],true)
 	var second:=w.spawn(species,point(w)+Vector2i(2,0),"FEMALE",false,[],true)
@@ -50,19 +51,35 @@ func test_stage(species:String,move:String,level:int)->void:
 		for e in results(w):
 			if e.uid==a.uid and e.data.move==move:row=e.data;break
 		if not row.is_empty():break
-	check(not row.is_empty() and Stamina.valid_cost(row,move),"actual paid stage "+move)
-	if row.is_empty():return
-	check(a.hp==0 and w.recent_events("skill_self_cost").any(func(e):return e.uid==a.uid and e.data.move==move and e.data.after==0),"actual paid self knockout "+move)
-	if move=="MEMENTO":check(row.effect=="debuff" and RT.Secondary.stage(s,s.rt.motors[b.uid],"ATTACK")==-2.0 and RT.Secondary.stage(s,s.rt.motors[b.uid],"SPECIAL_ATTACK")==-2.0,"actual two stat reductions")
-	elif move=="FINALGAMBIT":check(row.damage>0 and row.damage==mini(Vitals.maximum(a),row.hp_before),"real fixed HP damage")
-	else:check(row.damage>0,"actual finite explosive damage")
-	var copy:=restored(w)
-	check(copy!=null,"canonical self cost restore "+move)
-	if copy!=null:
-		var bad:=w.snapshot()
-		for e in bad.events:
-			if e.kind=="skill_self_cost" and e.uid==a.uid:e.data.after=1;break
-		check(not copy.restore(JSON.parse_string(JSON.stringify(bad))),"forged self cost rejected "+move)
+	if confuse:
+		check(not row.is_empty() and Stamina.valid_cost(row,move) and row.damage==0,"actual paid stage "+move)
+		if row.is_empty():return
+		var mb:Dictionary=s.rt.motors[b.uid]
+		var stat:="ATTACK" if move=="SWAGGER" else "SPECIAL_ATTACK"
+		var expected:=2.0 if move=="SWAGGER" else 1.0
+		check(RT.Secondary.stage(s,mb,stat)==expected,"actual target positive stage "+move)
+		check(mb.get("confusion_remaining",0)>0 and row.rt.secondary.confusion.after==mb.confusion_remaining,"actual compound confusion "+move)
+		var copy:=restored(w)
+		check(copy!=null,"compound canonical restore "+move)
+		if copy!=null:
+			var bad:=w.snapshot()
+			for e in bad.events:
+				if e.kind=="battle_action" and e.uid==a.uid and e.data.move==move:e.data.rt.secondary.confusion.after=999;break
+			check(not copy.restore(JSON.parse_string(JSON.stringify(bad))),"forged compound confusion rejected "+move)
+	else:
+		check(not row.is_empty() and Stamina.valid_cost(row,move),"actual paid stage "+move)
+		if row.is_empty():return
+		check(a.hp==0 and w.recent_events("skill_self_cost").any(func(e):return e.uid==a.uid and e.data.move==move and e.data.after==0),"actual paid self knockout "+move)
+		if move=="MEMENTO":check(row.effect=="debuff" and RT.Secondary.stage(s,s.rt.motors[b.uid],"ATTACK")==-2.0 and RT.Secondary.stage(s,s.rt.motors[b.uid],"SPECIAL_ATTACK")==-2.0,"actual two stat reductions")
+		elif move=="FINALGAMBIT":check(row.damage>0 and row.damage==mini(Vitals.maximum(a),row.hp_before),"real fixed HP damage")
+		else:check(row.damage>0,"actual finite explosive damage")
+		var copy:=restored(w)
+		check(copy!=null,"canonical self cost restore "+move)
+		if copy!=null:
+			var bad:=w.snapshot()
+			for e in bad.events:
+				if e.kind=="skill_self_cost" and e.uid==a.uid:e.data.after=1;break
+			check(not copy.restore(JSON.parse_string(JSON.stringify(bad))),"forged self cost rejected "+move)
 func restored(w:Model)->Model:
 	var o:=Model.new();o.spatial_motion_enabled=true;o.realtime_combat_enabled=true;o.continuous_ground_enabled=true;o.individual.load_kanto()
 	var snap:Dictionary=JSON.parse_string(JSON.stringify(w.snapshot()))

@@ -36,11 +36,14 @@ static func tier_at(q:float)->int:
 	return 6
 static func scale(a:Dictionary)->float:
 	var q:=percentile(a);var i:=tier_at(q)
-	return lerpf(SCALES[i],SCALES[i+1],(q-QUANTILES[i])/(QUANTILES[i+1]-QUANTILES[i]))
+	return lerpf(SCALES[i],SCALES[i+1],(q-QUANTILES[i])/(QUANTILES[i+1]-QUANTILES[i]))*preload("res://runtime/ecology/ecology_human_species.gd").growth(a)
+static func max_scale(a:Dictionary)->float:
+	return float(a.get("dynamax_scale",a.get("body_shape",{}).get("dynamax_scale",1.0)))
 static func geometry_scale(a:Dictionary)->float:
 	var p:Variant=a.get("body_shape",{})
 	var v:Variant=p.get("factor",100) if p is Dictionary else 100
-	return scale(a)*clampf(float(v),70.0,180.0)/100.0 if (v is int or v is float) and is_finite(float(v)) else scale(a)
+	var factor:=max_scale(a)
+	return factor*(scale(a)*clampf(float(v),70.0,180.0)/100.0 if (v is int or v is float) and is_finite(float(v)) else scale(a))
 static func geometry_axes(a:Dictionary)->Vector3:
 	var s:=geometry_scale(a)
 	var axes:Variant=a.get("body_shape",{}).get("axes",[])
@@ -113,10 +116,10 @@ static func pay_energy(a:Dictionary,next:float)->void:
 	if a.has("hunger") and not a.get("is_egg",false):
 		a.hunger=float(roundi(minf(100.0,float(a.hunger)+spent*EXERTION_HUNGER)*1000000000.0))/1000000000.0
 static func inertia(a:Dictionary,profile:Dictionary={}) -> float:
-	var factor:=scale(a)
+	var factor:=scale(a)*max_scale(a)
 	return mass_ratio(a,profile,factor)/maxf(0.01,factor*factor)
 static func impulse_response(a:Dictionary,impulse:float,profile:Dictionary={}) -> float:
-	return impulse/maxf(0.01,mass_ratio(a,profile))
+	return impulse/maxf(0.01,mass_ratio(a,profile,scale(a)*max_scale(a)))
 static func mass_kg(w,a:Dictionary)->float:
 	return float(measurements(a,w.individual.species(a),w.Profiles.get_profile(a)).weight)
 static func carry_capacity(w,a:Dictionary)->float:

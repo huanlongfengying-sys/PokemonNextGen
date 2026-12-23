@@ -30,10 +30,14 @@ func run():
  T.register(w,T.PLAYER)
  var crops:Dictionary=w.individual.source_data("res://runtime/ecology/data/berry_catalog.json").medicinal_crops
  ck(crops.size()==7,"seven exact source varieties")
- var native_count:=0
+ var native_count:=0;var rare_count:=0
  for r in w.resources.values():
-  if B.is_plant(r) and B.medicinal(B.id_of(r)):native_count+=1
- ck(native_count==1,"new region one finite normal crop")
+  if B.is_plant(r) and B.medicinal(B.id_of(r)):
+   native_count+=1
+   if B.id_of(r)!="APRIPLUM":rare_count+=1
+ var biome:String=w.get_meta("regional_climate",{}).get("biome","")
+ print("NATIVE_MEDICINAL_BIOME ",biome," count ",native_count)
+ ck(rare_count==0 and native_count==(1 if biome in ["forest","wetland"] else 0),"new region respects biome-specific finite base crop, no rare variants")
  var plants:Array=[]
  for id in crops:
   var d:Dictionary=crops[id]

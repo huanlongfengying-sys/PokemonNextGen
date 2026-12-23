@@ -29,10 +29,10 @@ static func distribution(move:String,mix:Dictionary)->Dictionary:
 			var channel:String=CHANNEL[t]
 			out[channel]=int(out.get(channel,0))+share*total_stages
 	return out if sum==100 else {}
-static func effect(s:Dictionary,m:Dictionary,recipe:Dictionary,scale:int=10000)->Dictionary:
+static func effect(s:Dictionary,m:Dictionary,recipe:Dictionary,scale:int=10000,w=null)->Dictionary:
 	if scale<1 or scale>10000: return {}
 	var move:String=recipe.base
-	if move=="GROWTH" and preload("res://runtime/ecology/ecology_skill_environment.gd").weather(s)!="sun":scale=int(scale/2)
+	if move=="GROWTH" and preload("res://runtime/ecology/ecology_skill_environment.gd").weather(s,w)!="sun":scale=int(scale/2)
 	var stages:=scaled_distribution(move,recipe.mix,scale)
 	if stages.is_empty(): return {}
 	var old:Dictionary=m.get("body_boost",{})
@@ -71,8 +71,12 @@ static func scaled_distribution(move:String,mix:Dictionary,scale:int)->Dictionar
 static func active(s:Dictionary,m:Dictionary)->bool:
 	return int(m.get("body_boost",{}).get("until",0))>int(s.rt.ticks)
 static func stage(s:Dictionary,m:Dictionary,stat:String)->float:
-	return float(m.get("body_boost",{}).get("stages",{}).get(stat,0))/100.0 if active(s,m) else 0.0
+	var p:Dictionary=m.get("body_boost",{})
+	return (float(p.get("stages",{}).get(stat,0))+float(p.get("cleared",{}).get(stat,0)))/100.0 if active(s,m) else 0.0
 static func valid(p:Variant,tick:int)->bool:
+	if p is Dictionary and p.has("cleared"):
+		if not preload("res://runtime/ecology/ecology_skill_secondary.gd").valid_mask(p,-1):return false
+		p=p.duplicate(false);p.erase("cleared")
 	if p is Dictionary and p.get("move")=="COMPOSITE":
 		if p.size()!=4 or not p.get("components") is Array or not p.get("stages") is Dictionary or not (p.get("until") is int or p.get("until") is float) or not is_finite(float(p.until)) or p.until!=int(p.until) or p.until<DURATION or p.until>tick+DURATION: return false
 		var expected:=composite_state(p.components,int(p.until)-DURATION)
@@ -96,6 +100,14 @@ static func valid_active(duels:Dictionary,events:Array)->bool:
 			var p:Dictionary=m.get("body_boost",{})
 			var expected:Dictionary={}
 			for e in events:
+				if e.kind=="z_power_released" and e.uid==uid and e.data.get("session")==id and e.data.has("stage_reset"):
+					var reset:Dictionary=e.data.stage_reset
+					if reset.has("parts"):
+						var replay:Dictionary=preload("res://runtime/ecology/ecology_skill_secondary.gd").reset_replay(reset,int(e.data.tick))
+						if replay.is_empty():return false
+						expected=replay.parts.get("body_boost",{})
+					else:expected={}
+					continue
 				if e.kind not in ["battle_action","skill_area_contact"]:continue
 				var d:Dictionary=e.data
 				if d.get("session")!=id: continue

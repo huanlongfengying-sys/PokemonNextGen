@@ -39,6 +39,9 @@ static func item_rows()->Dictionary:
 		var id:String=ITEMS[kind]
 		out[id]={"id":id,"real_name":"木材" if kind=="wood" else "石料","real_description":"生态采集材料 · 每单位 %d g"%(250 if kind=="wood" else 150),"pocket":6,"flags":[],"consumable":false,"price":0,"field_use":0,"battle_use":0}
 	out["ECO_SHELL"]={"id":"ECO_SHELL","real_name":"贝壳","real_description":"水岸可采集的有限天然贝壳材料。","pocket":6,"flags":[],"consumable":false,"price":0,"field_use":0,"battle_use":0}
+	# The Watts exchange value lives in the existing canonical trainer bag;
+	# never create a second currency ledger or an extra player save.
+	out["ECO_WATT"]={"id":"ECO_WATT","real_name":"瓦特","real_description":"极巨巢穴结算获得的能源单位，可在巢穴遗迹兑换许愿块。","pocket":6,"flags":[],"consumable":false,"price":0,"field_use":0,"battle_use":0}
 	return out
 static func bag(w,owner:String="trainer:player"):
 	if not w.trainers.has(owner) and (owner!=w.Trainer.PLAYER or not w.Trainer.register(w,owner,w.Trainer.STARTER_BALLS)):return null
@@ -51,25 +54,37 @@ static func surface_owner_at(w,s:Dictionary,owner:String,at:Vector2i)->bool:
 	var body:Dictionary=s if s.has("species_id") else w.Entities.Buildings.owner_body(w,owner)
 	if body.is_empty():return true
 	return body.alive and body.hp>0 and not body.has("underground") and body.attached=="" and w.pos(body.cell)==at
-static func eat(w,s:Dictionary,id:String,owner:String="trainer:player")->bool:
+static func eat(w,s:Dictionary,id:String,owner:String="trainer:player",amount:int=1)->bool:
 	if w.biology_pending() or not needs_owner(w,s,owner) or s.hp<=0 or not w.Entities.Berries.wild_food(id):return false
 	var b=bag(w,owner)
-	if b==null or b.quantity(id)<1:return false
+	if b==null or amount<1 or b.quantity(id)<amount or amount>1 and not s.has("species_id"):return false
 	var row:Dictionary=w.Entities.Berries.rows().get(id,{})
 	if row.is_empty() or float(row.get("nutrition",0))<=0:return false
-	if not b.remove(id):return false
+	if not b.remove(id,amount):return false
 	if s.has("species_id"):
 		if not is_same(w.animals.get(s.get("uid",""),{}),s):return false
 		if s.hunger<=0 and s.thirst<=0:
-			if not w.Entities.Berries.medical(w,s,id):return false
-		elif not w.Entities.Berries.nutrition(w,s,id,1):return false
+			if amount!=1 or not w.Entities.Berries.medical(w,s,id):return false
+		elif not w.Entities.Berries.nutrition(w,s,id,amount):return false
 	else:
 		if s.hunger<=0 and s.thirst<=0:return false
 		s.hunger=maxf(0.0,float(s.hunger)-clampf(float(row.nutrition)*0.8,2.0,24.0))
 		s.thirst=maxf(0.0,float(s.thirst)-clampf(float(row.hydration)*0.6,0.0,18.0))
 	w.trainers[owner].bag=b.snapshot()
-	w.event("player_ate" if owner==w.Trainer.PLAYER else "human_ate","",{"owner":owner,"item":id,"amount":1})
+	w.event("player_ate" if owner==w.Trainer.PLAYER else "human_ate","",{"owner":owner,"item":id,"amount":amount})
 	return true
+# Transfer existing ordinary edible seed units to a real bag. Intake
+# later uses the same Birds.eat_seed and mass-scaled nutrition as grazing.
+static func gather_seed(w,s:Dictionary,r:Dictionary,at:Vector2i,owner:String,limit:int)->int:
+	if w.biology_pending() or not surface_owner_at(w,s,owner,at) or not w.resources.has(r.id) or not is_same(w.resources[r.id],r) or r.kind!="seed" or r.stock<=0 or limit<=0 or not w.Profiles.capability(s,"edible_seed") or w.distance(at,w.pos(r.cell))>1 or not w.Entities.reachable(w,s,r):return 0
+	var b=bag(w,owner)
+	if b==null:return 0
+	var item:="ECO_WILD_SEED"
+	var n:int=mini(limit,mini(int(r.stock),b.capacity(item)-b.quantity(item)))
+	if n<=0 or not b.add(item,n) or not spend(s,1.0):return 0
+	r.stock-=n;w.trainers[owner].bag=b.snapshot()
+	w.event("human_material_collected" if owner!=w.Trainer.PLAYER else "player_material_collected","",{"owner":owner,"resource":r.id,"item":item,"amount":n})
+	return n
 static func drink(w,s:Dictionary,at:Vector2i,source:Vector2i,owner:String="trainer:player")->bool:
 	if w.biology_pending() or not surface_owner_at(w,s,owner,at) or s.hp<=0 or not w.inside(at) or w.distance(at,source)>1 or s.thirst<=0:return false
 	var r:Dictionary=w.resources.get(w.resource_at(source),{})
@@ -105,7 +120,7 @@ static func material_sources(item:String)->Array:
 	if item=="ECO_SHELL":return ["shell"]
 	if item=="ECO_HONEY":return ["hive"]
 	if item=="ECO_SOIL":return ["mound","sediment"]
-	if item in ["ECO_RAW_METAL","ECO_QUARTZ","ECO_CLAY","ECO_LIMESTONE","ECO_BASALT"]:return ["ore"]
+	if MineralCatalog.ROWS.values().any(func(row):return row.item==item):return ["ore"]
 	return []
 static func material_kind(r:Dictionary)->String:
 	if r.get("kind")=="lava" and r.stock==0:return "stone"
@@ -117,14 +132,17 @@ static func material_item(w,r:Dictionary)->String:
 	if r.get("kind")=="hive":return "ECO_HONEY"
 	if material_kind(r)=="soil":return "ECO_SOIL"
 	return ITEMS.get(material_kind(r),"")
+static func fiber_source(w,r:Dictionary)->bool:
+	return r.get("kind")=="grass" or (r.get("kind")=="aquatic" and w.Entities.More.water_food_kind(w,r)=="plant" and w.Entities.liquid_at(w,w.pos(r.cell)))
 static func fiber(w,s:Dictionary,r:Dictionary,at:Vector2i,owner:String="trainer:player")->int:
-	if w.biology_pending() or not surface_owner_at(w,s,owner,at) or r.get("kind")!="grass" or r.get("stock",0)<=0 or r.get("environment",{}).get("health",0)<15 or not w.resources.has(r.get("id","")) or not is_same(w.resources[r.id],r) or not w.inside(at) or w.distance(at,w.pos(r.cell))>1:return 0
+	if w.biology_pending() or not surface_owner_at(w,s,owner,at) or not fiber_source(w,r) or r.get("stock",0)<=0 or r.get("environment",{}).get("health",0)<15 or not w.resources.has(r.get("id","")) or not is_same(w.resources[r.id],r) or not w.inside(at) or w.distance(at,w.pos(r.cell))>1:return 0
 	var b=bag(w,owner)
 	if b==null:return 0
 	var n:=mini(4,mini(int(r.stock),b.capacity("ECO_FIBER")-b.quantity("ECO_FIBER")))
 	if n<=0 or not b.add("ECO_FIBER",n) or not spend(s,2.0):return 0
 	r.stock-=n;r.environment.health=maxf(1,float(r.environment.health)-1.0);r.environment.last_work=w.minute
-	w.totals.grass_lost=int(w.totals.get("grass_lost",0))+n
+	if r.kind=="aquatic":w.Entities.More.log_flow(w,"aquatic","used",n)
+	else:w.totals.grass_lost=int(w.totals.get("grass_lost",0))+n
 	w.totals.player_fiber_collected=int(w.totals.get("player_fiber_collected",0))+n
 	w.trainers[owner].bag=b.snapshot()
 	w.event("player_material_collected" if owner==w.Trainer.PLAYER else "human_material_collected","",{"owner":owner,"resource":r.id,"item":"ECO_FIBER","amount":n})
@@ -139,6 +157,17 @@ static func safe_work(w,r:Dictionary)->bool:
 			var job:Dictionary=a.get("rt_space",{})
 			if job.get("host","")==r.id or job.get("tree","")==r.id or a.get("defense",{}).get("refuge","")==r.id or a.get("courtship",{}).get("tree","")==r.id:return false
 	return true
+static func labor(w,person:Dictionary,owner:String,at:Vector2i,p:Vector2i,action:String,cost:float)->bool:
+	if owner==w.Trainer.PLAYER or cost<=1.0:return spend(person,cost)
+	var B=w.Entities.Buildings
+	var helper:Dictionary=B.volunteer(w,person,p,at,owner,action)
+	if helper.is_empty():return spend(person,cost)
+	var share:float=minf(float(helper.energy)-1.0,cost*0.5)
+	if share<=0.0:return spend(person,cost)
+	if not spend(person,cost-share):return false
+	B.pay_worker(w,helper,p,action,share)
+	return true
+
 static func gather(w,s:Dictionary,r:Dictionary,at:Vector2i,break_it:bool,tool:Dictionary={},owner:String="trainer:player")->Dictionary:
 	var kind:=material_kind(r)
 	if w.biology_pending() or not surface_owner_at(w,s,owner,at) or kind=="" or not w.resources.has(r.get("id","")) or not is_same(w.resources[r.id],r) or not w.inside(at) or w.distance(at,w.pos(r.cell))>1:return {"ok":false,"reason":"请靠近资源并等待当前结算"}
@@ -149,22 +178,28 @@ static func gather(w,s:Dictionary,r:Dictionary,at:Vector2i,break_it:bool,tool:Di
 	if room<=0 or not b.can_add(id,1):return {"ok":false,"reason":"材料背包已满或物品未登记"}
 	var e:Dictionary=r.environment
 	var before:float=e.health;var stock:int=w.Materials.source_stock(w,r,kind)
+	var rare:=""
+	if r.kind=="ore" and stock>0 and stock<=mini(room,8):
+		rare=preload("res://runtime/ecology/ecology_world_legacy.gd").inclusion(w,r)
+		if rare!="" and not b.can_add(rare,1):return {"ok":false,"reason":"发现罕见夹晶，请留出背包空间"}
 	if r.kind in ["tree","rock"] and break_it and before>0:
 		var multiplier:float=float(tool.get("work_cost",1.0))
-		if not spend(s,(8.0 if r.kind=="tree" else 10.0)*multiplier):return {"ok":false,"reason":"体力不足或生命值过低"}
+		if not labor(w,s,owner,at,w.pos(r.cell),"break", (8.0 if r.kind=="tree" else 10.0)*multiplier):return {"ok":false,"reason":"体力不足或生命值过低"}
 		w.Entities.ResourceWear.damage(e,25.0*float(tool.get("work_damage",1.0)))
 		if e.health<=0:w.Entities.finish_break(w,r)
 		e.last_work=w.minute
 		w.event("player_resource_hit" if owner==w.Trainer.PLAYER else "human_resource_hit","",{"owner":owner,"resource":r.id,"before":before,"after":e.health,"cell":r.cell.duplicate()})
 		if e.health>0:return {"ok":true,"amount":0,"health":e.health,"broken":false,"tool_used":not tool.is_empty()}
 		stock=w.Materials.source_stock(w,r,kind)
-	elif r.kind in ["tree","rock"] and before>0:return {"ok":false,"reason":"先破坏实体，再采集材料"}
+	elif r.kind in ["tree","rock"] and before>0 and not (r.kind=="rock" and kind=="stone" and stock>0):return {"ok":false,"reason":"先破坏实体，再采集材料"}
 	elif stock<=0:return {"ok":false,"reason":"材料已耗尽"}
-	elif not spend(s,4.0):return {"ok":false,"reason":"体力不足或生命值过低"}
+	elif not labor(w,s,owner,at,w.pos(r.cell),"gather",4.0):return {"ok":false,"reason":"体力不足或生命值过低"}
 	var amount:=mini(stock,room)
-	if r.kind in ["log","ore"]:amount=mini(amount,8)
+	if r.kind in ["log","ore"] or r.kind=="rock" and before>0 and not break_it:amount=mini(amount,8)
 	if amount>0:
-		if not b.add(id,amount):return {"ok":false,"reason":"背包空间不足"}
+		var ordinary:=amount-int(rare!="")
+		if ordinary>0 and not b.add(id,ordinary):return {"ok":false,"reason":"背包空间不足"}
+		if rare!="" and not b.add(rare,1):return {"ok":false,"reason":"背包空间不足"}
 		if r.kind in ["log","ore"]:
 			r.stock-=amount;w.Entities.More.log_flow(w,r.kind,"used",amount)
 			if r.stock==0:e.health=0.0;w._rebuild_geometry()
@@ -176,5 +211,6 @@ static func gather(w,s:Dictionary,r:Dictionary,at:Vector2i,break_it:bool,tool:Di
 		w.trainers[owner].bag=b.snapshot()
 		var ledger_kind:="metal" if id=="ECO_RAW_METAL" else kind
 		w.totals["player_"+ledger_kind+"_collected"]=int(w.totals.get("player_"+ledger_kind+"_collected",0))+amount
-		w.event("player_material_collected" if owner==w.Trainer.PLAYER else "human_material_collected","",{"owner":owner,"resource":r.id,"item":id,"amount":amount})
-	return {"ok":true,"amount":amount,"kind":kind,"item":id,"health":e.health,"broken":before>0 and e.health<=0,"tool_used":before>0 and r.kind in ["tree","rock"] and break_it and not tool.is_empty()}
+		if rare!="":w.event("treasure_extracted","",{"owner":owner,"resource":r.id,"item":rare,"cell":r.cell.duplicate(),"treasure_uid":str(w.get_meta("region_id","local"))+"|"+r.id})
+		if amount>int(rare!=""):w.event("player_material_collected" if owner==w.Trainer.PLAYER else "human_material_collected","",{"owner":owner,"resource":r.id,"item":id,"amount":amount-int(rare!="")})
+	return {"ok":true,"treasure":rare,"amount":amount,"kind":kind,"item":id,"health":e.health,"broken":before>0 and e.health<=0,"tool_used":before>0 and r.kind in ["tree","rock"] and break_it and not tool.is_empty()}

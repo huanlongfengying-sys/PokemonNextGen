@@ -1,0 +1,620 @@
+{
+  "source": "https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv/",
+  "versions": {
+    "10": "firered",
+    "11": "leafgreen"
+  },
+  "sha256": {
+    "locations": "2af5d6a1151d5ae402f9da1d5513bc1c7437795e69b140787c7aab3f6ed7eaa3",
+    "location_areas": "18dec9ed306cfaa29d5528b5753c1c6960f076d1ceb931af603f21d3f8a246a7",
+    "encounter_slots": "76a42b1d7e59699d217b541284ee08780e6721c7e0979cf1a3f2e1db4083a117",
+    "versions": "70083465865a6a69a9aad2be3fc3915078c6ff740f14a090b1367d8ec9cfc3cd",
+    "encounters": "edaa1ffbfee0b7db4852d0fe97ce972d321e9c7702eabcb352c28fe14e44c6ee"
+  },
+  "locations": {
+    "viridian-forest": {
+      "CATERPIE": 20,
+      "WEEDLE": 20,
+      "PIKACHU": 4
+    },
+    "mt-moon": {
+      "ZUBAT": 20,
+      "GEODUDE": 20,
+      "PARAS": 20,
+      "CLEFAIRY": 5
+    },
+    "ss-anne": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "KRABBY": 60,
+      "SHELLDER": 40,
+      "PSYDUCK": 1,
+      "TENTACOOL": 60,
+      "STARYU": 40,
+      "SLOWPOKE": 1
+    },
+    "digletts-cave": {
+      "DIGLETT": 20
+    },
+    "kanto-victory-road-2": {
+      "MACHOP": 20,
+      "GEODUDE": 20,
+      "ONIX": 10,
+      "ZUBAT": 10,
+      "EKANS": 5,
+      "CUBONE": 4,
+      "MANKEY": 10,
+      "SANDSHREW": 5
+    },
+    "pokemon-mansion": {
+      "KOFFING": 20,
+      "RATTATA": 20,
+      "GROWLITHE": 10,
+      "GRIMER": 20,
+      "DITTO": 10,
+      "VULPIX": 10
+    },
+    "kanto-safari-zone": {
+      "GOLDEEN": 60,
+      "MAGIKARP": 70,
+      "POLIWAG": 20,
+      "DRATINI": 15,
+      "PSYDUCK": 60,
+      "RHYHORN": 20,
+      "NIDORANmA": 20,
+      "EXEGGCUTE": 10,
+      "VENONAT": 10,
+      "NIDORANfE": 20,
+      "PARAS": 10,
+      "SCYTHER": 4,
+      "CHANSEY": 4,
+      "DODUO": 20,
+      "KANGASKHAN": 4,
+      "TAUROS": 4,
+      "SLOWPOKE": 60,
+      "PINSIR": 4
+    },
+    "cerulean-cave": {
+      "POLIWAG": 60,
+      "MAGIKARP": 70,
+      "GOLDEEN": 20,
+      "GEODUDE": 60,
+      "PSYDUCK": 60,
+      "MAGNEMITE": 20,
+      "PARAS": 20,
+      "ZUBAT": 20,
+      "MACHOP": 20,
+      "MANKEY": 10,
+      "DITTO": 20,
+      "VOLTORB": 5,
+      "ABRA": 20,
+      "SLOWPOKE": 60
+    },
+    "rock-tunnel": {
+      "ZUBAT": 20,
+      "GEODUDE": 60,
+      "MANKEY": 10,
+      "MACHOP": 10,
+      "ONIX": 5
+    },
+    "seafoam-islands": {
+      "PSYDUCK": 20,
+      "ZUBAT": 10,
+      "SEEL": 60,
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "KRABBY": 60,
+      "SLOWPOKE": 20
+    },
+    "pokemon-tower": {
+      "GASTLY": 20,
+      "CUBONE": 5
+    },
+    "kanto-power-plant": {
+      "VOLTORB": 20,
+      "MAGNEMITE": 20,
+      "PIKACHU": 10,
+      "ELECTABUZZ": 4
+    },
+    "mt-ember": {
+      "GEODUDE": 60,
+      "PONYTA": 20,
+      "SPEAROW": 20,
+      "MACHOP": 20,
+      "MAGMAR": 4
+    },
+    "berry-forest": {
+      "GOLDEEN": 60,
+      "MAGIKARP": 70,
+      "POLIWAG": 20,
+      "PSYDUCK": 60,
+      "PIDGEY": 20,
+      "ODDISH": 20,
+      "VENONAT": 10,
+      "DROWZEE": 10,
+      "EXEGGCUTE": 5,
+      "SLOWPOKE": 60,
+      "BELLSPROUT": 20
+    },
+    "icefall-cave": {
+      "POLIWAG": 60,
+      "MAGIKARP": 70,
+      "GOLDEEN": 20,
+      "PSYDUCK": 30,
+      "SEEL": 60,
+      "ZUBAT": 20,
+      "HORSEA": 60,
+      "SHELLDER": 40,
+      "TENTACOOL": 60,
+      "LAPRAS": 1,
+      "SLOWPOKE": 30,
+      "KRABBY": 60,
+      "STARYU": 40
+    },
+    "pattern-bush": {
+      "WEEDLE": 20,
+      "CATERPIE": 10
+    },
+    "lost-cave": {
+      "GASTLY": 20,
+      "ZUBAT": 20
+    },
+    "kindle-road": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "GEODUDE": 60,
+      "PSYDUCK": 5,
+      "TENTACOOL": 60,
+      "SPEAROW": 20,
+      "PONYTA": 20,
+      "MEOWTH": 10,
+      "KRABBY": 60,
+      "SLOWPOKE": 5
+    },
+    "treasure-beach": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "PSYDUCK": 5,
+      "TENTACOOL": 60,
+      "SPEAROW": 20,
+      "TANGELA": 20,
+      "MEOWTH": 10,
+      "KRABBY": 60,
+      "SLOWPOKE": 5
+    },
+    "cape-brink": {
+      "POLIWAG": 60,
+      "MAGIKARP": 70,
+      "GOLDEEN": 20,
+      "PSYDUCK": 60,
+      "SPEAROW": 20,
+      "ODDISH": 20,
+      "MEOWTH": 10,
+      "SLOWPOKE": 60,
+      "BELLSPROUT": 20
+    },
+    "bond-bridge": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "PSYDUCK": 5,
+      "TENTACOOL": 60,
+      "PIDGEY": 20,
+      "ODDISH": 20,
+      "MEOWTH": 10,
+      "VENONAT": 5,
+      "KRABBY": 60,
+      "SLOWPOKE": 5,
+      "BELLSPROUT": 20
+    },
+    "resort-gorgeous": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "PSYDUCK": 1,
+      "TENTACOOL": 60,
+      "KRABBY": 60,
+      "SLOWPOKE": 1
+    },
+    "water-labyrinth": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "PSYDUCK": 1,
+      "TENTACOOL": 60,
+      "KRABBY": 60,
+      "SLOWPOKE": 1
+    },
+    "five-isle-meadow": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "PSYDUCK": 5,
+      "TENTACOOL": 60,
+      "PIDGEY": 20,
+      "MEOWTH": 10,
+      "KRABBY": 60,
+      "SLOWPOKE": 5
+    },
+    "memorial-pillar": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "PSYDUCK": 1,
+      "TENTACOOL": 60,
+      "KRABBY": 60,
+      "SLOWPOKE": 1
+    },
+    "outcast-island": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "PSYDUCK": 1,
+      "TENTACOOL": 60,
+      "KRABBY": 60,
+      "SLOWPOKE": 1
+    },
+    "green-path": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "PSYDUCK": 1,
+      "TENTACOOL": 60,
+      "KRABBY": 60,
+      "SLOWPOKE": 1
+    },
+    "water-path": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "PSYDUCK": 5,
+      "TENTACOOL": 60,
+      "SPEAROW": 20,
+      "ODDISH": 10,
+      "MEOWTH": 10,
+      "KRABBY": 60,
+      "SLOWPOKE": 5,
+      "BELLSPROUT": 10
+    },
+    "ruin-valley": {
+      "POLIWAG": 60,
+      "MAGIKARP": 70,
+      "GOLDEEN": 20,
+      "PSYDUCK": 5,
+      "SPEAROW": 20,
+      "MEOWTH": 10,
+      "SLOWPOKE": 5
+    },
+    "trainer-tower": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "PSYDUCK": 1,
+      "TENTACOOL": 60,
+      "KRABBY": 60,
+      "SLOWPOKE": 1
+    },
+    "canyon-entrance": {
+      "SPEAROW": 20,
+      "MEOWTH": 10,
+      "PSYDUCK": 5,
+      "SLOWPOKE": 5
+    },
+    "sevault-canyon": {
+      "GEODUDE": 60,
+      "CUBONE": 10,
+      "SPEAROW": 10,
+      "MEOWTH": 10,
+      "ONIX": 5
+    },
+    "tanoby-ruins": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "PSYDUCK": 1,
+      "TENTACOOL": 60,
+      "KRABBY": 60,
+      "SLOWPOKE": 1
+    },
+    "kanto-route-1": {
+      "PIDGEY": 20,
+      "RATTATA": 20
+    },
+    "kanto-route-2": {
+      "RATTATA": 20,
+      "PIDGEY": 20,
+      "CATERPIE": 4,
+      "WEEDLE": 4
+    },
+    "kanto-route-3": {
+      "SPEAROW": 20,
+      "PIDGEY": 20,
+      "MANKEY": 10,
+      "NIDORANmA": 10,
+      "JIGGLYPUFF": 5,
+      "NIDORANfE": 10
+    },
+    "kanto-route-4": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "KRABBY": 60,
+      "PSYDUCK": 1,
+      "TENTACOOL": 60,
+      "SPEAROW": 20,
+      "RATTATA": 20,
+      "EKANS": 10,
+      "MANKEY": 4,
+      "SLOWPOKE": 1,
+      "SANDSHREW": 10
+    },
+    "kanto-route-5": {
+      "MEOWTH": 20,
+      "PIDGEY": 20,
+      "ODDISH": 10,
+      "BELLSPROUT": 10
+    },
+    "kanto-route-6": {
+      "POLIWAG": 60,
+      "MAGIKARP": 70,
+      "GOLDEEN": 20,
+      "PSYDUCK": 60,
+      "MEOWTH": 20,
+      "PIDGEY": 20,
+      "ODDISH": 10,
+      "SLOWPOKE": 60,
+      "BELLSPROUT": 10
+    },
+    "kanto-route-7": {
+      "PIDGEY": 20,
+      "MEOWTH": 20,
+      "ODDISH": 10,
+      "GROWLITHE": 5,
+      "BELLSPROUT": 10,
+      "VULPIX": 5
+    },
+    "kanto-route-8": {
+      "PIDGEY": 20,
+      "MEOWTH": 20,
+      "GROWLITHE": 10,
+      "EKANS": 10,
+      "VULPIX": 10,
+      "SANDSHREW": 10
+    },
+    "kanto-route-9": {
+      "SPEAROW": 20,
+      "RATTATA": 20,
+      "EKANS": 10,
+      "SANDSHREW": 10
+    },
+    "kanto-route-10": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "KRABBY": 60,
+      "PSYDUCK": 1,
+      "TENTACOOL": 60,
+      "SPEAROW": 20,
+      "VOLTORB": 20,
+      "EKANS": 10,
+      "SLOWPOKE": 1,
+      "SANDSHREW": 10
+    },
+    "kanto-route-11": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "KRABBY": 60,
+      "PSYDUCK": 1,
+      "TENTACOOL": 60,
+      "EKANS": 20,
+      "SPEAROW": 20,
+      "DROWZEE": 10,
+      "SLOWPOKE": 1,
+      "SANDSHREW": 20
+    },
+    "kanto-route-12": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "KRABBY": 60,
+      "PSYDUCK": 1,
+      "TENTACOOL": 60,
+      "ODDISH": 20,
+      "VENONAT": 20,
+      "PIDGEY": 10,
+      "SLOWPOKE": 1,
+      "BELLSPROUT": 20
+    },
+    "kanto-route-13": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "KRABBY": 60,
+      "PSYDUCK": 1,
+      "TENTACOOL": 60,
+      "ODDISH": 20,
+      "VENONAT": 20,
+      "PIDGEY": 10,
+      "DITTO": 5,
+      "SLOWPOKE": 1,
+      "BELLSPROUT": 20
+    },
+    "kanto-route-14": {
+      "ODDISH": 20,
+      "VENONAT": 20,
+      "DITTO": 10,
+      "PIDGEY": 10,
+      "BELLSPROUT": 20
+    },
+    "kanto-route-15": {
+      "ODDISH": 20,
+      "VENONAT": 20,
+      "PIDGEY": 10,
+      "DITTO": 5,
+      "BELLSPROUT": 20
+    },
+    "kanto-route-16": {
+      "SPEAROW": 20,
+      "DODUO": 20,
+      "RATTATA": 10
+    },
+    "kanto-route-17": {
+      "SPEAROW": 20,
+      "DODUO": 20,
+      "RATTATA": 10
+    },
+    "kanto-route-18": {
+      "SPEAROW": 20,
+      "DODUO": 20,
+      "RATTATA": 10
+    },
+    "kanto-sea-route-19": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "KRABBY": 60,
+      "PSYDUCK": 1,
+      "TENTACOOL": 60,
+      "SLOWPOKE": 1
+    },
+    "kanto-sea-route-20": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "KRABBY": 60,
+      "PSYDUCK": 1,
+      "TENTACOOL": 60,
+      "SLOWPOKE": 1
+    },
+    "kanto-sea-route-21": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "KRABBY": 60,
+      "PSYDUCK": 1,
+      "TENTACOOL": 60,
+      "TANGELA": 20,
+      "SLOWPOKE": 1
+    },
+    "kanto-route-22": {
+      "POLIWAG": 60,
+      "MAGIKARP": 70,
+      "GOLDEEN": 20,
+      "PSYDUCK": 60,
+      "RATTATA": 20,
+      "MANKEY": 20,
+      "SPEAROW": 5,
+      "SLOWPOKE": 60
+    },
+    "kanto-route-23": {
+      "POLIWAG": 60,
+      "MAGIKARP": 70,
+      "GOLDEEN": 20,
+      "PSYDUCK": 60,
+      "MANKEY": 20,
+      "SPEAROW": 20,
+      "EKANS": 10,
+      "SLOWPOKE": 60,
+      "SANDSHREW": 10
+    },
+    "kanto-route-24": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "KRABBY": 60,
+      "PSYDUCK": 1,
+      "TENTACOOL": 60,
+      "WEEDLE": 20,
+      "CATERPIE": 20,
+      "PIDGEY": 10,
+      "ODDISH": 10,
+      "ABRA": 10,
+      "SLOWPOKE": 1,
+      "BELLSPROUT": 10
+    },
+    "kanto-route-25": {
+      "POLIWAG": 60,
+      "MAGIKARP": 70,
+      "GOLDEEN": 20,
+      "PSYDUCK": 60,
+      "WEEDLE": 20,
+      "CATERPIE": 20,
+      "PIDGEY": 10,
+      "ODDISH": 10,
+      "ABRA": 10,
+      "SLOWPOKE": 60,
+      "BELLSPROUT": 10
+    },
+    "pallet-town": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "KRABBY": 60,
+      "SHELLDER": 40,
+      "PSYDUCK": 1,
+      "TENTACOOL": 60,
+      "STARYU": 40,
+      "SLOWPOKE": 1
+    },
+    "viridian-city": {
+      "POLIWAG": 60,
+      "MAGIKARP": 70,
+      "GOLDEEN": 20,
+      "PSYDUCK": 60,
+      "SLOWPOKE": 60
+    },
+    "cerulean-city": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "KRABBY": 60,
+      "PSYDUCK": 1,
+      "TENTACOOL": 60,
+      "SLOWPOKE": 1
+    },
+    "vermilion-city": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "KRABBY": 60,
+      "SHELLDER": 40,
+      "PSYDUCK": 1,
+      "TENTACOOL": 60,
+      "STARYU": 40,
+      "SLOWPOKE": 1
+    },
+    "celadon-city": {
+      "MAGIKARP": 70,
+      "GRIMER": 1,
+      "PSYDUCK": 60,
+      "KOFFING": 1,
+      "SLOWPOKE": 60
+    },
+    "fuchsia-city": {
+      "GOLDEEN": 60,
+      "MAGIKARP": 70,
+      "POLIWAG": 20,
+      "PSYDUCK": 60,
+      "SLOWPOKE": 60
+    },
+    "cinnabar-island": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "KRABBY": 60,
+      "SHELLDER": 40,
+      "PSYDUCK": 1,
+      "TENTACOOL": 60,
+      "STARYU": 40,
+      "SLOWPOKE": 4
+    },
+    "one-island": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "SHELLDER": 40,
+      "PSYDUCK": 1,
+      "TENTACOOL": 60,
+      "KRABBY": 60,
+      "STARYU": 40,
+      "SLOWPOKE": 1
+    },
+    "four-island": {
+      "POLIWAG": 60,
+      "MAGIKARP": 70,
+      "GOLDEEN": 20,
+      "PSYDUCK": 30,
+      "SLOWPOKE": 30
+    },
+    "five-island": {
+      "HORSEA": 60,
+      "MAGIKARP": 70,
+      "SHELLDER": 40,
+      "PSYDUCK": 1,
+      "TENTACOOL": 60,
+      "KRABBY": 60,
+      "STARYU": 40,
+      "SLOWPOKE": 1
+    },
+    "kanto-altering-cave": {
+      "ZUBAT": 20
+    }
+  }
+}

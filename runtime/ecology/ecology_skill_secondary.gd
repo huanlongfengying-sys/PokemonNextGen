@@ -35,14 +35,15 @@ static func stage(s:Dictionary,m:Dictionary,stat:String)->float:
 ## Accuracy/evasion stages perturb the actual aim, never invalidate a
 ## geometric hit after contact. A positive net stage offsets adverse stages.
 static func aim_spread(w,s:Dictionary,a:Dictionary,b:Dictionary,move:String)->float:
+	if w.Realtime.TransformSkill.ability(a,w)=="NOGUARD" or w.Realtime.TransformSkill.ability(b,w)=="NOGUARD":return 0.0
 	var own:Dictionary=s.rt.motors[a.uid];var foe:Dictionary=s.rt.motors[b.uid]
 	var acc:float=w.Realtime.Boost.stage(s,own,"ACCURACY")+stage(s,own,"ACCURACY")
 	var evade:float=w.Realtime.Boost.stage(s,foe,"EVASION")+stage(s,foe,"EVASION")
-	if preload("res://runtime/ecology/ecology_skill_registry.gd").POWER_RULES.get(move)=="ignore_defense" or not w.Realtime.Program.EnvironmentSkill.active(s,"target:identified_ghost:"+b.uid).is_empty() or not w.Realtime.Program.EnvironmentSkill.active(s,"target:identified_dark:"+b.uid).is_empty():evade=minf(0.0,evade)
-	var net:=clampf(acc-evade+(2.0 if w.Realtime.Program.EnvironmentSkill.gravity(s) else 0.0),-6.0,6.0)
+	if w.Realtime.TransformSkill.ability(a,w) in ["KEENEYE","ILLUMINATE"] or preload("res://runtime/ecology/ecology_skill_registry.gd").POWER_RULES.get(move)=="ignore_defense" or not w.Realtime.Program.EnvironmentSkill.active(s,"target:identified_ghost:"+b.uid).is_empty() or not w.Realtime.Program.EnvironmentSkill.active(s,"target:identified_dark:"+b.uid).is_empty():evade=minf(0.0,evade)
+	var net:=clampf(acc-evade+(2.0 if w.Realtime.Program.EnvironmentSkill.gravity(s) else 0.0)-w.Realtime.Program.AbilityEffects.aim_penalty(w,s,a,b,move),-6.0,6.0)
 	if not w.Realtime.Program.EnvironmentSkill.lock_grant(s,a.uid,b.uid).is_empty():return 0.0
 	var weather:String=preload("res://runtime/ecology/ecology_skill_registry.gd").AIM_RULES.get(move,"")
-	if weather!="" and w.Realtime.Program.EnvironmentSkill.weather(s)==weather:return 0.0
+	if weather!="" and w.Realtime.Program.EnvironmentSkill.weather(s,w)==weather:return 0.0
 	if net>=0.0 and weather=="":return 0.0
 	var row:Dictionary=w.individual.catalog.get_record("moves",move)
 	if not row.is_empty() and int(row.get("accuracy",100))==0:return 0.0
@@ -74,8 +75,21 @@ static func trapped(s:Dictionary,m:Dictionary)->bool:
 static func escape_locked(w,s:Dictionary,uid:String)->bool:
 	var m:Dictionary=s.get("rt",{}).get("motors",{}).get(uid,{})
 	var p:Dictionary=m.get("native_trap",{})
-	if int(p.get("until",0))>int(s.get("rt",{}).get("ticks",0)) and w.animals.has(p.get("source","")) and w.animals[p.source].hp>0:return true
-	return not w.Realtime.Program.EnvironmentSkill.active(s,w.Realtime.Program.EnvironmentSkill.key("self","ingrain",uid)).is_empty()
+	if int(p.get("until",0))>int(s.get("rt",{}).get("ticks",0)) and w.animals.has(p.get("source","")) and w.animals[p.source].hp>0:
+		var fleeing:Dictionary=w.animals.get(uid,{})
+		if fleeing.is_empty() or w.Realtime.TransformSkill.ability(fleeing,w)!="RUNAWAY" or w.animals[p.source].get("custody","")!="wild" or not rule(str(p.get("move",""))).get("escape_only",false):return true
+	if not w.Realtime.Program.EnvironmentSkill.active(s,w.Realtime.Program.EnvironmentSkill.key("self","ingrain",uid)).is_empty():return true
+	var a:Dictionary=w.animals.get(uid,{})
+	if a.is_empty():return false
+	for other in s.get("ids",[]):
+		if other==uid or not w.Realtime.Group.opposing(s,uid,other) or s.rt.get("retired",{}).has(other):continue
+		var foe:Dictionary=w.animals.get(other,{})
+		if foe.is_empty() or not foe.alive or foe.hp<=0 or not w.Realtime.connected_pair(w,a,foe):continue
+		if w.Realtime.TransformSkill.ability(a,w)=="RUNAWAY" and foe.get("custody","")=="wild":continue
+		var id:String=w.Realtime.TransformSkill.ability(foe,w)
+		if id=="ARENATRAP" and w.Realtime.Program.EnvironmentSkill.grounded(w,a) or id=="MAGNETPULL" and "STEEL" in w.Realtime.TransformSkill.types(w,a):return true
+		if id=="SHADOWTAG" and w.Realtime.TransformSkill.ability(a,w)!="SHADOWTAG" and "GHOST" not in w.Realtime.TransformSkill.types(w,a) and w.Realtime.Items.active_item(w,a)!="SHEDSHELL":return true
+	return false
 static func trap_state(move:String,source:String,attack:int,tick:int)->Dictionary:
 	return {"move":move,"source":source,"attack":attack,"start":tick,"until":tick+TRAP_DURATION}
 static func same_trap(a:Dictionary,b:Dictionary)->bool:
@@ -145,6 +159,70 @@ static func stage_vector(s:Dictionary,m:Dictionary)->Dictionary:
 	for stat in STATS:
 		out[stat]=snappedf(clampf(stage(s,m,stat)+preload("res://runtime/ecology/ecology_skill_boost.gd").stage(s,m,stat)+preload("res://runtime/ecology/ecology_skill_sound.gd").stage(s,m,stat),-6.0,6.0),0.01)
 	return out
+# Preserve the original deadlines and positive contributors. A reset removes
+# only enough currently negative contribution to bring each negative net to zero.
+static func stage_parts(s:Dictionary,m:Dictionary)->Dictionary:
+	var parts:Dictionary={}
+	for key in ["body_boost","sound_debuff"]:
+		var p:Dictionary=m.get(key,{})
+		if int(p.get("until",0))>int(s.rt.ticks):parts[key]=p.duplicate(true)
+	for stat in STATS:
+		var key:String="secondary_"+stat.to_lower()
+		var p:Dictionary=m.get(key,{})
+		if int(p.get("until",0))>int(s.rt.ticks):parts[key]=p.duplicate(true)
+	return parts
+static func masked_units(p:Dictionary,stat:String,sign:int)->int:
+	return maxi(0,sign*int(p.get("stages",{}).get(stat,0))-int(p.get("cleared",{}).get(stat,0)))
+static func valid_mask(p:Dictionary,sign:int)->bool:
+	if not p.has("cleared"):return true
+	if not p.get("stages") is Dictionary or not p.cleared is Dictionary or p.cleared.is_empty():return false
+	for stat in p.cleared:
+		var n:Variant=p.cleared[stat]
+		if not Stamina.integer(n) or n<=0 or n>sign*int(p.get("stages",{}).get(stat,0)):return false
+	return true
+static func clear_mask(m:Dictionary,key:String,stat:String,units:int,sign:int)->int:
+	if units<=0 or not m.has(key):return 0
+	var p:Dictionary=m[key]
+	var n:=mini(units,masked_units(p,stat,sign))
+	if n<=0:return 0
+	if not p.has("cleared"):p.cleared={}
+	p.cleared[stat]=int(p.cleared.get(stat,0))+n
+	if p.stages.keys().all(func(k):return int(p.stages[k])-sign*int(p.cleared.get(k,0))==0):m.erase(key)
+	return n
+static func clear_negative(s:Dictionary,m:Dictionary)->Dictionary:
+	var before:=stage_vector(s,m)
+	if before.values().all(func(v):return v>=0):return {}
+	var parts:=stage_parts(s,m)
+	for stat in STATS:
+		# Use the raw sum, not the clamped displayed stage, when cancelling.
+		var sum:float=stage(s,m,stat)+preload("res://runtime/ecology/ecology_skill_boost.gd").stage(s,m,stat)+preload("res://runtime/ecology/ecology_skill_sound.gd").stage(s,m,stat)
+		var left:=maxi(0,roundi(-sum*100.0))
+		if left==0:continue
+		var key:String="secondary_"+stat.to_lower()
+		if stage(s,m,stat)<0.0:
+			var p:Dictionary=m[key]
+			var n:=mini(left,roundi(float(p.stages)*100.0))
+			p.stages=snappedf(float(p.stages)-float(n)/100.0,0.01)
+			left-=n
+			if p.stages==0:m.erase(key)
+		if int(m.get("sound_debuff",{}).get("until",0))>int(s.rt.ticks):left-=clear_mask(m,"sound_debuff",stat,left,1)
+		if int(m.get("body_boost",{}).get("until",0))>int(s.rt.ticks):clear_mask(m,"body_boost",stat,left,-1)
+	return {"before":before,"after":stage_vector(s,m),"parts":parts}
+static func reset_replay(p:Dictionary,tick:int)->Dictionary:
+	if not p.get("parts") is Dictionary:return {}
+	var m:Dictionary=p.parts.duplicate(true)
+	var s:Dictionary={"rt":{"ticks":tick}}
+	for key in m:
+		var row:Variant=m[key]
+		if not row is Dictionary or not Stamina.integer(row.get("until")) or row.until<=tick:return {}
+		if key=="body_boost":
+			if not preload("res://runtime/ecology/ecology_skill_boost.gd").valid(row,tick):return {}
+		elif key=="sound_debuff":
+			if not preload("res://runtime/ecology/ecology_skill_sound.gd").valid(row,tick):return {}
+		elif not key.begins_with("secondary_") or key.trim_prefix("secondary_").to_upper() not in STATS or row.size()!=2 or not stage_number(row.get("stages")) or row.stages==0 or row.until>tick+DEFENSE:return {}
+	var computed:=clear_negative(s,m)
+	if computed!=p:return {}
+	return {"parts":stage_parts(s,m)}
 static func transfer_result(spec:Dictionary,own:Dictionary,other:Dictionary)->Array:
 	var x:=own.duplicate();var y:=other.duplicate()
 	for stat in spec.axes:
@@ -235,7 +313,7 @@ static func resets(d:Dictionary,uid:String)->bool:
 	return r.get("field_condition",{}).get("kind")=="reset_stages" or r.get("secondary",{}).get("kind")=="reset_stages" and r.secondary.get("applied",false) and d.get("target")==uid
 static func confuse(w,b:Dictionary,victim:Dictionary)->Dictionary:
 	var before:int=int(victim.get("confusion_remaining",0))
-	var immune:bool=w.Realtime.TransformSkill.ability(b)=="OWNTEMPO"
+	var immune:bool=w.Realtime.TransformSkill.ability(b,w)=="OWNTEMPO"
 	var after:int=before if before>0 or immune else w.rng.randi_range(Data.CONFUSION_MIN,Data.CONFUSION_MAX)
 	if after>0:victim.confusion_remaining=after
 	return {"before":before,"after":after,"immune":immune}
@@ -260,17 +338,32 @@ static func recent_change(w,s:Dictionary,uid:String,raised:bool)->bool:
 				if float(change.after)<float(change.before) if raised else float(change.after)>float(change.before):return true
 	return false
 static func can_attract(w,a:Dictionary,b:Dictionary)->bool:
-	return a.gender in ["MALE","FEMALE"] and b.gender in ["MALE","FEMALE"] and a.gender!=b.gender and w.Realtime.TransformSkill.ability(b)!="OBLIVIOUS"
+	return a.gender in ["MALE","FEMALE"] and b.gender in ["MALE","FEMALE"] and a.gender!=b.gender and w.Realtime.TransformSkill.ability(b,w)!="OBLIVIOUS"
 static func apply(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->Dictionary:
 	var recipe:Dictionary=m.attack.get("program",{})
 	var spec:=rule(str(recipe.get("base","")))
-	if spec.is_empty():return {}
+	if spec.is_empty() or w.Realtime.TransformSkill.SpecialBattle.converted_attack(w,s,a,str(recipe.get("base",""))):return {}
 	var self_target:bool=spec.get("recipient","target")=="self"
 	var recipient:Dictionary=a if self_target else b
 	if not recipient.alive or recipient.hp<=0:return {}
-	var c:=chance(recipe); var roll:int=w.rng.randi_range(1,100)
+	var wonder:bool=not self_target and DEBUFFS.has(recipe.base) and w.Realtime.Program.AbilityEffects.defender_ability(w,a,recipient)=="WONDERSKIN"
+	var secondary:bool=not DEBUFFS.has(recipe.base) and w.Realtime.Program.AbilityEffects.removable_secondary(spec)
+	var serene:bool=secondary and w.Realtime.TransformSkill.ability(a,w)=="SERENEGRACE"
+	var c:int=w.Realtime.Program.AbilityEffects.secondary_chance(chance(recipe),serene)
+	if wonder:c=mini(c,50)
+	var roll:int=w.rng.randi_range(1,100)
 	var victim:Dictionary=s.rt.motors[recipient.uid]
 	var p:Dictionary={"move":recipe.base,"roll":roll,"chance":c,"applied":roll<=c,"kind":spec.effect}
+	if wonder:p.wonder_skin=true
+	if serene:p.serene_grace=true
+	if secondary:
+		var suppressed:String=w.Realtime.Program.AbilityEffects.suppressed(w,a,b,recipe.base)
+		if self_target and suppressed=="SHIELDDUST":suppressed=""
+		if suppressed!="":p.applied=false;p.suppressed=suppressed;return p
+	if not self_target and p.applied:
+		var target_ability:String=w.Realtime.Program.AbilityEffects.defender_ability(w,a,recipient)
+		if spec.effect=="flinch" and target_ability=="INNERFOCUS" or spec.effect in ["attack","defense","special_attack","special_defense","speed","accuracy","evasion","stages"] and w.Realtime.Program.AbilityEffects.stage_guard(target_ability,spec):
+			p.applied=false;p.ability_guard=target_ability;return p
 	if spec.effect=="restriction":
 		var prior:=last_action(w,s,recipient.uid) if spec.mode not in FREE_RESTRICTIONS else {}
 		p.locked=prior.get("move","");p.serial=int(prior.get("serial",0))
@@ -292,7 +385,7 @@ static func apply(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->Dictio
 		p.applied=p.applied and p.triggered
 	if not p.applied: return p
 	if spec.effect=="force_exit":
-		var blocked:bool=w.Realtime.TransformSkill.ability(b)=="SUCTIONCUPS" or not w.Realtime.Program.EnvironmentSkill.active(s,w.Realtime.Program.EnvironmentSkill.key("self","ingrain",b.uid)).is_empty()
+		var blocked:bool=w.Realtime.TransformSkill.ability(b,w)=="SUCTIONCUPS" or not w.Realtime.Program.EnvironmentSkill.active(s,w.Realtime.Program.EnvironmentSkill.key("self","ingrain",b.uid)).is_empty()
 		p.blocked=blocked or b.get("custody","")=="trainer" or not w.Defense.grounded(b) or s.has("predator") or s.has("defender") or s.has("bird_conflict") or s.get("group",false) and not w.Realtime.Group.mergeable(s)
 		p.applied=not p.blocked
 	elif spec.effect=="spite":
@@ -325,7 +418,7 @@ static func apply(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->Dictio
 		var duration:int=a.status_turns
 		var status_owner=w.Realtime.StatusSkill
 		var types:Array=w.Realtime.TransformSkill.types(w,b)
-		var ability:String=w.Realtime.TransformSkill.ability(b)
+		var ability:String=w.Realtime.TransformSkill.ability(b,w)
 		var item:String=w.Realtime.Items.active_item(w,b)
 		var guard:Dictionary=w.Realtime.Program.EnvironmentSkill.status_guard(w,b,old_status)
 		p.applied=b.status=="NONE" and old_status in ["BURN","POISON","TOXIC","PARALYSIS"] and duration>0 and guard.is_empty() and not status_owner.immune(old_status,recipe.base,types,ability,item)
@@ -362,9 +455,25 @@ static func apply(w,s:Dictionary,a:Dictionary,b:Dictionary,m:Dictionary)->Dictio
 		p.until=int(s.rt.ticks)+DEFENSE
 	return p
 static func valid(p:Variant,recipe:Dictionary,tick:int)->bool:
+	if not p is Dictionary:return false
+	var wonder:bool=p.get("wonder_skin",false)==true
+	if p.has("wonder_skin"):
+		if not wonder or on_user(recipe.base) or not DEBUFFS.has(recipe.base):return false
+		p=p.duplicate(false);p.erase("wonder_skin")
+	var serene:bool=p.get("serene_grace",false)==true
+	if p.has("serene_grace"):
+		if not serene or DEBUFFS.has(recipe.base) or not preload("res://runtime/ecology/ecology_ability_effects.gd").removable_secondary(rule(recipe.base)):return false
+		p=p.duplicate(false);p.erase("serene_grace")
+	var expected:=preload("res://runtime/ecology/ecology_ability_effects.gd").secondary_chance(chance(recipe),serene)
+	return valid_effect_chance(p,recipe,tick,mini(expected,50) if wonder else expected)
+static func valid_effect_chance(p:Variant,recipe:Dictionary,tick:int,expected_chance:int)->bool:
 	var spec:=rule(str(recipe.get("base","")))
 	if not p is Dictionary or spec.is_empty() or p.get("move")!=recipe.base or p.get("kind")!=spec.effect or not p.get("applied") is bool: return false
-	if not Stamina.integer(p.get("roll")) or p.roll<1 or p.roll>100 or not Stamina.integer(p.get("chance")) or p.chance!=chance(recipe) or (p.kind not in ["restriction","item_swap","trait","heal_target","target_condition","spite","force_exit","status_transfer"] and p.applied!=(p.roll<=p.chance and not p.has("field_guard") and p.get("triggered",true))): return false
+	if p.has("suppressed"):
+		return p.size()==6 and not p.applied and p.suppressed in ["SHEERFORCE","SHIELDDUST"] and (not on_user(recipe.base) or p.suppressed=="SHEERFORCE") and not DEBUFFS.has(recipe.base) and preload("res://runtime/ecology/ecology_ability_effects.gd").removable_secondary(spec) and Stamina.integer(p.get("roll")) and p.roll>=1 and p.roll<=100 and p.get("chance")==expected_chance
+	if p.has("ability_guard"):
+		return p.size()==6 and not p.applied and not on_user(recipe.base) and Stamina.integer(p.get("roll")) and p.roll>=1 and p.roll<=p.get("chance",0) and p.chance==expected_chance and (spec.effect=="flinch" and p.ability_guard=="INNERFOCUS" or spec.effect in ["attack","defense","special_attack","special_defense","speed","accuracy","evasion","stages"] and preload("res://runtime/ecology/ecology_ability_effects.gd").stage_guard(str(p.ability_guard),spec))
+	if not Stamina.integer(p.get("roll")) or p.roll<1 or p.roll>100 or not Stamina.integer(p.get("chance")) or p.chance!=expected_chance or (p.kind not in ["restriction","item_swap","trait","heal_target","target_condition","spite","force_exit","status_transfer"] and p.applied!=(p.roll<=p.chance and not p.has("field_guard") and p.get("triggered",true))): return false
 	if p.has("field_guard"):
 		return p.size()==6 and p.roll<=p.chance and not p.applied and not on_user(recipe.base) and (spec.effect in ["attack","defense","special_attack","special_defense","speed","accuracy","evasion"] or spec.effect=="stages" and spec.deltas.values().all(func(x):return x<0)) and preload("res://runtime/ecology/ecology_skill_environment.gd").valid_guard(p.field_guard,"mist")
 	if spec.has("trigger"):
@@ -398,7 +507,7 @@ static func valid(p:Variant,recipe:Dictionary,tick:int)->bool:
 		return p.size()==6 and preload("res://runtime/ecology/ecology_skill_recovery.gd").valid_support(p.get("healing"),0.5*float(recipe.mix.get(spec.type,0))/100.0) and p.applied==(p.healing.after>p.healing.before)
 	if p.kind in ["trait","item_swap"] and p.roll>p.chance:return p.size()==5 and not p.applied
 	if p.kind=="trait":return p.size()==6 and p.get("trait") is Dictionary and preload("res://runtime/ecology/ecology_skill_transform.gd").valid_trait_receipt(p.trait,spec) and p.applied==(p.roll<=p.chance and p.trait.changed)
-	if p.kind=="item_swap":return p.size()==10 and p.applied==(p.roll<=p.chance and p.get("swapped",false)) and (preload("res://runtime/ecology/ecology_skill_items.gd").valid_swap(p,spec.get("gift",false)) if p.roll<=p.chance else false)
+	if p.kind=="item_swap":return p.size()==10+int(p.has("bound_stones")) and p.applied==(p.roll<=p.chance and p.get("swapped",false)) and (preload("res://runtime/ecology/ecology_skill_items.gd").valid_swap(p,spec.get("gift",false)) if p.roll<=p.chance else false)
 	if p.kind=="restriction":
 		if p.size()!=8 or not p.get("locked") is String or not Stamina.integer(p.get("serial")) or p.serial<0 or p.get("until")!=tick+RESTRICTION or (p.locked=="")!=(p.serial==0):return false
 		if spec.mode in FREE_RESTRICTIONS and p.serial!=0:return false
@@ -498,8 +607,131 @@ static func valid_attempt(d:Dictionary)->bool:
 static func valid_active(duels:Dictionary,events:Array)->bool:
 	var history:Dictionary={}; var flinches:Dictionary={}; var confusion:Dictionary={}; var attempts:Dictionary={}
 	var boosts:Dictionary={};var sounds:Dictionary={};var perceptions:Dictionary={};var traps:Dictionary={};var trap_pulses:Dictionary={};var restricted:Dictionary={};var actions:Dictionary={};var bases:Dictionary={}
+	var hits:Dictionary={};var flash:Dictionary={}
 	for e in events:
 		var d:Dictionary=e.data
+		if e.kind=="hit":hits[int(d.serial)]=e
+		if e.kind=="ability_flash_fire":
+			if not d.get("session") is String or not Stamina.integer(d.get("attack")) or d.attack<1 or not Stamina.integer(d.get("tick")) or d.tick<1 or not d.get("source") is String or d.source==e.uid:return false
+			var key:String=d.session+"|"+e.uid
+			if flash.has(key):return false
+			flash[key]=true
+		if e.kind=="ability_cursed_body":
+			var p:Dictionary=d.get("restriction",{});var h:Dictionary=hits.get(int(d.get("hit",0)),{})
+			if not d.get("session") is String or not d.get("source") is String or not Stamina.integer(d.get("tick")) or not Stamina.integer(d.get("roll")) or d.roll<1 or d.roll>30 or p.size()!=4 or p.get("move")!="DISABLE" or p.get("serial")!=d.get("hit") or p.get("until")!=d.tick+RESTRICTION or not p.get("locked") is String:return false
+			if not h.is_empty() and (h.uid!=d.source or h.data.attacker!=e.uid or h.data.move!=p.locked or h.data.session!=d.session):return false
+			if h.is_empty() and events.size()<500:return false
+			var key:String=d.session+"|"+e.uid
+			if not restricted.has(key):restricted[key]={}
+			if restricted[key].get("disable",{}).get("until",0)>d.tick:return false
+			restricted[key].disable=p
+		if e.kind=="skill_item_consumed" and d.has("flavor_confusion"):
+			var k:String=d.session+"|"+e.uid
+			var q:Dictionary=d.flavor_confusion
+			if not valid_confusion(q) or confusion.get(k,0)!=q.before:return false
+			confusion[k]=int(q.after)
+		if e.kind in ["ability_stage","ability_absorb","ability_defiant"]:
+			if not d.get("session") is String or not Stamina.integer(d.get("tick")) or d.tick<0:return false
+			var axes:Dictionary={}
+			var changes:Dictionary={}
+			if e.kind=="ability_stage":
+				axes={"MOXIE":{"attack":1},"WEAKARMOR":{"defense":-1,"speed":2},"JUSTIFIED":{"attack":1},"RATTLED":{"speed":1},"STEADFAST":{"speed":1},"COMPETITIVE":{"special_attack":2},"INTIMIDATE":{"attack":-1}}.get(d.get("ability"),{})
+				changes=d.get("changes",{})
+				if d.get("ability")=="DOWNLOAD" and changes.size()==1:
+					var axis:String=changes.keys()[0]
+					if axis in ["attack","special_attack"]:axes={axis:1}
+				if d.get("ability")=="ANGERPOINT" and changes.size()==1:
+					var h:Dictionary=hits.get(int(d.get("hit",0)),{})
+					var change:Dictionary=changes.get("attack",{})
+					if change.get("after")!=-6.0 or not h.is_empty() and (h.uid!=e.uid or h.data.session!=d.session or not h.data.get("rt",{}).get("critical",false)) or h.is_empty() and events.size()<500:return false
+					axes={"attack":6.0+float(change.get("before",0))}
+			elif e.kind=="ability_absorb":
+				var axis:String={"LIGHTNINGROD":"special_attack","MOTORDRIVE":"speed","SAPSIPPER":"attack","STORMDRAIN":"special_attack"}.get(d.get("ability"),"")
+				if axis=="" or axis!=d.get("axis"):return false
+				axes={axis:1};changes={axis:d.get("change",{})}
+			else:
+				axes={"attack":2};changes={"attack":d.get("change",{})}
+			if axes.is_empty() or changes.size()!=axes.size():return false
+			for axis in axes:
+				var row:Dictionary=changes.get(axis,{})
+				if not valid_delta(row,float(axes[axis])):return false
+				var key:String=d.session+"|"+e.uid+"|"+axis
+				var prior:Dictionary=history.get(key,{})
+				if not prior.is_empty() and row.before!=(float(prior.after) if prior.until>d.tick else 0.0):return false
+				history[key]={"after":row.after,"until":int(d.tick)+DEFENSE}
+		if e.kind=="z_power_released":
+			if not d.get("changes") is Array or not d.get("session") is String or not Stamina.integer(d.get("tick")) or d.tick<1:return false
+			if d.has("stage_reset"):
+				if not load("res://runtime/ecology/ecology_special_battle.gd").valid_z_release_effect(d,d.conversion):return false
+				var k:String=d.session+"|"+e.uid
+				var b:Dictionary=boosts.get(k,{})
+				var z:Dictionary=sounds.get(k,{})
+				var replay:Dictionary={"rt":{"ticks":int(d.tick)}}
+				var motor:Dictionary={"body_boost":b,"sound_debuff":z}
+				for stat in STATS:
+					var h:Dictionary=history.get(k+"|"+stat.to_lower(),{})
+					if h.get("until",0)>d.tick and h.get("after",0)!=0:motor["secondary_"+stat.to_lower()]={"stages":h.after,"until":h.until}
+				if d.stage_reset.has("parts"):
+					if events.size()<500 and stage_parts(replay,motor)!=d.stage_reset.parts:return false
+					var out:=reset_replay(d.stage_reset,int(d.tick))
+					if out.is_empty():return false
+					for stat in STATS:
+						var key:String=k+"|"+stat.to_lower()
+						var h:Dictionary=out.parts.get("secondary_"+stat.to_lower(),{})
+						if h.is_empty():history.erase(key)
+						else:history[key]={"after":h.stages,"until":h.until}
+					boosts[k]=out.parts.get("body_boost",{});sounds[k]=out.parts.get("sound_debuff",{})
+				else:
+					# Legacy 07:16 receipts retain their original reset semantics.
+					if events.size()<500 and stage_vector(replay,motor)!=d.stage_reset.before:return false
+					for stat in STATS:history[k+"|"+stat.to_lower()]={"after":-float(d.stage_reset.after[stat]),"until":int(d.tick)+DEFENSE}
+					boosts.erase(k);sounds.erase(k)
+			for row in d.changes:
+				if row.get("uid")!=e.uid or row.get("axis","").to_upper() not in STATS or not valid_delta(row.get("change"),float(row.get("delta",0))):return false
+				var k:String=d.session+"|"+e.uid+"|"+row.axis
+				var old:Dictionary=history.get(k,{})
+				if not old.is_empty() and row.change.before!=(float(old.after) if old.until>d.tick else 0.0):return false
+				history[k]={"after":row.change.after,"until":int(d.tick)+DEFENSE}
+		if e.kind=="dynamax_effect_applied" or e.kind=="stellar_action_settled" and not d.get("drops",{}).is_empty():
+			if not d.get("session") is String:return false
+			var tick:int=int(d.get("tick",-1))
+			var rows:Array=[]
+			if e.kind=="dynamax_effect_applied":
+				if not preload("res://runtime/ecology/ecology_special_battle.gd").valid_max_effect(d):return false
+				rows=d.changes
+				if d.move=="GMAXGOLDRUSH":
+					for row in d.special:
+						var k:String=d.session+"|"+row.uid
+						var q:Dictionary=row.confusion
+						if not valid_confusion(q) or confusion.get(k,0)!=q.before:return false
+						confusion[k]=int(q.after)
+				if d.move=="GMAXTERROR":
+					for row in d.special:
+						if row.trap.source!=e.uid:return false
+						var k:String=d.session+"|"+row.uid
+						if traps.get(k,{}).get("until",0)>d.tick:return false
+						traps[k]=row.trap.duplicate(true)
+			else:
+				if tick<0:
+					for future in events:
+						if future.kind=="battle_action" and future.uid==e.uid and future.data.get("serial")==d.serial and future.data.get("session")==d.session:tick=int(future.data.rt.tick);break
+				var ability:String=d.get("ability","NONE")
+				var delta:int=1 if ability=="CONTRARY" else -2 if ability=="SIMPLE" else -1
+				if d.drops.size()!=2:return false
+				for axis in ["attack","special_attack"]:
+					rows.append({"uid":e.uid,"axis":axis,"delta":delta,"change":d.drops.get(axis,{})})
+			if tick<1:return false
+			for row in rows:
+				var axis:String=row.axis
+				var change:Dictionary=row.change
+				if axis.to_upper() not in STATS or not valid_delta(change,float(row.delta)):return false
+				var key:String=d.session+"|"+row.uid+"|"+axis
+				var prior:Dictionary=history.get(key,{})
+				if not prior.is_empty() and change.before!=(float(prior.after) if prior.until>tick else 0.0):return false
+				history[key]={"after":change.after,"until":tick+DEFENSE}
+		if e.kind=="ability_stench":
+			if not d.get("session") is String or not Stamina.integer(d.get("tick")):return false
+			flinches[d.session+"|"+e.uid]=int(d.tick)+FLINCH
 		if e.kind=="skill_switch_replacement":
 			var p:Dictionary=d.get("field",{});var prior:Dictionary=actions.get(d.previous+"|"+d.source,{})
 			if not preload("res://runtime/ecology/ecology_skill_environment.gd").valid_state(p) or not preload("res://runtime/ecology/ecology_skill_environment.gd").same(prior.get("rt",{}).get("field_condition",{}),p) or p.support[0].replacement!=e.uid:return false
@@ -617,7 +849,7 @@ static func valid_active(duels:Dictionary,events:Array)->bool:
 					var h:Dictionary=history.get(k+"|"+stat.to_lower(),{})
 					var b:Dictionary=boosts.get(k,{})
 					var z:Dictionary=sounds.get(k,{})
-					var prior:float=-(float(h.get("after",0)) if h.get("until",0)>d.rt.tick else 0.0)+(float(b.get("stages",{}).get(stat,0))/100.0 if b.get("until",0)>d.rt.tick else 0.0)-(float(z.get("stages",{}).get(stat,0))/100.0 if z.get("until",0)>d.rt.tick else 0.0)
+					var prior:float=-(float(h.get("after",0)) if h.get("until",0)>d.rt.tick else 0.0)+preload("res://runtime/ecology/ecology_skill_boost.gd").stage({"rt":{"ticks":d.rt.tick}},{"body_boost":b},stat)+preload("res://runtime/ecology/ecology_skill_sound.gd").stage({"rt":{"ticks":d.rt.tick}},{"sound_debuff":z},stat)
 					if absf(clampf(prior,-6.0,6.0)-float(pair[1][stat]))>0.000001:return false
 				if pair[0]==e.uid or spec.mode=="swap":
 					boosts.erase(k);sounds.erase(k)
@@ -651,6 +883,7 @@ static func valid_active(duels:Dictionary,events:Array)->bool:
 		if s.phase!="realtime": continue
 		for uid in s.ids:
 			var m:Dictionary=s.rt.motors[uid]; var key:String=s.id+"|"+uid
+			if flash.has(key) and not m.get("flash_fire",false) or m.get("flash_fire",false) and not flash.has(key) and events.size()<500:return false
 			if m.get("base_stats",{})!=bases.get(key,{}):return false
 			var sensory:Dictionary=m.get("perception",{})
 			var expected_sensory:Dictionary=perceptions.get(key,{})

@@ -4,10 +4,12 @@ extends RefCounted
 const Rules=preload("res://runtime/ecology/ecology_skill_registry.gd")
 const Stamina=preload("res://runtime/ecology/ecology_combat_stamina.gd")
 const Vitals=preload("res://runtime/ecology/ecology_vitals.gd")
+const AbilityEffects=preload("res://runtime/ecology/ecology_ability_effects.gd")
 const DURATION=300
 const INTERVAL=60
 const WEATHER=["","sun","rain","sand","hail","snow"]
-const SUPPORT=["heal_side","cure_side","howl","magnetic_flux","charge","curl","acupressure","belly_drum","stockpile","swallow","curse","perish","helping_hand","conversion","uproar","accelerate_ally","swap_positions","delayed_impact","switch_pass","switch_heal","switch_hit","refresh","wish","coaching","aromatic_mist","rototiller","base_self_swap","autotomize","substitute"]
+const GMAX_RESIDUAL={"gmaxvinelash":"GRASS","gmaxwildfire":"FIRE","gmaxcannonade":"WATER"}
+const SUPPORT=["chi_strike","heal_side","cure_side","howl","magnetic_flux","charge","curl","acupressure","belly_drum","stockpile","swallow","curse","perish","helping_hand","conversion","uproar","accelerate_ally","swap_positions","delayed_impact","switch_pass","switch_heal","switch_hit","refresh","wish","coaching","aromatic_mist","rototiller","base_self_swap","autotomize","substitute"]
 const HAZARDS={"spikes":3,"stealth_rock":1,"toxic_spikes":2}
 const HAZARD_RADIUS=24.0
 const Motor=preload("res://runtime/ecology/ecology_motor.gd")
@@ -39,6 +41,8 @@ static func target_offer(w,s:Dictionary,a:Dictionary,b:Dictionary,move:String,at
 	return p
 static func valid_state(p:Variant)->bool:
 	if p is Dictionary and p.get("scope")=="target":return valid_target_state(p)
+	if p is Dictionary and p.get("attack")==0:
+		return p.size()==7 and p.get("move")=="SUNNYDAY" and p.get("scope")=="weather" and p.get("kind")=="sun" and p.get("source") is String and p.source!="" and Stamina.integer(p.get("start")) and p.start>=0 and p.get("until")==p.start+DURATION
 	if not p is Dictionary or p.size()!=7+int(p.has("support")) or not has(str(p.get("move",""))) or not p.get("source") is String or p.source=="" or not Stamina.integer(p.get("attack")) or p.attack<1 or not Stamina.integer(p.get("start")) or p.start<1 or p.get("until")!=p.start+duration(Rules.FIELD_RULES[p.move]):return false
 	var spec:Dictionary=Rules.FIELD_RULES[p.move]
 	if p.scope=="hazard":return spec.scope=="hazard" and p.kind==spec.kind and valid_hazard(p)
@@ -123,7 +127,7 @@ static func apply_support(w,s:Dictionary,a:Dictionary,p:Dictionary,attack:Dictio
 	if p.kind=="perish":
 		for uid in s.ids:
 			var b:Dictionary=w.animals[uid]
-			if b.hp>0 and b.alive and not s.rt.get("retired",{}).has(uid) and w.Realtime.TransformSkill.ability(b)!="SOUNDPROOF" and w.Realtime.Sound.can_hear(w,a,b):rows.append({"uid":uid})
+			if b.hp>0 and b.alive and not s.rt.get("retired",{}).has(uid) and w.Realtime.TransformSkill.ability(b,w)!="SOUNDPROOF" and w.Realtime.Sound.can_hear(w,a,b):rows.append({"uid":uid})
 		return rows
 	if p.kind=="curse":
 		if "GHOST" in w.Realtime.TransformSkill.types(w,a):
@@ -178,7 +182,7 @@ static func apply_support(w,s:Dictionary,a:Dictionary,p:Dictionary,attack:Dictio
 				row.prior=v.duplicate();v.ATTACK=6.0;row.vector=v
 				w.Realtime.Secondary.write_vector(s,m,v)
 			_:
-				if p.kind=="magnetic_flux" and w.Realtime.TransformSkill.ability(b) not in ["PLUS","MINUS"]:continue
+				if p.kind=="magnetic_flux" and w.Realtime.TransformSkill.ability(b,w) not in ["PLUS","MINUS"]:continue
 				row.changes={}
 				for stat in support_deltas(p.kind):row.changes[stat]=w.Realtime.Secondary.adjust(s,s.rt.motors[uid],stat,int(support_deltas(p.kind)[stat]))
 		rows.append(row)
@@ -190,6 +194,8 @@ static func valid_support(p:Dictionary)->bool:
 		if not r is Dictionary or not r.get("uid") is String or r.uid=="" or seen.has(r.uid):return false
 		seen[r.uid]=true
 		match p.kind:
+			"chi_strike":
+				if p.support.size()!=1 or r.uid!=p.source or r.size()!=2 or r.get("stages") not in [1,2,3]:return false
 			"substitute":
 				if p.support.size()!=1 or r.uid!=p.source or r.size()!=5 or not Stamina.integer(r.get("cap")) or r.cap<1 or not Stamina.integer(r.get("shield")) or r.shield<1 or r.shield>maxi(1,floori(float(r.cap)/4.0)) or not Vitals.bounded(r.get("before"),0.001,r.cap) or not Vitals.bounded(r.get("after"),0.001,r.cap) or absf(float(r.before)-float(r.after)-maxi(1,floori(float(r.cap)/4.0)))>0.00001:return false
 			"base_self_swap":
@@ -259,7 +265,19 @@ static func same(a:Dictionary,b:Dictionary)->bool:
 static func active(s:Dictionary,scope:String)->Dictionary:
 	var p:Dictionary=s.get("rt",{}).get("conditions",{}).get(scope,{})
 	return p if int(p.get("until",0))>int(s.get("rt",{}).get("ticks",0)) else {}
-static func weather(s:Dictionary)->String:return str(active(s,"weather").get("kind",""))
+static func weather_nullifier(w,s:Dictionary)->String:
+	if w==null or active(s,"weather").is_empty():return ""
+	for uid in s.get("ids",[]):
+		var a:Dictionary=w.animals.get(uid,{})
+		if a.get("alive",false) and a.get("hp",0)>0 and not s.get("rt",{}).get("retired",{}).has(uid) and w.Realtime.TransformSkill.ability(a,w) in ["CLOUDNINE","AIRLOCK"]:return uid
+	return ""
+static func weather(s:Dictionary,w=null)->String:return str(active(s,"weather").get("kind","")) if weather_nullifier(w,s)=="" else ""
+static func entry_weather(w,s:Dictionary,a:Dictionary)->void:
+	if w.Realtime.TransformSkill.ability(a,w)!="DROUGHT" or a.hp<=0:return
+	if not s.rt.has("conditions"):s.rt.conditions={}
+	var p:=state("SUNNYDAY",a.uid,0,int(s.rt.ticks))
+	s.rt.conditions.weather=p
+	w.event("ability_weather_started",a.uid,{"session":s.id,"ability":"DROUGHT","field":p.duplicate(true)})
 static func current(w,a:Dictionary)->Dictionary:return w.duels.get(w.duel_of(a.uid),{})
 static func ready(s:Dictionary,a:Dictionary,move:String)->bool:
 	var spec:Dictionary=Rules.FIELD_RULES[move]
@@ -317,21 +335,22 @@ static func hazard_step(w,s:Dictionary,p:Dictionary)->bool:
 			row.inside.append(uid);row.inside.sort()
 			var types:Array=w.Realtime.TransformSkill.types(w,b)
 			var ground:=grounded(w,b)
-			var ability:String=w.Realtime.TransformSkill.ability(b)
+			var ability:String=w.Realtime.TransformSkill.ability(b,w)
+			var item:String=w.Realtime.Items.active_item(w,b)
 			var before:float=float(b.hp)+float(b.hp_residual);var cap:=Vitals.maximum(b)
 			var status:String=b.status;var guard:Dictionary=status_guard(w,b,"TOXIC" if row.layers>=2 else "POISON")
 			var absorb:bool=p.kind=="toxic_spikes" and ground and "POISON" in types
 			var next_status:String=status
 			var percent:=0.0
-			if ability!="MAGICGUARD" and b.held_item!="HEAVYDUTYBOOTS":
+			if ability!="MAGICGUARD" and item!="HEAVYDUTYBOOTS":
 				if p.kind=="stealth_rock":percent=12.5*w.Combat.effectiveness_types(types,"ROCK")
 				elif p.kind=="spikes" and ground:percent=[0.0,12.5,100.0/6.0,25.0][int(row.layers)]
-			if p.kind=="toxic_spikes" and ground and not absorb and b.held_item!="HEAVYDUTYBOOTS" and status=="NONE" and guard.is_empty():
+			if p.kind=="toxic_spikes" and ground and not absorb and item!="HEAVYDUTYBOOTS" and status=="NONE" and guard.is_empty():
 				var candidate:="TOXIC" if row.layers>=2 else "POISON"
-				if not w.Realtime.StatusSkill.immune(candidate,p.move,types,ability,b.held_item):
+				if not w.Realtime.StatusSkill.immune(candidate,p.move,types,ability,item):
 					b.status=candidate;b.status_turns=w.Realtime.StatusSkill.DURATIONS[candidate];next_status=candidate
 			if percent>0:Vitals.harm(w,b,percent)
-			receipt.effect={"types":types.duplicate(),"grounded":ground,"ability":ability,"item":b.held_item,"cap":cap,"before":before,"after":float(b.hp)+float(b.hp_residual),"status_before":status,"status_after":next_status,"guard":guard,"absorb":absorb}
+			receipt.effect={"types":types.duplicate(),"grounded":ground,"ability":ability,"item":item,"cap":cap,"before":before,"after":float(b.hp)+float(b.hp_residual),"status_before":status,"status_after":next_status,"guard":guard,"absorb":absorb}
 			w.event("skill_hazard_transition",uid,receipt)
 			if b.hp==0:w.Motor.knockout_air(w,b);w.Realtime.note_knockout(s)
 			if absorb:return true
@@ -348,13 +367,13 @@ static func forced_ground(s:Dictionary,uid:String)->bool:
 	return gravity(s) or not active(s,"target:grounded:"+uid).is_empty()
 static func grounded(w,a:Dictionary)->bool:
 	if w.Motor.point3(w,a).z>0.001:return false
-	return forced_ground(current(w,a),a.uid) or ("FLYING" not in w.Realtime.TransformSkill.types(w,a) and w.Realtime.TransformSkill.ability(a)!="LEVITATE")
+	return forced_ground(current(w,a),a.uid) or ("FLYING" not in w.Realtime.TransformSkill.types(w,a) and w.Realtime.TransformSkill.ability(a,w)!="LEVITATE")
 static func element_factor(w,a:Dictionary,b:Dictionary,t:String,move:String)->float:
 	var s:=current(w,a)
 	if s.is_empty():return 1.0
 	var f:=2.0 if t=="ELECTRIC" and cast_grant(s,a,"charge") else 1.0
 	if cast_grant(s,a,"helping_hand"):f*=1.5
-	var kind:=weather(s)
+	var kind:=weather(s,w)
 	if kind=="sun":f*=1.5 if t=="FIRE" else 0.5 if t=="WATER" else 1.0
 	if kind=="rain":f*=1.5 if t=="WATER" else 0.5 if t=="FIRE" else 1.0
 	if active(s,"terrain").get("kind")=="electric" and t=="ELECTRIC" and grounded(w,a):f*=1.3
@@ -377,7 +396,7 @@ static func start_uproar(w,s:Dictionary,a:Dictionary,attack:Dictionary)->Diction
 	var rows:Array=[]
 	for uid in s.ids:
 		var b:Dictionary=w.animals[uid]
-		if b.hp>0 and b.alive and b.status=="SLEEP" and w.Realtime.TransformSkill.ability(b)!="SOUNDPROOF" and w.Realtime.Sound.can_hear(w,a,b):
+		if b.hp>0 and b.alive and b.status=="SLEEP" and w.Realtime.TransformSkill.ability(b,w)!="SOUNDPROOF" and w.Realtime.Sound.can_hear(w,a,b):
 			rows.append({"uid":uid,"before":"SLEEP"})
 			b.status="NONE";b.status_turns=0
 	p.support=rows
@@ -387,18 +406,19 @@ static func start_uproar(w,s:Dictionary,a:Dictionary,attack:Dictionary)->Diction
 static func end_uproar(s:Dictionary,a:Dictionary)->void:
 	s.rt.get("conditions",{}).erase(key("self","uproar",a.uid))
 	if s.rt.get("conditions",{}).is_empty():s.rt.erase("conditions")
-static func status_guard(w,a:Dictionary,status:String)->Dictionary:
+static func status_guard(w,a:Dictionary,status:String,source:Dictionary={})->Dictionary:
 	var s:=current(w,a)
 	if s.is_empty():return {}
 	var shield:=side_witness(w,s,a.uid,"safeguard")
 	if not shield.is_empty():return shield
-	if status=="SLEEP" and w.Realtime.TransformSkill.ability(a)!="SOUNDPROOF":
+	if w.Realtime.TransformSkill.ability(a,w)=="LEAFGUARD" and (source.is_empty() or not w.Realtime.Program.AbilityEffects.bypasses(w,source)) and weather(s,w)=="sun":return active(s,"weather").duplicate(true)
+	if status=="SLEEP" and w.Realtime.TransformSkill.ability(a,w)!="SOUNDPROOF":
 		for p in s.rt.get("conditions",{}).values():
 			if p.kind=="uproar" and p.until>s.rt.ticks and w.animals.has(p.source) and w.Realtime.Sound.can_hear(w,w.animals[p.source],a):return p.duplicate(true)
 	var terrain:=active(s,"terrain")
 	return terrain.duplicate(true) if grounded(w,a) and (terrain.get("kind")=="misty" or status=="SLEEP" and terrain.get("kind")=="electric") else {}
 static func valid_guard(p:Variant,kind:String)->bool:
-	return valid_state(p) and (p.kind in ["safeguard","misty"] or p.kind in ["electric","uproar"] and kind=="SLEEP" if kind!="mist" else p.kind=="mist")
+	return valid_state(p) and (p.kind in ["safeguard","misty","sun"] or p.kind in ["electric","uproar"] and kind=="SLEEP" if kind!="mist" else p.kind=="mist")
 static func history_guard(history:Dictionary,duels:Dictionary,p:Dictionary,session:String,target:String,tick:int)->bool:
 	if p.start>tick or p.until<=tick:return false
 	var k:=session+"|"+key(p.scope,p.kind,p.source)
@@ -461,14 +481,19 @@ static func critical_rate(s:Dictionary,a:Dictionary,rate:int,w=null)->int:
 			if p.kind=="dragon_cheer" and p.until>s.rt.ticks and p.source!=a.uid and not w.Realtime.Group.opposing(s,p.source,a.uid):
 				rate=maxi(rate,50 if "DRAGON" in w.Realtime.TransformSkill.types(w,a) else 13)
 	if cast_grant(s,a,"laser_focus"):return 100
-	if active(s,key("self","focus_energy",a.uid)).is_empty():return rate
-	return 100 if rate>=13 else 50
+	var chi:=active(s,key("self","chi_strike",a.uid))
+	var stage:int=0 if rate<13 else 1 if rate<50 else 2 if rate<100 else 3
+	if not active(s,key("self","focus_energy",a.uid)).is_empty():stage+=2
+	if not chi.is_empty():stage+=int(chi.support[0].stages)
+	return maxi(rate,[rate,13,50,100][clampi(stage,0,3)])
 static func speed_factor(w,a:Dictionary)->float:
 	var s:=current(w,a)
-	return 2.0 if side_condition(w,s,a.uid,"tailwind") else 1.0
+	var factor:=AbilityEffects.speed(w,a)
+	if AbilityEffects.ability(w,a)=="QUICKFEET" and a.status=="PARALYSIS":factor*=2.0
+	return factor*(2.0 if side_condition(w,s,a.uid,"tailwind") else 1.0)
 static func stat_factor(w,a:Dictionary,s:Dictionary,stat:String)->float:
 	if stat=="SPEED" and side_condition(w,s,a.uid,"tailwind"):return 2.0
-	var kind:=weather(s);var types:Array=w.Realtime.TransformSkill.types(w,a)
+	var kind:=weather(s,w);var types:Array=w.Realtime.TransformSkill.types(w,a)
 	return 1.5 if kind=="sand" and stat=="SPECIAL_DEFENSE" and "ROCK" in types or kind=="snow" and stat=="DEFENSE" and "ICE" in types else 1.0
 static func stat_name(s:Dictionary,stat:String)->String:
 	if active(s,"room").get("kind")=="wonder":
@@ -517,11 +542,17 @@ static func lure_target(w,s:Dictionary,a:Dictionary,candidates:Array,original:St
 		if p.kind not in ["lure","spotlight"] or p.until<=s.rt.ticks:continue
 		var uid:String=p.get("target",p.source)
 		if uid not in candidates or not w.Realtime.Group.available_target(w,s,uid):continue
-		if p.move=="RAGEPOWDER" and ("GRASS" in w.Realtime.TransformSkill.types(w,a) or w.Realtime.TransformSkill.ability(a)=="OVERCOAT" or a.held_item=="SAFETYGOGGLES"):continue
+		if p.move=="RAGEPOWDER" and ("GRASS" in w.Realtime.TransformSkill.types(w,a) or w.Realtime.TransformSkill.ability(a,w)=="OVERCOAT" or w.Realtime.Items.active_item(w,a)=="SAFETYGOGGLES"):continue
 		if not w.Realtime.Cognition.visible(w,a,w.animals[p.source]):continue
 		if int(p.start)>latest:latest=int(p.start);chosen=uid
 	return chosen if chosen!="" else original
 static func priority(w,s:Dictionary,a:Dictionary,move:String)->int:
+	var special=w.Realtime.TransformSkill.SpecialBattle
+	var paid:Dictionary=special.paid_conversion(w,s,a,move)
+	if paid.get("base","")==move:return 0
+	if special.state(w,a).get("kind")=="dynamax":
+		var converted:Dictionary=special.max_move(w,a,w.Realtime.Program.native_recipe(w,move))
+		if not converted.is_empty():return 4 if converted.move=="MAXGUARD" else 0
 	if move=="GRASSYGLIDE" and active(s,"terrain").get("kind")=="grass" and grounded(w,a):return 1
 	return int(w.individual.catalog.get_record("moves",move).get("priority",0))
 static func guard_kind(w,move:String)->String:
@@ -542,7 +573,7 @@ static func valid_reflection(d:Dictionary)->bool:
 static func substitute_guard(w,s:Dictionary,a:Dictionary,b:Dictionary,program:Dictionary,share:int)->Dictionary:
 	var move:String=program.base
 	var p:=active(s,key("self","substitute",b.uid))
-	if p.is_empty() or w.Realtime.TransformSkill.ability(a)=="INFILTRATOR":return {}
+	if p.is_empty() or w.Realtime.TransformSkill.ability(a,w)=="INFILTRATOR":return {}
 	var row:Dictionary=w.individual.catalog.get_record("moves",move)
 	if "Sound" in row.get("flags",[]) or "IgnoresSubstitute" in row.get("flags",[]):return {}
 	var amount:=0 if int(row.get("category",2))==2 else floori(float(w.Realtime.damage(w,a,b,program))*share/100.0)
@@ -557,6 +588,10 @@ static func valid_substitute(d:Dictionary)->bool:
 	return d.damage==0 and d.hp_before==d.hp_after and d.effect=="miss"
 static func contact_guard(w,s:Dictionary,a:Dictionary,b:Dictionary,move:String)->Dictionary:
 	if not w.Realtime.Group.opposing(s,a.uid,b.uid) or move=="FEINT":return {}
+	# Damaging Max/Z moves have their own priority and target flags;
+	# the physical carrier is retained, not the original side-guard flags.
+	var converted:Dictionary=w.Realtime.TransformSkill.SpecialBattle.paid_conversion(w,s,a,move)
+	if converted.get("base","")==move:return {}
 	var kind:= "quick_guard" if priority(w,s,a,move)>0 else guard_kind(w,move)
 	var terrain:=active(s,"terrain")
 	if kind=="quick_guard" and terrain.get("kind")=="psychic" and grounded(w,b):return terrain.duplicate(true)
@@ -572,6 +607,7 @@ static func screen(w,a:Dictionary,b:Dictionary,special:bool)->float:
 		if p.source==b.uid or p.source in s.ids and not w.Realtime.Group.opposing(s,p.source,b.uid):return 2.0/3.0 if s.get("group",false) else 0.5
 	return 1.0
 static func pulse_kind(p:Dictionary,types:Array,ground:bool)->float:
+	if GMAX_RESIDUAL.has(p.kind):return 0.0 if GMAX_RESIDUAL[p.kind] in types else -100.0/6.0
 	if p.kind=="sand" and not types.any(func(t):return t in ["ROCK","GROUND","STEEL"]):return -6.25
 	if p.kind=="hail" and "ICE" not in types:return -6.25
 	if p.kind=="grass" and ground or p.kind in ["aqua_ring","ingrain"]:return 6.25
@@ -585,7 +621,7 @@ static func target_step(w,s:Dictionary,p:Dictionary)->bool:
 	if p.kind in ["lockon","grounded","identified_ghost","identified_dark","embargo","corrode","quash","attract","spotlight"]:return tick>=p.until
 	if p.kind=="drowsy":
 		if tick<p.until:return false
-		var before:String=b.status;var ability:String=w.Realtime.TransformSkill.ability(b)
+		var before:String=b.status;var ability:String=w.Realtime.TransformSkill.ability(b,w)
 		var guard:=status_guard(w,b,"SLEEP")
 		var applied:bool=before=="NONE" and ability not in ["INSOMNIA","VITALSPIRIT","SWEETVEIL"] and guard.is_empty()
 		if applied:b.status="SLEEP";b.status_turns=3
@@ -597,10 +633,24 @@ static func target_step(w,s:Dictionary,p:Dictionary)->bool:
 	if tick>p.start and (tick-int(p.start))%INTERVAL==0:
 		var before:float=float(b.hp)+float(b.hp_residual)
 		var cap:=Vitals.maximum(b)
-		Vitals.harm(w,b,25.0 if p.kind=="nightmare" else 12.5)
+		var target_guard:bool=not w.Realtime.Program.AbilityEffects.indirect_allowed(w,b)
+		if not target_guard:Vitals.harm(w,b,25.0 if p.kind=="nightmare" else 12.5)
 		var loss:=maxf(0.0,before-float(b.hp)-float(b.hp_residual))
-		var gain:Dictionary=w.Realtime.Recovery.support(a,0.0 if p.kind=="nightmare" or w.Realtime.Secondary.heal_blocked(w,a) else loss/float(Vitals.maximum(a)))
-		w.event("skill_target_condition_pulse",p.target,{"session":s.id,"tick":tick,"condition":p,"before":before,"after":float(b.hp)+float(b.hp_residual),"cap":cap,"gain":gain})
+		var policy:Dictionary=w.Realtime.Program.AbilityEffects.drain_policy(w,a,b)
+		var ooze:bool=p.kind=="leech" and policy.mode=="harm"
+		var gain:Dictionary=w.Realtime.Recovery.support(a,0.0 if ooze or p.kind=="nightmare" or not policy.allowed else loss/float(Vitals.maximum(a)))
+		var source_guard:bool=ooze and not policy.allowed
+		if ooze and not source_guard:
+			Vitals.harm(w,a,100.0*loss/float(gain.cap))
+			gain.after=float(a.hp)+float(a.hp_residual)
+		var receipt:Dictionary={"session":s.id,"tick":tick,"condition":p,"before":before,"after":float(b.hp)+float(b.hp_residual),"cap":cap,"gain":gain}
+		if ooze:receipt.liquid_ooze=true
+		if target_guard:receipt.target_magic_guard=true
+		if source_guard:receipt.source_magic_guard=true
+		w.event("skill_target_condition_pulse",p.target,receipt)
+		if p.kind=="leech" and not ooze and float(gain.after)>float(gain.before):
+			w.Realtime.Program.Partner.cue(w,s,a,"seed",b.uid,int(p.attack),p.move)
+		if a.hp==0:w.Motor.knockout_air(w,a);w.Realtime.note_knockout(s)
 		if b.hp==0:w.Motor.knockout_air(w,b);w.Realtime.note_knockout(s)
 	return false
 static func debit(w,s:Dictionary,a:Dictionary,p:Dictionary,percent:float,hit:int=0)->void:
@@ -649,6 +699,7 @@ static func clear_bond(w,s:Dictionary,a:Dictionary,move:String)->void:
 	w.event("skill_condition_spent",a.uid,{"session":s.id,"tick":s.rt.ticks,"field":p,"move":move})
 	s.rt.conditions.erase(k)
 static func step(w,s:Dictionary)->void:
+	if int(s.rt.ticks)>0 and int(s.rt.ticks)%INTERVAL==0:AbilityEffects.healer_pulse(w,s)
 	if not s.rt.has("conditions"):return
 	for k in s.rt.conditions.keys():
 		var p:Dictionary=s.rt.conditions[k];var tick:int=s.rt.ticks
@@ -676,18 +727,30 @@ static func step(w,s:Dictionary)->void:
 		if p.scope=="hazard":
 			if hazard_step(w,s,p):s.rt.conditions.erase(k)
 			continue
-		if tick<=p.start or (tick-int(p.start))%INTERVAL!=0 or p.kind not in ["sand","hail","grass","aqua_ring","ingrain"]:continue
+		if tick<=p.start or (tick-int(p.start))%INTERVAL!=0 or p.kind not in ["sun","rain","snow","sand","hail","grass","aqua_ring","ingrain"] and not GMAX_RESIDUAL.has(p.kind):continue
+		if p.scope=="weather" and weather_nullifier(w,s)!="":continue
 		for uid in s.ids:
 			if p.scope=="self" and uid!=p.source:continue
+			if GMAX_RESIDUAL.has(p.kind) and not w.Realtime.Group.opposing(s,p.source,uid):continue
 			var a:Dictionary=w.animals[uid]
 			if a.hp<=0 or not a.alive or s.rt.get("retired",{}).has(uid):continue
 			var types:Array=w.Realtime.TransformSkill.types(w,a);var ground:=grounded(w,a)
+			var ability:String=w.Realtime.TransformSkill.ability(a,w)
 			var delta:=pulse_kind(p,types,ground)
+			if GMAX_RESIDUAL.has(p.kind) and not AbilityEffects.indirect_allowed(w,a):continue
+			if p.kind in WEATHER:
+				delta=AbilityEffects.weather_delta(ability,p.kind,delta)
+				if ability=="HYDRATION" and p.kind=="rain" and a.status!="NONE":
+					var before_status:String=a.status
+					a.status="NONE";a.status_turns=0
+					w.event("ability_weather_cure",uid,{"session":s.id,"tick":tick,"ability":ability,"status":before_status})
 			if delta==0 or delta>0 and w.Realtime.Secondary.heal_blocked(w,a):continue
 			var before:float=float(a.hp)+float(a.hp_residual)
 			if delta>0:Vitals.change(a,delta)
 			else:Vitals.harm(w,a,-delta)
-			w.event("skill_environment_pulse",uid,{"session":s.id,"tick":tick,"field":p,"before":before,"after":float(a.hp)+float(a.hp_residual),"cap":Vitals.maximum(a),"types":types,"grounded":ground})
+			var receipt:Dictionary={"session":s.id,"tick":tick,"field":p,"before":before,"after":float(a.hp)+float(a.hp_residual),"cap":Vitals.maximum(a),"types":types,"grounded":ground}
+			if p.kind in WEATHER:receipt.ability=ability
+			w.event("skill_environment_pulse",uid,receipt)
 			if a.hp==0:w.Motor.knockout_air(w,a);w.Realtime.note_knockout(s)
 	if s.rt.conditions.is_empty():s.rt.erase("conditions")
 static func valid_magnets(actors:Dictionary,events:Array)->bool:
@@ -708,6 +771,37 @@ static func valid_active(duels:Dictionary,events:Array)->bool:
 	for e in events:
 		var d:Dictionary=e.data
 		var magnetic_proof:Dictionary=d.get("rt",{})
+		if e.kind=="z_power_settled" and d.has("field"):
+			var p:Variant=d.field
+			if not valid_state(p) or p.move!="PSYCHICTERRAIN" or p.source!=e.uid or p.attack!=d.attack or d.get("conversion",{}).get("move")!="GENESISSUPERNOVA" or d.get("damage",0)<=0:return false
+			history[d.session+"|"+condition_key(p)]=p.duplicate(true)
+		if e.kind=="z_power_released" and d.has("field"):
+			var p:Variant=d.field
+			var expected:String={"crit2":"FOCUSENERGY","redirect":"FOLLOWME"}.get(d.get("conversion",{}).get("effect",""),"")
+			if expected=="" or not valid_state(p) or p.move!=expected or p.source!=e.uid or p.attack!=d.attack or p.start!=d.tick:return false
+			history[d.session+"|"+condition_key(p)]=p.duplicate(true)
+		if e.kind=="dynamax_effect_applied" and d.get("move") in ["GMAXCUDDLE","GMAXCHISTRIKE"]:
+			if not load("res://runtime/ecology/ecology_special_battle.gd").valid_max_effect(d):return false
+			for row in d.special:
+				var p:Dictionary=row.field
+				if p.kind=="attract" and p.source!=e.uid:return false
+				if duels.has(d.session):
+					var s:Dictionary=duels[d.session]
+					if row.uid not in s.ids or preload("res://runtime/ecology/ecology_skill_group.gd").opposing(s,e.uid,row.uid)!=(p.kind=="attract"):return false
+				var k:String=d.session+"|"+condition_key(p)
+				if p.kind=="chi_strike":
+					var old:Dictionary=history.get(k,{})
+					var before:int=int(old.get("support",[{"stages":0}])[0].stages) if old.get("until",0)>p.start else 0
+					if row.before!=before:return false
+				history[k]=p.duplicate(true)
+		if e.kind=="dynamax_effect_applied" and d.has("field"):
+			var p:Variant=d.field
+			if not preload("res://runtime/ecology/ecology_special_battle.gd").valid_max_effect(d) or not valid_state(p) or p.source!=e.uid or p.attack!=d.attack or p.start!=d.tick:return false
+			history[d.session+"|"+condition_key(p)]=p.duplicate(true)
+		if e.kind=="ability_weather_started":
+			var p:Variant=d.get("field")
+			if d.get("ability")!="DROUGHT" or not d.get("session") is String or not valid_state(p) or p.attack!=0 or p.source!=e.uid:return false
+			history[d.session+"|weather"]=p.duplicate(true)
 		if e.kind in ["hit","battle_action","skill_area_contact"]:
 			for side in ["source","target"]:
 				var witness:Variant=magnetic_proof.get("magnet_"+side)
@@ -715,6 +809,13 @@ static func valid_active(duels:Dictionary,events:Array)->bool:
 				var uid:String=(d.attacker if side=="source" else e.uid) if e.kind=="hit" else (e.uid if side=="source" else d.target)
 				if not valid_state(witness) or witness.kind!="magnet_rise" or witness.source!=uid or witness.start>magnetic_proof.tick or not same(history.get(d.session+"|"+condition_key(witness),{}),witness):return false
 		if e.kind=="hit":hit_history[int(d.serial)]=e
+		if e.kind=="ability_cute_charm":
+			var p:Dictionary=d.get("condition",{});var h:Dictionary=hit_history.get(int(d.get("hit",0)),{})
+			if not d.get("session") is String or not Stamina.integer(d.get("roll")) or d.roll<1 or d.roll>30 or not valid_target_state(p) or p.move!="ATTRACT" or p.target!=e.uid:return false
+			if h.is_empty() and events.size()<500 or not h.is_empty() and (h.uid!=p.source or h.data.attacker!=e.uid or h.data.session!=d.session or h.data.rt.attack!=p.attack or h.data.rt.tick!=p.start):return false
+			var k:String=d.session+"|"+condition_key(p)
+			if history.get(k,{}).get("until",0)>p.start:return false
+			history[k]=p
 		if e.kind=="rt_move_released":
 			releases[d.session+"|"+e.uid+"|"+str(int(d.tick))]=d
 			if d.move=="UPROAR":
@@ -804,11 +905,11 @@ static func valid_active(duels:Dictionary,events:Array)->bool:
 			history[d.session+"|"+condition_key(p)]=p.duplicate(true)
 		elif e.kind=="battle_action" and d.move=="GROWTH" and d.get("rt",{}).has("boost"):
 			var p:Dictionary=history.get(d.session+"|weather",{})
-			var sunny:bool=p.get("kind","")=="sun" and int(p.get("until",0))>d.rt.tick
+			var sunny:bool=p.get("kind","")=="sun" and int(p.get("until",0))>d.rt.tick and not d.rt.has("weather_nullifier")
 			if d.rt.boost.get("scale",10000)!=(10000 if sunny else 5000):return false
 		elif e.kind=="battle_action" and d.move in ["MOONLIGHT","SYNTHESIS","MORNINGSUN"] and d.get("rt",{}).has("heal"):
 			var p:Dictionary=history.get(d.session+"|weather",{})
-			var expected:String=p.get("kind","") if int(p.get("until",0))>d.rt.tick else ""
+			var expected:String=p.get("kind","") if int(p.get("until",0))>d.rt.tick and not d.rt.has("weather_nullifier") else ""
 			if d.rt.heal.get("weather","")!=expected:return false
 		elif e.kind in ["battle_action","skill_area_contact","skill_paralysis","skill_combo_status"]:
 			var r:Dictionary=d.get("rt",{})
@@ -915,8 +1016,15 @@ static func valid_active(duels:Dictionary,events:Array)->bool:
 				history.erase(k)
 			else:
 				if d.tick>=p.until or (int(d.tick)-int(p.start))%INTERVAL!=0 or not Stamina.integer(d.get("cap")) or d.cap<1 or not Vitals.bounded(d.get("before"),0,d.cap) or not Vitals.bounded(d.get("after"),0,d.cap) or not d.get("gain") is Dictionary or not Stamina.integer(d.gain.get("cap")) or d.gain.cap<1:return false
-				if absf(float(d.after)-maxf(0.0,float(d.before)-float(d.cap)/(4.0 if p.kind=="nightmare" else 8.0)))>0.00001:return false
-				if not preload("res://runtime/ecology/ecology_skill_recovery.gd").valid_support(d.gain,0.0 if p.kind=="nightmare" or d.gain.before==d.gain.after else (float(d.before)-float(d.after))/float(d.gain.cap)):return false
+				if d.has("target_magic_guard") and d.target_magic_guard!=true:return false
+				var expected:float=float(d.before) if d.get("target_magic_guard",false) else maxf(0.0,float(d.before)-float(d.cap)/(4.0 if p.kind=="nightmare" else 8.0))
+				if absf(float(d.after)-expected)>0.00001:return false
+				if d.has("source_magic_guard") and (d.source_magic_guard!=true or not d.has("liquid_ooze")):return false
+				if d.has("liquid_ooze"):
+					if d.liquid_ooze!=true or p.kind!="leech" or not Vitals.bounded(d.gain.get("before"),0,d.gain.cap) or not Vitals.bounded(d.gain.get("after"),0,d.gain.cap):return false
+					var gain_expected:float=float(d.gain.before) if d.get("source_magic_guard",false) else maxf(0.0,float(d.gain.before)-float(d.before)+float(d.after))
+					if absf(float(d.gain.after)-gain_expected)>0.00001:return false
+				elif not preload("res://runtime/ecology/ecology_skill_recovery.gd").valid_support(d.gain,0.0 if p.kind=="nightmare" or d.gain.before==d.gain.after else (float(d.before)-float(d.after))/float(d.gain.cap)):return false
 		elif e.kind=="skill_area_guard":
 			var p:Variant=d.get("field")
 			if not valid_state(p) or p.kind!="wide_guard" or not history_guard(history,duels,p,d.session,e.uid,int(d.tick)):return false
@@ -929,7 +1037,11 @@ static func valid_active(duels:Dictionary,events:Array)->bool:
 			if seen.has(serial):return false
 			seen[serial]=true
 			if p.scope=="self" and e.uid!=p.source:return false
+			if GMAX_RESIDUAL.has(p.kind) and duels.has(d.session) and not preload("res://runtime/ecology/ecology_skill_group.gd").opposing(duels[d.session],p.source,e.uid):return false
 			var delta:=pulse_kind(p,d.types,d.grounded)
+			if d.has("ability"):
+				if not d.ability is String or p.kind not in WEATHER:return false
+				delta=AbilityEffects.weather_delta(d.ability,p.kind,delta)
 			if delta==0 or absf(float(d.after)-clampf(float(d.before)+float(d.cap)*delta/100.0,0.0,float(d.cap)))>0.00001:return false
 
 	for s in duels.values():

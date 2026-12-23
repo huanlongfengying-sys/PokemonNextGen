@@ -44,6 +44,7 @@ static func near(w,p:Vector2i,kind:String,limit:int)->Dictionary:
 	return best
 static func site_ok(w,p:Vector2i,kind:String)->bool:
 	if not w.inside(p) or p.x<2 or p.y<2 or p.x>=w.map_width-2 or p.y>=w.map_height-2 or w.resource_at(p)!="" or p==w.player_obstacle or w.Caves.near_portal(w,p,2): return false
+	if w.Entities.Heightfield.reserved_public(w,p):return false
 	var wet:bool=w.water_cells.has(w.key(p))
 	if kind=="aquatic":
 		if not wet or w.Entities.water_depth(w,p)!=1: return false
@@ -112,9 +113,11 @@ static func install_regional(w)->void:
 				for id in w.resource_kind_index.get(host_kind,[]):hosts.append(w.pos(w.resources[id].cell))
 		hosts.sort_custom(func(a,b):return w.Entities.hash_cell(w,a,249+KINDS.find(kind))<w.Entities.hash_cell(w,b,249+KINDS.find(kind)))
 		var needed:=limit(w,kind)-count(w,kind)
+		if w.totals.get("kanto_regional_ecology_v1",false):
+			needed=roundi(needed*preload("res://runtime/ecology/ecology_kanto_biomes.gd").abundance(w.get_meta("regional_climate",{}).get("biome",""),kind))
 		for center:Vector2i in hosts:
 			if needed<=0:break
-			if kind=="ore" and w.Entities.Heightfield.height(w,center)<24:continue
+			if kind=="ore" and w.Entities.Heightfield.height(w,center)<24 and not w.totals.get("kanto_regional_ecology_v1",false):continue
 			var placed:=false
 			for radius in range(1,3 if kind in ["vine","reed","spring"] else 4):
 				for d:Vector2i in w.DIRS:
@@ -130,6 +133,7 @@ static func install_regional(w)->void:
 							if host_id!="":break
 					if kind in ["vine","fungus","spring"] and host_id=="":continue
 					var id:String=kind+":habitat049_%d_%d"%[p.x,p.y]
+					if kind=="ore" and w.totals.get("kanto_regional_ecology_v1",false):id+=":"+preload("res://runtime/ecology/ecology_kanto_biomes.gd").mineral(w.get_meta("regional_climate",{}).get("biome",""),p)
 					w.add_resource(id,kind,p,int(CAP[kind]))
 					if host_id!="":w.resources[id].host=host_id
 					needed-=1;placed=true;break
@@ -239,11 +243,16 @@ static func water_food_due(w,a:Dictionary)->bool:
 static func water_food_choice(w,a:Dictionary,prior:Dictionary)->Array:
 	var here:Vector2i=w.pos(a.cell);var profile:Dictionary=w.Profiles.get_profile(a)
 	var choices:Array=[]
-	for q in prior:
-		var food:Dictionary=w.resources.get(w.resource_at(q),{})
+	# The route map is still the authority for connectivity. Visit only
+	# actual food records, not every traversable water tile in that map.
+	for id in w.resource_kind_index.get("aquatic",[]):
+		var food:Dictionary=w.resources.get(id,{})
+		if food.is_empty():continue
+		var q:Vector2i=w.pos(food.cell)
+		if not prior.has(q) or w.resource_at(q)!=id or w.FoodSearch.rejected(w,a,id,q):continue
 		if food.get("kind","")!="aquatic" or food.stock<=0 or food.environment.last_work==w.minute or not water_food_compatible(w,a,food):continue
 		var path:=Reach.path_from(prior,here,q)
-		var gain:float=minf(float(a.hunger),w.Profiles.Size.food_satiation(a,float(food.stock),water_food_value(water_food_kind(w,food)),profile))
+		var gain:float=minf(float(a.hunger),w.Profiles.Size.food_gain(a,int(food.stock),water_food_value(water_food_kind(w,food)),profile))
 		var cost:float=float(path.size())*0.38*w.Profiles.Size.inertia(a,profile)*w.movement_energy_factor()
 		if cost+3.0>float(a.energy):continue
 		var speed:float=maxf(8.0,w.Motor.locomotion_speed(w,a,"crawl")*0.45)
@@ -268,14 +277,15 @@ static func forage_water(w,a:Dictionary)->bool:
 		var remaining:int=maxi(0,points.size()-cursor)
 		var cost:float=float(remaining)*0.38*w.Profiles.Size.inertia(a,profile)*w.movement_energy_factor()
 		var ticks:float=float(remaining)*32.0/maxf(8.0,w.Motor.locomotion_speed(w,a,"crawl")*0.45)/maxf(w.Motor.DT,float(w.realtime_clock_steps())*w.Motor.DT)
-		var gain:float=minf(float(a.hunger),w.Profiles.Size.food_satiation(a,float(food.stock),water_food_value(water_food_kind(w,food)),profile))
-		if cost+3.0<=float(a.energy) and gain>cost*w.Profiles.Size.EXERTION_HUNGER+ticks*w.Profiles.Size.hunger_step(profile) and food.stock>0 and water_food_compatible(w,a,food) and cursor>0 and cursor<points.size() and points[cursor-1]==here and w.Motor.queue_ground(w,a,points[cursor],"swim"):
-			cached.cursor=cursor+1;return true
+		var gain:float=minf(float(a.hunger),w.Profiles.Size.food_gain(a,int(food.stock),water_food_value(water_food_kind(w,food)),profile))
+		if cost+3.0<=float(a.energy) and gain>cost*w.Profiles.Size.EXERTION_HUNGER+ticks*w.Profiles.Size.hunger_step(profile) and food.stock>0 and water_food_compatible(w,a,food) and cached.get("source",food.cell)==food.cell and w.advance_route(a,cached,"swim"):
+			return true
 		w.journey_paths.erase(a.uid)
 	var prior:=Reach.water_routes(w,here,w.ground_blockers(a.uid),56 if a.hunger>=65 else 24,a)
 	for choice in water_food_choice(w,a,prior).slice(0,8):
 		if not choice.path.is_empty() and w.Motor.queue_ground(w,a,choice.path[0],"swim"):
-			a.target=choice.id;w.journey_paths[a.uid]={"resource":choice.id,"action":"water_food","points":choice.path,"cursor":1};return true
+			a.target=choice.id;w.remember_route(a,choice.path,{"resource":choice.id,"source":w.resources[choice.id].cell.duplicate(),"action":"water_food"});return true
+		if not choice.path.is_empty():w.FoodSearch.reject(w,a,choice.id,choice.goal,"aquatic_route_contact")
 	return false
 
 ## Trophic conversion uses actual nearby, connected producer biomass.
@@ -284,25 +294,42 @@ static func grow_microfauna(w,r:Dictionary)->bool:
 	var kind:=water_food_kind(w,r)
 	if kind not in ["plankton","benthos"] or r.stock>=r.capacity:return false
 	var here:Vector2i=w.pos(r.cell)
-	# Same bounded connected search as before, but only query the actual
-	# food patches. In open water a short checked path replaces a whole
-	# flood-fill for every depleted plankton patch every hour.
+	# Filter the finite local donor candidates before pathfinding. Search
+	# terminates at the first reachable donor in the original BFS order.
+	# Empty/depleted niches do not build a reachability map every hour.
 	var open:bool=w.water_cells.size()==w.map_width*w.map_height
-	var routes:Dictionary={} if open else Reach.water_routes(w,here,{},6)
-	var candidates:Array=[]
-	if open:
+	var allowed:Array=["algae","plant"] if kind=="plankton" else ["algae","plant","plankton"]
+	var goals:Array=[]
+	# Native spatial sections already own the geometry index. Detached
+	# worlds without that index retain the cheap bounded diamond scan.
+	if "resource_sections" in w and w.get("regional_resource_enabled"):
+		for id in w.indexed_resource_ids("aquatic",here,6):
+			var source:Dictionary=w.resources.get(id,{})
+			if source.get("kind","")!="aquatic" or source.id==r.id or source.stock<3:continue
+			var q:Vector2i=w.pos(source.cell)
+			if w.distance(here,q)<=6 and w.resource_at(q)==id and water_food_kind(w,source) in allowed:goals.append(q)
+		# Preserve the original diamond enumeration for equal distances.
+		goals.sort_custom(func(a,b):return a.y<b.y if a.y!=b.y else a.x<b.x)
+	else:
 		for dy in range(-6,7):
 			for dx in range(-6+absi(dy),7-absi(dy)):
 				var q:=here+Vector2i(dx,dy)
-				var id:String=w.resource_at(q)
-				if id!="":candidates.append(q)
+				var source:Dictionary=w.resources.get(w.resource_at(q),{})
+				if source.get("kind","")!="aquatic" or source.id==r.id or source.stock<3:continue
+				if water_food_kind(w,source) in allowed:goals.append(q)
+	if goals.is_empty():return false
+	var candidates:Array=[]
+	if open:
+		candidates=goals
 		candidates.sort_custom(func(a,b):return w.distance(here,a)<w.distance(here,b))
-	else:candidates=routes.keys()
+	else:
+		var routes:=Reach.search(w,here,6,{},true,{},goals,Callable(),true)
+		var target_set:Dictionary={}
+		for q in goals:target_set[q]=true
+		for q in routes:
+			if target_set.has(q):candidates.append(q);break
 	for q in candidates:
 		var source:Dictionary=w.resources.get(w.resource_at(q),{})
-		if source.get("kind","")!="aquatic" or source.id==r.id or source.stock<3:continue
-		var producer:=water_food_kind(w,source)
-		if producer not in (["algae","plant"] if kind=="plankton" else ["algae","plant","plankton"]):continue
 		if open and Reach.water_path(w,here,q,{},6).is_empty():continue
 		source.stock-=2;r.stock+=1
 		log_flow(w,"aquatic","converted",2);log_flow(w,"aquatic","grown",1)
@@ -341,68 +368,92 @@ static func propagate(w)->void:
 				break
 			if established: break
 	if changed:w._rebuild_geometry()
+# Native and detached worlds execute the same ordered resource transaction.
+# Freeze membership for this hour; no additional ecological clock exists.
+static func hourly_host_busy(w,id:String,hosts:Variant)->bool:
+	if hosts is Dictionary:return hosts.has(id)
+	return w.animals.values().any(func(a):return a.get("rt_space",{}).get("host","")==id)
 static func hourly(w)->void:
-	if not w.totals.get("habitats049",false): return
-	if w.totals.get("world_geography_v3",false):marine_nutrients(w)
-	for r in w.resources.values():
-		if r.kind not in KINDS: continue
-		var e:Dictionary=r.environment; e.age+=60
-		var p:Vector2i=w.pos(r.cell)
-		var s:Dictionary=w.Entities.soil_at(w,p)
-		var before:int=r.stock
-		if r.kind in SOLID and w.animals.values().any(func(a):return a.get("rt_space",{}).get("host","")==r.id): continue
-		match r.kind:
-			"log":
-				if w.minute%1440==0 and r.stock>0:
-					r.stock-=1
-					wood_to_soil(w,r)
-					log_flow(w,r.kind,"decayed",1)
-			"fungus":
-				var host:Dictionary=w.resources.get(r.host,{})
-				if not s.is_empty() and s.moisture>=30 and host.get("stock",0)>0 and r.stock<r.capacity and w.minute%360==0:
-					if w.animals.values().any(func(a):return a.get("rt_space",{}).get("host","")==host.id): continue
-					host.stock-=1; r.stock+=1
-					log_flow(w,"log","converted",1); log_flow(w,"fungus","grown",1)
-					if host.stock==0:
-						host.environment.health=0.0; w._rebuild_geometry()
-				elif (s.is_empty() or s.moisture<15) and r.stock>0 and w.minute%360==0:
-					r.stock-=1; log_flow(w,r.kind,"decayed",1)
-			"moss","vine","reed":
-				if w.minute%360==0 and not s.is_empty() and s.moisture>=30 and s.fertility>=15 and r.stock<r.capacity and (r.kind!="vine" or r.stock>0):
-					if r.kind!="vine" or w.resources.get(r.host,{}).get("environment",{}).get("health",0)>0:
-						r.stock+=1; s.fertility-=1; log_flow(w,r.kind,"grown",1)
-				if w.minute%360==0 and r.stock>0 and (s.is_empty() or s.moisture<15 or (r.kind=="vine" and w.resources.get(r.host,{}).get("environment",{}).get("health",0)<=0)):
-					r.stock-=1; log_flow(w,r.kind,"decayed",1)
-			"aquatic":
-				if w.minute%(60 if w.expanded_formal_kanto else 360)==0 and w.Entities.liquid_at(w,p) and r.stock<r.capacity:
-					if water_food_kind(w,r) in ["plankton","benthos"]:
-						grow_microfauna(w,r);continue
-					if w.totals.get("world_geography_v3",false) and w.Entities.Basins.medium(w,p)=="marine":
-						marine_primary(w,r,p);continue
-					# Shore runoff pays the nutrient cost of submerged growth.
-					# The rooted water cell has no soil of its own.
-					for d in w.DIRS:
-						var bank:Vector2i=p+Vector2i(d)
-						if not w.walkable(bank): continue
-						var substrate:Dictionary=w.Entities.soil_at(w,bank)
-						if substrate.is_empty() or int(substrate.fertility)<=0: continue
-						substrate.fertility=int(substrate.fertility)-1
-						w.totals.soil_growth_nutrient_spent=int(w.totals.get("soil_growth_nutrient_spent",0))+1
-						r.stock+=1; log_flow(w,r.kind,"grown",1)
-						break
-			"spring":
-				var input:=mini(2,int(r.capacity)-int(r.stock))
-				r.stock+=input; log_flow(w,r.kind,"grown",input)
-				var pond:Dictionary=w.resources.get(r.host,{})
-				if not pond.is_empty():
-					var flow:=mini(2,mini(int(r.stock),int(pond.capacity)-int(pond.stock)))
-					r.stock-=flow; pond.stock+=flow
-					log_flow(w,r.kind,"converted",flow)
-					w.totals.water_growth=int(w.totals.get("water_growth",0))+flow
-			"ore": pass
-		if r.kind in SOLID and before>0 and r.stock==0:
-			e.health=0.0; w._rebuild_geometry()
-	propagate(w)
+	var state:Dictionary={}
+	while not advance_hourly(w,state):pass
+static func advance_hourly(w,state:Dictionary)->bool:
+	if not w.totals.get("habitats049",false):return true
+	if state.is_empty():
+		if w.totals.get("world_geography_v3",false):marine_nutrients(w)
+		var hosts:Variant=null
+		if w.get_meta("exact_more_hourly_hosts",true):
+			hosts={}
+			for a in w.animals.values():
+				var id:String=a.get("rt_space",{}).get("host","")
+				if id!="":hosts[id]=true
+		var rows:Array=[]
+		for r in w.resources.values():
+			if r.kind in KINDS:rows.append(r)
+		state.merge({"rows":rows,"cursor":0,"hosts":hosts})
+	for i in range(32):
+		if state.cursor>=state.rows.size():
+			propagate(w);state.clear();return true
+		var r:Dictionary=state.rows[state.cursor];state.cursor+=1
+		hourly_one(w,r,state.hosts)
+	return false
+static func hourly_one(w,r:Dictionary,hosts:Variant)->void:
+	if r.kind not in KINDS:return
+	var e:Dictionary=r.environment; e.age+=60
+	var p:Vector2i=w.pos(r.cell)
+	var s:Dictionary=w.Entities.soil_at(w,p)
+	var before:int=r.stock
+	if r.kind in SOLID and hourly_host_busy(w,r.id,hosts):return
+	match r.kind:
+		"log":
+			if w.minute%1440==0 and r.stock>0:
+				r.stock-=1
+				wood_to_soil(w,r)
+				log_flow(w,r.kind,"decayed",1)
+		"fungus":
+			var host:Dictionary=w.resources.get(r.host,{})
+			if not s.is_empty() and s.moisture>=30 and host.get("stock",0)>0 and r.stock<r.capacity and w.minute%360==0:
+				if hourly_host_busy(w,host.id,hosts):return
+				host.stock-=1; r.stock+=1
+				log_flow(w,"log","converted",1); log_flow(w,"fungus","grown",1)
+				if host.stock==0:
+					host.environment.health=0.0; w.Entities.refresh_resource_geometry(w,host)
+			elif (s.is_empty() or s.moisture<15) and r.stock>0 and w.minute%360==0:
+				r.stock-=1; log_flow(w,r.kind,"decayed",1)
+		"moss","vine","reed":
+			if w.minute%360==0 and not s.is_empty() and s.moisture>=30 and s.fertility>=15 and r.stock<r.capacity and (r.kind!="vine" or r.stock>0):
+				if r.kind!="vine" or w.resources.get(r.host,{}).get("environment",{}).get("health",0)>0:
+					r.stock+=1; s.fertility-=1; log_flow(w,r.kind,"grown",1)
+			if w.minute%360==0 and r.stock>0 and (s.is_empty() or s.moisture<15 or (r.kind=="vine" and w.resources.get(r.host,{}).get("environment",{}).get("health",0)<=0)):
+				r.stock-=1; log_flow(w,r.kind,"decayed",1)
+		"aquatic":
+			if w.minute%(60 if w.expanded_formal_kanto else 360)==0 and w.Entities.liquid_at(w,p) and r.stock<r.capacity:
+				if water_food_kind(w,r) in ["plankton","benthos"]:
+					grow_microfauna(w,r);return
+				if w.totals.get("world_geography_v3",false) and w.Entities.Basins.medium(w,p)=="marine":
+					marine_primary(w,r,p);return
+				# Shore runoff pays the nutrient cost of submerged growth.
+				# The rooted water cell has no soil of its own.
+				for d in w.DIRS:
+					var bank:Vector2i=p+Vector2i(d)
+					if not w.walkable(bank): continue
+					var substrate:Dictionary=w.Entities.soil_at(w,bank)
+					if substrate.is_empty() or int(substrate.fertility)<=0: continue
+					substrate.fertility=int(substrate.fertility)-1
+					w.totals.soil_growth_nutrient_spent=int(w.totals.get("soil_growth_nutrient_spent",0))+1
+					r.stock+=1; log_flow(w,r.kind,"grown",1)
+					break
+		"spring":
+			var input:=mini(2,int(r.capacity)-int(r.stock))
+			r.stock+=input; log_flow(w,r.kind,"grown",input)
+			var pond:Dictionary=w.resources.get(r.host,{})
+			if not pond.is_empty():
+				var flow:=mini(2,mini(int(r.stock),int(pond.capacity)-int(pond.stock)))
+				r.stock-=flow; pond.stock+=flow
+				log_flow(w,r.kind,"converted",flow)
+				w.totals.water_growth=int(w.totals.get("water_growth",0))+flow
+		"ore": pass
+	if r.kind in SOLID and before>0 and r.stock==0:
+		e.health=0.0; w.Entities.refresh_resource_geometry(w,r)
 ## Dissolved nutrients belong to the existing marine basin. A bounded daily
 ## upwelling input is recorded separately from photosynthetic biomass.
 ## Both native and dormant ecology invoke this same hourly transaction.
@@ -483,7 +534,7 @@ static func material_debit(w,a:Dictionary,r:Dictionary,kind:String,amount:int)->
 	if material_kind(r)!=kind or amount<=0 or r.stock<amount or r.environment.last_work==w.minute or not w.resources.has(r.id) or not is_same(w.resources[r.id],r):return false
 	if r.kind in SOLID and w.animals.values().any(func(b):return b.get("rt_space",{}).get("host","")==r.id): return false
 	r.stock-=amount; log_flow(w,r.kind,"used",amount); r.environment.last_work=w.minute
-	if r.kind in SOLID and r.stock==0: r.environment.health=0.0; w._rebuild_geometry()
+	if r.kind in SOLID and r.stock==0: r.environment.health=0.0; w.Entities.refresh_resource_geometry(w,r)
 	w.event("habitat_work",a.uid,{"resource":r.id,"action":"gather","amount":amount})
 	return true
 static func work(w,a:Dictionary,r:Dictionary,action:String)->bool:
@@ -526,7 +577,7 @@ static func work(w,a:Dictionary,r:Dictionary,action:String)->bool:
 	var d:Vector2i=w.pos(r.cell)-w.pos(a.cell)
 	if d!=Vector2i.ZERO: a.direction=6 if d.x>0 else 4 if d.x<0 else 2 if d.y>0 else 8
 	NutritionSize.pay_energy(a,maxf(0.0,float(a.energy)-0.5))
-	if r.kind in SOLID and r.stock==0: r.environment.health=0.0; w._rebuild_geometry()
+	if r.kind in SOLID and r.stock==0: r.environment.health=0.0; w.Entities.refresh_resource_geometry(w,r)
 	w.event("habitat_work",a.uid,{"resource":r.id,"action":action,"amount":amount})
 	if action in ["eat","drink"]:
 		w.event(a.activity,a.uid,{"resource":r.id,"amount":amount,"source_kind":r.kind})
@@ -625,7 +676,9 @@ static func valid(w,rs:Dictionary,water:Dictionary,totals:Dictionary,enabled:boo
 		if r.kind!="aquatic" and not soil.has(w.key(w.pos(r.cell))): return false
 		counts[r.kind]+=1
 		if int(counts[r.kind])>(aquatic_limit(w,water) if r.kind=="aquatic" else limit(w,r.kind,totals))+(3 if r.kind in ["fungus","moss","vine","aquatic","reed"] else 0): return false
-		if r.id!=r.kind+":habitat049_%d_%d"%[r.cell[0],r.cell[1]]: return false
+		var canonical:String=r.kind+":habitat049_%d_%d"%[r.cell[0],r.cell[1]]
+		if r.id!=canonical:
+			if r.kind!="ore" or not totals.get("kanto_regional_ecology_v1",false) or not r.id.begins_with(canonical+":") or not preload("res://runtime/ecology/ecology_mineral_catalog.gd").ROWS.has(r.id.get_slice(":",2)) or r.id.get_slice_count(":")!=3:return false
 		if r.kind in SOLID and (r.stock==0)!=(r.environment.health==0): return false
 		if r.kind in ["fungus","vine","spring"]:
 			var host:Dictionary=rs.get(r.get("host",""),{})

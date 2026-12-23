@@ -52,11 +52,12 @@ static func remember_tackle(w,a:Dictionary)->bool:
 	return true
 
 static func eat_seed(w,a:Dictionary,amount:int)->void:
+	var before:float=a.hunger
 	a.seed_eaten=int(a.get("seed_eaten",0))+amount
 	w.totals.seed_eaten=int(w.totals.get("seed_eaten",0))+amount
 	a.hunger=maxf(0,float(a.hunger)-Profiles.Size.food_satiation(a,amount,8.0,Profiles.get_profile(a)))
 	a.activity="eat_seed"
-	w.Experience.nutrition(w,a,"seed",float(amount)/Profiles.Size.demand(a,Profiles.get_profile(a)))
+	w.Experience.nutrition(w,a,"seed",float(amount)/Profiles.Size.demand(a,Profiles.get_profile(a)),0,before-a.hunger)
 	if Profiles.bird(a) and not dependent(a): remember_tackle(w,a)
 
 # Nutritional qualification uses retained intake, not raw fruit mass.
@@ -349,13 +350,9 @@ static func chase_edge(w,a:Dictionary)->bool:
 	var target:Vector2i=w.pos(b.cell)
 	var cache:Dictionary=w.journey_paths.get(a.uid,{})
 	if cache.get("action","")=="chase" and cache.get("prey","")==b.uid and cache.get("source",[])==b.cell:
-		var cursor:int=cache.cursor;var points:Array=cache.points
-		if cursor>0 and cursor<points.size() and points[cursor-1]==here:
-			var next:Vector2i=points[cursor]
-			if Motor.queue_ground(w,a,next,"chase"):
-				cache.cursor=cursor+1
-				a.target=b.uid
-				return true
+		if w.advance_route(a,cache,"chase"):
+			a.target=b.uid
+			return true
 	w.journey_paths.erase(a.uid)
 	var mask:Dictionary=w.ground_blockers(a.uid)
 	mask.merge(w.SpatialMotion.ground_mask(w,a,true),true)
@@ -374,7 +371,7 @@ static func chase_edge(w,a:Dictionary)->bool:
 	for row in goals:
 		if Motor.queue_ground(w,a,row.path[0],"chase"):
 			a.target=b.uid
-			w.journey_paths[a.uid]={"resource":"","prey":b.uid,"source":b.cell.duplicate(),"goal":w.xy(row.goal),"action":"chase","points":row.path,"cursor":1}
+			w.remember_route(a,row.path,{"resource":"","prey":b.uid,"source":b.cell.duplicate(),"goal":w.xy(row.goal),"action":"chase"})
 			return true
 	return false
 
@@ -478,6 +475,38 @@ static func hunt_steps(w,a:Dictionary,b:Dictionary,paths:Dictionary,landing_cont
 		else:best=minf(best,reach.distance_at(paths,here,q))
 	return -1.0 if is_inf(best) else best
 
+# A shared expedition is an existing physical objective, not a global
+# alliance between every animal of the same species.
+static func raid_center(a:Dictionary)->Array:
+	var hunt:Dictionary=a.get("bird_hunt",{})
+	if hunt.has("raid_center"):return hunt.raid_center
+	var survey:Dictionary=a.get("bird_survey",{})
+	return survey.get("center",[]) if survey.get("kind")=="raid" else []
+static func raid_mates(w,a:Dictionary,b:Dictionary)->bool:
+	var center:=raid_center(a)
+	for actor in [a,b]:
+		var plan:Dictionary=actor.get("bird_survey",{})
+		if not actor.has("bird_hunt") and int(plan.get("until",0))<=w.minute:return false
+	return not center.is_empty() and center==raid_center(b) and a.uid!=b.uid and w.HomeRanges.family(w,a)==w.HomeRanges.family(w,b) and w.distance(w.pos(a.cell),w.pos(b.cell))<=12
+static func shared_claim(w,a:Dictionary,b:Dictionary,holders:Array,engaged:bool=false)->bool:
+	if not w.expanded_formal_kanto or holders.is_empty():return false
+	var demand:float=Profiles.Size.food_demand(a,Profiles.get_profile(a))*minf(15.0,a.hunger)
+	for mate in holders:
+		if not raid_mates(w,a,mate) or not mate.alive or mate.hp<=0 or mate.get("bird_hunt",{}).get("caught",false) or (not engaged and (w.Defense.active(mate) or w.duel_of(mate.uid)!="")):return false
+		demand+=Profiles.Size.food_demand(mate,Profiles.get_profile(mate))*minf(15.0,mate.hunger)
+	return float(w.Meat.yield_g(w,b))*float(w.Meat.density(b))/1000.0>=demand
+static func join_claim(w,a:Dictionary,b:Dictionary,center:Array)->void:
+	if not a.has("bird_hunt"):
+		a.bird_hunt={"prey":b.uid,"started":w.minute,"caught":false,"last_seen":b.cell.duplicate(),"raid_center":center.duplicate()}
+		w.event("hunt_started",a.uid,{"prey":b.uid,"cooperative":true})
+	a.erase("bird_survey")
+static func claimants(w,prey:String,index:Dictionary={})->Array:
+	var rows:Dictionary=w.hunt_claim_index() if index.is_empty() else index
+	var out:Array=[]
+	for uid in rows.get(prey,{}):
+		var a:Dictionary=w.animals.get(uid,{})
+		if a.get("bird_hunt",{}).get("prey","")==prey:out.append(a)
+	return out
 static func hunt_tick(w,a:Dictionary,allow_survey:bool=true)->bool:
 	if not Profiles.hunts(a): return false
 	var hunt:Dictionary=a.get("bird_hunt",{})
@@ -496,13 +525,12 @@ static func hunt_tick(w,a:Dictionary,allow_survey:bool=true)->bool:
 		if formal_hunts(w):
 			for e in w.events.slice(maxi(0,w.events.size()-96)):
 				if e.kind=="hunt_ended" and e.uid==a.uid and e.data.get("reason") in ["no_reachable_attack_stand","no_water_approach","search_blocked","search_exhausted","search_failed","lost_or_needs","left_water","unprofitable"] and w.minute-e.minute<=180:failed[e.data.prey]=true
-		for hunter in w.animals.values():
-			var claim:Dictionary=hunter.get("bird_hunt",{})
-			if claim.has("prey"): reserved[claim.prey]=true
+		reserved=w.hunt_claim_index()
 		var observed:Array=Life.Perception.candidates(w,a,Life.hunt_radius(w,a)) if w.expanded_formal_kanto else w.animals.values()
 		for b in observed:
+			if not raid_center(a).is_empty() and w.Combat.request_pack_join(w,a,b):return true
 			if not Profiles.prey_for(a,b) or not b.alive or b.is_egg or b.hp<=0 or b.attached!="" or w.duel_of(b.uid)!="" or w.Defense.concealed(w,b) or not Life.seen(w,a,b,Life.hunt_radius(w,a) if w.expanded_formal_kanto else 320.0 if formal_hunts(w) else 224.0 if w.SpatialMotion.airborne(a) else 192.0): continue
-			if reserved.has(b.uid): continue
+			if reserved.has(b.uid) and not shared_claim(w,a,b,claimants(w,b.uid,reserved)):continue
 			if w.expanded_formal_kanto:
 				# Real visible prey is a navigational clue even if the current
 				# attack stand is beyond the bounded local path search.
@@ -536,8 +564,10 @@ static func hunt_tick(w,a:Dictionary,allow_survey:bool=true)->bool:
 			a.bird_hunt_retry=w.minute+60
 			return false
 		if not w.Realtime.native_ready(a) and not remember_tackle(w,a): return false
+		var expedition:=raid_center(a)
 		a.erase("bird_survey")
 		a.bird_hunt={"prey":best.uid,"started":w.minute,"caught":false,"last_seen":best.cell.duplicate()}
+		if not expedition.is_empty():a.bird_hunt.raid_center=expedition.duplicate()
 		hunt=a.bird_hunt
 		w.event("hunt_started",a.uid,{"prey":best.uid,"estimate":best_value})
 	if not w.animals.has(hunt.prey): end_hunt(w,a,"missing"); return false
@@ -607,6 +637,7 @@ static func hunt_tick(w,a:Dictionary,allow_survey:bool=true)->bool:
 			if not a.has("bird_survey"): Life.survey_start(w,a,last,"search")
 			if Life.survey(w,a): return true
 			end_hunt(w,a,"search_exhausted"); return false
+	if not hunt.caught and w.Combat.request_pack_join(w,a,b):return true
 	if w.distance(w.pos(a.cell),w.pos(b.cell))<=4 and b.hp>0 and w.Defense.senses_enemy(w,b,a):
 		w.Defense.alert(w,b,a.uid,w.pos(a.cell),"predator")
 	if not hunt.caught and w.Combat.start_hunt(w,a,b): return true
@@ -654,7 +685,7 @@ static func hunt_tick(w,a:Dictionary,allow_survey:bool=true)->bool:
 		if reached and not hunt.caught and (w.Combat.start_hunt(w,a,b) or w.Combat.start_air(w,a,b,"hunt")):return true
 	end_hunt(w,a,"no_reachable_attack_stand");return false
 
-static func valid(w,a:Dictionary,actors:Dictionary,rs:Dictionary,now:int=-1)->bool:
+static func valid(w,a:Dictionary,actors:Dictionary,rs:Dictionary,now:int=-1,departed:Dictionary={})->bool:
 	if not Life.valid(w,a,actors,rs,now): return false
 	if a.has("bird_fruit_credit") and (not Profiles.bird(a) or not Vitals.bounded(a.bird_fruit_credit,0,20)):return false
 	if a.has("hunt_risk"):
@@ -665,7 +696,7 @@ static func valid(w,a:Dictionary,actors:Dictionary,rs:Dictionary,now:int=-1)->bo
 	for field in ["seed_eaten","bird_feeds","bird_growth_origin"]:
 		# Keep historical seed receipts of species that were migrated to
 		# mineral nutrition. Their present diet is no longer seed.
-		if a.has(field) and ((not Profiles.bird(a) and not (field=="seed_eaten" and (Profiles.get_profile(a).get("diet")=="seed" or Profiles.capability(a,"legacy_seed_diet")))) or not w.Combat.integral(a[field]) or a[field]<0): return false
+		if a.has(field) and ((not Profiles.bird(a) and not (field=="seed_eaten" and (Profiles.get_profile(a).get("diet")=="seed" or (Profiles.capability(a,"legacy_seed_diet") or Profiles.capability(a,"edible_seed"))))) or not w.Combat.integral(a[field]) or a[field]<0): return false
 	if a.has("bird_home"):
 		if not Profiles.bird(a) or a.is_egg or not a.bird_home is String or not rs.has(a.bird_home) or rs[a.bird_home].kind!="tree" or a.parents.size()!=2: return false
 	if a.has("bird_carry"):
@@ -682,9 +713,20 @@ static func valid(w,a:Dictionary,actors:Dictionary,rs:Dictionary,now:int=-1)->bo
 		var h:Variant=a.bird_hunt
 		if not Profiles.hunts(a) or not a.alive or not h is Dictionary or not actors.has(h.get("prey")) or not Profiles.prey_for(a,actors[h.prey]) or not w.Combat.integral(h.get("started")) or h.started<0 or not h.get("caught") is bool: return false
 		if h.has("last_seen") and not Life.cell(w,h.last_seen): return false
+		if h.has("raid_center") and (not Life.cell(w,h.raid_center) or not Profiles.bird(a)):return false
 		if h.has("search_until") and not Life.stamp(w,h.search_until,now+35 if now>=0 else -1): return false
 		if h.has("probed") and not h.probed is bool: return false
-	if a.has("caught_by") and (a.hp!=0 or not actors.has(a.caught_by) or not Profiles.prey_for(actors[a.caught_by],a)): return false
+	if a.has("caught_by"):
+		if a.hp!=0:return false
+		var hunter:Dictionary=actors.get(a.caught_by,{})
+		# A consumed carcass is a historical witness, not a live hunt
+		# reservation. Its killer may legally leave the region. The
+		# regional projection validates archive ownership and departure
+		# receipts separately; never use an archive for a live pursuit.
+		if hunter.is_empty() and not a.alive and a.get("predation_consumed",false):
+			var row:Variant=departed.get(a.caught_by,{})
+			if row is Dictionary and row.get("actor") is Dictionary and row.actor.get("uid")==a.caught_by:hunter=row.actor
+		if hunter.is_empty() or not Profiles.prey_for(hunter,a):return false
 	if a.has("predation_consumed") and (a.predation_consumed!=true or a.alive or not a.has("caught_by")): return false
 	return true
 static func valid_food_ledger(w,actors:Dictionary,totals:Dictionary)->bool:

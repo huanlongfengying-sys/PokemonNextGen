@@ -10,7 +10,11 @@ static func capacity(w,a:Dictionary,kind:String)->int:
 	return mini(3,floori(float(w.individual.stats(a).ATTACK)*pow(w.Profiles.Size.scale(a),2.0)*0.025/float(MASS[kind])))
 static func free_hands(w,a:Dictionary)->bool:
 	if not w.animals.has(a.uid) or not is_same(w.animals[a.uid],a) or not a.alive or a.is_egg or a.hp<=0 or a.has("bird_carry") or a.has("cave_food") or a.has("meat_carry") or a.leisure_id!="" or a.play_partner!="" or not a.courtship.is_empty() or w.duel_of(a.uid)!="": return false
-	return not w.resources.values().any(func(r):return r.get("carrier","")==a.uid)
+	# Only loose leaves use the resource-side carrier field. Their
+	# moving cell need not match the static section where they spawned.
+	for id in w.resource_kind_index.get("leaf",[]) if w.kanto_test_profile else w.resources:
+		if w.resources.get(id,{}).get("carrier","")==a.uid:return false
+	return true
 static func source_stock(w,r:Dictionary,kind:String)->int:
 	if r.get("kind")=="lava" and r.stock==0 and kind=="stone":return int(r.environment.products.stone)
 	if r.get("kind") in w.Entities.Next.KINDS:

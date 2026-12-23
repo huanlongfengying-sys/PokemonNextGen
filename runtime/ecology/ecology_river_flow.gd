@@ -10,7 +10,7 @@ static func outlets(w,r:Dictionary)->Array[Vector2i]:
 	var id:String=w.get_meta("region_id");var elevation:float=Atlas.tile(id).elevation
 	for d:Vector2i in w.DIRS:
 		var peer:=Atlas.neighbor(id,d)
-		if peer=="" or float(Atlas.tile(peer).elevation)>=elevation:continue
+		if peer=="" or (not Atlas.PlanGeo.downstream(id,d) if w.totals.get(Atlas.PlanGeo.VERSION,false) else float(Atlas.tile(peer).elevation)>=elevation):continue
 		for k in r.environment.get("basin_cells",[]):
 			var p:Vector2i=w.pos(w.water_cells[k])
 			if not w.inside(p+d):result.append(p)
@@ -22,7 +22,7 @@ static func build(w,r:Dictionary)->Dictionary:
 		for d:Vector2i in w.DIRS:
 			if w.inside(p+d):continue
 			var id:String=w.get_meta("region_id");var peer:=Atlas.neighbor(id,d)
-			if peer!="" and float(Atlas.tile(peer).elevation)<float(Atlas.tile(id).elevation):direction=d;break
+			if peer!="" and (Atlas.PlanGeo.downstream(id,d) if w.totals.get(Atlas.PlanGeo.VERSION,false) else float(Atlas.tile(peer).elevation)<float(Atlas.tile(id).elevation)):direction=d;break
 		if direction==Vector2i.ZERO:continue
 		next[p]=direction;queue.append(p)
 	var cursor:=0
@@ -43,12 +43,16 @@ static func velocity(w,p:Vector2i)->Vector2:
 	var r:Dictionary=w.Entities.Basins.at(w,p)
 	if r.is_empty() or r.stock<=0:return Vector2.ZERO
 	if r.environment.get("water_medium","")=="marine":return Vector2(8,0)
-	var d:=direction(w,r,p)
-	if w.Entities.Heightfield.enabled(w):
-		var down:Vector2i=w.Entities.Next.SurfaceFlow.downhill(w,r,p)
-		if down!=Vector2i.ZERO:d=down
-		elif r.environment.has("surface_allocation"):return Vector2.ZERO
-		elif w.inside(p+d) and w.Entities.Heightfield.height(w,p+d)>w.Entities.Heightfield.height(w,p):return Vector2.ZERO
+	var H=w.Entities.Heightfield
+	var base:PackedByteArray=H.base_grid(w) if H.enabled(w) else PackedByteArray()
+	var edits:Dictionary=w.totals.get("surface_height_edits",{})
+	var d:=Vector2i.ZERO
+	if not base.is_empty():
+		d=w.Entities.Next.SurfaceFlow.downhill(w,r,p,base,edits)
+		if d==Vector2i.ZERO and r.environment.has("surface_allocation"):return Vector2.ZERO
+	if d==Vector2i.ZERO:
+		d=direction(w,r,p)
+		if not base.is_empty() and w.inside(p+d) and H.read_height(w,p+d,base,edits)>H.read_height(w,p,base,edits):return Vector2.ZERO
 	if d==Vector2i.ZERO:return Vector2.ZERO
 	var downstream:=p+d
 	if w.inside(downstream) and not w.Entities.liquid_at(w,downstream):return Vector2.ZERO
@@ -58,5 +62,5 @@ static func velocity(w,p:Vector2i)->Vector2:
 		for i in range(1,5):
 			if not w.water_cells.has(w.key(p+cross*i*sign)):break
 			width+=1
-	var slope:float=1.0+maxf(0.0,float(w.Entities.Heightfield.height(w,p)-w.Entities.Heightfield.height(w,downstream)))/16.0 if w.Entities.Heightfield.enabled(w) and w.inside(downstream) else 1.0
+	var slope:float=1.0+maxf(0.0,float(H.read_height(w,p,base,edits)-H.read_height(w,downstream,base,edits)))/16.0 if not base.is_empty() and w.inside(downstream) else 1.0
 	return Vector2(d)*clampf(24.0/float(width)*slope,2.0,24.0)*clampf(float(r.stock)/maxf(1.0,float(r.capacity)),0.0,1.0)

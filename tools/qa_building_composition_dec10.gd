@@ -144,11 +144,13 @@ func run()->void:
 	var source:=install(g,"CHEST",p,p+Vector2i.DOWN)
 	var first:=install(g,"CONVEYOR",p+Vector2i.RIGHT,p+Vector2i(1,1))
 	var corner:=install(g,"CONVEYOR",p+Vector2i(2,0),p+Vector2i(2,-1))
+	# Configure through the visible face before placing the foreground obstruction.
+	if corner.is_empty():check(false,"missing corner");result();return
+	check(stand(g,p+Vector2i(2,-1)) and menu(g,corner,"resource_build_configure:1") and B.setting(corner).direction==Vector2i.DOWN,"right-click config routes same belt south")
 	var dest:=install(g,"CHEST",p+Vector2i(2,1),p+Vector2i(3,1))
 	check([source,first,corner,dest].all(func(r):return not r.is_empty()),"real corner logistics placement")
 	if [source,first,corner,dest].any(func(r):return r.is_empty()):result();return
 	check(B.setting(first).direction==Vector2i.RIGHT,"legacy default east")
-	check(stand(g,p+Vector2i(2,-1)) and menu(g,corner,"resource_build_configure:1") and B.setting(corner).direction==Vector2i.DOWN,"right-click config routes same belt south")
 	check(stand(g,p+Vector2i.DOWN) and B.transfer(w,source,g.cell,"ECO_WOOD",2,true),"funded logistics")
 	w.minute+=60;B.facility_hourly(w)
 	check(source.building.storage.get("ECO_WOOD",0)==1 and first.building.storage.get("ECO_WOOD",0)==1 and corner.building.storage.is_empty() and dest.building.storage.is_empty(),"one hop first interval")
@@ -163,10 +165,12 @@ func run()->void:
 	var wire:=install(g,"WIRE",q+Vector2i.RIGHT,q+Vector2i(1,1))
 	var actuator:=install(g,"ACTUATOR",q+Vector2i(2,0),q+Vector2i(2,1))
 	var door:=install(g,"DOOR",q+Vector2i(3,0),q+Vector2i(3,1))
+	# Configure through the visible face before placing the foreground obstruction.
+	if sensor.is_empty():check(false,"missing sensor");result();return
+	check(stand(g,q+Vector2i(-1,0)) and menu(g,sensor,"resource_build_configure:1") and int(sensor.building.setting)==1,"sensor changes measurement through actual menu")
 	var generator:=install(g,"GENERATOR",q+Vector2i(0,1),q+Vector2i(0,2))
 	check([sensor,wire,actuator,door,generator].all(func(r):return not r.is_empty()),"actual wired control composition")
 	if [sensor,wire,actuator,door,generator].any(func(r):return r.is_empty()):result();return
-	check(stand(g,q+Vector2i(-1,0)) and menu(g,sensor,"resource_build_configure:1") and int(sensor.building.setting)==1,"sensor changes measurement through actual menu")
 	var soil:Dictionary=w.Entities.soil_at(w,q+Vector2i.UP)
 	soil.moisture=10
 	check(B.condition(w,q,B.setting(sensor)),"dry soil condition true")

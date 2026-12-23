@@ -5,6 +5,7 @@ extends RefCounted
 ## hourly ecology clock and finite soil. Nutrition is explicitly fictional.
 const PATH="res://runtime/ecology/data/berry_catalog.json"
 const Size=preload("res://runtime/ecology/ecology_size.gd")
+const Partner=preload("res://runtime/ecology/ecology_partner.gd")
 const Stamina=preload("res://runtime/ecology/ecology_combat_stamina.gd")
 const STACK:=32
 static var catalog:Dictionary={}
@@ -21,6 +22,10 @@ static func rows()->Dictionary:
 			catalog=data.get("rows",{});catalog.merge(data.get("apricorns",{}));natures=data.get("natures",{})
 			var crops:Dictionary=data.get("medicinal_crops",{})
 			catalog.merge(crops);catalog.merge(data.get("medicinal_residue",{}))
+			# Ordinary finite seed stock is already edible in the ecology.
+			# Register its portable form with the same native food owner,
+			# not as a new crop or a replenished berry entity.
+			catalog.ECO_WILD_SEED={"item":{"id":"ECO_WILD_SEED","real_name":"野生食用种子","real_description":"从有限的地表种子采集的食物。","pocket":6,"price":4,"sell_price":2,"flags":[],"consumable":true,"field_use":0,"battle_use":0},"forage_only":true,"wild_food":true,"nutrition":8.0,"hydration":0.0,"edible_mass_g":6.4,"icon":{"path":"runtime/ecology/data/seed_food.png"}}
 			for id in crops:medicinal_seeds[crops[id].seed]=id
 	mutex.unlock()
 	return catalog
@@ -32,7 +37,7 @@ static func item_rows()->Dictionary:
 static func id_of(r:Dictionary)->String:
 	return str(r.get("berry_id",r.get("environment",{}).get("berry_id","")))
 static func is_plant(r:Dictionary)->bool:
-	return r.get("kind")=="shrub" and known(id_of(r))
+	return r.get("kind")=="shrub" and known(id_of(r)) and not rows()[id_of(r)].get("forage_only",false)
 static func eligible(w,a:Dictionary)->bool:
 	# Berries are universal Pokemon food; diet controls ordinary forage,
 	# not the ability to digest a real berry.
@@ -47,7 +52,7 @@ static func crop_id(id:String)->String:
 	return str(medicinal_seeds.get(id,id))
 static func plantable(id:String)->bool:
 	rows()
-	return medicinal_seeds.has(id) or wild_food(id) or apricorn(id)
+	return medicinal_seeds.has(id) or wild_food(id) and not rows()[id].get("forage_only",false) or apricorn(id)
 static func crop_legal(id:String)->bool:return plantable(id) or medicinal(id)
 static func taste(a:Dictionary,id:String)->float:
 	if not known(id):return 0.0
@@ -81,8 +86,12 @@ static func install(w)->void:
 		w.totals.berry_timing_v3=true
 	if w.totals.get("berry_pairs_v4",false):
 		install_apricorns(w);return
-	var ids:Array=rows().keys().filter(func(id):return not apricorn(id) and not medicinal(id) and id!="WITHERED_APRIPLUM");ids.sort()
-	if ids.is_empty():return
+	var ids:Array=rows().keys().filter(func(id):return not apricorn(id) and not medicinal(id) and id!="WITHERED_APRIPLUM" and not rows()[id].get("forage_only",false));ids.sort()
+	if w.totals.get("kanto_regional_ecology_v1",false):
+		ids=preload("res://runtime/ecology/ecology_kanto_biomes.gd").berries(w.get_meta("regional_climate",{}).get("biome",""),ids)
+	if ids.is_empty():
+		w.totals.berry_pairs_v4=true;w.totals.apricorn_entities_v1=true
+		return
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=hash(str(w.rng.seed)+":"+str(w.get_meta("region_id","3,3"))+":berry-pairs-v4")
 	var sites:Array=w.resource_kind_index.get("shrub",[]).duplicate();sites.sort()
@@ -124,6 +133,7 @@ static func install(w)->void:
 	for attempt in range(12000):
 		if missing.is_empty():break
 		var q:=Vector2i(rng.randi_range(3,w.map_width-4),rng.randi_range(3,w.map_height-4))
+		if w.totals.get("kanto_regional_ecology_v1",false) and w.Entities.Heightfield.reserved_public(w,q):continue
 		if not plant(w,missing[-1],q):continue
 		var id:String=missing.pop_back();seen[id]=int(seen.get(id,0))+1;added+=1
 	w.totals.berry_entities_v1=true;w.totals.berry_entities_v2=true
@@ -134,7 +144,7 @@ static func install(w)->void:
 	install_apricorns(w)
 	# Only the ordinary source crop is initially available. Rarer variants
 	# use actual seed/fruit inventories, not blanket procedural spawning.
-	if not w.resource_kind_index.get("shrub",[]).any(func(key):return medicinal(id_of(w.resources[key]))):
+	if (not w.totals.get("kanto_regional_ecology_v1",false) or w.get_meta("regional_climate",{}).get("biome","") in ["forest","wetland"]) and not w.resource_kind_index.get("shrub",[]).any(func(key):return medicinal(id_of(w.resources[key]))):
 		for attempt in range(512):
 			var q:=Vector2i(rng.randi_range(3,w.map_width-4),rng.randi_range(3,w.map_height-4))
 			if plant(w,"APRIPLUM",q):break
@@ -142,6 +152,7 @@ static func install(w)->void:
 static func install_apricorns(w)->void:
 	if w.totals.get("apricorn_entities_v1",false):return
 	var ids:Array=rows().keys().filter(func(id):return apricorn(id));ids.sort()
+	if w.totals.get("kanto_regional_ecology_v1",false):ids=preload("res://runtime/ecology/ecology_kanto_biomes.gd").berries(w.get_meta("regional_climate",{}).get("biome",""),ids,true)
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=hash(str(w.rng.seed)+":"+str(w.get_meta("region_id","3,3"))+":apricorn-v1")
 	var missing:Array=[]
@@ -155,6 +166,7 @@ static func install_apricorns(w)->void:
 	for attempt in range(4096):
 		if missing.is_empty():break
 		var p:=Vector2i(rng.randi_range(3,w.map_width-4),rng.randi_range(3,w.map_height-4))
+		if w.totals.get("kanto_regional_ecology_v1",false) and w.Entities.Heightfield.reserved_public(w,p):continue
 		if not plant(w,missing[-1],p):continue
 		missing.pop_back()
 	w.totals.apricorn_entities_v1=true
@@ -197,6 +209,15 @@ static func hourly(w,r:Dictionary,s:Dictionary)->void:
 			return
 	if e.health<45 or s.moisture<20 or s.fertility<10:return
 	if e.products.fruit>0:
+		if wild_food(id_of(r)) and not medicinal(id_of(r)) and w.minute%1440==0 and e.products.fruit>=2 and e.age>=2880:
+			# Leave a standing meal and disperse one real ripe fruit.
+			# The loose fruit owner alone handles soil, germination and spoilage.
+			for delta in w.DIRS:
+				var q:Vector2i=w.pos(r.cell)+delta
+				if w.Entities.Heightfield.reserved_public(w,q) or w.resource_at(q)!="" or not w.walkable(q):continue
+				var soil:Dictionary=w.Entities.soil_at(w,q)
+				if soil.get("moisture",0)<35 or soil.get("fertility",0)<35 or soil.get("compaction",100)>60:continue
+				if harvest(w,r,q,"",1)!="":break
 		if apricorn(id_of(r)):
 			e.apricorn_ripe_hours=mini(72,int(e.get("apricorn_ripe_hours",0))+1)
 			# A ripe uncollected nut falls into the same finite physical pile
@@ -252,7 +273,9 @@ static func plant_valid(w,r:Dictionary)->bool:
 static func loose_valid(w,r:Dictionary,rs:Dictionary,now:int)->bool:
 	if r.kind!="berry":return not r.has("berry_id")
 	var source:Dictionary=rs.get(r.get("source",""),{})
-	return known(id_of(r)) and is_plant(source) and (id_of(source)==id_of(r) or medicinal(id_of(source)) and id_of(r) in [source.environment.get("medicinal_mix",""),"WITHERED_APRIPLUM"]) and not r.has("environment") and w.Combat.integral(r.stock) and w.Combat.integral(r.capacity) and int(r.capacity)==STACK and r.stock>=0 and r.stock<=STACK and r.occupants.is_empty() and w.Combat.integral(r.get("picked_minute")) and r.picked_minute>=0 and r.picked_minute<=now and w.Combat.integral(r.get("plant_hours",0)) and r.get("plant_hours",0)>=0 and r.get("plant_hours",0)<=48
+	var origin_ok:bool=is_plant(source) and (id_of(source)==id_of(r) or medicinal(id_of(source)) and id_of(r) in [source.environment.get("medicinal_mix",""),"WITHERED_APRIPLUM"])
+	if r.get("source","")=="":origin_ok=wild_food(id_of(r)) and r.get("offered_by") is String and not r.offered_by.is_empty() and r.offered_by.length()<=96 and r.get("offer_owner") is String and not r.offer_owner.is_empty() and r.offer_owner.length()<=128
+	return known(id_of(r)) and origin_ok and not r.has("environment") and w.Combat.integral(r.stock) and w.Combat.integral(r.capacity) and int(r.capacity)==STACK and r.stock>=0 and r.stock<=STACK and r.occupants.is_empty() and w.Combat.integral(r.get("picked_minute")) and r.picked_minute>=0 and r.picked_minute<=now and w.Combat.integral(r.get("plant_hours",0)) and r.get("plant_hours",0)>=0 and r.get("plant_hours",0)<=48
 static func near(w,p:Vector2i,r:Dictionary)->bool:
 	return w.inside(p) and w.distance(p,w.pos(r.cell))<=1 and w.resources.has(r.id) and is_same(w.resources[r.id],r)
 static func harvest_id(r:Dictionary)->String:
@@ -286,6 +309,7 @@ static func harvest(w,r:Dictionary,at:Vector2i,uid:String,count:int=1)->String:
 		var n:=mini(amount,STACK-int(pile.stock))
 		if n<=0:continue
 		if pile.stock==0:
+			pile.erase("offered_by");pile.erase("offer_owner")
 			pile.berry_id=id;pile.source=r.id;pile.picked_minute=w.minute;pile.plant_hours=0
 		pile.stock+=n;r.environment.products.fruit-=n
 		if mixed:e.medicinal_mix_pending=false
@@ -299,11 +323,55 @@ static func harvest(w,r:Dictionary,at:Vector2i,uid:String,count:int=1)->String:
 		w.event("berry_harvested",uid,{"tree":r.id,"resource":existing,"berry":id,"amount":n,"cell":pile.cell.duplicate()})
 		return existing
 	return ""
-static func pickup(w,r:Dictionary,at:Vector2i,trainer:String)->int:
+# A physical offering is an ordinary loose fruit, transferred out of the
+# donor's existing bag. No forced feeding, ownership or instant trust.
+static func offering_item(w,trainer:String)->String:
+	var bag=w.Trainer.bag(w,trainer)
+	if bag==null:return ""
+	for id in bag.counts:
+		if bag.quantity(id)>0 and wild_food(id) and not rows()[id].get("forage_only",false):return id
+	return ""
+## Choose from the real bag, using the same original-nature taste function
+## as feeding. This is a menu suggestion, not an inventory transaction.
+static func favorite_in_bag(w,a:Dictionary,trainer:String)->String:
+	if not Partner.owned(w,a,trainer) or a.hp<=0 or w.duel_of(a.uid)!="" or (a.hunger<10 and a.thirst<10):return ""
+	var bag=w.Trainer.bag(w,trainer)
+	if bag==null:return ""
+	var best:="";var merit:=0.0
+	for id in bag.counts:
+		if bag.quantity(id)<=0 or not wild_food(id):continue
+		var score:=taste(a,id)
+		if score>merit or score>0 and is_equal_approx(score,merit) and str(id)<best:
+			best=str(id);merit=score
+	return best
+static func offer(w,hero:Dictionary,target:Vector2i)->String:
+	if w.biology_pending() or not w.animals.has(hero.uid) or not is_same(w.animals[hero.uid],hero) or hero.species_id!="HUMAN" or not hero.alive or hero.hp<=0 or hero.has("underground") or w.duel_of(hero.uid)!="":return ""
+	var who:String=w.HumanNPC.owner(hero);var bag=w.Trainer.bag(w,who)
+	var id:=offering_item(w,who)
+	if id=="":return ""
+	var here:Vector2i=w.pos(hero.cell)
+	var spots:Array=[]
+	for d in w.DIRS:
+		var p:Vector2i=here+d
+		if not w.inside(p) or not w.walkable(p):continue
+		var key:="berry:%d_%d"%[p.x,p.y]
+		var existing:String=w.resource_at(p)
+		if (existing=="" and not w.resources.has(key)) or (existing==key and w.resources[key].kind=="berry" and w.resources[key].stock==0):spots.append(p)
+	spots.sort_custom(func(x,y):return w.distance(x,target)<w.distance(y,target))
+	if spots.is_empty() or not bag.remove(id):return ""
+	var p:Vector2i=spots[0];var key:="berry:%d_%d"%[p.x,p.y]
+	if not w.resources.has(key):w.add_resource(key,"berry",p,STACK)
+	var r:Dictionary=w.resources[key]
+	r.stock=1;r.berry_id=id;r.source="";r.offered_by=hero.uid;r.offer_owner=who;r.picked_minute=w.minute;r.plant_hours=0
+	w.trainers[who].bag=bag.snapshot()
+	w.totals.berry_offered=int(w.totals.get("berry_offered",0))+1
+	w.event("wild_offering_placed",hero.uid,{"resource":key,"berry":id,"owner":who})
+	return key
+static func pickup(w,r:Dictionary,at:Vector2i,trainer:String,limit:int=STACK)->int:
 	if r.get("kind")!="berry" or not near(w,at,r) or r.stock<=0:return 0
 	var bag=w.Trainer.bag(w,trainer)
 	if bag==null:return 0
-	var id:=id_of(r);var n:int=mini(int(r.stock),bag.capacity(id)-bag.quantity(id))
+	var id:=id_of(r);var n:int=mini(limit,mini(int(r.stock),bag.capacity(id)-bag.quantity(id)))
 	if n<=0 or not bag.add(id,n):return 0
 	w.trainers[trainer].bag=bag.snapshot();r.stock-=n
 	w.totals.berry_bagged=int(w.totals.get("berry_bagged",0))+n
@@ -312,6 +380,11 @@ static func pickup(w,r:Dictionary,at:Vector2i,trainer:String)->int:
 static func nutrition(w,a:Dictionary,id:String,amount:int)->bool:
 	if not wild_food(id) or not a.alive or a.is_egg or a.hp<=0 or amount<=0 or not eligible(w,a):return false
 	var d:Dictionary=rows()[id];var p:Dictionary=w.Profiles.get_profile(a)
+	if d.get("forage_only",false):
+		if not p.get("edible_seed",false) or a.hunger<=0:return false
+		w.Birds.eat_seed(w,a,amount)
+		a.special_food_minute=w.minute
+		return true
 	var before:float=a.hunger;var thirst:float=a.thirst
 	a.hunger=maxf(0.0,before-Size.food_satiation(a,amount,float(d.nutrition),p))
 	w.Birds.credit_fruit(a,before)
@@ -322,7 +395,7 @@ static func nutrition(w,a:Dictionary,id:String,amount:int)->bool:
 	a.activity="eat_seed"
 	# Experience follows actual nutrition retained, not wasted food far in
 	# excess of the animal's meal budget.
-	w.Experience.nutrition(w,a,"seed",minf(float(amount)*float(d.nutrition),(before-a.hunger)*Size.food_demand(a,p)/Size.FOOD_UNIT_FACTOR)/8.0/Size.demand(a,p))
+	w.Experience.nutrition(w,a,"seed",minf(float(amount)*float(d.nutrition),(before-a.hunger)*Size.food_demand(a,p)/Size.FOOD_UNIT_FACTOR)/8.0/Size.demand(a,p),0,before-a.hunger)
 	w.totals.fruit_eaten=int(w.totals.get("fruit_eaten",0))+amount
 	w.event("eat_seed",a.uid,{"source_kind":"berry","berry":id,"amount":amount,"nutrition":float(d.nutrition)*amount,"hunger_before":before,"hunger_after":a.hunger,"thirst_before":thirst,"thirst_after":a.thirst,"taste":preference})
 	medical(w,a,id)
@@ -330,11 +403,22 @@ static func nutrition(w,a:Dictionary,id:String,amount:int)->bool:
 static func eat(w,a:Dictionary,r:Dictionary)->bool:
 	if r.get("kind")!="berry" or r.stock<=0 or a.hunger<20 or int(a.get("special_food_minute",-1))==w.minute or not eligible(w,a) or not w.SpecialFood.ready(w,a) or not contact(w,a,r):return false
 	var id:=id_of(r);var n:=mini(int(r.stock),Size.food_meal(a,float(rows()[id].nutrition),w.Profiles.get_profile(a)))
-	if not wild_food(id):return false
+	if not wild_food(id) or rows()[id].get("forage_only",false) and not w.Profiles.get_profile(a).get("edible_seed",false):return false
 	r.stock-=n
 	var source:Dictionary=w.resources.get(r.source,{})
 	if is_plant(source):source.environment.products.seed=mini(12,int(source.environment.products.seed)+n)
-	return nutrition(w,a,id,n)
+	var fed:=nutrition(w,a,id,n)
+	# The animal must actually eat and perceive the real donor. An unknown
+	# donor, a stolen pile, or food eaten far away cannot create friendship.
+	if fed and r.has("offered_by") and a.get("custody","")=="wild" and a.species_id!="HUMAN":
+		var donor:Dictionary=w.animals.get(r.offered_by,{})
+		var who:String=r.get("offer_owner","")
+		if not donor.is_empty() and donor.species_id=="HUMAN" and w.HumanNPC.owner(donor)==who and w.trainers.has(who) and w.Defense.human_visible(w,a,donor):
+			var rel:Dictionary=w.Trainer.relation(a,who)
+			if int(rel.last_contact)<0 or w.minute-int(rel.last_contact)>=60:
+				w.Relations.interaction(a,who,"offering",1,w.minute)
+				w.event("wild_offering_accepted",a.uid,{"resource":r.id,"berry":id,"owner":who})
+	return fed
 static func harvest_for(w,a:Dictionary,r:Dictionary)->bool:
 	if not is_plant(r) or not wild_food(id_of(r)) or a.hunger<20 or int(a.get("special_food_minute",-1))==w.minute or not eligible(w,a) or not w.SpecialFood.ready(w,a) or not contact(w,a,r):return false
 	var count:=Size.food_meal(a,float(rows()[id_of(r)].nutrition),w.Profiles.get_profile(a))
@@ -349,19 +433,27 @@ static func forage(w,a:Dictionary,local_only:bool=false,contact_only:bool=false)
 	if w.Entities.Buildings.animal_supply(w,a,false,contact_only or local_only):return true
 	var here:Vector2i=w.pos(a.cell);var radius:=1 if contact_only else 3 if local_only else 24 if a.hunger>=70 else 12
 	var options:Array=[]
+	# Read-only query-local profile and food catalog; all intake and
+	# movement still use the native transaction after ranking.
+	var profile:Dictionary=w.Profiles.get_profile(a)
+	var demand:float=Size.food_demand(a,profile)
+	var catalog:=rows()
+	var rejects:Dictionary=w.FoodSearch.rejection_index(w,a)
 	for kind in ["berry","shrub"]:
 		for key in w.indexed_resource_ids(kind,here,radius):
 			var r:Dictionary=w.resources[key]
-			if kind=="shrub" and not is_plant(r):continue
-			if not wild_food(id_of(r)):continue
+			var item:=id_of(r)
+			# The exact query-local catalog already owns both tests. Avoid
+			# repeated mutex acquisitions for every visible shrub and fruit.
+			if not catalog.has(item) or not bool(catalog[item].get("wild_food",true)):continue
 			var n:int=int(r.stock) if kind=="berry" else int(r.environment.products.fruit)
 			if n<=0:continue
 			var dist:int=w.distance(here,w.pos(r.cell))
-			if dist>radius or w.FoodSearch.rejected(w,a,key,w.pos(r.cell)):continue
+			if dist>radius or w.FoodSearch.indexed_rejected(rejects,key,w.pos(r.cell)):continue
 			if contact_only and not contact(w,a,r):continue
-			var value:float=minf(float(a.hunger),Size.food_satiation(a,n,float(rows()[id_of(r)].nutrition),w.Profiles.get_profile(a)))-float(dist)*0.16*Size.EXERTION_HUNGER
+			var value:float=minf(float(a.hunger),Size.food_satiation(a,n,float(catalog[item].nutrition),profile,demand))-float(dist)*0.16*Size.EXERTION_HUNGER
 			if value<=0:continue
-			options.append({"id":key,"distance":dist,"score":value/(1.0+dist)*(1.4 if kind=="berry" else 1.0)*taste_factor(a,id_of(r))})
+			options.append({"id":key,"distance":dist,"score":value/(1.0+dist)*(1.4 if kind=="berry" else 1.0)*taste_factor(a,item)})
 	if w.Profiles.aquatic_resident(a) and not contact_only:options=w.FoodSearch.rank_shore_fruit(w,a,options)
 	options.sort_custom(func(x,y):return x.score>y.score if x.score!=y.score else x.id<y.id)
 	for entry in options.slice(0,6):
@@ -372,8 +464,8 @@ static func forage(w,a:Dictionary,local_only:bool=false,contact_only:bool=false)
 		elif w.Profiles.aquatic_resident(a):
 			# A fish may eat at a reachable shore, never walk onto dry land.
 			for q in entry.get("shore_goals",[]):
-				if q!=here and w.FoodSearch.navigate_to(w,a,q):return true
-		elif w.SpecialFood.approach_source(w,a,w.pos(r.cell)):return true
+				if q!=here and w.FoodSearch.navigate_to(w,a,q,r.id):return true
+		elif w.SpecialFood.approach_source(w,a,w.pos(r.cell),r.id):return true
 	return false
 static func root_near(w,p:Vector2i)->String:
 	var best:="";var distance:=13
@@ -389,7 +481,8 @@ static func can_plant(w,id:String,p:Vector2i)->bool:
 	for a in w.animals.values():
 		if a.alive and w.pos(a.cell)==p:return false
 	var root:=root_near(w,p)
-	if root=="":return false
+	if root=="" and not w.totals.get(w.Entities.Heightfield.Atlas.GEOGRAPHY,false):return false
+	if w.get_meta("planned_road_index",{}).has(p):return false
 	var s:Dictionary=w.Entities.soil_at(w,p)
 	if s.is_empty() or s.moisture<25 or s.fertility<20 or s.compaction>60:return false
 	return not w.resources.has("shrub:berry_%d_%d"%[p.x,p.y])
@@ -408,6 +501,7 @@ static func plant(w,id:String,p:Vector2i)->bool:
 		r.environment.medicinal_mix=mix_for(id,posmod(hash(key+":"+str(w.rng.seed)+":"+id),100))
 		r.environment.medicinal_mix_pending=false;r.environment.medicinal_withered=false;r.environment.medicinal_ripe_hours=0
 	r.capacity=w.Entities.capacity(r);r.stock=0;s.fertility-=3
+	if medicinal(id) and id!="APRIPLUM":w.event("rare_crop_planted","",{"resource":key,"item":id,"cell":w.xy(p)})
 	w.event("berry_planted","",{"resource":key,"berry":id,"cell":w.xy(p)})
 	return true
 static func plant_from_bag(w,id:String,at:Vector2i,trainer:String)->bool:
@@ -439,13 +533,34 @@ static func tend(w,r:Dictionary,at:Vector2i,needs:Dictionary,water:bool,owner:St
 		if not bag.remove("ECO_CANTEEN_FULL") or not bag.add("ECO_CANTEEN"):return false
 	else:
 		if not bag.remove("ECO_COMPOST"):return false
-	if not preload("res://runtime/ecology/ecology_player_survival.gd").spend(needs,2.0):return false
+	if not preload("res://runtime/ecology/ecology_player_survival.gd").labor(w,needs,owner,at,w.pos(r.cell),field,2.0):return false
 	var before:int=soil[field]
 	soil[field]+=delta
 	w.trainers[owner].bag=bag.snapshot()
 	w.totals["player_irrigation_water" if water else "player_compost_applied"]=int(w.totals.get("player_irrigation_water" if water else "player_compost_applied",0))+(5 if water else 1)
 	w.event("player_crop_tended" if owner==w.Trainer.PLAYER else "human_crop_tended","",{"owner":owner,"resource":r.id,"field":field,"before":before,"after":soil[field],"input":"ECO_CANTEEN_FULL" if water else "ECO_COMPOST"})
 	return true
+# Hourly collection only if actual empty offerings have expired. Protect
+# live targets and competition venues; never erase an outstanding job.
+static func retire_offerings(w)->int:
+	var candidates:Array=[]
+	for id in w.resource_kind_index.get("berry",[]) if w.kanto_test_profile else w.resources:
+		var r:Dictionary=w.resources.get(id,{})
+		if r.get("kind")=="berry" and r.has("offered_by") and r.stock==0 and w.minute-int(r.picked_minute)>=1440:candidates.append(id)
+	if candidates.is_empty():return 0
+	var busy:Dictionary={}
+	for rows in [w.animals,w.habitat_records]:
+		for a in rows.values():
+			for key in ["target","attached"]:busy[a.get(key,"")]=true
+			var search:Dictionary=a.get("forage_search",{})
+			if int(search.get("until",-1))>w.minute:busy[search.get("resource","")]=true
+			for key in ["rt_walk","rt_space"]:busy[a.get(key,{}).get("journey",{}).get("resource","")]=true
+	for s in w.duels.values():busy[s.get("competition",{}).get("resource","")]=true
+	for g in w.tribes.values():busy[g.get("mission",{}).get("resource","")]=true
+	var count:=0
+	for id in candidates:
+		if not busy.has(id) and w.retire_empty_berry(id):count+=1
+	return count
 static func loose_hourly(w,r:Dictionary)->void:
 	if r.stock<=0:return
 	var p:Vector2i=w.pos(r.cell);var s:Dictionary=w.Entities.soil_at(w,p)
@@ -488,10 +603,16 @@ static func feed_from_bag(w,id:String,uid:String,trainer:String)->bool:
 	if bag==null or bag.quantity(id)<1 or a.is_empty() or a.get("trainer_id")!=trainer or not a.alive or a.is_egg or a.hp<=0 or w.duel_of(uid)!="":return false
 	if not eligible(w,a) or (a.hunger<=0 and a.thirst<=0):
 		if not medical(w,a,id):return false
-		bag.remove(id);w.trainers[trainer].bag=bag.snapshot();return true
+		bag.remove(id);w.trainers[trainer].bag=bag.snapshot()
+		Partner.note(w,a,trainer,"care",w.individual.catalog.display_name("items",id));w.Experience.witnessed_care(w,a,trainer);return true
 	if not bag.remove(id):return false
 	w.trainers[trainer].bag=bag.snapshot()
-	return nutrition(w,a,id,1)
+	var fed:=nutrition(w,a,id,1)
+	if fed:
+		var preference:=taste(a,id)
+		Partner.note(w,a,trainer,"food",w.individual.catalog.display_name("items",id)+(" · 喜欢的口味" if preference>0 else ""),int(preference>0))
+		w.Experience.witnessed_care(w,a,trainer)
+	return fed
 static func art_key(r:Dictionary)->String:
 	if not is_plant(r):return "fruit:"+id_of(r)
 	var n:=stage(r);var id:=id_of(r)
@@ -526,7 +647,9 @@ static func fruit_image(id:String)->Image:
 	var key:="fruit:"+id
 	if images.has(key):return images[key]
 	var im:=Image.new()
-	if im.load(ProjectSettings.globalize_path("res://runtime/ecology/data/berries/fruit_"+id+".png"))!=OK:return null
+	var path:String="res://runtime/ecology/data/berries/fruit_"+id+".png"
+	if rows().get(id,{}).get("forage_only",false):path="res://"+str(rows()[id].icon.path)
+	if im.load(ProjectSettings.globalize_path(path))!=OK:return null
 	var used:=im.get_used_rect()
 	if used.size.x>0 and used.size.y>0:im=im.get_region(used)
 	images[key]=im;return im

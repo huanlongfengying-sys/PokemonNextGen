@@ -35,6 +35,22 @@ func round_trip(w:Model,ids:Array,goals:Dictionary,max_ticks:int)->Dictionary:
 	return {"arrived":arrived,"overlaps":overlaps,"illegal":illegal}
 func run()->void:
 	var w:=fixture()
+	var source:=Model.new();source.setup()
+	var cases:=0;var errors:=0
+	for original in source.animals.values():
+		for mode in range(7):
+			var b:Dictionary=original.duplicate(true)
+			if mode!=0:
+				b.attached="";b.erase("rt_space");b.erase("rt_air");b.erase("rt_position")
+				b.space_airborne=mode==5
+			if mode in [2,4,5,6]:b.rt_position=[12.5,43.875]
+			if mode==3:b.rt_space={"point":[2.125,3.5,24.25]}
+			if mode==4:b.rt_air=[12.0,13.0,14.0]
+			if mode==6:b.alive=false;b.corpse_height=13.25
+			var expected:=Space.location(source,b,source.pos(b.cell),int(b.get("flight_level",0)),Space.airborne(b))
+			if expected!=Space.current_point(source,b):errors+=1
+			cases+=1
+	check(cases>0 and errors==0,"current position matches full projection across %d samples"%cases)
 	var ids:Array=[]; var goals:Dictionary={}
 	for y in [40,43]:
 		for x in [9,13,17]:

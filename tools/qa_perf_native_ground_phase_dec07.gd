@@ -1,4 +1,4 @@
-﻿extends SceneTree
+extends SceneTree
 const S=preload("res://runtime/ecology/ecology_kanto_region_session.gd")
 const Dense=preload("res://tools/qa_formal_dense_fixture.gd")
 func _initialize()->void:call_deferred("run")
@@ -24,7 +24,8 @@ func run()->void:
 	var b:=S.restore_native(id,state.duplicate(true))
 	state.clear()
 	if a==null or b==null:print("WALK_RESTORE_FAIL");quit(1);return
-	a.set_meta("native_ground_run",true);a.set_meta("native_ground_phase_reuse",false);b.set_meta("native_ground_run",true);b.set_meta("native_ground_phase_reuse",true)
+	var compare_phase:bool="--phase-reuse" in OS.get_cmdline_user_args()
+	a.set_meta("native_ground_run",compare_phase);a.set_meta("native_ground_phase_reuse",false);b.set_meta("native_ground_run",true);b.set_meta("native_ground_phase_reuse",true)
 	var old_us:=0;var new_us:=0;var peak_duels:=0
 	for i in range(16):
 		# Alternate order to reduce first-run cache bias.
@@ -47,7 +48,7 @@ func run()->void:
 								if x.animals[uid][key]!=y.animals[uid].get(key):print("ACTOR_DIFF ",uid," ",key," ",x.animals[uid][key]," / ",y.animals[uid].get(key))
 							break
 			quit(1);return
-	print("NATIVE_GROUND_RUN_EXACT admitted=",admitted.size()," steps=480 snapshots=16 duels=",peak_duels," uncached_ms=",old_us/1000.0," cached_ms=",new_us/1000.0," native_ground_run_actors=",b.get_meta("native_ground_run_actors",0)," packed_reuses=",b.get_meta("native_ground_packed_reuses",0))
+	print("NATIVE_GROUND_RUN_EXACT admitted=",admitted.size()," steps=480 snapshots=16 duels=",peak_duels," uncached_ms=",old_us/1000.0," cached_ms=",new_us/1000.0," native_ground_run_actors=",b.get_meta("native_ground_run_actors",0)," packed_reuses=",b.get_meta("native_ground_packed_reuses",0)," blocked=",b.get_meta("native_ground_run_blocked",0)," phase_comparison=",compare_phase)
 	quit(0 if admitted.size()>=100 and int(b.get_meta("native_ground_run_actors",0))>=100 else 1)
 
 

@@ -57,9 +57,19 @@ static func center(w,a:Dictionary)->Variant:
 static func resource(w,a:Dictionary)->String:
 	if w.resources.has(a.get("attached","")): return a.attached
 	if w.resources.has(a.get("target","")) and a.activity in ["crawl","fly","drink","eat_leaf","eat_seed","nectar","sleep","rest","search_failed","graze","climb"]: return a.target
+	var search:Dictionary=a.get("forage_search",{})
+	var id:String=search.get("resource","")
+	if int(search.get("until",-1))>w.minute and w.resources.has(id) and a.hunger>=20 and not search.get("patrol",false):return id
 	return ""
+const Berries=preload("res://runtime/ecology/ecology_berries.gd")
+static func fruit_stock(r:Dictionary)->int:
+	if r.kind=="berry":return int(r.stock) if Berries.wild_food(Berries.id_of(r)) else 0
+	if Berries.is_plant(r) and Berries.wild_food(Berries.id_of(r)):return int(r.environment.products.fruit)
+	return -1
 static func demand(a:Dictionary,r:Dictionary)->bool:
 	if r.kind=="water": return a.thirst>=25
+	var fruit:=fruit_stock(r)
+	if fruit>=0:return fruit>0 and a.hunger>=20
 	if r.kind in ["tree","shrub","grass","reed","moss","litter"] and (a.sleep_pressure>=25 or a.activity in ["sleep","climb"]): return true
 	var diet:String=Profiles.get_profile(a).get("diet","")
 	return a.hunger>=20 and (r.kind==diet or (diet=="tree" and r.kind=="leaf"))
@@ -87,10 +97,14 @@ static func contested(w,a:Dictionary,b:Dictionary)->Dictionary:
 	if id!="" and id==resource(w,b):
 		var r:Dictionary=w.resources[id]
 		var local:Variant=local_resource_center(w,a,b,r)
-		if local!=null and demand(a,r) and demand(b,r):
-			var scarce:bool=float(r.stock)<=maxf(2.0,float(r.capacity)*0.45)
+		var fruit:=fruit_stock(r)
+		if local!=null and (fruit>0 if fruit>=0 else r.stock>0) and demand(a,r) and demand(b,r):
+			var scarce:bool=fruit<=2 if fruit>=0 else float(r.stock)<=maxf(2.0,float(r.capacity)*0.45)
 			if r.kind=="tree": scarce=scarce or r.occupants.size()>=maxi(1,w.Entities.tree_slots(r)-1)
 			if scarce: return {"kind":"resource","resource":id,"center":w.xy(local)}
+	if a.species_id=="HUMAN" and b.species_id=="HUMAN":
+		var ours:String=w.Tribes.group_of(w,a.uid);var theirs:String=w.Tribes.group_of(w,b.uid)
+		if ours!="" and theirs!="" and w.Tribes.Diplomacy.truce(w,w.tribes[ours],w.tribes[theirs]):return {}
 	var home:Variant=center(w,a)
 	var intent:=Strategy.region_goal(w,a)
 	if home!=null and intent not in ["avoid","recover"] and (Profiles.territoriality(a)>=0.65 or rival_groups(w,a,b) and Profiles.territoriality(a)>=0.30 or intent=="expand") and w.Defense.grounded(a) and w.Defense.grounded(b) and a.energy>=50 and a.sleep_pressure<65 and w.distance(w.pos(a.cell),home)<=(6 if intent=="expand" else 4) and w.distance(w.pos(b.cell),home)<=(5 if intent=="expand" else 3):
@@ -150,6 +164,9 @@ static func yield_to(w,loser:Dictionary,winner:Dictionary,claim:Dictionary)->voi
 	relationship_loss(w,loser,winner)
 	if loser.hp>0 and loser.alive:
 		w.SpatialMotion.release(loser)
+		if claim.kind=="resource" and fruit_stock(w.resources.get(claim.resource,{"kind":""}))>=0:
+			w.FoodSearch.reject(w,loser,claim.resource,w.pos(claim.center),"competition_yielded")
+		w.FoodSearch.abandon(loser)
 		w.Defense.alert(w,loser,winner.uid,w.pos(winner.cell),"competition")
 		if w.Defense.active(loser):
 			var goal:Vector2i=w.Defense.escape_goal(w,loser,w.pos(winner.cell))
@@ -164,19 +181,17 @@ static func tick(w)->void:
 static func advance_tick(w,state:Dictionary)->bool:
 	if state.is_empty():
 		if not w.kanto_test_profile or not w.realtime_combat_enabled or w.minute%5!=0: return true
-		var bins:Dictionary={}; var ids:Array=w.animals.keys(); ids.sort()
+		var bins:Dictionary={}; var ids:Array=w.animals.keys(); ids.sort();var eligible:Array=[]
 		for uid in ids:
 			var a:Dictionary=w.animals[uid]
 			if not ready(w,a): continue
+			eligible.append(uid)
 			var p:Vector2i=w.pos(a.cell); var k:=Vector2i(floori(p.x/4.0),floori(p.y/4.0))
 			if not bins.has(k): bins[k]=[]
 			bins[k].append(uid)
 		# A bounded rotating admission queue, following the existing stable-UID
 		# tick buckets. Independent regions must not starve behind early UIDs.
 		var regional_counts:Dictionary={}; var handled:Dictionary={}
-		var eligible:Array=[]
-		for uid in ids:
-			if ready(w,w.animals[uid]): eligible.append(uid)
 		var offset:int=posmod(int(w.minute/5),eligible.size()) if eligible.size()>6 else 0
 		state.merge({"bins":bins,"eligible":eligible,"offset":offset,"regional_counts":regional_counts,"handled":handled,"cursor":0})
 	var eligible:Array=state.eligible
@@ -283,20 +298,57 @@ static func group_claim(w,s:Dictionary)->Dictionary:
 	for e in w.recent_events("tribe_conflict_intent"):
 		if e.data.session==s.id:return e.data
 	return {}
+# The original claim remains immutable. Outsiders only lend real
+# combat support; they never become tribal members or own the resource.
+static func contest_sides(w,s:Dictionary)->Array:
+	var claim:=group_claim(w,s)
+	if claim.is_empty():return []
+	var sides:Array=claim.sides.duplicate(true)
+	for e in w.recent_events("group_member_joined"):
+		if e.data.get("session")==s.id and e.uid in s.ids and int(e.data.side) in [0,1] and e.uid not in sides[int(e.data.side)]:sides[int(e.data.side)].append(e.uid)
+	return sides
+static func support_edges(w,s:Dictionary,actor:Dictionary,side:int)->Array:
+	if side not in [0,1] or actor.is_empty() or actor.species_id!="HUMAN" or w.duel_of(actor.uid)!="" or not w.Realtime.Group.live_member(w,actor) or not w.Realtime.native_ready(actor) or s.rt.ending!="":return []
+	var sides:=contest_sides(w,s)
+	if sides.size()!=2:return []
+	var who:String=w.HumanNPC.owner(actor);var at:Vector2i=w.pos(actor.cell)
+	var nearby:=false
+	for uid in sides[side]:
+		var ally:Dictionary=w.animals[uid]
+		if not ally.alive or ally.hp<=0 or s.rt.get("retired",{}).has(uid):continue
+		if ally.species_id=="HUMAN" and w.HumanNPC.owner(ally)==who:continue
+		# No guaranteed safe side for an unfamiliar human, even when the
+		# player attacks that side's rival.
+		if int(w.Trainer.relation(ally,who).trust)<8 or w.Relations.interaction_attitude(ally,who,w.minute)<=0:return []
+		if w.Trainer.physical_contact(w,at,ally,5):nearby=true
+	if not nearby:return []
+	var edges:Array=[]
+	for uid in sides[1-side]:
+		var enemy:Dictionary=w.animals[uid]
+		if not enemy.alive or enemy.hp<=0 or s.rt.get("retired",{}).has(uid):continue
+		if w.Trainer.physical_contact(w,at,enemy,5) and w.Realtime.connected_pair(w,actor,enemy):edges.append({"source":actor.uid,"target":uid,"self_intent":true})
+	return edges
+static func support_side(w,s:Dictionary,target:String)->int:
+	var sides:=contest_sides(w,s)
+	if sides.size()!=2:return -1
+	for i in range(2):
+		if target in sides[i]:return 1-i
+	return -1
 static func settle_group(w,s:Dictionary,result:String)->void:
 	var row:=group_claim(w,s)
 	if row.is_empty():return
+	var sides:=contest_sides(w,s)
 	var damage:Array=[0,0];var actual:=0
 	for e in w.recent_events("hit"):
 		if e.data.get("session","")!=s.id:continue
 		for i in range(2):
-			if e.data.attacker in row.sides[i] and e.uid in row.sides[1-i]:
+			if e.data.attacker in sides[i] and e.uid in sides[1-i]:
 				damage[i]+=int(e.data.amount);actual+=1
 	var winner:=-1
 	if result in ["knockout","round_limit"] and actual>0:
 		var standing:Array=[0,0]
 		for i in range(2):
-			for uid in row.sides[i]:
+			for uid in sides[i]:
 				if w.animals[uid].hp>0 and w.animals[uid].alive and not s.rt.get("retired",{}).has(uid):standing[i]+=1
 		if standing[0]>0 and standing[1]==0 and damage[0]>0:winner=0
 		elif standing[1]>0 and standing[0]==0 and damage[1]>0:winner=1
@@ -309,7 +361,11 @@ static func settle_group(w,s:Dictionary,result:String)->void:
 			for uid in row.sides[1-winner]:
 				var loser:Dictionary=w.animals[uid]
 				if not leader.is_empty() and loser.alive and loser.hp>0 and w.duel_of(uid)=="":yield_to(w,loser,leader,row.claim)
-	w.event("tribe_conflict_ended",s.ids[0],{"session":s.id,"sides":row.sides,"claim":row.claim,"damage":damage,"winner":winner,"result":result})
+	var receipt:Dictionary={"session":s.id,"sides":row.sides,"claim":row.claim,"damage":damage,"winner":winner,"result":result}
+	if sides!=row.sides:receipt.participants=sides
+	w.event("tribe_conflict_ended",s.ids[0],receipt)
+	if winner>=0 and row.claim.kind=="territory":
+		w.event("territory_victory",row.sides[winner][0],{"tribe":row.tribes[winner],"other":row.tribes[1-winner],"cell":row.claim.center.duplicate(),"amount":damage[winner]})
 static func settle(w,s:Dictionary,result:String)->void:
 	var a:Dictionary=w.animals[s.ids[0]]; var b:Dictionary=w.animals[s.ids[1]]
 	for p in [a,b]:

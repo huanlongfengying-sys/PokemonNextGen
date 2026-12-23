@@ -6,6 +6,7 @@ const Profiles=preload("res://runtime/ecology/ecology_profiles.gd")
 const Body=preload("res://runtime/ecology/ecology_body.gd")
 const Motor=preload("res://runtime/ecology/ecology_motor.gd")
 const Stamina=preload("res://runtime/ecology/ecology_combat_stamina.gd")
+const SpecialBattle=preload("res://runtime/ecology/ecology_special_battle.gd")
 const STATS=["ATTACK","DEFENSE","SPECIAL_ATTACK","SPECIAL_DEFENSE","SPEED"]
 const ENERGY_TYPES=["NORMAL","FIRE","WATER","ELECTRIC","GRASS","ICE","FIGHTING","POISON","GROUND","FLYING","PSYCHIC","BUG","ROCK","GHOST","DRAGON","DARK","STEEL","FAIRY"]
 const IMMUTABLE=["MULTITYPE","STANCECHANGE","SCHOOLING","COMATOSE","SHIELDSDOWN","DISGUISE","RKSYSTEM","BATTLEBOND","POWERCONSTRUCT","GULPMISSILE","ICEFACE","ASONE","ZERO TO HERO","TERASHIFT"]
@@ -15,6 +16,22 @@ static func trait_state(w,a:Dictionary)->Dictionary:
 	return {"types":types(w,a).duplicate(),"ability":ability(a)}
 static func valid_trait_value(p:Variant)->bool:
 	return p is Dictionary and p.size()==2 and valid_types(p.get("types")) and p.get("ability") is String and not p.ability.is_empty()
+static func traceable(id:String)->bool:
+	return id not in IMMUTABLE+["","NONE","TRACE","IMPOSTER","NEUTRALIZINGGAS","ILLUSION","WONDERGUARD"]
+static func trace_entry(w,s:Dictionary,a:Dictionary)->void:
+	if ability(a,w)!="TRACE" or a.has("battle_trait") or a.has("battle_transform"):return
+	var special:=SpecialBattle.state(w,a)
+	if not special.is_empty() and special.get("kind")!="mega":return
+	for uid in s.ids:
+		if uid==a.uid or s.rt.get("retired",{}).has(uid) or not w.Realtime.Group.opposing(s,a.uid,uid):continue
+		var b:Dictionary=w.animals[uid]
+		var id:=ability(b,w)
+		if not b.alive or b.hp<=0 or not traceable(id) or not w.Realtime.Cognition.visible(w,a,b):continue
+		var projection:Dictionary={"session":s.id,"move":"TRACE","attack":0,"types":types(w,a).duplicate(),"ability":id}
+		a.battle_trait=projection
+		w.event("ability_trace",a.uid,{"source":uid,"source_species":shape(b),"species":shape(a),"projection":projection.duplicate(true)})
+		w.Relations.remember(a,{"kind":"ability_revealed","minute":w.minute,"data":{"ability":"TRACE","detail":id}})
+		return
 static func trait_next(spec:Dictionary,prior:Dictionary,other:Dictionary)->Dictionary:
 	var out:=prior.duplicate(true)
 	match str(spec.get("mode","")):
@@ -27,7 +44,7 @@ static func trait_next(spec:Dictionary,prior:Dictionary,other:Dictionary)->Dicti
 			if prior.ability not in IMMUTABLE and other.ability not in IMMUTABLE and other.ability!="NONE" and (spec.mode!="ability_swap" or prior.ability!="NONE"):out.ability=other.ability
 	return out
 static func trait_permits(s:Dictionary,a:Dictionary,b:Dictionary)->bool:
-	return not s.get("group",false) and not s.has("cave") and not a.has("battle_transform") and not b.has("battle_transform")
+	return not s.get("group",false) and not s.has("cave") and not a.has("battle_transform") and not b.has("battle_transform") and not s.rt.get("special_forms",{}).has(a.uid) and not s.rt.get("special_forms",{}).has(b.uid)
 static func trait_apply(w,s:Dictionary,a:Dictionary,b:Dictionary,spec:Dictionary,move:String,attack:int)->Dictionary:
 	var recipient:Dictionary=a if spec.recipient=="self" else b
 	var counterpart:Dictionary=b if spec.recipient=="self" else a
@@ -87,25 +104,58 @@ static func valid_conversion_shape(row:Dictionary,move:String)->bool:
 	if row.size()!=3 or not source is Dictionary or source.size()!=4 or not source.get("move") is String or source.get("element") not in ENERGY_TYPES or source.get("type") not in ENERGY_TYPES or not Stamina.integer(source.get("serial")) or (source.serial!=0 if move in ["CONVERSION","CAMOUFLAGE"] else source.serial<1):return false
 	return row.get("trait") is Dictionary and row.trait.get("changed",false) and not row.trait.get("woke",true) and valid_trait_receipt(row.trait,{"mode":"type_set","value":source.type}) and (source.type==source.element if move in ["CONVERSION","CAMOUFLAGE"] else true)
 static func shape(a:Dictionary)->String:
-	return str(a.get("battle_transform",{}).get("species",a.species_id))
+	return Profiles.form_shape(a)
+static func tera_state(w,a:Dictionary)->Dictionary:
+	var p:=SpecialBattle.state(w,a)
+	return p if p.get("kind")=="tera" else {}
 static func types(w,a:Dictionary)->Array:
+	var special:=tera_state(w,a)
+	if not special.is_empty():return special.original.duplicate() if special.type=="STELLAR" else [special.type]
 	return a.get("battle_trait",{}).get("types",w.individual.catalog.get_record("species",shape(a)).get("types",[]))
-static func ability(a:Dictionary)->String:
-	return str(a.get("battle_trait",{}).get("ability",a.get("battle_transform",{}).get("ability",a.ability)))
+static func raw_ability(a:Dictionary)->String:
+	if a.has("special_form_id") and not Profiles.BattleForms.ROWS.get(a.special_form_id,{}).has("gmax_move"):return str(a.get("battle_trait",{}).get("ability",Profiles.BattleForms.ROWS.get(a.special_form_id,{}).get("ability",a.get("ability","NONE"))))
+	return str(a.get("battle_trait",{}).get("ability",a.get("battle_transform",{}).get("ability",a.get("ability","NONE"))))
+## Query the finite current battle roster, never the entire ecology.
+## The inherited/projected ability is not rewritten by suppression.
+static func gas_source(s:Dictionary,actors:Dictionary)->String:
+	if s.get("phase","")!="realtime":return ""
+	var retired:Dictionary=s.get("rt",{}).get("retired",{})
+	for uid in s.ids:
+		var other:Dictionary=actors.get(uid,{})
+		if other.get("alive",false) and other.get("hp",0)>0 and not retired.has(uid) and raw_ability(other)=="NEUTRALIZINGGAS":return uid
+	return ""
+static func ability(a:Dictionary,w=null)->String:
+	var id:=raw_ability(a)
+	if w==null or id in IMMUTABLE or id in ["NEUTRALIZINGGAS","NONE"]:return id
+	var s:Dictionary=w.duels.get(w.duel_of(a.uid),{})
+	if s.is_empty() or s.get("rt",{}).get("retired",{}).has(a.uid):return id
+	return "NONE" if gas_source(s,w.animals)!="" else id
 static func stat(a:Dictionary,key:String,base:float)->float:
+	if a.has("special_form_id"):return float(preload("res://runtime/pokemon_individual.gd").stats_for_species(a,Profiles.BattleForms.ROWS.get(a.special_form_id,{})).get(key,base))
 	return float(a.get("battle_transform",{}).get("stats",{}).get(key,base))
 static func recipes(w,s:Dictionary,a:Dictionary,b:Dictionary)->Array:
 	var out:Array=[]
+	var probe:Dictionary=a
+	if a.species_id=="DITTO":
+		probe=a.duplicate(false)
+		probe.battle_transform={"species":b.species_id}
 	for slot in b.moves:
 		var p:Dictionary=w.Realtime.CopySkill.native_recipe(w,slot.id)
-		if not p.is_empty() and w.Realtime.CopySkill.usable(w,s,a,{"recipe":p}) and not out.has(p): out.append(p)
+		if not p.is_empty() and w.Realtime.CopySkill.usable(w,s,probe,{"recipe":p}) and not out.has(p): out.append(p)
+		if out.size()>=4:break
 	return out
+static func compatible_body(a:Dictionary,b:Dictionary)->bool:
+	if Profiles.get_profile(a).body==Profiles.get_profile(b).body:return true
+	# Ditto can assume a larger grounded envelope without changing its
+	# ecological locomotion. Air, water and burrow transitions are still
+	# owned by their physical solvers; never teleport a transformed body.
+	return a.species_id=="DITTO" and not Profiles.air_support(b) and not Profiles.aquatic_resident(b) and not a.has("rt_air") and not b.has("rt_air") and not b.has("underground") and b.species_id!="HUMAN"
 static func offer(w,s:Dictionary,a:Dictionary)->Dictionary:
-	if s.get("group",false) or s.has("cave") or s.has("predator") or s.has("defender") or s.has("bird_conflict") or a.has("body_shape") or a.has("battle_transform") or a.has("battle_trait"): return {}
+	if s.get("group",false) or s.has("cave") or s.has("predator") or s.has("defender") or s.has("bird_conflict") or a.has("body_shape") or a.has("battle_transform") or a.has("battle_trait") or not SpecialBattle.state(w,a).is_empty(): return {}
 	if not w.spatial_motion_enabled or not w.size_variation_enabled: return {}
 	var uid:String=w.Realtime.Group.opponent(s,a.uid)
 	var b:Dictionary=w.animals[uid]
-	if not b.alive or b.hp<=0 or b.has("body_shape") or b.has("battle_transform") or b.has("battle_trait") or Profiles.get_profile(a).body!=Profiles.get_profile(b).body: return {}
+	if not b.alive or b.hp<=0 or b.has("body_shape") or b.has("battle_transform") or b.has("battle_trait") or not SpecialBattle.state(w,b).is_empty() or not compatible_body(a,b): return {}
 	if not w.Realtime.Cognition.visible(w,a,b): return {}
 	var moves:=recipes(w,s,a,b)
 	if moves.is_empty(): return {}
@@ -119,6 +169,14 @@ static func offer(w,s:Dictionary,a:Dictionary)->Dictionary:
 	var pos:=Motor.point3(w,a)
 	if not w.SpatialMotion.solid_clear(w,probe,pos,pos) or w.SpatialMotion.collision_count(w,probe,pos,true)>0: return {}
 	return p
+static func imposter(w,s:Dictionary,a:Dictionary)->bool:
+	if a.ability!="IMPOSTER" or a.species_id!="DITTO" or s.get("phase")!="realtime" or s.rt.ticks!=0 or s.rt.launched!=0:return false
+	var p:=offer(w,s,a)
+	if p.is_empty():return false
+	p.attack=0;p.tick=0;p.session=s.id
+	a.battle_transform=p.duplicate(true)
+	w.event("ability_imposter",a.uid,{"form":p.duplicate(true)})
+	return true
 static func apply(w,s:Dictionary,a:Dictionary,m:Dictionary)->Dictionary:
 	if not Stamina.valid_cost(m.attack,"TRANSFORM"): return {}
 	var p:=offer(w,s,a)
@@ -139,13 +197,17 @@ static func same_offer(w,a:Dictionary,b:Dictionary)->bool:
 static func selected(w,s:Dictionary,a:Dictionary)->Dictionary:
 	var form:Dictionary=a.get("battle_transform",{})
 	if form.is_empty(): return {}
+	var fallback:Dictionary={}
 	for p in form.recipes:
-		if Stamina.available(a,p.base) and w.Realtime.CopySkill.usable(w,s,a,{"recipe":p}) and w.Realtime.Program.executable(w,s,a,p): return p
-	return {}
+		if not Stamina.available(a,p.base) or not w.Realtime.CopySkill.usable(w,s,a,{"recipe":p}) or not w.Realtime.Program.executable(w,s,a,p):continue
+		if w.Realtime.Program.attack_power(w,p)>0.0:return p
+		if fallback.is_empty():fallback=p
+	return fallback
 static func valid(w,p:Variant)->bool:
 	if not p is Dictionary or p.size()!=9 or not p.get("source") is String or p.source.is_empty() or not p.get("species") in Profiles.FAMILY or not p.get("shiny") is bool or not p.get("ability") is String or not p.get("stats") is Dictionary or p.stats.size()!=5 or not p.get("recipes") is Array or p.recipes.is_empty() or p.recipes.size()>4 or not p.get("session") is String or not p.session.begins_with("spar:"): return false
 	for k in ["attack","tick"]:
-		if not Stamina.integer(p.get(k)) or p[k]<1: return false
+		if not Stamina.integer(p.get(k)) or p[k]<0: return false
+	if (p.attack==0)!=(p.tick==0):return false
 	if p.attack>6 or p.tick>1500: return false
 	var species:Dictionary=w.individual.catalog.get_record("species",p.species)
 	if species.is_empty() or p.ability not in species.abilities+species.hidden_abilities: return false
@@ -162,6 +224,17 @@ static func valid_traits(w,duels:Dictionary,actors:Dictionary,events:Array)->boo
 	var grants:Dictionary={};var prior_actions:Dictionary={}
 	for e in events:
 		var d:Dictionary=e.data
+		if e.kind=="ability_trace":
+			var p:Dictionary=d.get("projection",{})
+			if p.size()!=5 or p.get("move")!="TRACE" or p.get("attack")!=0 or not p.get("session") is String or not traceable(str(p.get("ability",""))) or not actors.has(e.uid) or not actors.has(d.get("source")) or d.source==e.uid:return false
+			var species:Dictionary=w.individual.catalog.get_record("species",str(d.get("species","")))
+			var other:Dictionary=w.individual.catalog.get_record("species",str(d.get("source_species","")))
+			if species.is_empty() or other.is_empty() or "TRACE" not in species.abilities+species.hidden_abilities or p.types!=species.types:return false
+			var source_trait:Dictionary=grants.get(p.session+"|"+d.source,{})
+			if p.ability not in other.abilities+other.hidden_abilities and source_trait.get("ability")!=p.ability:return false
+			var key:String=p.session+"|"+e.uid
+			if grants.has(key):return false
+			grants[key]=p
 		if e.kind=="battle_action" and d.get("rt",{}).get("field_condition",{}).get("kind")=="conversion":
 			var f:Dictionary=d.rt.field_condition
 			if not preload("res://runtime/ecology/ecology_skill_environment.gd").valid_receipt(f,d) or not actors.has(e.uid):return false
@@ -224,12 +297,18 @@ static func valid_traits(w,duels:Dictionary,actors:Dictionary,events:Array)->boo
 			if actors[uid].get("battle_trait",{})!=grants.get(s.id+"|"+uid,{}):return false
 	return true
 static func valid_history(w,duels:Dictionary,actors:Dictionary,events:Array)->bool:
-	if not valid_traits(w,duels,actors,events):return false
+	if not SpecialBattle.valid_history(w,duels,actors,events) or not valid_traits(w,duels,actors,events):return false
 	var grants:Dictionary={}; var releases:Dictionary={}; var floor_serial:=0
 	for e in events:
 		if e.kind=="battle_action": floor_serial=int(e.data.serial); break
 	for e in events:
 		var d:Dictionary=e.data
+		if e.kind=="ability_imposter":
+			var p:Variant=d.get("form")
+			if not valid(w,p) or p.attack!=0 or p.tick!=0 or not actors.has(e.uid) or not actors.has(p.source) or e.uid==p.source or actors[e.uid].species_id!="DITTO":return false
+			var key:String=p.session+"|"+e.uid
+			if grants.has(key):return false
+			grants[key]=p
 		if e.kind=="battle_action" and d.get("rt",{}).has("transform"):
 			var p:Variant=d.rt.transform
 			var key:String=d.session+"|"+e.uid
@@ -259,7 +338,7 @@ static func valid_history(w,duels:Dictionary,actors:Dictionary,events:Array)->bo
 		var p:Variant=a.battle_transform
 		if not valid(w,p) or not duels.has(p.session) or uid not in duels[p.session].ids or p.source not in duels[p.session].ids or p.source==uid or grants.get(p.session+"|"+uid,{})!=p or a.has("body_shape") or a.has("underground"): return false
 		var source:Dictionary=actors[p.source]
-		if source.species_id!=p.species or source.shiny!=p.shiny or source.ability!=p.ability or Profiles.get_profile(a).body!=Profiles.get_profile(source).body: return false
+		if source.species_id!=p.species or source.shiny!=p.shiny or source.ability!=p.ability or not compatible_body(a,source) or p.attack==0 and a.ability!="IMPOSTER": return false
 		var native:Dictionary=w.individual.stats(source)
 		for k in STATS:
 			if p.stats[k]!=native[k]: return false

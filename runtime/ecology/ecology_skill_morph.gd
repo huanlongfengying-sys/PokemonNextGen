@@ -44,7 +44,7 @@ static func factor(mix:Dictionary)->int:
 	return 85-floori(float(mix.get("NORMAL",0))*0.15)
 static func apply(w,s:Dictionary,a:Dictionary,m:Dictionary)->Dictionary:
 	var program:Dictionary=m.attack.program;var move:String=program.base
-	if a.has("body_shape") or a.is_egg or not a.alive or a.hp<=0 or a.has("underground") or not w.Defense.grounded(a) or not Stamina.valid_cost(m.attack,move): return {}
+	if a.has("body_shape") or a.has("dynamax_scale") or a.is_egg or not a.alive or a.hp<=0 or a.has("underground") or not w.Defense.grounded(a) or not Stamina.valid_cost(m.attack,move): return {}
 	var design:=compile(program.get("morph")) if move==ID else {"factor":factor(program.mix),"duration":DURATION}
 	if design.is_empty() or move not in [ID,"MINIMIZE"]:return {}
 	var p:Dictionary={"move":move,"factor":design.factor,"mix":program.mix.duplicate(),"started":w.minute,"until":w.minute+int(design.duration),"session":s.id,"attack":int(m.attack.id)}
@@ -212,8 +212,12 @@ static func valid_history(actors:Dictionary,events:Array,minute:int)->bool:
 			var target:String=e.uid if e.kind=="hit" else d.target
 			var scales:Array=d.get("body_form",[100,100])
 			if scales.size()!=2: return false
-			if known.has(source) and not same_witness(scales[0],witness(states.get(source,{}))): return false
-			if known.has(target) and not same_witness(scales[1],witness(states.get(target,{}))): return false
+			for pair in [[source,scales[0]],[target,scales[1]]]:
+				var v:Variant=pair[1]
+				if v is Dictionary and v.has("dynamax_scale"):
+					# SpecialBattle validates the activation and session witness.
+					if states.has(pair[0]) or not valid_witness(v):return false
+				elif known.has(pair[0]) and not same_witness(v,witness(states.get(pair[0],{}))):return false
 	for uid in actors:
 		var a:Dictionary=actors[uid]
 		if a.has("projection"):
@@ -247,7 +251,9 @@ static func witness(shape:Dictionary)->Variant:
 		return out
 	return shape.axes.duplicate() if shape.has("axes") else shape.get("factor",100)
 static func valid_witness(v:Variant)->bool:
-	if v is Dictionary:return v.has("parts") and not compile(v.merged({"duration":5})).is_empty()
+	if v is Dictionary:
+		if v.has("dynamax_scale"):return v.size()==1 and v.dynamax_scale in [1.5,2.0,2.5,3.0]
+		return v.has("parts") and not compile(v.merged({"duration":5})).is_empty()
 	return not compile({"factor":100,"duration":5,"axes":v}).is_empty() if v is Array else valid_factor(v)
 static func descriptor(v:Variant)->Dictionary:
 	if v is Dictionary:return v.duplicate(true)

@@ -1,11 +1,14 @@
 extends SceneTree
 const S=preload("res://runtime/ecology/ecology_kanto_region_session.gd")
-const OUT="res://.motion-unification/climate-100day-dec09/"
+var OUT:=OS.get_environment("HABITAT_QA_OUT")
+var trace_species:=OS.get_environment("HABITAT_QA_TRACE").split(",",false)
 var DAYS:int=maxi(2,int(OS.get_environment("HABITAT_QA_DAYS")))
 func _initialize():call_deferred("run")
 func bump(d:Dictionary,k:String,n:int=1)->void:d[k]=int(d.get(k,0))+n
 func run():
 	var id:=OS.get_environment("HABITAT_QA_REGION")
+	if OUT!="" and not OUT.ends_with("/"):OUT+="/"
+	if OUT!="" and not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(OUT)):print("QA_OUTPUT_DIR_MISSING");quit(2);return
 	if id=="":id="8,5"
 	var w:=S.create_at_epoch(id,360*96)
 	if w==null:print("SOAK_ERROR initial creation");quit(2);return
@@ -24,19 +27,19 @@ func run():
 		var end:=mini(goal,S.clock(w)+480)
 		while not S.advance_native_toward(w,end,0):pass
 		var elapsed:int=w.minute-start_minute
-		if elapsed%60==0:
-			var e:Array=w.events.filter(func(row):return row.minute>w.minute-60 and row.kind in ["remote_cohort_hunt","remote_branch_departure","remote_bird_courtship_progress","remote_nursery_clutch","nest_material","cohort_bout_action"])
+		if elapsed%60==0 and not trace_species.is_empty():
+			var e:Array=w.events.filter(func(row):return row.minute>w.minute-60 and row.kind in ["survival_contact_rejected","survival_navigation_stalled","regional_migration_started","remote_cohort_hunt","remote_branch_departure","remote_bird_courtship_progress","remote_nursery_clutch","nest_material","cohort_bout_action"])
 			for event in e:print("BIRD_EVENT ",JSON.stringify(event))
 		if elapsed%60==0:
 			var records:Dictionary=w.animals.duplicate(false)
 			w.HabitatOwner.snapshot_records(w,records)
 			for a in records.values():
-				if a.species_id in ["PIDGEY","SPEAROW"]:
+				if not trace_species.is_empty() and (not a.alive or a.species_id in trace_species):
 					if not a.alive and not reported.has(a.uid):
 						reported[a.uid]=true
-						print("BIRD_DEATH ",JSON.stringify({"minute":w.minute,"actor":a,"events":w.events.filter(func(e):return e.uid==a.uid or e.get("data",{}).get("prey","")==a.uid or e.get("data",{}).get("target","")==a.uid)}))
-					elif a.alive and w.minute%360==0:
-						print("BIRD_STATE ",JSON.stringify({"minute":w.minute,"uid":a.uid,"species":a.species_id,"gender":a.gender,"cell":a.cell,"hp":a.hp,"hunger":a.hunger,"thirst":a.thirst,"energy":a.energy,"activity":a.activity,"attached":a.attached,"seed_eaten":a.get("seed_eaten",0),"fruit_credit":a.get("bird_fruit_credit",0)}))
+						print("ACTOR_DEATH ",JSON.stringify({"minute":w.minute,"actor":a,"events":w.events.filter(func(e):return e.uid==a.uid or e.get("data",{}).get("prey","")==a.uid or e.get("data",{}).get("target","")==a.uid)}))
+					elif a.alive and w.minute%120==0:
+						print("ACTOR_STATE ",JSON.stringify({"minute":w.minute,"uid":a.uid,"species":a.species_id,"gender":a.gender,"cell":a.cell,"hp":a.hp,"hunger":a.hunger,"thirst":a.thirst,"energy":a.energy,"activity":a.activity,"attached":a.attached,"seed_eaten":a.get("seed_eaten",0),"fruit_credit":a.get("bird_fruit_credit",0),"body_temperature":a.get("body_temperature",0),"target":a.get("target",""),"memory":a.get("memory",[]),"recent":w.events.filter(func(e):return e.uid==a.uid).slice(-5)}))
 				if not a.alive or a.is_egg:continue
 				observed+=1;daily_observed+=1
 				if a.hunger>=95 or a.thirst>=95:
@@ -73,18 +76,20 @@ func run():
 			var restored:=S.restore_native(id,JSON.parse_string(JSON.stringify(s)))
 			var ok:bool=restored!=null
 			row["restore"]=ok;checkpoints[str(next_day)]=ok
-			if not ok:
+			if not ok and OUT!="":
 				var f:=FileAccess.open(OUT+"failed-"+id+"-day"+str(next_day)+".json",FileAccess.WRITE)
 				if f!=null:f.store_string(JSON.stringify(s));f.close()
 		if not retained or daily_severe>ceili(daily_observed*0.01):bad_days.append(next_day)
 		rows.append(row);print("SOAK_DAY ",JSON.stringify(row))
-		var report:=FileAccess.open(OUT+"daily-"+id+".json",FileAccess.WRITE)
-		if report!=null:report.store_string(JSON.stringify(rows));report.close()
+		if OUT!="":
+			var report:=FileAccess.open(OUT+"daily-"+id+".json",FileAccess.WRITE)
+			if report!=null:report.store_string(JSON.stringify(rows));report.close()
 		next_day+=1;daily_severe=0;daily_observed=0
 		# Keep the actual process responsive and release transient QA data.
 		await process_frame
 	var result:Dictionary={"region":id,"completed_days":next_day-1,"severe":severe,"observed":observed,"worst":worst,"bad_days":bad_days,"checkpoints":checkpoints,"final":rows.back(),"elapsed_ms":(Time.get_ticks_usec()-t)/1000.0}
 	result.ok=next_day==DAYS+1 and severe<=ceili(observed*0.01) and checkpoints.values().all(func(v):return v) and rows.all(func(row):return row.retained)
-	var out:=FileAccess.open(OUT+"result-"+id+".json",FileAccess.WRITE)
-	if out!=null:out.store_string(JSON.stringify(result));out.close()
+	if OUT!="":
+		var out:=FileAccess.open(OUT+"result-"+id+".json",FileAccess.WRITE)
+		if out!=null:out.store_string(JSON.stringify(result));out.close()
 	print("SOAK_RESULT ",JSON.stringify(result));quit(0 if result.ok else 1)

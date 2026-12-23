@@ -4,7 +4,6 @@ extends RefCounted
 const E=preload("res://runtime/ecology/ecology_player_equipment.gd")
 const S=preload("res://runtime/ecology/ecology_player_survival.gd")
 const Brain=preload("res://runtime/ecology/ecology_human_brain.gd")
-const H=preload("res://runtime/ecology/ecology_human_skill.gd")
 var mind:Dictionary=Brain.fresh()
 var project:=""
 var project_retry:Dictionary={}
@@ -16,6 +15,7 @@ var status:="手动"
 var goal:=""
 var cooldown:=0.0
 var last_world:=0
+var hygiene_minute:=-1
 var rejected:Dictionary={}
 var active_intent:Dictionary={}
 var radius:=24
@@ -234,9 +234,9 @@ func productive(g)->bool:
 		mind.home={"region":g.region_active,"cell":w.xy(g.cell)}
 		project="";g.live_save_dirty=true
 	# First equip already-owned usable tools, without flipping an equipped slot.
-	for item in ["ECO_SLEEPING_BAG","ECO_STONE_BLADE","ECO_STONE_HAMMER","ECO_TORCH","ECO_HIKING_BOOTS"]:
-		if bag.get(item,0)>0 and not g.player_equipment.slots.has(E.GOODS[item].slot):
-			g.queue_gear("equip",item);status="整理装备";return true
+	var gear:=Brain.equipment_choice(g.player_equipment,E.GOODS)
+	if gear!="":
+		g.queue_gear("equip",gear,true);return true
 	if bag.get("ECO_CANTEEN",0)>0 and bag.get("ECO_CANTEEN_FULL",0)==0 and int(project_retry.get("fill",-1))<=w.minute:
 		if search_work(g,"fill","储备饮水"):return true
 		project_retry.fill=w.minute+60
@@ -268,7 +268,7 @@ func productive(g)->bool:
 			var tools:=["ECO_FORGED_BLADE","ECO_METAL_BLADE","ECO_STONE_BLADE"] if step.item=="ECO_WOOD" else ["ECO_FORGED_HAMMER","ECO_METAL_HAMMER","ECO_STONE_HAMMER"] if step.item in ["ECO_STONE","ECO_RAW_METAL"] else []
 			for item in tools:
 				if bag.get(item,0)>0:
-					if g.player_equipment.slots.get("hand","")!=item:g.queue_gear("equip",item);return true
+					if g.player_equipment.slots.get("hand","")!=item:g.queue_gear("equip",item,true);return true
 					break
 			if search_work(g,"collect:"+str(step.item),"采集 "+name,32):return true
 		"fuel":
@@ -278,7 +278,7 @@ func productive(g)->bool:
 				if search_work(g,"station:"+str(step.station),"前往生产设施",32):return true
 			elif E.can_work(w,g.player_equipment,g.player_survival,step.recipe)=="" and E.heat_remaining(w,g.cell,E.RECIPES[step.recipe]):
 				task={"kind":"craft","item":step.item,"before":bag.get(step.item,0)}
-				g.queue_gear("craft",step.recipe);status="制作 "+name;return true
+				g.queue_gear("craft",step.recipe,true);status="制作 "+name;return true
 	project_retry[project]=w.minute+90
 	Brain.remember(mind,"project:"+project,false,g.region_active,w.minute)
 	project="";return false
@@ -305,11 +305,16 @@ func social_action(g)->bool:
 func study(g)->bool:
 	var w=g.ecology
 	if w.minute<research_due or g.player_survival.energy<75 or g.player_survival.hunger>30 or g.player_survival.thirst>30 or g.player_skills.practice_wait>0:return false
-	research_due=w.minute+240
-	var talent:String=Brain.talent_goal(mind,g.player_skills.talents,H.TALENTS)
-	if int(g.player_skills.talents.get(talent,0))>=H.PRACTICE_GOAL:return false
-	g.queue_human("train",{"talent":talent});status="自主研习 "+talent
-	return true
+	if not g.native_avatar.active() or w.biology_pending():return false
+	var B=w.Entities.Buildings
+	for r in B.providers(w,"training",g.cell,2):
+		if not B.near(w,r,g.cell) or r.building.get("builder","") not in [w.Trainer.PLAYER,"trainer:public_works"]:continue
+		if not g.building_action(r,"practice"):continue
+		research_due=w.minute+60
+		Brain.remember(mind,"exercise",true,g.region_active,w.minute)
+		g.live_save_dirty=true
+		return true
+	return false
 func safe_sleep(g)->bool:
 	var w=g.ecology
 	for a in w.animals.values():
@@ -380,18 +385,45 @@ func tick(g,delta:float)->void:
 	if not enabled or g.ecology==null:return
 	var w=g.ecology
 	if last_world!=w.get_instance_id():
-		last_world=w.get_instance_id();active_intent={};task={};scan={};rejected.clear();radius=24
+		last_world=w.get_instance_id();hygiene_minute=-1;active_intent={};task={};scan={};rejected.clear();radius=24
 	if w.biology_pending() or g.busy or g.dialog_open or g.autosave_suspended or not g.region_pending.is_empty() or (not g.region_wild_pending.is_empty() and not g.region_wild_pending.get("async",false)) or g.human_fight.active() or g.player_bag_open() or (is_instance_valid(g.craft_view) and g.craft_view.visible) or (is_instance_valid(g.human_editor) and g.human_editor.visible):return
 	if g.is_cave_map(g.map_id):
 		cave_tick(g,delta);return
 	if not g.is_ecology_map(g.map_id):return
 	var s:Dictionary=g.player_survival
 	if s.hp<=0:
-		status="生命耗尽，托管停止";enabled=false;g.player_nav_cancel();return
+		g.player_nav_cancel()
+		var patient:Dictionary=g.native_avatar.body(g)
+		if not patient.is_empty() and patient.alive:
+			status="\u91cd\u75c7\u5012\u5730\uff0c\u9700\u8981\u771f\u5b9e\u6551\u63f4" if w.Vitals.critical(patient,w) else "\u5012\u5730\uff0c\u7b49\u5f85\u81ea\u7136\u6062\u590d"
+			return
+		status="\u751f\u547d\u8017\u5c3d\uff0c\u6258\u7ba1\u505c\u6b62";enabled=false;return
 	if s.thirst>=80 or s.hunger>=82 or s.sleep_pressure>=92:
 		if (not task.is_empty() and task.get("kind")!="auto_cross") or not active_intent.is_empty() and active_intent.kind not in ["resource_drink","resource_build_water_drink","resource_harvest","resource_pickup"]:
 			g.cancel_craft();g.player_nav_cancel();task={};active_intent={};scan={};goal=""
 	if not g.craft_job.is_empty() or not g.gear_pending.is_empty():return
+	var body:Dictionary=g.native_avatar.body(g)
+	if not body.is_empty() and w.minute>=hygiene_minute+5 and s.hunger<45 and s.thirst<60 and g.player_intent.is_empty() and g.survival_food_pending.is_empty() and not body.has("rt_walk") and not body.has("rt_space") and not body.has("rt_air"):
+		# Do not let a long elective route starve a physical hygiene turn.
+		if w.Injury.self_care(w,body):
+			hygiene_minute=w.minute;g.player_nav_cancel();active_intent={};task={};scan={}
+			g.native_avatar.publish(g);g.live_save_dirty=true
+			status="\u536b\u751f\u4e0e\u4f24\u75c5\u62a4\u7406";return
+		var trip:Dictionary=w.Waste.toilet_goal(w,body)
+		if trip.is_empty():trip=w.Injury.clinic_site(w,body)
+		if not trip.is_empty() and s.hunger<35 and s.thirst<30 and g.player_intent.is_empty():
+			var B=w.Entities.Buildings
+			var gate:Dictionary=B.layer_at(w,trip.door,2)
+			var target:Vector2i=trip.goal
+			if B.live(w,gate) and B.gate(B.type_of(gate)) and not gate.building.open:
+				if B.near(w,gate,g.cell) and B.operate(w,body,gate,g.cell,"door",w.Trainer.PLAYER):
+					hygiene_minute=w.minute;g.live_save_dirty=true;return
+				target=trip.door
+			if target==trip.door and not w.walkable(target):target=g.player_nav_choose(target)
+			var route:Array[Vector2i]=g.player_nav_route(target) if target.x>=0 else []
+			if not route.is_empty():
+				g.player_nav_cancel();g.player_nav_path=route;g.player_nav_goal=target;g.player_nav_world=w.get_instance_id();g.player_nav_map=g.map_id
+				hygiene_minute=w.minute;status="\u5bfb\u6c42\u533b\u7597" if trip.has("room") else "\u5bfb\u627e\u536b\u751f\u573a\u6240";return
 	if not active_intent.is_empty() and g.player_intent.is_empty():
 		Brain.remember(mind,str(active_intent.kind),false,g.region_active,w.minute)
 		rejected[rejected_key(active_intent)]=Time.get_ticks_msec()+8000;active_intent={};cooldown=0.6

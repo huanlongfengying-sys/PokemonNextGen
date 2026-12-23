@@ -78,6 +78,10 @@ func _ready()->void:
 	action=button(Vector2(353,348),Vector2(145,27),"设为投掷球",func():
 		var b=Training.bag(world,Training.PLAYER)
 		if b!=null and b.quantity(selected)>0 and Training.throw_supported(selected):ball_selected.emit(selected)
+		elif selected in world.Realtime.TransformSkill.SpecialBattle.ORBS:
+			var result:Dictionary=world.Realtime.TransformSkill.SpecialBattle.recharge(world,Training.PLAYER)
+			refresh(true)
+			detail.text+="\n"+("太晶珠已充能" if result.ok else "需要通电治疗设备或已勘探的太晶洞穴晶核")
 		elif selected=="CROSSSEED":
 			if world.Entities.Berries.convert_crossseed(world,Training.PLAYER):refresh(true)
 		elif Equipment.gear(selected):equip_selected.emit(selected)
@@ -103,6 +107,9 @@ func _ready()->void:
 		var result:Dictionary
 		if data.mode=="feed":
 			result={"ok":world.Entities.Berries.feed_from_bag(world,data.item,data.uid,Training.PLAYER),"reason":"no_effect"}
+		elif data.mode=="dynamax_candy":result=world.Realtime.TransformSkill.SpecialBattle.candy(world,Training.PLAYER,data.uid,data.item)
+		elif data.mode=="max_soup":result=world.Realtime.TransformSkill.SpecialBattle.max_soup(world,Training.PLAYER,data.uid)
+		elif data.mode=="tera_shard":result=world.Realtime.TransformSkill.SpecialBattle.change_type(world,Training.PLAYER,data.uid,data.item)
 		else:result=Training.use_party_item(world,Training.PLAYER,data.uid,data.item,data.mode)
 		refresh(true)
 		if not result.ok:detail.text+="\n"+("暂时忙碌，请重试" if result.reason=="biology_busy" else "无法使用：目标不兼容、无效果或条件不足")
@@ -110,6 +117,7 @@ func _ready()->void:
 	resized.connect(layout);layout();hide();set_process(false)
 func choose_item_target()->void:
 	var mode:=Training.party_item_mode(world,selected)
+	var shard:String=world.Realtime.TransformSkill.SpecialBattle.shard_type(world,selected)
 	var berry:bool=world.Entities.Berries.wild_food(selected)
 	item_targets.clear()
 	for uid in Training.team(world,Training.PLAYER):
@@ -117,6 +125,9 @@ func choose_item_target()->void:
 		if a.is_egg:continue
 		var name:String=world.individual.catalog.display_name("species",a.species_id)+" Lv."+str(a.level)
 		var actions:Array=[]
+		if world.Realtime.TransformSkill.SpecialBattle.CANDIES.has(selected) and int(a.get("dynamax_level",0))<10:actions.append(["dynamax_candy","提升极巨等级 %d/10"%int(a.get("dynamax_level",0))])
+		if selected=="MAXSOUP" and world.Realtime.TransformSkill.SpecialBattle.gmax_form(a)!="":actions.append(["max_soup","移除超极巨因子" if a.get("gigantamax_factor",false) else "获得超极巨因子"])
+		if shard!="" and world.Realtime.TransformSkill.SpecialBattle.tera_type(world,a)!=shard:actions.append(["tera_shard","改变太晶属性（50枚）"])
 		if mode=="evolve":
 			var target:=Training.item_evolution_target(world,a,selected)
 			if target!="":actions.append(["evolve","进化为 "+world.individual.catalog.display_name("species",target)])
@@ -195,6 +206,14 @@ func show_detail()->void:
 	if b!=null and b.quantity(selected)>0 and not Training.pack_rule(world,selected).is_empty():
 		action.visible=true;action.text="打开盲盒"
 	elif berry and not Training.team(world,Training.PLAYER).is_empty():action.visible=true;action.text="喂食队员"
+	elif b!=null and b.quantity(selected)>0 and selected in world.Realtime.TransformSkill.SpecialBattle.ORBS:
+		action.visible=not world.Realtime.TransformSkill.SpecialBattle.charged(world,Training.PLAYER);action.text="太晶珠充能"
+	elif b!=null and b.quantity(selected)>=world.Realtime.TransformSkill.SpecialBattle.SHARD_COST and world.Realtime.TransformSkill.SpecialBattle.shard_type(world,selected)!="" and not Training.team(world,Training.PLAYER).is_empty():
+		action.visible=true;action.text="改变太晶属性"
+	elif b!=null and b.quantity(selected)>0 and world.Realtime.TransformSkill.SpecialBattle.CANDIES.has(selected) and not Training.team(world,Training.PLAYER).is_empty():
+		action.visible=true;action.text="提升极巨等级"
+	elif selected=="MAXSOUP" and b!=null and b.quantity(selected)>0 and not Training.team(world,Training.PLAYER).is_empty():
+		action.visible=true;action.text="培养超极巨因子"
 	elif selected=="CROSSSEED" and b!=null and b.quantity(selected)>0:
 		action.visible=true;action.text="圣水转化"
 	elif Equipment.gear(selected) and b!=null and b.quantity(selected)>0:
@@ -212,9 +231,11 @@ func show_detail()->void:
 		return
 	var item:Dictionary=world.individual.catalog.get_record("items",selected)
 	detail.text=str(item.get("real_description",""))
+	if selected in world.Realtime.TransformSkill.SpecialBattle.ORBS:detail.text+="\n"+("已充能" if world.Realtime.TransformSkill.SpecialBattle.charged(world,Training.PLAYER) else "能量耗尽")
+	elif world.Realtime.TransformSkill.SpecialBattle.shard_type(world,selected)!="":detail.text+="\n需要同属性碎块50枚。"
 	if item.has("legacy_requirements"):detail.text+="\n专属学习条件与招式执行器尚未完成；不可学习。"
 	var icon_row:=UI.legacy_icon_row(selected)
-	if icon_row.get("mode","")=="generic_fallback":detail.text+="\n本地通用图标（原图未解码或缺失）"
+	if not icon_row.is_empty() and item_art.texture==null:detail.text+="\n???????????"
 	if not icon_row.is_empty() and not action.visible and not eat_action.visible and not plant_action.visible and not Training.throw_supported(selected):
 		detail.text+="\n已导入；当前尚无对应使用入口或合适队员。"
 	if Equipment.gear(selected) and equipment_state.get("wear",{}).has(selected):

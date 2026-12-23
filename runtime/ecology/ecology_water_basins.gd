@@ -42,6 +42,11 @@ static func supports(w,a:Dictionary,p:Vector2i,rs:Dictionary={})->bool:
  if not body.get("environment",{}).has("basin_cells"):return true
  if body.environment.get("legacy_aquatic_habitat",false):return true
  return body.environment.water_medium in w.Profiles.get_profile(a).get("water_tolerance",["fresh","marine"])
+static func marine_sample(w,p:Vector2i,region:String,field:Array,detail:FastNoiseLite)->bool:
+ var A=w.Entities.Heightfield.Atlas
+ var q:Vector2=A.world_point(region,p,Vector2i(w.map_width,w.map_height))
+ if w.get_meta("regional_climate",{}).get(A.PlanGeo.VERSION,false):return A.PlanGeo.signed_height(q,float(detail.get_noise_2dv(q)),w.get_meta("regional_climate",{}).get(A.PlanGeo.COAST_REVISION,false))<0.0
+ return A.continent(q,field)<A.SEA_LEVEL
 static func install(w,spec:Dictionary,build_navigation:bool=true)->bool:
  if w.totals.get("regional_water_v2",false):return true
  var original:Dictionary=w.resources.get("water:pond",{})
@@ -57,10 +62,8 @@ static func install(w,spec:Dictionary,build_navigation:bool=true)->bool:
   var sea:bool=spec.biome=="coast" and cells.any(func(k):return w.pos(w.water_cells[k]).y==w.map_height-1)
   if spec.get("geography",false):
    var field:Array=w.Entities.Heightfield.Atlas.fields()
-   var size:=Vector2i(w.map_width,w.map_height)
-   sea=cells.any(func(k):
-    var p:Vector2i=w.pos(w.water_cells[k])
-    return w.Entities.Heightfield.Atlas.continent(w.Entities.Heightfield.Atlas.world_point(spec.id,p,size),field)<w.Entities.Heightfield.Atlas.SEA_LEVEL)
+   var detail:FastNoiseLite=w.Entities.Heightfield.Atlas.noise(w.Entities.Heightfield.Atlas.SEED+9923,2.6)
+   sea=cells.any(func(k):return marine_sample(w,w.pos(w.water_cells[k]),spec.id,field,detail))
   row.environment.water_medium="marine" if sea else "fresh"
   row.capacity=cells.size()*10;row.stock=row.capacity
   w.resources[rid]=row
@@ -90,8 +93,8 @@ static func valid(w,rs:Dictionary,water:Dictionary,split:bool)->bool:
    if w.get_meta("regional_climate",{}).get("geography",false):
     var field:Array=w.Entities.Heightfield.Atlas.fields()
     var region:String=w.get_meta("region_id","")
-    var size:=Vector2i(w.map_width,w.map_height)
-    if not cells.any(func(k):return w.Entities.Heightfield.Atlas.continent(w.Entities.Heightfield.Atlas.world_point(region,w.pos(water[k]),size),field)<w.Entities.Heightfield.Atlas.SEA_LEVEL):return false
+    var detail:FastNoiseLite=w.Entities.Heightfield.Atlas.noise(w.Entities.Heightfield.Atlas.SEED+9923,2.6)
+    if not cells.any(func(k):return marine_sample(w,w.pos(water[k]),region,field,detail)):return false
    elif not cells.any(func(k):return w.pos(water[k]).y==w.map_height-1):return false
   for k in cells:
    if not water.has(k) or index.has(k):return false

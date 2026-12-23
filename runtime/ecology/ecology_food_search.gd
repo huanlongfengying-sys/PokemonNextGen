@@ -16,6 +16,19 @@ static func rejected(w,a:Dictionary,id:String,p:Vector2i)->bool:
 		if w.pos(row.cell)==p and (row.resource=="" or id=="" or row.resource==id):return true
 		if id!="" and row.resource==id:count+=int(row.count)
 	return count>=3
+# One exact read-only query index. Never persists beyond candidate selection.
+static func rejection_index(w,a:Dictionary)->Dictionary:
+	var cells:Dictionary={};var counts:Dictionary={}
+	for row in failures(a):
+		if int(row.until)<=w.minute:continue
+		var p:Vector2i=w.pos(row.cell);var id:String=row.resource
+		if not cells.has(p):cells[p]={}
+		cells[p][id]=true
+		if id!="":counts[id]=int(counts.get(id,0))+int(row.count)
+	return {"cells":cells,"counts":counts}
+static func indexed_rejected(index:Dictionary,id:String,p:Vector2i)->bool:
+	var rows:Dictionary=index.cells.get(p,{})
+	return (not rows.is_empty() and (id=="" or rows.has("") or rows.has(id))) or (id!="" and int(index.counts.get(id,0))>=3)
 static func reject(w,a:Dictionary,id:String,p:Vector2i,reason:String)->void:
 	if not w.inside(p) or not a.get("alive",false):return
 	if not a.has("forage_search"):a.forage_search={"history":[]}
@@ -42,7 +55,7 @@ static func valid(w,a:Dictionary,now:int)->bool:
 	var s:Variant=a.forage_search
 	if not s is Dictionary or not s.get("history") is Array or s.history.size()>HISTORY: return false
 	if not s.history.all(func(p):return valid_cell(w,p)): return false
-	if s.keys().any(func(k):return k not in ["history","goal","until","memory","patrol","failures"]):return false
+	if s.keys().any(func(k):return k not in ["history","goal","until","memory","patrol","failures","resource","refuge"]):return false
 	if s.has("memory"):
 		if not s.memory is Array or s.memory.size()>MEMORY_LIMIT:return false
 		for m in s.memory:
@@ -52,6 +65,11 @@ static func valid(w,a:Dictionary,now:int)->bool:
 		for row in s.failures:
 			if not row is Dictionary or row.size()!=5 or not row.get("resource") is String or row.resource.length()>256 or not valid_cell(w,row.get("cell")):return false
 			if not w.Combat.integral(row.get("last")) or row.last<0 or row.last>now or not w.Combat.integral(row.get("until")) or row.until<row.last or row.until>row.last+720 or not w.Combat.integral(row.get("count")) or row.count<1 or row.count>8:return false
+	if s.has("resource") and (not s.has("goal") or not s.resource is String or s.resource.is_empty() or s.resource.length()>256):return false
+	if s.has("refuge"):
+		var r:Variant=s.refuge
+		if not s.has("goal") or not r is Dictionary or r.get("kind") not in ["cave","ground"] or not r.get("id") is String or r.id.is_empty() or r.id.length()>256 or not w.Combat.integral(r.get("portal")) or r.portal< -1 or s.get("patrol",false) or s.has("resource"):return false
+		if (r.kind=="cave")!=(r.portal>=0):return false
 	if not s.has("goal"):return not s.has("until") and not s.has("patrol")
 	return valid_cell(w,s.goal) and w.Combat.integral(s.get("until")) and s.until>=0 and s.until<=now+TIMEOUT and (not s.has("patrol") or s.patrol==true)
 
@@ -63,11 +81,11 @@ static func abandon(a:Dictionary)->void:
 	if not a.has("forage_search"): return
 	var s:Dictionary=a.forage_search
 	if s.has("goal"):
-		if not s.get("patrol",false):
+		if not s.get("patrol",false) and not s.has("refuge"):
 			if s.goal in s.history:s.history.erase(s.goal)
 			s.history.append(s.goal.duplicate())
 			if s.history.size()>HISTORY: s.history.pop_front()
-		s.erase("goal"); s.erase("until");s.erase("patrol")
+		s.erase("goal"); s.erase("until");s.erase("patrol");s.erase("resource");s.erase("refuge")
 static func fulfilled(a:Dictionary,water:bool=false)->void:
 	# An actual meal/drink is not a failed expedition. Do not accumulate
 	# false migration evidence at a productive feeding location.
@@ -75,7 +93,7 @@ static func fulfilled(a:Dictionary,water:bool=false)->void:
 		if a.has(field):a[field].erase("forage_goal")
 	if not a.has("forage_search"):return
 	var s:Dictionary=a.forage_search
-	s.erase("goal");s.erase("until");s.erase("patrol")
+	s.erase("goal");s.erase("until");s.erase("patrol");s.erase("resource");s.erase("refuge")
 	if (water and a.hunger<70) or (not water and a.thirst<75):s.history.clear()
 static func travel_radius(w,a:Dictionary,scouting:bool=false)->int:
 	var wet:bool=w.Profiles.aquatic_resident(a);var flying:bool=w.Profiles.flies(a)
@@ -133,11 +151,13 @@ static func water_first(w,a:Dictionary)->bool:
 	if w.Profiles.hunts(a) and a.thirst>=70 and not a.has("bird_hunt"):return true
 	return critical_water(a,w.Profiles.Size.hunger_step(profile),float(profile.get("thirst_rate",0.22))*(0.55 if w.kanto_test_profile else 1.0))
 static func critical_water(a:Dictionary,food_rate:float,water_rate:float)->bool:
-	if a.thirst>=95 and a.hunger<95:return true
-	if a.hunger>=95 and a.thirst<95:return false
-	var food:float=(95.0-float(a.hunger))/maxf(0.01,food_rate)
-	var water:float=(95.0-float(a.thirst))/maxf(0.01,water_rate)
-	return water<=food
+	return need_deadline(float(a.thirst),water_rate)<=need_deadline(float(a.hunger),food_rate)
+static func need_deadline(value:float,rate:float,limit:float=95.0)->float:
+	return (limit-value)/maxf(0.01,rate)
+static func supply_order(w,a:Dictionary)->Array:
+	# The same time-to-deprivation and legal dependency used by live AI.
+	# The caller owns actual path, resource, action-time and energy payment.
+	return ["water","food"] if water_first(w,a) else ["food","water"]
 static func pending(a:Dictionary)->bool:
 	return a.has("rt_walk") or a.has("rt_space") or a.has("rt_air")
 static func survival_moving(w,a:Dictionary)->bool:
@@ -193,8 +213,21 @@ static func emergency_contact(w,a:Dictionary)->bool:
 static func rank_shore_fruit(w,a:Dictionary,options:Array)->Array:
 	if options.is_empty():return []
 	var here:Vector2i=w.pos(a.cell)
-	var prior:Dictionary=Reach.water_routes(w,here,w.ground_blockers(a.uid),32,a)
+	if not w.Entities.liquid_at(w,here):return []
+	# Only the stands of actual candidate food sources are queried. The
+	# existing targeted BFS retains the original exact predecessor order,
+	# water medium, 32-step budget and blockers; no unrelated lake area.
+	var goals:Dictionary={}
+	for opt in options:
+		var r:Dictionary=w.resources.get(opt.id,{})
+		if r.is_empty():continue
+		var source:Vector2i=w.pos(r.cell)
+		goals[source]=true
+		for d in w.DIRS:goals[source+d]=true
+	var prior:Dictionary=Reach.search(w,here,32,w.ground_blockers(a.uid),true,a,goals.keys())
 	if prior.is_empty():return []
+	var landing:Dictionary={};var lengths:Dictionary={here:0}
+	var context:Dictionary={}
 	var result:Array=[]
 	for opt in options:
 		var r:Dictionary=w.resources.get(opt.id,{})
@@ -208,9 +241,12 @@ static func rank_shore_fruit(w,a:Dictionary,options:Array)->Array:
 			if q==here:
 				if not w.SpecialFood.nearby(w,a,source):continue
 			else:
-				if not w.SpatialMotion.landing_clear(w,a,q):continue
-			var length:int=Reach.path_from(prior,here,q).size()
-			legal.append({"goal":q,"length":length})
+				if not landing.has(q):
+					if context.is_empty():context=w.SpatialMotion.landing_search_context(w,a)
+					landing[q]=w.SpatialMotion.landing_clear(w,a,q,context)
+				if not landing[q]:continue
+			if not lengths.has(q):lengths[q]=Reach.path_from(prior,here,q).size()
+			legal.append({"goal":q,"length":int(lengths[q])})
 		if legal.is_empty():continue
 		legal.sort_custom(func(x,y):return x.length<y.length)
 		var row:Dictionary=opt.duplicate()
@@ -253,13 +289,15 @@ static func nutrition_job(w,a:Dictionary,local_only:bool=false,allow_explore:boo
 			# A reachable fruit is safer than desperate hunting or a long
 			# swimming expedition. Preserve ordinary preferred diets.
 			if emergency_contact(w,a):return true
-			if a.hunger>=70 and w.Entities.Berries.forage(w,a,true):return true
+			var local_fruit_tried:bool=a.hunger>=70
+			if local_fruit_tried and w.Entities.Berries.forage(w,a,true):return true
 			if a.hunger>=85 and w.SpecialFood.ordinary_fruit(w,a,{},3,true):return true
 			if wet and w.Entities.More.forage_water(w,a):return true
 			if diet=="mineral" and w.SpecialFood.forage(w,a):return true
 			# Preserve preferred prey/mineral/aquatic food. Nearby berries
 			# are valuable to every species, including obligate hunters.
-			if w.Entities.Berries.forage(w,a,local_only or hunter and a.hunger<65):return true
+			var fruit_local:bool=local_only or hunter and a.hunger<65
+			if not (local_fruit_tried and fruit_local) and w.Entities.Berries.forage(w,a,fruit_local):return true
 			if a.hunger>=85 and w.SpecialFood.ordinary_fruit(w,a,{},3 if local_only else 24):return true
 			if not wet and hunter and cheap_food(w,a,profile):return true
 			# A hunt cannot begin below the existing energy gate. Rest before
@@ -294,27 +332,33 @@ static func follow(w,a:Dictionary,goal:Vector2i,shared_query:Dictionary={})->boo
 	if here==goal and w.Defense.grounded(a):return false
 	var flying:bool=w.Profiles.flies(a)
 	var wet:bool=w.Profiles.aquatic_resident(a)
-	var shared:bool=not shared_query.is_empty() and shared_query.get("uid","")==a.uid and shared_query.get("minute",-1)==w.minute and shared_query.get("start",Vector2i(-1,-1))==here and w.space_segments.is_empty()
+	if shared_query.get("resident_supply",false):Reach.supply_mask(w,a,shared_query)
+	var shared:bool=not shared_query.is_empty() and shared_query.get("uid","")==a.uid and shared_query.get("minute",-1)==w.minute and shared_query.get("start",Vector2i(-1,-1))==here and (w.space_segments.is_empty() or shared_query.get("resident_supply",false))
 	var queued:=false
 	if not flying and not w.Profiles.hovers(a) and a.attached=="" and not wet:
 		var cached:Dictionary=w.journey_paths.get(a.uid,{})
 		if cached.get("action","")=="forage" and cached.get("goal",[])==w.xy(goal):
-			var i:int=cached.cursor;var pts:Array=cached.points
-			if i>0 and i<pts.size() and pts[i-1]==here and w.Motor.queue_ground(w,a,pts[i],"crawl"):
-				cached.cursor=i+1;queued=true
+			queued=w.advance_route(a,cached,"crawl")
 		if not queued:
 			var blocked:Dictionary=shared_query.blocked if shared else w.ground_blockers(a.uid)
 			if not shared:blocked.merge(w.SpatialMotion.ground_mask(w,a,true),true)
-			var path:Array=w.route(here,goal,false,blocked)
+			var path:Array=Reach.query_ground_route(w,a,here,goal,blocked,shared_query) if shared else w.route(here,goal,false,blocked)
 			if shared:shared_query.route_plan={"uid":a.uid,"minute":w.minute,"start":here,"goal":goal,"id":"","path":path,"blocked":blocked}
 			if not path.is_empty() and w.Motor.queue_ground(w,a,path[0],"crawl"):
-				w.journey_paths[a.uid]={"resource":"","goal":w.xy(goal),"action":"forage","points":path,"cursor":1}
+				w.remember_route(a,path,{"resource":"","goal":w.xy(goal),"action":"forage"})
 				queued=true
 	if not queued:
 		if wet:
-			var blocked:Dictionary=w.ground_blockers(a.uid)
-			var path:Array=Reach.path_from(Reach.water_routes(w,here,blocked,32,a),here,goal)
-			if not path.is_empty():queued=w.Motor.queue_ground(w,a,path[0],"swim")
+			var cached:Dictionary=w.journey_paths.get(a.uid,{})
+			if cached.get("action","")=="forage_water" and cached.get("goal",[])==w.xy(goal):
+				queued=w.advance_route(a,cached,"swim")
+			if not queued:
+				var prior:Dictionary=shared_query.get("water_prior",{}) if shared else {}
+				if not prior.has(goal):prior=Reach.water_routes(w,here,w.ground_blockers(a.uid),32,a)
+				var path:Array=Reach.path_from(prior,here,goal)
+				if not path.is_empty() and w.Motor.queue_ground(w,a,path[0],"swim"):
+					w.remember_route(a,path,{"resource":"","goal":w.xy(goal),"action":"forage_water"})
+					queued=true
 		else:
 			w.approach(a,{"id":"","goal":goal},"fly" if flying else "crawl",shared_query if shared else {})
 			queued=pending(a)
@@ -355,6 +399,14 @@ static func contact_intake(w,a:Dictionary)->bool:
 static func continue_search(w,a:Dictionary,job:Dictionary)->void:
 	if job.get("returning",false) or not a.alive or a.hp<=0 or pending(a) or a.target!="" or w.Defense.active(a) or w.duel_of(a.uid)!="" or not a.courtship.is_empty() or a.leisure_id!="":return
 	var search:Dictionary=a.get("forage_search",{})
+	if search.has("refuge"):
+		w.Entities.Thermal.refuge_progress(w,a)
+		return
+	if a.species_id=="HUMAN" and not a.has("region_journey") and w.HumanNPC.available(w,a) and w.HumanNPC.Brain.need_goal(a)!="":
+		# Preserve paid position and memory; native human decisions own
+		# the next meal, including carried supplies and seeds.
+		abandon(a);w.journey_paths.erase(a.uid);a.human_due=mini(int(a.human_due),w.minute)
+		return
 	if search.get("patrol",false):
 		if a.hunger>=30 or a.thirst>=35 or a.energy<65:abandon(a);return
 	elif a.hunger<(18 if w.Profiles.aquatic_resident(a) else 25 if w.SpecialFood.supports(a) else 30) and a.thirst<48:return
@@ -416,14 +468,17 @@ static func continue_search(w,a:Dictionary,job:Dictionary)->void:
 	if not follow(w,a,goal):
 		reject(w,a,"",goal,"continuation_blocked");abandon(a)
 
-static func navigate_to(w,a:Dictionary,goal:Vector2i)->bool:
+static func navigate_to(w,a:Dictionary,goal:Vector2i,resource:String="",query:Dictionary={})->bool:
 	if pending(a) or not w.inside(goal) or rejected(w,a,"",goal):return false
 	if not a.has("forage_search"):a.forage_search={"history":[]}
 	var search:Dictionary=a.forage_search
 	if search.get("patrol",false) or not valid_cell(w,search.get("goal")) or w.pos(search.goal)!=goal:
 		abandon(a)
 		search.goal=w.xy(goal);search.until=w.minute+TIMEOUT
-	if follow(w,a,goal):return true
+	if follow(w,a,goal,query):
+		if resource!="":search.resource=resource
+		else:search.erase("resource")
+		return true
 	reject(w,a,"",goal,"navigation_admission");abandon(a)
 	return false
 
@@ -463,6 +518,10 @@ static func seek(w,a:Dictionary,scouting:bool=false)->bool:
 	var flying:bool=w.Profiles.flies(a)
 	var radius:=travel_radius(w,a,scouting)
 	if radius<(1 if a.hunger>=85 or a.thirst>=85 else 3):return false
+	if s.has("goal"):
+		var existing:Vector2i=w.pos(s.goal)
+		if follow(w,a,existing):return true
+		reject(w,a,"",existing,"search_admission");abandon(a);return false
 	# Paired exactness is established, but rendered P95 did not improve.
 	# Keep this read-only context path opt-in until its producer is persistent.
 	var shared:bool=w.get_meta("shared_search_context",false) and w.spatial_motion_enabled and not flying and not wet and w.space_segments.is_empty()
@@ -529,7 +588,7 @@ static func seek(w,a:Dictionary,scouting:bool=false)->bool:
 				for id in w.indexed_resource_ids(kind,here,16):
 					var resource:Dictionary=w.resources[id]
 					var trace:Dictionary=resource.get("environment",{}).get("track",{})
-					if trace.is_empty() or w.minute-int(trace.minute)>w.Entities.Thermal.track_lifetime(resource):continue
+					if not w.Entities.Thermal.fresh(resource,w.minute):continue
 					var q:Vector2i=w.pos(resource.cell)
 					if w.distance(here,q)>16 or not w.Profiles.prey_for(a,{"species_id":trace.species}):continue
 					if not w.Habitat.sight_clear(w,w.Motor.point3(w,a),Vector3(q.x*32,q.y*32,0)):continue
@@ -581,14 +640,22 @@ static func seek(w,a:Dictionary,scouting:bool=false)->bool:
 			if w.Profiles.hunts(a) and not water_due and not q in hunt_habitats and w.distance(here,q)<radius/2:continue
 			if cost<clue_score:clue=q;clue_score=cost
 		var recent_scouts:Array=recall(w,a,"scout") if scouting else []
+		# For an empty resource ID the rejection predicate is exactly
+		# membership in currently rejected cells. Convert once per query.
+		var rejected_cells:Dictionary={}
+		for row in failures(a):
+			if int(row.until)>w.minute:rejected_cells[w.pos(row.cell)]=true
+		var visited:Array[Vector2i]=[]
+		for old in s.history:visited.append(w.pos(old))
+		for old in recent_scouts:visited.append(w.pos(old.cell))
 		var clue_weight:float=7.0+5.0*perception.recognition(a)
 		var clue_distance:int=w.distance(here,clue) if clue.x>=0 else 0
+		var minimum:int=mini(3,radius)
 		for p in candidates:
 			var d:int=w.distance(here,p)
-			if d<mini(3,radius) or p==w.player_obstacle or rejected(w,a,"",p): continue
+			if d<minimum or p==w.player_obstacle or rejected_cells.has(p): continue
 			var novelty:float=radius
-			for old in s.history: novelty=minf(novelty,float(w.distance(w.pos(old),p)))
-			for old in recent_scouts:novelty=minf(novelty,float(w.distance(w.pos(old.cell),p)))
+			for old in visited:novelty=minf(novelty,float(w.distance(old,p)))
 			var value:float=novelty*4.0+d+float(posmod(w.Entities.hash_cell(w,p,int(a.personal_id)%997),100))/100.0
 			# Avoid walking along the perimeter merely because migration
 			# previously drew the animal there. Actual exits use their own job.
@@ -602,6 +669,7 @@ static func seek(w,a:Dictionary,scouting:bool=false)->bool:
 		if scouting:s.patrol=true
 		w.event("forage_patrol_started" if scouting else "forage_search_started",a.uid,{"goal":s.goal.duplicate()})
 	var goal:Vector2i=w.pos(s.goal)
+	if wet:query={"uid":a.uid,"minute":w.minute,"start":here,"water_prior":prior}
 	if follow(w,a,goal,query):return true
 	reject(w,a,"",goal,"search_admission");abandon(a)
 	return false

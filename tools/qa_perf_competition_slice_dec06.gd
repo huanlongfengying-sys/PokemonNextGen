@@ -76,7 +76,7 @@ func run()->void:
 	root.add_child(game);await process_frame
 	if not preload("res://tools/qa_formal_dense_fixture.gd").prepare(game):quit(1);return
 	var w=game.ecology
-	if w==null or w.animals.size()!=296:quit(1);return
+	if w==null or w.animals.size()!=297 or w.animals.values().filter(func(a):return a.get("player_avatar",false)).size()!=1:quit(1);return
 	var count:=0;var units:=0;var max_unit:=0;var old_total:=0;var new_total:=0
 	for sample in range(2):
 		var snapshot:Dictionary=JSON.parse_string(JSON.stringify(w.snapshot()))

@@ -14,6 +14,9 @@ uniform float hit_flash = 0.0;
 uniform float crawl_compress = 0.0;
 uniform float crawl_arch = 0.0;
 uniform float head_pitch = 0.0;
+uniform float tera_strength = 0.0;
+uniform vec4 tera_color : source_color = vec4(1.0);
+uniform sampler2D tera_pattern : repeat_enable, filter_linear;
 varying vec4 tint;
 void vertex() {
 	tint = COLOR;
@@ -41,6 +44,14 @@ void fragment() {
 		COLOR=vec4(0.0);
 	} else {
 		COLOR=texture(TEXTURE,frame_uv.xy+local_uv*frame_uv.zw)*tint;
-		COLOR.rgb=mix(COLOR.rgb,vec3(1.0),hit_flash);
+		if (tera_strength > 0.0) {
+            vec2 crystal_uv = q * 1.8 + vec2(TIME * 0.09, -TIME * 0.035);
+            vec4 facet = texture(tera_pattern, crystal_uv);
+            float sheen = smoothstep(0.68, 0.98, facet.r);
+            vec3 crystal = mix(COLOR.rgb * 0.55, tera_color.rgb, 0.55);
+            crystal += vec3(sheen * 0.65);
+            COLOR.rgb = mix(COLOR.rgb, crystal, tera_strength);
+        }
+        COLOR.rgb=mix(COLOR.rgb,vec3(1.0),hit_flash);
 	}
 }

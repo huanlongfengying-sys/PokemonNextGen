@@ -22,6 +22,7 @@ static func eligible(w,a:Dictionary,row:Dictionary)->bool:
 
 static func enrol(w,s:Dictionary)->void:
 	if s.is_empty():return
+	if w.cohort_clock_groups.is_empty():w.cohort_clock_through=w.minute
 	for key in s.order:
 		var row:Dictionary=s.groups[key];var ids:Array=[];var rate:Dictionary=row.rate;var steps:=int(MAX_SPAN/5)
 		for uid in row.ids:
@@ -56,13 +57,21 @@ static func enrol(w,s:Dictionary)->void:
 		var due:=mini(w.minute+steps*5,(int(w.minute/30)+1)*30)
 		if due-w.minute<10:continue
 		var id:String=key+"@"+str(w.minute);var center:Vector2i=row.habitat.center
-		var g:Dictionary={"ids":{},"base":w.minute,"through":w.minute,"due":due,"rate":rate.duplicate(true),"center":center,"count":ids.size(),"hunger":0.0,"thirst":0.0,"factor":w.need_factor()}
+		var g:Dictionary={"ids":{},"base":w.minute,"due":due,"rate":rate.duplicate(true),"center":center,"count":ids.size(),"hunger":0.0,"thirst":0.0,"factor":w.need_factor()}
 		for uid in ids:
 			var a:Dictionary=w.animals[uid];g.ids[uid]=true;g.hunger+=float(a.hunger);g.thirst+=float(a.thirst);w.cohort_clock_members[uid]=id
 		w.cohort_clock_groups[id]=g
+		w.task_calendar.schedule("quiet_physiology",id,due)
+
+# One committed biology watermark, not one continuously advanced clock per group.
+static func through(w,g:Dictionary)->int:
+	return maxi(int(g.base),mini(w.cohort_clock_through,int(g.due)-5))
+
+static func aggregate_hunger(w,g:Dictionary)->float:
+	return float(g.hunger)+float(g.rate.hunger)*int((through(w,g)-int(g.base))/5)*int(g.count)
 
 static func project(w,a:Dictionary,g:Dictionary)->void:
-	var ticks:=int((int(g.through)-int(g.base))/5)
+	var ticks:=int((through(w,g)-int(g.base))/5)
 	if ticks<=0:return
 	var n:=float(ticks);var rate:Dictionary=g.rate;var f:float=g.factor
 	a.age=int(a.age)+ticks*5;a.stage_age=int(a.stage_age)+ticks*5
@@ -86,10 +95,11 @@ static func wake(w,uid:String,reason:String="native_access")->bool:
 	if not w.cohort_clock_members.has(uid):return false
 	var id:String=w.cohort_clock_members[uid];var g:Dictionary=w.cohort_clock_groups[id]
 	if w.animals.has(uid):
-		var a:Dictionary=w.animals[uid];g.hunger-=float(a.hunger)+float(g.rate.hunger)*float(int((g.through-g.base)/5));g.thirst-=float(a.thirst)+float(g.rate.thirst)*float(int((g.through-g.base)/5))
+		var a:Dictionary=w.animals[uid];g.hunger-=float(a.hunger);g.thirst-=float(a.thirst)
 		project(w,a,g);w.cohort_clock_materialized+=1
 	g.ids.erase(uid);g.count-=1;w.cohort_clock_members.erase(uid)
-	if g.ids.is_empty():w.cohort_clock_groups.erase(id)
+	if g.ids.is_empty():
+		w.cohort_clock_groups.erase(id);w.task_calendar.cancel("quiet_physiology",id)
 	var reasons:Dictionary=w.get_meta("cohort_clock_wake_reasons",{});reasons[reason]=int(reasons.get(reason,0))+1;w.set_meta("cohort_clock_wake_reasons",reasons)
 	return true
 
@@ -108,15 +118,19 @@ static func focus(w)->void:
 
 static func advance(w)->void:
 	focus(w)
-	for id in w.cohort_clock_groups.keys():
-		var g:Dictionary=w.cohort_clock_groups[id]
-		# First commit earlier elapsed time, then let the native current
-		# biological transaction own any newly due individual action.
-		if w.minute>=int(g.due) or w.minute%30==0:wake_group(w,id,"deadline");continue
-		if not w.get_meta("live_archive_enabled",false) or not w.get_meta("cohort_clock_enabled",false) or not w.world_fields.is_empty() or not w.field_runners.is_empty() or not w.rampage_ids.is_empty():wake_group(w,id,"field_barrier");continue
-		if int(g.through)+5!=w.minute:wake_group(w,id,"clock_discontinuity");continue
-		g.through=w.minute;g.hunger+=float(g.rate.hunger)*int(g.count);g.thirst+=float(g.rate.thirst)*int(g.count)
-		w.cohort_clock_group_ticks+=1;w.cohort_clock_skipped+=int(g.count)
+	var due:Dictionary=w.task_calendar.due("quiet_physiology",w.minute)
+	var barrier:bool=not w.get_meta("live_archive_enabled",false) or not w.get_meta("cohort_clock_enabled",false) or not w.world_fields.is_empty() or not w.field_runners.is_empty() or not w.rampage_ids.is_empty()
+	var discontinuity:bool=w.cohort_clock_through+5!=w.minute
+	# Only real due events or a genuine interruption visit groups. In a
+	# quiet step the elapsed-time watermark is the entire update.
+	if barrier or discontinuity:
+		for id in w.cohort_clock_groups.keys():
+			wake_group(w,id,"deadline" if due.has(id) else "field_barrier" if barrier else "clock_discontinuity")
+	else:
+		for id in due:wake_group(w,id,"deadline")
+	w.cohort_clock_through=w.minute
+	w.cohort_clock_group_ticks+=w.cohort_clock_groups.size()
+	w.cohort_clock_skipped+=w.cohort_clock_members.size()
 
 static func project_snapshot(w,records:Dictionary)->void:
 	for uid in w.cohort_clock_members:

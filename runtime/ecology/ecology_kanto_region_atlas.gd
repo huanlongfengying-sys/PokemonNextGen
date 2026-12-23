@@ -1,6 +1,8 @@
 extends RefCounted
 ## One deterministic Kanto-scale geographic atlas, no town/route restoration.
 ## Local maps use the existing formal ecology model; no terrain-only resource owner.
+const Layout=preload("res://runtime/ecology/ecology_world_layout.gd")
+const PlanGeo=preload("res://runtime/ecology/ecology_kanto_geography.gd")
 const WIDTH:=8
 const HEIGHT:=6
 const ANCHOR:="3,3"
@@ -96,7 +98,7 @@ static func relief_sample(broad:float)->float:
  return clampf(0.48+0.88*broad,0.0,1.0)
 static func world_point(id:String,p:Vector2i,size:Vector2i)->Vector2:
  return Vector2(point(id))+Vector2(float(p.x)/maxi(1,size.x-1)-0.5,float(p.y)/maxi(1,size.y-1)-0.5)
-static func tile(id:String,seed_value:int=SEED,modern:bool=true)->Dictionary:
+static func tile(id:String,seed_value:int=SEED,modern:bool=true,planned:bool=false,revised:bool=false)->Dictionary:
  var old:=legacy_tile(id,seed_value)
  if old.is_empty() or not modern or id==ANCHOR:return old
  var f:=fields(seed_value);var q:=Vector2(point(id))
@@ -127,7 +129,22 @@ static func tile(id:String,seed_value:int=SEED,modern:bool=true)->Dictionary:
  elif moisture<0.47:biome="grassland"
  var out:Dictionary=EXTRA_BIOMES.get(biome,BIOMES.get(biome,BIOMES.lowland)).duplicate()
  out.merge({"id":id,"biome":biome,"seed":old.seed,"geography":true,"elevation":elevation,"relief":hills,"moisture":moisture,"temperature":temperature,"marine_fraction":marine/25.0,"geothermal":geothermal,"rain":roundi(8+moisture*75),"rain_chance":clampf(moisture*0.92,0.04,0.93),"fertility":clampi(roundi(18+moisture*72-elevation*16),8,90)},true)
+ if planned and PlanGeo.enabled(id):
+  var loc:=Layout.location(point(id));var chosen:String=loc.planned_biome
+  var climate:Dictionary=EXTRA_BIOMES.get(chosen,BIOMES.get(chosen,BIOMES.lowland)).duplicate()
+  var h:=PlanGeo.node(point(id))
+  var actual_marine:=0;var detail:=noise(SEED+9923,2.6)
+  for y in range(5):
+   for x in range(5):
+    var p:=Vector2(point(id))+Vector2(x/4.0-0.5,y/4.0-0.5)
+    if PlanGeo.signed_height(p,detail.get_noise_2dv(p),revised)<0.0:actual_marine+=1
+  var wet:float={"wetland":0.82,"forest":0.71,"highland":0.50,"grassland":0.44,"lowland":0.56,"coast":0.65,"volcanic":0.35,"ocean":0.95}.get(chosen,0.55)
+  climate.merge(out,true);climate.merge(EXTRA_BIOMES.get(chosen,BIOMES.get(chosen,BIOMES.lowland)),true)
+  climate.merge({"biome":chosen,"marine_fraction":actual_marine/25.0,"elevation":clampf(h/80.0,0.0,1.0),"moisture":wet,"temperature":23.0-h*0.17,"rain":roundi(8+wet*75),"rain_chance":wet*0.92,"fertility":clampi(roundi(30+wet*60-maxf(0.0,h)*0.35),8,90),PlanGeo.VERSION:true,PlanGeo.COAST_REVISION:revised},true)
+  return climate
  return out
+static func planned_location(id:String)->Dictionary:
+ return Layout.location(point(id)) if valid_id(id) else {}
 static func neighbor(id:String,delta:Vector2i)->String:
  if not valid_id(id) or absi(delta.x)+absi(delta.y)!=1:return ""
  var n:=key(point(id)+delta)

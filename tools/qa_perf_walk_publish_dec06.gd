@@ -9,6 +9,25 @@ func run()->void:
 	if not Dense.prepare(game):quit(1);return
 	game.set_process(false)
 	var w=game.ecology
+	if "--support-proof" in OS.get_cmdline_user_args():
+		var tested:=0;var permitted:=0;var bad:=0;var wet:=0;var dry:=0
+		var before:Dictionary=w.snapshot()
+		for actor in w.animals.values():
+			if not actor.alive or actor.is_egg or actor.attached!="" or actor.has("rt_space") or actor.has("underground") or w.Profiles.aquatic_resident(actor):continue
+			var here:Vector2i=w.pos(actor.cell)
+			for dy in range(-2,3):
+				for dx in range(-2,3):
+					var q:=here+Vector2i(dx,dy)
+					if not w.inside(q):continue
+					var p:=Vector3(q.x*32.0,q.y*32.0,0.0)
+					tested+=1
+					if w.water_cells.has(w.key(q)):wet+=1
+					else:dry+=1
+					if not w.SpatialMotion.solid_clear(w,actor,p,p):continue
+					permitted+=1;bad+=int(not w.Entities.surface_passable(w,actor,q))
+		var same:bool=before==w.snapshot()
+		print("GROUND_SUPPORT_PROOF ",JSON.stringify({"tested":tested,"permitted":permitted,"bad":bad,"wet":wet,"dry":dry,"same":same}))
+		root.remove_child(game);game.free();quit(0 if tested>=100 and permitted>0 and bad==0 and wet>0 and dry>0 and same else 1);return
 	# This explicit pressure fixture must admit >=100 real movements.
 	# Disable the production admission budget only for this in-memory QA.
 	w.set_meta("work_limits_enabled",false)

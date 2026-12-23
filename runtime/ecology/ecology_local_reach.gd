@@ -144,26 +144,103 @@ static func water_path(w,origin:Vector2i,goal:Vector2i,actor:Dictionary,max_step
 ## Query-only AStar over the existing support/height columns. Dry routes
 ## continue to use the shared native ground grid; only amphibious fallback
 ## constructs this transient mask on an actual movement request.
+static func populate_surface_grid(w,a:Dictionary,grid:AStarGrid2D,origin:Vector2i,blocked:Dictionary,area:Rect2i)->void:
+	# The ordinary live map starts with open cells. Only indexed solid
+	# resources, water, and explicit blockers can change that default.
+	# Derive the exact same mask without scanning every empty soil cell or
+	# rebuilding the actor profile for each cell. Other model types use
+	# the exhaustive predicate, including fully aquatic actors.
+	if w.has_method("advance_realtime") and w.expanded_formal_kanto and w.get_meta("exact_sparse_surface_route",true) and not w.Profiles.aquatic_resident(a) and w.Profiles.capability(a,"surface_swim") and Rect2i(0,0,w.map_width,w.map_height).encloses(area):
+		# Ordinary water is the default amphibious surface. Only the sparse
+		# structures and active freeze records can change its weight or mask.
+		# Keep the original owner predicates for those exceptional cells.
+		var sparse_water:bool=w.get_meta("exact_surface_water_exceptions",true)
+		var supported:Dictionary={};var frozen:Dictionary={}
+		if sparse_water:
+			for id in w.resource_kind_index.get("structure",[]):
+				var r:Dictionary=w.resources.get(id,{})
+				if r.is_empty():continue
+				var p:Vector2i=w.pos(r.cell)
+				if area.has_point(p) and w.water_cells.has(w.key(p)) and w.Entities.Buildings.water_support(w,p,w.resources):supported[p]=true
+			for id in w.resource_kind_index.get("water",[]):
+				var r:Dictionary=w.resources.get(id,{})
+				var ice:Dictionary=r.get("environment",{}).get("frozen",{})
+				for k in ice:
+					if int(ice[k])<=w.minute or not w.water_cells.has(k):continue
+					var p:Vector2i=w.pos(w.water_cells[k])
+					if area.has_point(p) and w.Entities.frozen_at(w,p):frozen[p]=true
+		for p:Vector2i in w.cell_index:
+			if p!=origin and area.has_point(p) and not w.water_cells.has(w.key(p)) and w.Entities.solid(w.resources[w.cell_index[p]]):grid.set_point_solid(p)
+		for k in w.water_cells:
+			var p:Vector2i=w.pos(w.water_cells[k])
+			if p==origin or not area.has_point(p):continue
+			if supported.has(p) if sparse_water else w.Entities.Buildings.water_support(w,p,w.resources):continue
+			if frozen.has(p) if sparse_water else w.Entities.frozen_at(w,p):grid.set_point_solid(p)
+			else:grid.set_point_weight_scale(p,3.0)
+		for k in blocked:
+			var p:=Vector2i(int(str(k).get_slice(",",0)),int(str(k).get_slice(",",1)))
+			if p!=origin and area.has_point(p) and w.key(p)==k:
+				# Exhaustive path never weights a blocked cell.
+				grid.set_point_weight_scale(p,1.0);grid.set_point_solid(p)
+		return
+	for y in range(area.position.y,area.end.y):
+		for x in range(area.position.x,area.end.x):
+			var p:=Vector2i(x,y)
+			if p==origin:continue
+			if blocked.has(w.key(p)) or not w.Entities.surface_passable(w,a,p):grid.set_point_solid(p)
+			elif w.Entities.surface_swimming(w,a,p):grid.set_point_weight_scale(p,3.0)
+
 static func surface_route(w,a:Dictionary,origin:Vector2i,goal:Vector2i,blocked:Dictionary,area:Rect2i,query:Dictionary={})->Array[Vector2i]:
 	if origin==goal or not area.has_point(origin) or not area.has_point(goal) or not w.Entities.surface_passable(w,a,goal):return []
+	if w.has_method("surface_route_graph") and w.expanded_formal_kanto and not w.Profiles.aquatic_resident(a) and w.Profiles.capability(a,"surface_swim") and area==Rect2i(0,0,w.map_width,w.map_height):
+		return shared_surface_route(w,a,origin,goal,blocked,query)
 	var grid:AStarGrid2D
-	if query.get("surface_origin") == origin and query.get("surface_area") == area and query.get("surface_blocked",{}) == blocked and query.has("surface_grid"):
+	# Non-native and constrained-area callers retain the bounded query.
+	# The shared context belongs to a synchronous decision. Reject stale
+	# geometry even if an unsuccessful work attempt altered the terrain.
+	var revision:=[w.get_instance_id(),w.native_ground_static_epoch,w.minute,a.get("uid","")]
+	if query.get("surface_revision",[]) == revision and query.get("surface_origin") == origin and query.get("surface_area") == area and query.get("surface_blocked",{}) == blocked and query.has("surface_grid"):
 		grid=query.surface_grid
 	else:
 		grid=w.Entities.Heightfield.GroundGrid.new()
 		grid.region=area;grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_NEVER;grid.update()
 		grid.stride=w.map_width;grid.heights=w.Entities.Heightfield.grid(w)
-		for y in range(area.position.y,area.end.y):
-			for x in range(area.position.x,area.end.x):
-				var p:=Vector2i(x,y)
-				if p==origin:continue
-				if blocked.has(w.key(p)) or not w.Entities.surface_passable(w,a,p):grid.set_point_solid(p)
-				elif w.Entities.surface_swimming(w,a,p):grid.set_point_weight_scale(p,3.0)
-		query.surface_origin=origin;query.surface_area=area;query.surface_blocked=blocked.duplicate();query.surface_grid=grid
+		populate_surface_grid(w,a,grid,origin,blocked,area)
+		query.surface_revision=revision;query.surface_origin=origin;query.surface_area=area;query.surface_blocked=blocked.duplicate();query.surface_grid=grid
+		query.surface_paths={}
+	var reuse:bool=w.get_meta("human_food_mask_scope",false) and w.get_meta("exact_query_ground_route",true)
+	if reuse and query.get("surface_paths",{}).has(goal):
+		var prior:Array[Vector2i]=[];prior.assign(query.surface_paths[goal]);return prior
 	if grid.is_point_solid(goal):return []
 	var route:Array[Vector2i]=grid.get_id_path(origin,goal)
-	if not w.Entities.Heightfield.path_allowed(w,route):return []
+	if not w.Entities.Heightfield.path_allowed(w,route):route.clear()
 	if not route.is_empty():route.pop_front()
+	if reuse and query.surface_paths.size()<128:query.surface_paths[goal]=route.duplicate()
+	return route
+
+# The region graph is not a per-actor graph. The temporary changes are
+# restored before returning, including weighted water and the origin.
+static func shared_surface_route(w,a:Dictionary,origin:Vector2i,goal:Vector2i,blocked:Dictionary,query:Dictionary)->Array[Vector2i]:
+	var grid:AStarGrid2D=w.surface_route_graph(a)
+	var revision:=[w.get_instance_id(),w.surface_path_revision,origin]
+	if query.get("shared_surface_revision",[])!=revision or query.get("shared_surface_blocked",{})!=blocked:
+		query.shared_surface_revision=revision;query.shared_surface_blocked=blocked.duplicate();query.shared_surface_paths={}
+	if query.shared_surface_paths.has(goal):
+		var remembered:Array[Vector2i]=[];remembered.assign(query.shared_surface_paths[goal]);return remembered
+	var overlay:Dictionary={origin:[grid.is_point_solid(origin),grid.get_point_weight_scale(origin)]}
+	grid.set_point_solid(origin,false);grid.set_point_weight_scale(origin,1.0)
+	for k in blocked:
+		var p:=Vector2i(int(str(k).get_slice(",",0)),int(str(k).get_slice(",",1)))
+		if p==origin or not grid.region.has_point(p) or w.key(p)!=k:continue
+		overlay[p]=[grid.is_point_solid(p),grid.get_point_weight_scale(p)]
+		grid.set_point_solid(p);grid.set_point_weight_scale(p,1.0)
+	var route:Array[Vector2i]=[]
+	if not grid.is_point_solid(goal):route=grid.get_id_path(origin,goal)
+	for p in overlay:
+		grid.set_point_solid(p,overlay[p][0]);grid.set_point_weight_scale(p,overlay[p][1])
+	if not w.Entities.Heightfield.path_allowed(w,route):route.clear()
+	if not route.is_empty():route.pop_front()
+	if query.shared_surface_paths.size()<128:query.shared_surface_paths[goal]=route.duplicate()
 	return route
 
 ## One distance reader for a land depth map or water predecessor map.
@@ -174,12 +251,87 @@ static func distance_at(routes:Dictionary,origin:Vector2i,goal:Vector2i)->float:
 
 ## Shared route admission for an actual native body. Fast grid route first,
 ## repair only a rejected first edge with the existing spatial mask/BFS.
+# One query owner for every branch of a resident supply decision. It
+# owns observations, not resources or movement. Live stock is still
+# checked at each debit. A new position/physical receipt replaces it.
+static func supply_scope(w,a:Dictionary,query:Dictionary)->void:
+	if not query.get("resident_supply",false):return
+	var revision:=[w.get_instance_id(),w.native_ground_static_epoch,w.presentation_topology_revision,w.minute,a.uid,w.pos(a.cell),a.get("rt_position",[]),w.player_obstacle,a.get("space_ground_reject",[]),a.get("space_ground_retry",0),w.space_segments.size()]
+	if query.get("supply_revision",[])==revision:return
+	query.clear();query.resident_supply=true;query.supply_revision=revision
+	query.uid=a.uid;query.minute=w.minute;query.start=w.pos(a.cell)
+	query.raw_blocked=w.ground_blockers(a.uid)
+	query.ground_routes=[]
+
+static func supply_mask(w,a:Dictionary,query:Dictionary)->Dictionary:
+	supply_scope(w,a,query)
+	if not query.has("blocked"):
+		query.admission=w.SpatialMotion.admission_view(w,a,true)
+		query.blocked=query.raw_blocked.duplicate()
+		query.blocked.merge(w.SpatialMotion.ground_mask(w,a,true,Rect2i(),query),true)
+	return query.blocked
+
+# A failed AStar query is not enough to reject another destination.
+# Once the same actual blocker set has failed twice, exhaust its local
+# connected component. Only a complete proof may reject an unseen goal;
+# abandon expensive/large searches, preserving native route selection.
+static func exhausted_component(w,origin:Vector2i,blocked:Dictionary)->Dictionary:
+	var grid:AStarGrid2D=w.ground_path
+	if not w.Entities.Heightfield.enabled(w) or grid.is_dirty() or grid.region!=Rect2i(0,0,w.map_width,w.map_height) or not grid.region.has_point(origin):return {}
+	var width:int=w.map_width;var size:int=width*w.map_height
+	var height:PackedByteArray=w.Entities.Heightfield.grid(w)
+	if height.size()!=size:return {}
+	var mask:=PackedByteArray();mask.resize(size)
+	for k in blocked:
+		var p:=Vector2i(int(str(k).get_slice(",",0)),int(str(k).get_slice(",",1)))
+		if p!=origin and grid.region.has_point(p) and w.key(p)==k:mask[p.y*width+p.x]=1
+	if grid.region.has_point(w.player_obstacle) and w.player_obstacle!=origin and w.walkable(w.player_obstacle):mask[w.player_obstacle.y*width+w.player_obstacle.x]=1
+	var seen:=PackedByteArray();seen.resize(size)
+	var start:=origin.y*width+origin.x;seen[start]=1
+	var frontier:=PackedInt32Array([start]);var cursor:=0
+	while cursor<frontier.size():
+		if frontier.size()>2048:return {}
+		var at:int=frontier[cursor];cursor+=1
+		var x:int=at%width
+		for next in [at-1 if x>0 else -1,at+1 if x+1<width else -1,at-width,at+width]:
+			if next<0 or next>=size or seen[next]!=0 or mask[next]!=0 or absi(int(height[at])-int(height[next]))>w.Entities.Heightfield.MAX_WALK_RISE:continue
+			if grid.is_point_solid(Vector2i(next%width,int(next/width))):continue
+			seen[next]=1;frontier.append(next)
+	return {"reachable":seen,"count":frontier.size()}
+
+static func query_ground_route(w,a:Dictionary,here:Vector2i,goal:Vector2i,blocked:Dictionary,query:Dictionary)->Array[Vector2i]:
+	# Raw grid results are observations of one actual blocker set. The
+	# motor retains its swept-edge and real payment admission.
+	if not query.get("resident_supply",false) and (blocked.size()>64 or not w.get_meta("human_food_mask_scope",false) or not w.get_meta("exact_query_ground_route",true)):return w.route(here,goal,false,blocked)
+	var revision:=[w.get_instance_id(),w.native_ground_static_epoch,w.minute,a.uid,here,w.player_obstacle,w.native_path_local_enabled,w.get_meta("sparse_local_route_mask",false)]
+	var groups:Array=query.get("ground_routes",[])
+	var row:Dictionary={}
+	for candidate in groups:
+		if candidate.revision==revision and candidate.blocked==blocked:
+			row=candidate;break
+	if row.is_empty():
+		row={"revision":revision,"blocked":blocked.duplicate(),"paths":{}}
+		groups.append(row)
+		if groups.size()>4:groups.pop_front()
+		query.ground_routes=groups
+	if row.paths.has(goal):
+		var prior:Array[Vector2i]=[];prior.assign(row.paths[goal]);return prior
+	if row.has("exhausted") and not row.exhausted.is_empty() and w.inside(goal) and row.exhausted.reachable[goal.y*w.map_width+goal.x]==0:
+		w.set_meta("resident_unreachable_proofs",int(w.get_meta("resident_unreachable_proofs",0))+1)
+		return []
+	var result:Array[Vector2i]=w.route(here,goal,false,blocked)
+	if query.get("resident_supply",false) and result.is_empty() and not row.has("exhausted"):
+		row.failures=int(row.get("failures",0))+1
+		if row.failures>=2:row.exhausted=exhausted_component(w,here,blocked)
+	if row.paths.size()<128:row.paths[goal]=result.duplicate()
+	return result
+
 static func actor_route(w,a:Dictionary,goal:Vector2i,blocked:Dictionary,area:Rect2i=Rect2i(),query:Dictionary={})->Array[Vector2i]:
 	var here:Vector2i=w.pos(a.cell)
 	if here==goal:return []
 	if not area.has_area():area=Rect2i(0,0,w.map_width,w.map_height)
 	if not area.has_point(goal):return []
-	var route:Array[Vector2i]=w.route(here,goal,false,blocked)
+	var route:Array[Vector2i]=query_ground_route(w,a,here,goal,blocked,query)
 	if route.is_empty() and w.Profiles.capability(a,"surface_swim"):
 		route=surface_route(w,a,here,goal,blocked,area,query)
 	if route.is_empty():return []
@@ -188,9 +340,11 @@ static func actor_route(w,a:Dictionary,goal:Vector2i,blocked:Dictionary,area:Rec
 		return area.has_point(t) and w.Entities.surface_passable(w,a,t) and w.Entities.Heightfield.edge_allowed(w,f,t) and w.Motor.clear(w,a,origin if f==here else Vector2(f*32),Vector2(t*32))
 	if edge.call(here,route[0]):return route
 	var mask:Dictionary=blocked.duplicate()
-	mask.merge(w.SpatialMotion.ground_mask(w,a,true,area),true)
+	if query.get("resident_supply",false) and area==Rect2i(0,0,w.map_width,w.map_height):
+		mask.merge(supply_mask(w,a,query),true)
+	else:mask.merge(w.SpatialMotion.ground_mask(w,a,true,area),true)
 	mask.erase(w.key(here))
-	var repaired:Array[Vector2i]=w.route(here,goal,false,mask)
+	var repaired:Array[Vector2i]=query_ground_route(w,a,here,goal,mask,query)
 	if not repaired.is_empty() and edge.call(here,repaired[0]):return repaired
 	# Rejoin the original route beyond the obstacle, not just the same
 	# rejected immediate tile. All repair edges are physically admitted.

@@ -125,12 +125,16 @@ static func valid_history(duels:Dictionary,events:Array)->bool:
 			groups[d.session]=d.participants
 			if e.kind=="group_conflict_started": conflicts[d.session]=d.edges
 			else: friendly[d.session]=true
+		if e.kind=="group_member_joined":
+			if not d.get("session") is String or not d.get("edges") is Array:return false
+			if not groups.has(d.session):continue
+			groups[d.session]=groups[d.session]+[e.uid];conflicts[d.session]=conflicts[d.session]+d.edges
 		if e.kind=="battle_action" and floor_serial==0: floor_serial=int(d.serial)
 		if e.kind=="rt_move_released" and d.get("program",{}).get("multi",false):
 			var k:=key(d.session,int(d.attack))
 			if paid.has(k): return false
 			if d.has("branch_group"):
-				if not d.branch_group is Array or d.branch_group.size() not in [3,4] or e.uid not in d.branch_group or not d.branch_group.all(func(x):return x is String) or not unique_ids(d.branch_group): return false
+				if not d.branch_group is Array or (d.branch_group.size()<2 if d.has("branch_edges") else d.branch_group.size() not in [3,4]) or e.uid not in d.branch_group or not d.branch_group.all(func(x):return x is String) or not unique_ids(d.branch_group): return false
 				if groups.has(d.session) and groups[d.session]!=d.branch_group: return false
 				groups[d.session]=d.branch_group
 				if friendly.has(d.session) and d.has("branch_edges"): return false

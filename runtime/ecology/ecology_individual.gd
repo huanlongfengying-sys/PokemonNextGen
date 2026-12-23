@@ -8,6 +8,7 @@ const Individual=preload("res://runtime/pokemon_individual.gd")
 const Size=preload("res://runtime/ecology/ecology_size.gd")
 const DATA="res://runtime/ecology/data/individual_catalog.json"
 const Profiles=preload("res://runtime/ecology/ecology_profiles.gd")
+const Partner=preload("res://runtime/ecology/ecology_partner.gd")
 var catalog:=Catalog.new()
 var ready:=false
 var rodents_ready:=false
@@ -62,6 +63,12 @@ func load_kanto()->bool:
 	catalog.tables.items.merge(preload("res://runtime/ecology/ecology_player_survival.gd").item_rows(),true)
 	catalog.tables.items.merge(preload("res://runtime/ecology/ecology_player_equipment.gd").item_rows(),true)
 	if not Profiles.HumanSpecies.install(catalog):return false
+	for id in Profiles.BattleForms.ROWS:
+		var f:Dictionary=Profiles.BattleForms.ROWS[id]
+		var row:Dictionary=catalog.get_record("species",f.species).duplicate(true)
+		row.id=id;row.form=int(id.get_slice("_",1));row.types=f.types.duplicate();row.base_stats=f.base_stats.duplicate();row.height=f.height;row.weight=f.weight
+		if not f.has("gmax_move"):row.abilities=[f.ability];row.hidden_abilities=[f.ability]
+		catalog.tables.species[id]=row
 	Vitals.species_table.merge(catalog.tables.species,true)
 	kanto_ready=true
 	return true
@@ -122,6 +129,7 @@ func stats(a:Dictionary)->Dictionary:
 
 # Exact formula dependencies, not a saved or separately advanced stat.
 func speed_stat(a:Dictionary)->float:
+	if a.has("special_form_id"):return float(Individual.stats_for_species(a,Profiles.BattleForms.ROWS[a.special_form_id]).SPEED)
 	if a.get("battle_transform",{}).get("stats",{}).has("SPEED"): return float(a.battle_transform.stats.SPEED)
 	var prior:Dictionary=speed_cache.get(a.uid,{})
 	var sig:Array=prior.get("sig",[])
@@ -136,13 +144,19 @@ func species(a:Dictionary)->Dictionary:
 func migrate(a:Dictionary,legacy:bool,fresh:bool=false)->Dictionary:
 	if not load_family(): return {}
 	var old:=a.duplicate(true)
-	if not Size.valid(old) or not Reproduction.valid(old) or not valid_aptitude(old): return {}
+	if not Size.valid(old) or not Reproduction.valid(old) or not valid_aptitude(old) or not Partner.valid(old): return {}
+	if not preload("res://runtime/ecology/ecology_skill_items.gd").valid_berry_memory(old):return {}
 	if not legacy:
 		if old.has("species") or old.has("egg") or not Individual.new(catalog).validate(old): return {}
 		if old.get("custody") not in ["wild","trainer"]: return {}
 		if old.has("inherited_moves"):
 			var spec:=species(old)
 			for id in old.inherited_moves:
+				if not catalog.has_record("moves",id) or (id not in spec.get("egg_moves",[]) and not spec.get("moves",[]).any(func(m):return m[1]==id)):return {}
+		if old.has("birth_moves"):
+			var spec:Dictionary=catalog.get_record("species",old.birth_moves.species)
+			if spec.is_empty() or old.get("parents",[]).size()!=2:return {}
+			for id in old.birth_moves.moves:
 				if not catalog.has_record("moves",id) or (id not in spec.get("egg_moves",[]) and not spec.get("moves",[]).any(func(m):return m[1]==id)):return {}
 		if old.custody=="wild" and (old.ball!="" or old.original_trainer!=""): return {}
 		if old.custody=="trainer" and (old.ball=="" or old.original_trainer==""): return {}
@@ -162,11 +176,22 @@ func migrate(a:Dictionary,legacy:bool,fresh:bool=false)->Dictionary:
 		if k not in ["species","egg"]: out[k]=old[k]
 	out.custody="wild"; out.ball=""; out.personal_id=int(old.personal_id)
 	out.is_egg=egg; out.egg_steps=remaining_egg_steps(out) if egg else 0
+	# Fresh wild individuals may carry the same ability slots as bred
+	# individuals. Separate identity-seeded draw does not disturb world RNG.
+	if fresh and not egg and exact!="HUMAN":
+		out.ability=wild_ability(species(out),str(out.uid),int(out.personal_id),out.ability)
 	if egg: out.moves=[]
 	remember_level_moves(out)
 	if not out.alive: out.hp=0
 	if not p.validate(out) or not Vitals.migrate(out,fresh): return {}
 	return out
+
+static func wild_ability(row:Dictionary,uid:String,personal_id:int,fallback:String="")->String:
+	var normal:Array=row.get("abilities",[])
+	var hidden:Array=row.get("hidden_abilities",[])
+	var ability_rng:=RandomNumberGenerator.new();ability_rng.seed=hash(uid+":wild-ability:"+str(personal_id))
+	if not hidden.is_empty() and ability_rng.randf()<0.02:return hidden[ability_rng.randi_range(0,hidden.size()-1)]
+	return normal[ability_rng.randi_range(0,normal.size()-1)] if not normal.is_empty() else fallback
 
 # One canonical move array: level learning is knowledge acquisition, not
 # replacing a move in a turn-based four-slot loadout.
@@ -225,6 +250,8 @@ func hatch(a:Dictionary)->bool:
 	if not p.restore(a): return false
 	p.state.is_egg=false; p.state.egg_steps=0
 	remember_level_moves(p.state)
+	if not p.state.get("inherited_moves",[]).is_empty():
+		p.state.birth_moves={"species":p.state.species_id,"moves":p.state.inherited_moves.duplicate()}
 	for id in p.state.get("inherited_moves",[]):
 		if p.state.moves.any(func(m):return m.id==id):continue
 		p.learn_move(id)
@@ -236,12 +263,27 @@ const APTITUDES=["learning","energy","reaction","fertility"]
 static func aptitude(a:Dictionary,k:String)->float:
 	return float(a.get("birth_aptitude",{}).get(k,50))
 static func valid_aptitude(a:Dictionary)->bool:
+	# Optional innate adaptation: absent in all historical saves. The two
+	# small integer alleles are selected at conception, never by training.
+	if a.has("birth_acclimation"):
+		var inherited:Variant=a.birth_acclimation
+		if not inherited is Dictionary or inherited.is_empty() or inherited.size()>2 or a.get("parents",[]).size()!=2:return false
+		for k in inherited:
+			var n:Variant=inherited[k]
+			if k not in ["cold","heat"] or not (n is int or n is float) or not is_finite(float(n)) or n!=floor(float(n)) or n<1 or n>5:return false
 	if a.has("birth_aptitude"):
 		var v:Variant=a.birth_aptitude
 		if not v is Dictionary or v.size()!=APTITUDES.size():return false
 		for key in APTITUDES:
 			var x:Variant=v.get(key)
 			if not (x is int or x is float) or not is_finite(float(x)) or x!=floorf(float(x)) or x<0 or x>100:return false
+	if a.has("birth_moves"):
+		var p:Variant=a.birth_moves
+		if a.get("is_egg",false) or not p is Dictionary or p.size()!=2 or not p.get("species") is String or not p.get("moves") is Array or p.moves.is_empty() or p.moves.size()>4:return false
+		var seen:Dictionary={}
+		for id in p.moves:
+			if not id is String or id=="" or seen.has(id):return false
+			seen[id]=true
 	if a.has("inherited_moves"):
 		if not a.get("is_egg",false) or not a.inherited_moves is Array or a.inherited_moves.size()>4:return false
 		var seen:Dictionary={}
@@ -250,7 +292,7 @@ static func valid_aptitude(a:Dictionary)->bool:
 			seen[id]=true
 	return true
 func inherit(a:Dictionary,parents:Array)->bool:
-	if not a.is_egg or parents.size()!=2:return false
+	if (not a.is_egg and not (a.species_id=="HUMAN" and int(a.get("age",-1))==0 and a.get("parents",[]).size()==2)) or parents.size()!=2:return false
 	var candidate:=a.duplicate(true)
 	var r:=RandomNumberGenerator.new();r.seed=hash(str(a.uid)+":inherit:"+str(a.personal_id))
 	var pool:Array=Individual.STATS.duplicate()
@@ -264,6 +306,20 @@ func inherit(a:Dictionary,parents:Array)->bool:
 		var v:float=(aptitude(parents[0],k)+aptitude(parents[1],k))*0.5+r.randfn(0.0,12.0)
 		if r.randf()<0.04:v=r.randf_range(0,100)
 		candidate.birth_aptitude[k]=clampi(roundi(v),0,100)
+	# Independent seed: enabling adaptation cannot reroll the old IV,
+	# ability, gender, nature, or egg-move draw. Acquired tolerance is NOT
+	# copied: sustained parental exposure only changes a small mutation
+	# probability at conception. Existing inherited alleles segregate.
+	var thermal_rng:=RandomNumberGenerator.new();thermal_rng.seed=hash(str(a.uid)+":acclimation:"+str(a.personal_id))
+	var acclimation:Dictionary={}
+	for key in ["cold","heat"]:
+		var allele:int=int(parents[thermal_rng.randi_range(0,1)].get("birth_acclimation",{}).get(key,0))
+		var exposure:=0.0
+		for parent in parents:exposure+=clampf(float(parent.get("practice_minutes",{}).get("life:"+key,0))/2880.0,0.0,1.0)*0.5
+		if thermal_rng.randf()<0.02+0.08*exposure:allele=clampi(allele+thermal_rng.randi_range(1,2),0,5)
+		if allele>0:acclimation[key]=allele
+	candidate.erase("birth_acclimation")
+	if not acclimation.is_empty():candidate.birth_acclimation=acclimation
 	var mother:Dictionary=parents[0] if parents[0].gender=="FEMALE" else parents[1]
 	var row:=species(candidate)
 	var normal:Array=row.get("abilities",[]);var hidden:Array=row.get("hidden_abilities",[])
@@ -286,7 +342,7 @@ func inherit(a:Dictionary,parents:Array)->bool:
 		if (id in known[0] or id in known[1]) and catalog.has_record("moves",id) and id not in latent:latent.append(id)
 	for m in row.get("moves",[]):
 		if int(m[0])>1 and m[1] in known[0] and m[1] in known[1] and m[1] not in latent and catalog.has_record("moves",m[1]):latent.append(m[1])
-	if not latent.is_empty():candidate.inherited_moves=latent.slice(0,4)
+	if candidate.is_egg and not latent.is_empty():candidate.inherited_moves=latent.slice(0,4)
 	var p:=unit(candidate);candidate.hp=p.stats().HP
 	if not p.validate(candidate) or not valid_aptitude(candidate):return false
 	a.clear();a.merge(candidate,true);return true

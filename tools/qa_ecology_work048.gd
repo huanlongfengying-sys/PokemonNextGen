@@ -14,11 +14,27 @@ func run()->void:
 	a.cell=w.xy(bank); a.activity="rest"
 	var soil:Dictionary=w.soil[w.key(w.pos(plant.cell))]; soil.moisture=15
 	check(not w.SkillWork.irrigate(w,a),"unlearned work does not create resources")
+	if "--deposit" in OS.get_cmdline_user_args():
+		var caster=w.individual.unit(a)
+		caster.learn_move("THUNDERSHOCK");caster.learn_move("SHADOWBALL");a.merge(caster.state,true)
+		var before:=Stamina.units(a)
+		var worked:=false
+		for d in w.DIRS:
+			if w.SkillWork.deposit(w,a,bank+d,"ground_charge"):worked=true;break
+		check(worked and Stamina.units(a)<before and int(w.totals.get("ambient_charge_input",0))==before-Stamina.units(a),"paid contact deposits finite charge")
+		check(worked and copy_env(w)!=null,"charge contact restores")
+		print("DEPOSIT_RESULT ",checks," ",failures);quit(0 if failures.is_empty() else 1);return
 	var unit=w.individual.unit(a); unit.learn_move("WATERGUN"); a.merge(unit.state,true)
 	var water:int=w.resources["water:pond"].stock; var energy:=Stamina.units(a)
-	check(w.SkillWork.irrigate(w,a),"actual learned skill irrigates reachable dry rooted plant")
+	check(not w.SkillWork.irrigate(w,a,"missing") and Stamina.units(a)==energy,"stale target costs nothing")
+	check(w.SkillWork.irrigate(w,a,plant.id),"actual learned skill irrigates reachable dry rooted plant")
 	check(w.resources["water:pond"].stock==water-1 and soil.moisture==19 and Stamina.units(a)==energy-480,"native water and SP debits with actual soil gain")
 	check(not w.SkillWork.irrigate(w,a),"cannot immediately repeat work")
+	if "--trace-receipt" in OS.get_cmdline_user_args():
+		var e:Dictionary=w.events.filter(func(x):return x.kind=="skill_irrigation").back()
+		var e2:Dictionary=JSON.parse_string(JSON.stringify(e))
+		print("RECEIPT ",e," VALID ",w.SkillWork.valid_receipt(w,e,w.animals)," JSON ",w.SkillWork.valid_receipt(w,e2,w.animals))
+		print("PROOF ",w.SkillWork.contact(w,e2.data.program,Motor.unpack(e2.data.source),Motor.unpack(e2.data.target),"irrigate")," SAVED ",e2.data.contact)
 	check(copy_env(w)!=null,"work receipt and world restore")
 	print("WORK048_QA ",checks," failed=",failures)
 	quit(0 if failures.is_empty() else 1)

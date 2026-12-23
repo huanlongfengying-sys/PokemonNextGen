@@ -14,13 +14,61 @@ var up:=Vector3.UP
 var span:=1800.0
 var casters:Dictionary={}
 var terrain_materials:Dictionary={}
+var static_root:Node3D
+var static_casters:Dictionary={}
+var static_materials:Dictionary={}
+var static_main_materials:Dictionary={}
+var static_signature:Array=[]
+var static_changed:=false
+var static_animated:=false
+func remove_static(id:int)->void:
+	if not static_casters.has(id):return
+	var row:Dictionary=static_casters[id]
+	row.node.hide();row.node.queue_free();static_casters.erase(id);static_changed=true
+func clear_static()->void:
+	for id in static_casters.keys():remove_static(id)
+	static_materials.clear();static_main_materials.clear();static_animated=false;static_signature.clear()
+func reconcile_static(rows:Dictionary)->void:
+	var used:Dictionary={};static_main_materials.clear();static_animated=false
+	for id in static_casters.keys():
+		if not rows.has(id):remove_static(id)
+	for id in rows:
+		var row:Dictionary=rows[id];var key:int=row.material.get_instance_id()
+		used[key]=true;static_main_materials[key]=row.material
+		static_animated=static_animated or (row.params.get("animation_step",Vector2.ZERO)!=Vector2.ZERO and float(row.params.get("animation_frames",1.0))>1.0) or not immutable_texture(row.texture)
+		if static_casters.has(id):continue
+		if not static_materials.has(key):
+			var material:=ShaderMaterial.new();material.shader=DepthShader;material.set_shader_parameter("tint",Color.WHITE)
+			for k in PARAMS:
+				if row.params.has(k):material.set_shader_parameter(k,row.params[k])
+			static_materials[key]=material
+		var node:=MeshInstance3D.new();node.mesh=row.node.mesh;node.custom_aabb=node.mesh.get_aabb().grow(16.0)
+		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;node.material_override=static_materials[key]
+		static_root.add_child(node);static_casters[id]={"node":node,"material":key};static_changed=true
+	for k in static_materials.keys():
+		if not used.has(k):static_materials.erase(k)
+func sync_static(signature:Array)->bool:
+	var active:=not static_casters.is_empty()
+	var xform:=Transform3D(Basis(right,up,state.get("direction",Vector3.UP)),center+Vector3(state.get("direction",Vector3.UP))*2048.0) if active else Transform3D.IDENTITY
+	if camera.transform!=xform:camera.transform=xform
+	if static_root.visible!=bool(signature[0]):static_root.visible=signature[0]
+	var dirty:=static_changed or static_signature!=signature
+	if dirty:
+		for m in static_main_materials.values():uniforms(m,false,signature)
+		for m in static_materials.values():uniforms(m,true,signature)
+	static_signature=signature;static_changed=false
+	return dirty
+
 var enabled:=true
 var dirty_updates_enabled:=true
 var capture_signature:Array=[]
 var capture_requests:=0
+static func immutable_texture(tex:Texture2D)->bool:
+	return tex is CompressedTexture2D or (is_instance_valid(tex) and tex.get_meta("immutable_native_art",false))
 func initialize()->void:
 	buffer=SubViewport.new();buffer.name="CelestialShadowMap";buffer.own_world_3d=true;buffer.transparent_bg=true;buffer.size=Vector2i.ONE*SIZE;buffer.msaa_3d=Viewport.MSAA_DISABLED;buffer.render_target_update_mode=SubViewport.UPDATE_ALWAYS;add_child(buffer)
 	camera=Camera3D.new();camera.projection=Camera3D.PROJECTION_ORTHOGONAL;camera.near=0.1;camera.far=4096.0;buffer.add_child(camera);camera.cull_mask=1;camera.make_current()
+	static_root=Node3D.new();static_root.position=Vector3(-16,-16,0);buffer.add_child(static_root)
 func pose(w,raw:Vector2,extent:Vector2,zoom:float,pitch:float)->void:
 	state=Climate.celestial(w)
 	var direction:Vector3=state.direction
@@ -58,7 +106,8 @@ func sync(proxies:Dictionary,signature:Array=[],batch_dirty:bool=false,batch_liv
 	if signature.is_empty():signature=light_signature()
 	var lit:bool=signature[0]
 	var dirty:bool=batch_dirty or capture_signature!=signature
-	var animated:=batch_live
+	dirty=sync_static(signature) or dirty
+	var animated:=batch_live or static_animated
 	capture_signature=signature
 	var seen:Dictionary={}
 	var updated:Dictionary={};var shared_used:Dictionary={};var main_updated:Dictionary={}
@@ -84,7 +133,7 @@ func sync(proxies:Dictionary,signature:Array=[],batch_dirty:bool=false,batch_liv
 		seen[id]=true
 		# TIME is only used for atlas frame animation. Mutable GPU texture
 		# sources have no reliable content revision, so retain live capture.
-		animated=animated or (row.params.get("animation_step",Vector2.ZERO)!=Vector2.ZERO and float(row.params.get("animation_frames",1.0))>1.0) or not row.texture is CompressedTexture2D
+		animated=animated or (row.params.get("animation_step",Vector2.ZERO)!=Vector2.ZERO and float(row.params.get("animation_frames",1.0))>1.0) or not immutable_texture(row.texture)
 		# World terrain/physical billboards do not depend on camera pose in
 		# the light pass. Other projected casters retain the live redraw.
 		animated=animated or (row.projected and int(row.params.get("surface_kind",0))!=2)
@@ -102,6 +151,15 @@ func sync(proxies:Dictionary,signature:Array=[],batch_dirty:bool=false,batch_liv
 		var node:MeshInstance3D=casters[id]
 		if not node.visible:node.show();dirty=true
 		if node.mesh!=row.node.mesh:node.mesh=row.node.mesh;dirty=true
+		# Physical structural faces can use the same light-space frustum
+		# as resident terrain, without a second geometry representation.
+		var bounded:bool=row.get("physical_face_bounds",false) and not static_casters.is_empty()
+		if node.get_meta("physical_face_bounds",false)!=bounded:
+			node.set_meta("physical_face_bounds",bounded);node.reparent(static_root if bounded else buffer,false);dirty=true
+		if bounded:
+			var aabb:AABB=node.mesh.get_aabb().grow(48.0)
+			if node.custom_aabb!=aabb:node.custom_aabb=aabb;dirty=true
+		elif node.custom_aabb.size!=Vector3(200000,200000,200000):node.custom_aabb=AABB(Vector3(-100000,-100000,-100000),Vector3(200000,200000,200000));dirty=true
 		var geometry_revision:int=row.get("geometry_revision",0)
 		if node.get_meta("capture_geometry_revision",-1)!=geometry_revision:
 			node.set_meta("capture_geometry_revision",geometry_revision);dirty=true

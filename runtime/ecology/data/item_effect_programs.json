@@ -1,6 +1,11 @@
 {
   "schema": 1,
   "rules": {
+    "FIGYBERRY": {"ops": [{"op": "heal", "fraction": 0.3333333333333333}], "battle": true},
+    "WIKIBERRY": {"ops": [{"op": "heal", "fraction": 0.3333333333333333}], "battle": true},
+    "MAGOBERRY": {"ops": [{"op": "heal", "fraction": 0.3333333333333333}], "battle": true},
+    "AGUAVBERRY": {"ops": [{"op": "heal", "fraction": 0.3333333333333333}], "battle": true},
+    "IAPAPABERRY": {"ops": [{"op": "heal", "fraction": 0.3333333333333333}], "battle": true},
     "POTION": {
       "ops": [
         {
@@ -1838,6 +1843,11 @@
     }
   },
   "held": {
+    "FIGYBERRY": {"consume": "heal", "threshold": 25, "flavor": "spicy"},
+    "WIKIBERRY": {"consume": "heal", "threshold": 25, "flavor": "dry"},
+    "MAGOBERRY": {"consume": "heal", "threshold": 25, "flavor": "sweet"},
+    "AGUAVBERRY": {"consume": "heal", "threshold": 25, "flavor": "bitter"},
+    "IAPAPABERRY": {"consume": "heal", "threshold": 25, "flavor": "sour"},
     "MUSCLEBAND": {
       "damage": {
         "category": 0,

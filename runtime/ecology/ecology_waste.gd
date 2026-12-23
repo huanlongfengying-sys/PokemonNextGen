@@ -19,6 +19,40 @@ static func surface_cell(w,a:Dictionary)->Vector2i:
 	var cell:Vector2i=w.pos(w.resources[a.attached].cell) if a.attached!="" and w.resources.has(a.attached) else Vector2i(roundi(p.x/32.0),roundi(p.y/32.0))
 	if not w.inside(cell) or w.water_cells.has(w.key(cell)): return Vector2i(-1,-1)
 	return cell
+# Public building geometry already belongs to the regional city plan.
+# This is a read-only query, not another building or waste inventory.
+static func public_room(w,p:Vector2i)->Dictionary:
+	for row in w.totals.get("kanto_urban_v1",[]):
+		var rect:=Rect2i(int(row.rect[0]),int(row.rect[1]),int(row.rect[2]),int(row.rect[3]))
+		if rect.has_point(p):return row
+	return {}
+
+static func toilet_goal(w,a:Dictionary)->Dictionary:
+	if a.get("species_id","")!="HUMAN" or not a.alive or a.hp<=0 or a.has("underground"):return {}
+	var threshold:int=Profiles.get_profile(a).metabolism.deposit_threshold
+	if int(a.get("digestive_residue",0))<threshold:return {}
+	var row:=public_room(w,w.pos(a.cell))
+	if row.is_empty():return {}
+	var outside:Vector2i=w.pos(row.entry)
+	if not w.walkable(outside) or w.water_cells.has(w.key(outside)):return {}
+	return {"door":w.pos(row.door),"goal":outside}
+
+# One local transport step towards the real public exit. The next
+# destination must be on a native terrain route; the actor must touch
+# both cells. No new cargo, inventory or mineralization ledger.
+static func sanitation_destination(w,source:Vector2i)->Vector2i:
+	var row:=public_room(w,source)
+	if not row.is_empty():
+		var outside:Vector2i=w.pos(row.entry)
+		if source!=outside and w.walkable(outside):
+			var path:Array=w.route(source,outside,false,{})
+			if not path.is_empty():return path[0]
+	if w.Entities.Buildings.indoor(w,source):
+		for d in w.DIRS:
+			var q:Vector2i=source+d
+			if w.inside(q) and w.walkable(q) and not w.water_cells.has(w.key(q)) and not w.Entities.Buildings.indoor(w,q) and w.Entities.Heightfield.edge_allowed(w,source,q):return q
+	return Vector2i(-1,-1)
+
 static func surface(w,a:Dictionary)->Dictionary:
 	return w.soil.get(w.key(surface_cell(w,a)),{})
 static func deposit(w,a:Dictionary,force:bool=false)->bool:
@@ -45,6 +79,9 @@ static func deposit(w,a:Dictionary,force:bool=false)->bool:
 				var bank:Vector2i=wet+d
 				if w.walkable(bank): cell=bank; break
 	if cell.x<0: return false
+	# Humans can postpone an indoor deposit briefly to reach a real exit.
+	# Twice the existing threshold is the hard limit, even if trapped.
+	if not force and a.species_id=="HUMAN" and n<2*int(m.deposit_threshold) and not public_room(w,cell).is_empty():return false
 	var soil:Dictionary=w.Entities.soil_at(w,cell)
 	if soil.is_empty(): return false
 	# Sludge-bodied species convert actual digestive residue into the
@@ -108,6 +145,26 @@ static func forage(w,a:Dictionary)->bool:
 		return a.has("rt_walk") or a.has("rt_space") or w.pos(a.cell)==best_stand
 	if a.attached!="" or w.distance(w.pos(a.cell),best_cell)>1 or w.Motor.point3(w,a).z>0.0: return false
 	return w.SpecialFood.residue_debit(w,a,best_cell)>0
+# Transfer residue to actual adjacent outdoor soil through paid work.
+# No nutrient is destroyed or magically composted. A dirty indoor tile
+# is still dirty until a person physically works on it.
+static func sanitation(w,a:Dictionary,source:Vector2i,dest:Vector2i)->int:
+	if w.biology_pending() or not is_same(w.animals.get(a.get("uid",""),{}),a) or a.get("species_id")!="HUMAN" or not a.alive or a.hp<=0 or a.energy<2 or a.has("underground") or a.has("rt_walk") or a.has("rt_space") or a.has("rt_air") or w.duel_of(a.uid)!="":return 0
+	var here:=surface_cell(w,a)
+	if not w.inside(source) or not w.inside(dest) or here.x<0 or source==dest or w.distance(here,source)>1 or w.distance(here,dest)>1 or not w.walkable(source) or not w.walkable(dest) or w.water_cells.has(w.key(dest)):return 0
+	if w.distance(source,dest)!=1 or not w.Entities.Heightfield.edge_allowed(w,source,dest) or sanitation_destination(w,source)!=dest:return 0
+	var src:Dictionary=w.soil.get(w.key(source),{})
+	var n:int=mini(5000,int(src.get("waste_units",0)))
+	if n<=0:return 0
+	var dst:Dictionary=w.Entities.soil_at(w,dest)
+	if dst.is_empty():return 0
+	w.Profiles.Size.pay_energy(a,maxf(0.0,float(a.energy)-2.0))
+	src.waste_units=int(src.waste_units)-n
+	if src.waste_units==0:src.erase("waste_units")
+	dst.waste_units=int(dst.get("waste_units",0))+n
+	a.cleanliness=maxf(0.0,float(a.cleanliness)-2.0)
+	w.event("human_sanitation",a.uid,{"source":w.xy(source),"dest":w.xy(dest),"units":n,"energy":2})
+	return n
 static func exposure(w,a:Dictionary)->float:
 	if not w.environment_enabled or not a.alive or a.is_egg or a.hp<=0 or a.attached!="" or a.cleanliness>=55: return 0.0
 	var s:=surface(w,a); var n:int=int(s.get("waste_units",0))

@@ -177,7 +177,7 @@ static func slot_for(w,s:Dictionary,a:Dictionary)->Array:
 		return []
 	return w.xy(candidates[0]) if not candidates.is_empty() else []
 static func join(w,s:Dictionary,a:Dictionary,role:String,slot:Array)->bool:
-	if w.Tribes.on_duty(w,a.uid): return false
+	if w.Tribes.on_duty(w,a.uid) or w.HumanNPC.Adventure.reserved(w,a): return false
 	if not eligible(a) or a.leisure_id!="" or w.duel_of(a.uid)!="" or slot.size()!=2: return false
 	if s.mode in Tasks.MODES and (s.has("task") or role!="performer" or not supported(a,s.mode)): return false
 	if s.mode in Games.MODES:
@@ -192,7 +192,7 @@ static func join(w,s:Dictionary,a:Dictionary,role:String,slot:Array)->bool:
 	s.members[a.uid]={"role":role,"slot":slot.duplicate(),"minutes":0,"joined":w.minute,"contacts":{}}
 	a.leisure_id=s.id; w.event("leisure_joined",a.uid,{"session":s.id,"mode":s.mode,"role":role}); return true
 static func start(w,a:Dictionary,mode:String,decision:Dictionary={})->bool:
-	if w.Tribes.on_duty(w,a.uid) or not Climate.active(w,a): return false
+	if w.Tribes.on_duty(w,a.uid) or not Climate.active(w,a) or w.HumanNPC.Adventure.reserved(w,a): return false
 	if not supported(a,mode) or not eligible(a) or a.leisure_id!="" or w.duel_of(a.uid)!="": return false
 	var spec:Dictionary=MODES[mode]
 	if mode=="sunbathe" and not Climate.sunbathe(w): return false
@@ -427,13 +427,15 @@ static func advance_tick(w,state:Dictionary)->bool:
 		if not w.live_archive_state.is_empty() or not w.cohort_clock_members.is_empty():ids=ids.filter(func(uid):return not w.archived_actor(uid))
 		state.phase=0;state.ids=ids;state.cursor=0
 	if int(state.phase)==0:
-		if int(state.cursor)<state.ids.size():
+		while int(state.cursor)<state.ids.size():
 			var id:String=state.ids[int(state.cursor)];state.cursor+=1
+			if w.animals[id].leisure_id=="":continue
 			tick_cancel_actor(w,id);return false
 		state.phase=1;state.cursor=0
 	if int(state.phase)==1:
-		if int(state.cursor)<state.ids.size():
+		while int(state.cursor)<state.ids.size():
 			var id:String=state.ids[int(state.cursor)];state.cursor+=1
+			if not admission_due(w,w.animals[id]):continue
 			tick_admit_actor(w,id,state.ids);return false
 		var sessions:Array=w.activities.keys();sessions.sort()
 		state.phase=2;state.ids=sessions;state.cursor=0
@@ -451,14 +453,15 @@ static func tick_cancel_actor(w,id:String)->void:
 		if s.get("mode","") in Tasks.MODES:
 			for uid in ordered_members(s): remove(w,w.animals[uid],"interrupted")
 		else: remove(w,a)
-static func tick_admit_actor(w,id:String,ids:Array)->void:
-	var a:Dictionary=w.animals[id]
-	if w.archived_actor(id):return
-	if a.leisure_id!="" or not eligible(a) or w.duel_of(a.uid)!="": return
+static func admission_due(w,a:Dictionary)->bool:
+	if a.leisure_id!="" or a.activity!="rest" or w.archived_actor(a.uid):return false
 	# Existing sessions and safety cancellation still run every tick.
 	# New optional decisions use stable identity buckets; urgent social
 	# and boredom needs remain eligible immediately.
-	if w.expanded_formal_kanto and w.staggered_ticklist_enabled and a.entertainment>20 and a.social>25 and not w.optional_due(a,15): return
+	if w.expanded_formal_kanto and w.staggered_ticklist_enabled and a.entertainment>20 and a.social>25 and not w.optional_due(a,15):return false
+	return eligible(a) and w.duel_of(a.uid)=="" and not w.HumanNPC.Adventure.reserved(w,a)
+static func tick_admit_actor(w,id:String,ids:Array)->void:
+	var a:Dictionary=w.animals[id]
 	if try_join(w,a): return
 	# Different personalities seek novelty at different levels of boredom.
 	# Avoid synchronizing an entire founding population at one threshold.

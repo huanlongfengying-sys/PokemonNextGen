@@ -370,15 +370,16 @@ static func _perf_impl_solid_clear(w,a:Dictionary,from:Vector3,to:Vector3,known_
 	# World boundaries include the full physical body. Ground support is
 	# determined by the feet; wings may overhang the bank without swimming.
 	if to.x-full.x< -16.0 or to.y-full.y< -16.0 or to.x+full.x>(w.map_width-0.5)*32.0 or to.y+full.y>(w.map_height-0.5)*32.0: return false
-	if to.z==0.0 and not w.walkable(Vector2i(roundi(to.x/32.0),roundi(to.y/32.0))):
+	var target_cell:=Vector2i(roundi(to.x/32.0),roundi(to.y/32.0))
+	if to.z==0.0 and not w.walkable(target_cell):
 		# A falling dead body may settle in water; living non-swimmers may not.
-		var cell:=Vector2i(roundi(to.x/32.0),roundi(to.y/32.0))
+		var cell:=target_cell
 		var depth:int=w.Entities.water_depth(w,cell)
 		var crossing:bool=w.environment_enabled and ((a.get("rt_space",{}).get("action") in ["swim","water_dive"] and depth>0 and depth<=Profiles.swim_depth(a)) or Profiles.aquatic_resident(a) or Entities.surface_swimming(w,a,cell)) and w.Entities.liquid_at(w,cell)
 		if not crossing and (a.get("alive",true) or not w.water_cells.has(w.key(cell))): return false
 	elif to.z==0.0 and Profiles.aquatic_resident(a): return false
 	if to.z<0.0:
-		var wet_cell:=Vector2i(roundi(to.x/32.0),roundi(to.y/32.0))
+		var wet_cell:=target_cell
 		var job:Dictionary=a.get("rt_space",{})
 		if job.get("action")=="skill_medium" and job.host=="DIG":
 			if not w.Entities.can_dig(w,wet_cell) or to.z< -w.Motor.medium_depth(a,"DIG") or Vector2(to.x,to.y).distance_to(Vector2(from.x,from.y))>0.001:return false
@@ -391,8 +392,9 @@ static func _perf_impl_solid_clear(w,a:Dictionary,from:Vector3,to:Vector3,known_
 	var lazy:bool=w.get_meta("exact_lazy_solid_support",true)
 	var height_enabled:bool=H.enabled(w)
 	var deferred:bool=height_enabled and lazy and w.get_meta("exact_deferred_height_support",true) and H.cell(Vector2(from.x,from.y))==H.cell(Vector2(to.x,to.y))
-	var base:PackedByteArray=H.base_grid(w) if height_enabled and not deferred else PackedByteArray()
-	var edits:Dictionary=w.totals.get("surface_height_edits",{}) if not base.is_empty() else {}
+	var base:PackedByteArray=H.motion_grid(w) if height_enabled and not deferred else PackedByteArray()
+	var edits:Dictionary={}
+	if height_enabled and not deferred and base.is_empty():base=H.base_grid(w);edits=w.totals.get("surface_height_edits",{})
 	var absolute_from:=from;var absolute_to:=to
 	var resolved:=base.is_empty() and not deferred
 	if not resolved and not lazy:
@@ -412,7 +414,9 @@ static func _perf_impl_solid_clear(w,a:Dictionary,from:Vector3,to:Vector3,known_
 			if lazy and not horizontal_candidate(horizontal_min,horizontal_max,Vector2(p)*32.0,ext+Vector3(16,16,1)):continue
 			if not resolved:
 				if deferred:
-					base=H.base_grid(w);edits=w.totals.get("surface_height_edits",{});deferred=false
+					base=H.motion_grid(w)
+					if base.is_empty():base=H.base_grid(w);edits=w.totals.get("surface_height_edits",{})
+					deferred=false
 				absolute_from=from+Vector3(0,0,H.sample_grid(w,Vector2(from.x,from.y),base,edits))
 				absolute_to=absolute_from if from==to else to+Vector3(0,0,H.sample_grid(w,Vector2(to.x,to.y),base,edits))
 				resolved=true
@@ -439,7 +443,9 @@ static func _perf_impl_solid_clear(w,a:Dictionary,from:Vector3,to:Vector3,known_
 			if lazy and not horizontal_candidate(horizontal_min,horizontal_max,Vector2(p.x,p.y),span):continue
 			if not resolved:
 				if deferred:
-					base=H.base_grid(w);edits=w.totals.get("surface_height_edits",{});deferred=false
+					base=H.motion_grid(w)
+					if base.is_empty():base=H.base_grid(w);edits=w.totals.get("surface_height_edits",{})
+					deferred=false
 				absolute_from=from+Vector3(0,0,H.sample_grid(w,Vector2(from.x,from.y),base,edits))
 				absolute_to=absolute_from if from==to else to+Vector3(0,0,H.sample_grid(w,Vector2(to.x,to.y),base,edits))
 				resolved=true
@@ -449,7 +455,9 @@ static func _perf_impl_solid_clear(w,a:Dictionary,from:Vector3,to:Vector3,known_
 		if lazy and not horizontal_candidate(horizontal_min,horizontal_max,Vector2(cell)*32.0,full+Vector3(10,10,24)):continue
 		if not resolved:
 			if deferred:
-				base=H.base_grid(w);edits=w.totals.get("surface_height_edits",{});deferred=false
+				base=H.motion_grid(w)
+				if base.is_empty():base=H.base_grid(w);edits=w.totals.get("surface_height_edits",{})
+				deferred=false
 			absolute_from=from+Vector3(0,0,H.sample_grid(w,Vector2(from.x,from.y),base,edits))
 			absolute_to=absolute_from if from==to else to+Vector3(0,0,H.sample_grid(w,Vector2(to.x,to.y),base,edits))
 			resolved=true
@@ -1244,7 +1252,7 @@ static func _perf_impl_ground_mask(w,a:Dictionary,regional:bool=true,bounds:Rect
 	if w.size_variation_enabled:
 		# Actor core is invariant throughout a read-only mask query.
 		var core:=core_volume(a)
-		if regional and w.expanded_formal_kanto and w.get_meta("exact_biology_solid_mask",true) and w.bio_stage>=14 and w.bio_stage<=21:
+		if regional and w.expanded_formal_kanto and w.get_meta("exact_biology_solid_mask",true) and (w.bio_stage>=14 and w.bio_stage<=21 or w.get_meta("human_food_mask_scope",false)):
 			var terrain:=solid_mask_for_core(w,core)
 			if bounded:
 				for x in range(bounds.position.x,bounds.end.x):

@@ -671,6 +671,13 @@ static func valid_history(w,snapshot:Dictionary,actors:Dictionary)->bool:
 	for e in events:
 		var d:Dictionary=e.data
 		if e.kind in ["spar_started","group_spar_started","group_conflict_started","bird_air_battle_started"]: sessions[str(d.get("session",""))]={"kind":e.kind,"uid":e.uid,"data":d}
+		if e.kind=="group_member_joined":
+			if not d.get("session") is String or not d.get("edges") is Array:return false
+			if not sessions.has(d.session):continue
+			var venue:Dictionary=sessions[d.session]
+			var updated:Dictionary=venue.data.duplicate(false)
+			updated.participants=updated.participants+[e.uid];updated.edges=updated.edges+d.edges
+			venue.data=updated
 		if e.kind=="rt_move_released" and (D.world_field(d.get("program",{})) or D.world_lanes(d.get("program",{}))): paid[id_for(d)]={"owner":e.uid,"data":d}
 		if e.kind=="battle_action" and d.get("rt",{}).get("branch_partial",false):
 			var c:Dictionary=d.rt.get("carrier",d.rt.get("air_contact",d.rt.get("body",{})))

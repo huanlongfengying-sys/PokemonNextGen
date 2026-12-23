@@ -7,6 +7,7 @@ const ENERGY_MATERIAL={"NORMAL":"neutral","FIRE":"heat","WATER":"liquid","ELECTR
 const BODY_PARTS=["mouth","beak","wing","claw","tail","talon","body","hand","foot"]
 const Expr=preload("res://runtime/ecology/ecology_skill_expression.gd")
 const MaterialProperties=preload("res://runtime/ecology/ecology_skill_properties.gd")
+const SocialTraits=preload("res://runtime/ecology/ecology_social_traits.gd")
 const EFFECT_KINDS=["damage","bind","status","heal","fortify","guard","perception"]
 ## Reception is a trigger, not another action or an additional damage owner.
 const OBSERVATION_TRIGGERS={"seen":"被看见","heard":"被听见","sensed":"被能量感知","marked":"已有标记"}
@@ -126,6 +127,101 @@ static func sense(w,s:Dictionary,a:Dictionary,P,target:String="")->Dictionary:
 	return {"self_hp":w.Vitals.percent(a),"target_hp":w.Vitals.percent(b),"self_energy":float(a.energy),"target_distance":from.distance_to(to),"height":absf(from.z),"target_height":absf(to.z),"visible":int(visible),"self_bound":int(int(s.rt.motors[a.uid].get("net_until",0))>ticks or P.Grip.caught(s,a.uid) or w.Realtime.Secondary.trapped(s,s.rt.motors[a.uid])),"target_bound":int(int(s.rt.motors[target].get("net_until",0))>ticks or P.Grip.caught(s,target) or w.Realtime.Secondary.trapped(s,s.rt.motors[target])),"wet":int(w.water_cells.has(w.key(cell)) and from.z<=0.0),"frozen":int(w.environment_enabled and w.Entities.frozen_at(w,cell)),"temperature":float(a.get("body_temperature",w.Profiles.get_profile(a).thermal.optimum))}.merged(biological(a,b))
 static func biological(a:Dictionary,b:Dictionary)->Dictionary:
 	return {"self_hunger":float(a.hunger),"self_thirst":float(a.thirst),"self_stress":float(a.stress),"self_sleep":float(a.sleep_pressure),"target_energy":float(b.energy)}
+# Reuse the same guard interpreter and physical recipe roles for autonomous
+# decisions. These weights never pay for or release a move. The caller's
+# native availability, authorization and collision gates remain the owner.
+const TACTICAL_WEIGHTS=[
+	{"role":"bind","traits":["coordination","training"],"requires":"contact","when":{"op":"all","items":[{"op":"eq","metric":"visible","value":1},{"op":"eq","metric":"target_bound","value":0},{"op":"gte","metric":"target_distance","value":24},{"op":"gte","metric":"self_energy","value":35}]},"baseline":80.0},
+	{"role":"contact","traits":["coordination","training"],"when":{"op":"all","items":[{"op":"eq","metric":"visible","value":1},{"op":"eq","metric":"target_bound","value":1}]},"weight":35.0},
+	{"role":"damage","traits":["resolve"],"when":{"op":"all","items":[{"op":"eq","metric":"visible","value":1},{"op":"eq","metric":"received_hit","value":1},{"op":"gte","metric":"self_hp","value":45},{"op":"gte","metric":"self_energy","value":35}]},"weight":15.0},
+	{"role":"guard","traits":["rescue","resolve"],"when":{"op":"all","items":[{"op":"lte","metric":"self_hp","value":45},{"op":"gte","metric":"self_energy","value":25}]},"weight":25.0},
+	{"role":"bind","traits":["rescue"],"when":{"op":"all","items":[{"op":"eq","metric":"ally_danger","value":1},{"op":"eq","metric":"target_bound","value":0}]},"baseline":130.0},
+	{"role":"damage","traits":["rescue"],"when":{"op":"eq","metric":"ally_danger","value":1},"weight":30.0}
+]
+static func decision_sample(w,s:Dictionary,a:Dictionary,P,traits:Array)->Dictionary:
+	if traits.is_empty():return {}
+	var sample:=sense(w,s,a,P)
+	if sample.is_empty():return sample
+	# The already bounded motor cue is a genuine combat receipt, not a
+	# second history scan or a fabricated hit. Require current foe and age.
+	var cue:Dictionary=s.rt.motors[a.uid].get("partner_cues",{}).get("hurt",{})
+	var age:int=int(s.rt.ticks)-int(cue.get("tick",-10000))
+	sample.received_hit=int(cue.get("foe","")==P.Group.opponent(s,a.uid) and int(cue.get("serial",0))>0 and age>=0 and age<=180)
+	# The same real threatened-ally observation already used by the group
+	# target selector now participates in ordinary action utility too.
+	var uid:String=P.Group.opponent(s,a.uid)
+	sample.ally_danger=0
+	if "rescue" in traits and s.get("group",false) and s.rt.motors.has(uid) and w.animals.has(uid):
+		sample.ally_danger=int(P.Partner.rescue_bias(w,s,a,w.animals[uid],s.rt.motors[uid],bool(sample.visible))>0.0)
+	return sample
+static func decision_roles(w,P,p:Dictionary)->Array:
+	var roles:Array=[]
+	# A compound recipe is a composition of the same physical operations.
+	# Recognize the admitted leaves, not the artificial carrier name.
+	if p.get("carrier","")=="compound":
+		for i in range(p.get("split",[]).size()):
+			for role in decision_roles(w,P,P.Capability.compound_leaf(p,i)):
+				if role not in roles:roles.append(role)
+		return roles
+	if p.carrier=="net":roles.append("bind")
+	# Carrier power is potential, not an assertion that its allocation
+	# includes damage. A pure bind/status payload must remain non-damaging.
+	if P.attack_power(w,p)>0 and (not p.has("payload") or p.payload.any(func(e):return e.kind=="damage" and int(e.share)>0)):
+		roles.append("damage")
+		if p.carrier in ["part_contact","body_contact"]:roles.append("contact")
+	if P.barrier(p.base):roles.append("guard")
+	if P.recovery(p.base):roles.append("heal")
+	if P.boost(p.base):roles.append("fortify")
+	if p.carrier=="self_space" and p.get("space",{}).get("direction","")=="away":roles.append("retreat")
+	for effect in p.get("payload",[]):
+		if effect.kind not in roles:roles.append(effect.kind)
+	return roles
+# Nominal carrier strength is not all assigned to damage. Compose the
+# actual allocated shares, without inventing another attack power owner.
+static func damage_fraction(p:Dictionary)->float:
+	if p.get("carrier","")=="compound":
+		var total:=0.0
+		for row in p.get("split",[]):total+=float(row.share)*damage_fraction(row)/100.0
+		return clampf(total,0.0,1.0)
+	if not p.has("payload"):return 1.0
+	var total:=0.0
+	for row in p.payload:
+		if row.kind=="damage":total+=float(row.share)/100.0
+	return clampf(total,0.0,1.0)
+static func decision_utility(w,P,p:Dictionary,sample:Dictionary,traits:Array,merit:float,available_roles:Array)->float:
+	if sample.is_empty():return merit
+	var roles:=decision_roles(w,P,p)
+	var weight:=0.0
+	for row in TACTICAL_WEIGHTS:
+		if row.role not in roles or not row.traits.any(func(t):return t in traits) or (row.has("requires") and row.requires not in available_roles) or not P.VM.Flow.matches(row.when,sample):continue
+		# An explicitly declared utility can admit a non-damaging action
+		# that had no ordinary attack score. Never revive an immune attack.
+		if row.has("baseline") and "damage" not in roles:merit=maxf(merit,float(row.baseline))
+		weight+=float(row.get("weight",0.0))
+	return merit+weight if is_finite(merit) else merit
+
+## A single context response for all legal partner actions. Temperament
+## modifies willingness under risk, never capability, damage or payment.
+static func temperament_context(w,a:Dictionary,b:Dictionary={})->float:
+	if a.get("custody","")!="trainer" and SocialTraits.lived(a,"trauma")==0:return 0.0
+	var risk:=maxf(maxf(1.0-w.Vitals.percent(a)/100.0,1.0-float(a.energy)/100.0),float(a.stress)/100.0)
+	return clampf((0.5-float(SocialTraits.traits(a).courage))*risk+SocialTraits.fear(a,str(b.get("uid","")),w.minute),-0.35,0.50)
+static func temperament_utility(w,P,p:Dictionary,merit:float,caution:float)->float:
+	if not is_finite(merit) or is_zero_approx(caution):return merit
+	var roles:=decision_roles(w,P,p)
+	var defensive:=roles.any(func(role):return role in ["guard","heal","retreat","bind"])
+	var exposure:=1.0 if "contact" in roles else 0.45 if "damage" in roles else 0.0
+	return merit*(1.0+caution*(1.0 if defensive else -exposure))
+static func lived_context(a:Dictionary)->Dictionary:
+	var out:Dictionary={}
+	for key in ["contact","ranged","guard"]:
+		if SocialTraits.lived(a,key)>0:out[key]=SocialTraits.proficiency(a,key)
+	return out
+static func lived_utility(w,P,p:Dictionary,merit:float,learned:Dictionary)->float:
+	if learned.is_empty() or not is_finite(merit) or merit<=0:return merit
+	var roles:=decision_roles(w,P,p)
+	var key:="contact" if "contact" in roles else "ranged" if "damage" in roles else "guard" if "guard" in roles else ""
+	return merit*(1.0+0.18*float(learned.get(key,0.0)))
 static func live_sample(w,a:Dictionary,b:Dictionary,keys:Array)->Dictionary:
 	if keys.is_empty(): return {}
 	var s:Dictionary=w.duels.get(w.duel_of(a.uid),{})

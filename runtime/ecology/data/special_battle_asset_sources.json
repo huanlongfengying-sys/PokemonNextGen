@@ -1,0 +1,15 @@
+{
+  "tera_pattern.png": {
+    "author": "Lucidious89",
+    "source": "https://www.mediafire.com/file/hlw41qk4j43ea8s/Terastallization.zip/file",
+    "archive_path": "Graphics/Plugins/Terastallization/Patterns/tera_pattern.png",
+    "sha256": "6bfb8ea8ca1dd4fdf452e569d2e55a1810fb7a2fdc47a6cb1f4ac7978c30b71d",
+    "rights": "Public fan-plugin download; external redistribution rights not independently established"
+  },
+  "se_tera_activate.ogg": {
+    "source": "D:\\PKSA-final\\XP_merge_pending_20261213\\Audio\\SE\\NM_Anim\\Shiny sparkle.ogg",
+    "sha256": "9cafa5cbb09d903b7dd8831d9c493f491afdcf08eda5bcd67ca854f2c3bb8d45",
+    "use": "Existing shiny sparkle activation cue; not original exclusive Tera audio",
+    "rights": "Existing local project asset; external redistribution rights not independently established"
+  }
+}

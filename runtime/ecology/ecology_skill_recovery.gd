@@ -18,13 +18,13 @@ static func ready(w,a:Dictionary,recipe:Dictionary)->bool:
 	return not w.Realtime.Secondary.heal_blocked(w,a) and permits(a,recipe.base) and a.alive and not a.is_egg and a.hp>0 and a.hunger<60 and a.thirst<60 and not Vitals.critical(a,w) and float(a.get("infection_load",0))<20 and float(a.get("bleeding",0))<=0 and (Vitals.percent(a)<80 if recipe.base!="REST" else rest_ready(w,a,recipe))
 static func rest_ready(w,a:Dictionary,recipe:Dictionary)->bool:
 	var s:Dictionary=w.duels.get(w.duel_of(a.uid),{})
-	return not s.is_empty() and s.get("phase")=="realtime" and not s.get("group",false) and not s.get("water_combat",false) and not s.get("airborne_combat",false) and not s.get("spatial_bout",false) and not s.has("cave") and recipe.mix=={"PSYCHIC":100} and (Vitals.percent(a)<100 or a.status!="NONE") and a.status!="SLEEP" and w.Realtime.TransformSkill.ability(a) not in ["INSOMNIA","VITALSPIRIT","SWEETVEIL"]
+	return not s.is_empty() and s.get("phase")=="realtime" and not s.get("group",false) and not s.get("water_combat",false) and not s.get("airborne_combat",false) and not s.get("spatial_bout",false) and not s.has("cave") and recipe.mix=={"PSYCHIC":100} and (Vitals.percent(a)<100 or a.status!="NONE") and a.status!="SLEEP" and w.Realtime.TransformSkill.ability(a,w) not in ["INSOMNIA","VITALSPIRIT","SWEETVEIL"]
 static func apply(w,a:Dictionary,recipe:Dictionary,payment:Dictionary,scale:int=10000,paid_base:String="")->Dictionary:
 	if scale<1 or scale>10000 or not ready(w,a,recipe) or not Stamina.valid_cost(payment,recipe.base if paid_base=="" else paid_base): return {}
 	var cap:=Vitals.maximum(a)
 	var before:=float(a.hp)+float(a.hp_residual)
 	var hunger:float=a.hunger; var thirst:float=a.thirst
-	var weather:String=w.Realtime.Program.EnvironmentSkill.weather(w.duels.get(w.duel_of(a.uid),{})) if recipe.base in ["MOONLIGHT","SYNTHESIS","MORNINGSUN"] else ""
+	var weather:String=w.Realtime.Program.EnvironmentSkill.weather(w.duels.get(w.duel_of(a.uid),{}),w) if recipe.base in ["MOONLIGHT","SYNTHESIS","MORNINGSUN"] else ""
 	Vitals.change(a,fraction(recipe,weather)*100.0*float(scale)/10000.0)
 	var after:=float(a.hp)+float(a.hp_residual)
 	a.hunger=minf(100.0,hunger+6.0*float(scale)/10000.0); a.thirst=minf(100.0,thirst+4.0*float(scale)/10000.0)

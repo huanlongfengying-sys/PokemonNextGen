@@ -24,8 +24,8 @@ func run()->void:
 		for r in placed:
 			var n:=volume(g,r)
 			if n==null:ok=false;continue
-			var submitted:=n.get_children().filter(func(f):return depth.proxies.has(f.get_instance_id()))
-			ok=ok and submitted.size()>0 and submitted.all(func(f):return f.texture!=null and depth.proxies[f.get_instance_id()].vertices.size()>=3)
+			var submitted:Array=depth.proxies.values().filter(func(f):return f.source==n or is_instance_valid(f.source) and f.source.get_parent()==n)
+			ok=ok and submitted.size()>0 and submitted.all(func(f):return f.texture!=null and f.vertices.size()>=3)
 		check(ok,"shared geometry for six real furnishings at angle "+str(i))
 		await shot("shared_props_dec10_"+str(i))
 	check(w.snapshot()==before,"visual geometry does not mutate native building state")
@@ -37,7 +37,7 @@ func run()->void:
 	g.native_orbit_depth.sync({"fixture":strip});var remote_ok:=true
 	for row in strip.structures:
 		var n:Node2D=row.node.get_node_or_null("BuildingVolume")
-		if n!=null:remote_ok=remote_ok and n.get_children().any(func(f):return depth.proxies.has(f.get_instance_id()))
+		if n!=null:remote_ok=remote_ok and depth.proxies.values().any(func(f):return f.source==n or is_instance_valid(f.source) and f.source.get_parent()==n)
 	check(remote_ok and strip.bodies.all(func(r):return depth.proxies.has(r.node.get_instance_id())),"remote buildings and real bodies use same depth renderer")
 	strip.free();g.sync_native_orbit_depth()
 	print("SHARED_PROPS_RESULT ",count-failed,"/",count)

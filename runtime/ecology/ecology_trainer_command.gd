@@ -142,7 +142,14 @@ static func recipe(w,s:Dictionary,a:Dictionary)->Dictionary:
 	var p:=recipe_for(w,a,str(o.move))
 	var target:String=o.get("target",w.Realtime.Group.opponent(s,a.uid))
 	var current:String=w.Realtime.Group.opponent(s,a.uid)
-	if target!=current and not (s.get("group",false) and w.Realtime.Program.EnvironmentSkill.lure_target(w,s,a,w.Realtime.Group.adjacency(s)[a.uid],target)==current):return {}
+	if target!=current:
+		var permitted:bool=false
+		if s.get("group",false):
+			var m:Dictionary=s.rt.motors[a.uid]
+			var redirect:Dictionary=m.get("redirect",{})
+			permitted=redirect.get("ability")=="LIGHTNINGROD" and redirect.get("source")==target and redirect.get("target")==current and w.Realtime.Group.redirect_cast(w,s,a,m,p)
+			if not permitted:permitted=w.Realtime.Program.EnvironmentSkill.lure_target(w,s,a,w.Realtime.Group.adjacency(s)[a.uid],target)==current or w.Realtime.Group.opposing(s,a.uid,current) and w.Realtime.TransformSkill.ability(w.animals[current],w)=="LIGHTNINGROD" and w.Realtime.Program.AbilityEffects.electric_cast(w,a,p)
+		if not permitted:return {}
 	if not w.Realtime.Program.Operations.evaluate(w,s,a,w.Realtime.Program,o.get("condition","always"),p): return {}
 	return p if w.Realtime.Program.knows(w,a,p) and w.Realtime.Program.executable(w,s,a,p) and w.Realtime.Stamina.available(a,p.base,w.Realtime.Program.Energy.discount(w,a,p),p) else {}
 static func cave_can_signal(w,cave:String,at:Vector2i,a:Dictionary)->bool:
@@ -183,7 +190,15 @@ static func start(w,id:String,at:Vector2i,uid:String,target:String)->bool:
 	var a:Dictionary=w.animals[uid]; var b:Dictionary=w.animals[target]
 	if not hear(w,id,at,a) or b.get("trainer_id","")==id or source_at(w,at,b).x<0: return false
 	if a.has("underground") or b.has("underground"):
-		if not a.has("underground") or not b.has("underground") or not w.Caves.start_spar(w,a,b): return false
+		if not a.has("underground") or not b.has("underground"):return false
+		if w.Combat.get_script_constant_map().get("CAVE_HOSTILE_GROUP_READY",false):
+			var participants:Array=[uid,target]
+			if w.Caves.hostile_space(w,participants)=="":
+				return false
+			var edge:Dictionary={"source":uid,"target":target,"intent":id}
+			w.event("field_engagement_intent",uid,{"edge":edge.duplicate(true)})
+			return w.Realtime.Group.start(w,participants,true,[edge])
+		if not w.Caves.start_spar(w,a,b):return false
 		w.duels[w.duel_of(uid)].field_trainer=id
 		return true
 	var wet_a:bool=w.Realtime.AirSkill.Water.submerged(a); var wet_b:bool=w.Realtime.AirSkill.Water.submerged(b)
@@ -204,6 +219,14 @@ static func issue(w,id:String,at:Vector2i,uid:String,kind:String,value:String=""
 	if sid=="" or w.duels[sid].phase!="realtime": return {"ok":false,"reason":"not_fighting"}
 	var s:Dictionary=w.duels[sid]; var m:Dictionary=s.rt.motors[uid]
 	if s.rt.ending!="": return {"ok":false,"reason":"venue"}
+	if kind=="tera":return w.Realtime.TransformSkill.SpecialBattle.activate_tera(w,s,a,id)
+	if kind=="dynamax":return w.Realtime.TransformSkill.SpecialBattle.activate_dynamax(w,s,a,id)
+	if kind=="mega":return w.Realtime.TransformSkill.SpecialBattle.activate_mega(w,s,a,id)
+	var z:Dictionary={}
+	if kind=="z_move":
+		z=w.Realtime.TransformSkill.SpecialBattle.z_choice(w,s,a,id,recipe_for(w,a,value))
+		if z.is_empty():return {"ok":false,"reason":"z_unavailable"}
+		kind="move"
 	if kind=="tactic":
 		if value not in TACTICS: return {"ok":false,"reason":"unknown_tactic"}
 		if value=="auto": m.erase("trainer_tactic"); m.erase("trainer_order"); m.erase("trainer_hold_until")
@@ -220,22 +243,24 @@ static func issue(w,id:String,at:Vector2i,uid:String,kind:String,value:String=""
 		if target=="": target=w.Realtime.Group.opponent(s,uid)
 		if target not in s.ids or not w.Realtime.Group.opposing(s,uid,target) or not w.animals[target].alive or w.animals[target].hp<=0: return {"ok":false,"reason":"invalid_target"}
 	var trust:=Trainer.willingness(a,id)
-	if kind in ["move","counter"] and (float(a.stress)>55.0+40.0*trust or float(a.energy)<15.0):
+	if kind in ["move","counter"] and (float(a.stress)>55.0+40.0*trust or float(a.energy)<15.0 or Trainer.Partner.refuse_risk(w,a,kind,recipe_for(w,a,value) if kind=="move" else {})):
 		w.event("trainer_order_refused",uid,{"session":sid,"kind":kind,"reason":"risk"})
 		return {"ok":false,"reason":"refused"}
 	if kind=="jump" and not (s.get("water_combat",false) or (s.get("spatial_bout",false) and w.Realtime.AirSkill.Water.submerged(a)) or (s.get("airborne_combat",false) and w.Profiles.flies(a)) or w.Realtime.Cognition.ground_jump_possible(w,s,a)): return {"ok":false,"reason":"no_legal_vertical_motion"}
 	var now:int=s.rt.ticks
-	var delay:=ceili((w.Realtime.Cognition.reaction_seconds(w,a)+w.Realtime.Cognition.judgment_seconds(a,value if kind=="move" else "TACKLE")*(1.0-trust*0.5))*w.Motor.HZ)
+	var delay:=ceili((w.Realtime.Cognition.reaction_seconds(w,a)+w.Realtime.Cognition.judgment_seconds(a,value if kind=="move" else "TACKLE")*(1.0-trust*0.5)*Trainer.Partner.order_factor(a,id,kind))*w.Motor.HZ)
 	m.erase("trainer_hold_until")
 	m.trainer_order={"kind":kind,"move":value if kind=="move" else "","issued":now,"react":now+delay,"expires":now+delay+(360 if kind=="move" else 180 if kind in ["evade","guard","jump"] else 45),"source":w.xy(source_at(w,at,a))}
 	if kind=="move":
 		m.trainer_order.target=target; m.trainer_order.condition=w.Realtime.Program.Operations.normalize_guard(condition)
+		if not z.is_empty():m.trainer_order.z_crystal=z.crystal
 	w.event("trainer_order",uid,{"session":sid,"trainer":id,"kind":kind,"move":m.trainer_order.move,"tick":now})
 	return {"ok":true,"uid":uid,"reason":"cooldown_wait" if kind=="move" and not w.Realtime.Stamina.available(a,recipe_for(w,a,value).get("base",""),w.Realtime.Program.Energy.discount(w,a,recipe_for(w,a,value)),recipe_for(w,a,value)) else "accepted"}
 static func released(w,s:Dictionary,a:Dictionary,move:String)->void:
 	var o:=pending(s,a)
 	var cast:Dictionary=s.rt.motors[a.uid].get("attack",{}).get("program",{})
 	if o.get("kind")=="move" and recipe_for(w,a,o.move).get("base")==move and w.Realtime.Program.same_recipe(recipe_for(w,a,o.move),cast):
+		w.Realtime.TransformSkill.SpecialBattle.z_released(w,s,a,o,cast)
 		s.rt.motors[a.uid].erase("trainer_order")
 		w.event("trainer_order_executed",a.uid,{"session":s.id,"kind":"move","move":move,"tick":s.rt.ticks})
 static func cancel_pending(w,s:Dictionary,uid:String,reason:String)->void:
@@ -353,7 +378,8 @@ static func valid(w,s:Dictionary,a:Dictionary,m:Dictionary)->bool:
 	if not o is Dictionary:return false
 	var direct:bool=o.get("direct",false)
 	if o.has("direct") and o.direct!=true:return false
-	if (not direct and a.get("custody")!="trainer") or o.size()-int(direct) not in [6,8] or o.get("kind") not in ACTIONS or not o.get("move") is String: return false
+	if o.has("z_crystal") and (direct or o.kind!="move" or not o.z_crystal is String or w.Realtime.TransformSkill.SpecialBattle.z_definition(w,a,recipe_for(w,a,o.move),o.z_crystal).is_empty()):return false
+	if (not direct and a.get("custody")!="trainer") or o.size()-int(direct)-int(o.has("z_crystal")) not in [6,8] or o.get("kind") not in ACTIONS or not o.get("move") is String: return false
 	for k in ["issued","react","expires"]:
 		if not w.Combat.integral(o.get(k)): return false
 	if o.issued<0 or o.issued>s.rt.ticks or o.react<o.issued or o.react>o.issued+180 or o.expires<o.react or o.expires>o.react+360: return false
@@ -367,5 +393,5 @@ static func valid(w,s:Dictionary,a:Dictionary,m:Dictionary)->bool:
 		# Legacy orders without a target can load, but before() cancels them.
 		return direct and o.move=="" and w.Realtime.Program.chain_shape(a.get("skill_chain",{})) and (o.size()-int(direct)==6 or (o.size()-int(direct)==8 and o.get("target","") in s.ids and w.Realtime.Group.opposing(s,a.uid,o.target) and o.get("condition")=="always"))
 	if o.kind!="move": return o.size()-int(direct)==6 and o.move==""
-	if o.size()-int(direct)==8 and (not o.has("target") or o.target not in s.ids or not w.Realtime.Group.opposing(s,a.uid,o.target) or not w.Realtime.Program.Operations.guard_valid(o.get("condition"))): return false
+	if o.size()-int(direct)-int(o.has("z_crystal"))==8 and (not o.has("target") or o.target not in s.ids or not w.Realtime.Group.opposing(s,a.uid,o.target) or not w.Realtime.Program.Operations.guard_valid(o.get("condition"))): return false
 	return w.Realtime.Program.knows(w,a,recipe_for(w,a,o.move),false)

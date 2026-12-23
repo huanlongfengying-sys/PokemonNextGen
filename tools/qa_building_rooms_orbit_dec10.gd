@@ -47,6 +47,14 @@ func run()->void:
 	check(stand(g,left),"native actor inside first room")
 	g.orbit_capture(true);g.orbit_set_pose(0.42,0.75);g.ecology_view.sync_actors(false);g.ecology_view.refresh_roof_visibility(left)
 	check(volume(g,lr)!=null and volume(g,rr)!=null and is_equal_approx(volume(g,lr).modulate.a,0.22) and is_equal_approx(volume(g,rr).modulate.a,1.0),"only occupied room cut away")
+	var view=g.ecology_view
+	view.refresh_roof_visibility(left)
+	var visited:int=view.roof_scope_visits
+	view.refresh_roof_visibility(right)
+	check(view.roof_scope_visits-visited<w.resource_kind_index.get("structure",[]).size() and is_equal_approx(volume(g,lr).modulate.a,1.0) and is_equal_approx(volume(g,rr).modulate.a,0.22),"indexed room change restores previous roof and fades only new room")
+	view.roof_scope_index_enabled=false;view.refresh_roof_visibility(right)
+	check(is_equal_approx(volume(g,lr).modulate.a,1.0) and is_equal_approx(volume(g,rr).modulate.a,0.22),"full scan agrees with indexed cutaway")
+	view.roof_scope_index_enabled=true;view.refresh_roof_visibility(left)
 	await shot("building_two_rooms_dec10")
 	var face:Polygon2D
 	V.project_faces(w,volume(g,rr))

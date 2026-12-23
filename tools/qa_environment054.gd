@@ -126,7 +126,7 @@ func family_storage()->void:
 	var male:=animal(w,"RATTATA",w.pos(c.portals[1].surface),"MALE")
 	if female.is_empty() or male.is_empty(): check(false,"two parents spawn"); return
 	for a in [female,male]:
-		a.age=1440; a.stage_age=1440; a.hunger=0.0; a.thirst=0.0; a.stress=0.0; a.social=0.0
+		a.age=w.Reproduction.ready_age(a); a.stage_age=a.age; a.hunger=0.0; a.thirst=0.0; a.stress=0.0; a.social=0.0
 		for k in a.contest: a.contest[k]=200
 	check(w.Caves.enter(w,female,c.id,0) and room_walk(w,female,Vector2i(3,4)),"female walks to nursery")
 	check(w.Caves.enter(w,male,c.id,1) and room_walk(w,male,Vector2i(4,4)),"male walks to nursery")

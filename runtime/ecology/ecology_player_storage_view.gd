@@ -10,13 +10,20 @@ var amount:SpinBox
 var deposit:Button
 var withdraw:Button
 var status:Label
+var accounts:Label
+var operation:OptionButton
 var stamp:=""
 var elapsed:=0.0
 func _ready()->void:
 	title="储物箱";ok_button_text="关闭";theme=UI.compact_theme()
 	var panel:=PanelContainer.new();panel.add_theme_stylebox_override("panel",UI.compact_skin());add_child(panel)
 	var col:=VBoxContainer.new();panel.add_child(col)
-	status=Label.new();col.add_child(status)
+	status=Label.new();status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;col.add_child(status)
+	accounts=Label.new();accounts.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;col.add_child(accounts)
+	operation=OptionButton.new();col.add_child(operation)
+	operation.item_selected.connect(func(i):
+		if game==null or world!=game.ecology or not world.resources.has(uid):return
+		game.building_action(world.resources[uid],"configure:"+str(i));refresh(true))
 	list=ItemList.new();list.custom_minimum_size=Vector2(280,160);list.size_flags_vertical=Control.SIZE_EXPAND_FILL;list.fixed_icon_size=Vector2i(24,24);list.add_theme_color_override("font_color",Color("26374b"));list.add_theme_color_override("font_selected_color",Color("26374b"));list.add_theme_stylebox_override("panel",UI.compact_skin(Color("dde8f0"),3));col.add_child(list)
 	list.item_selected.connect(func(i):item_id=str(list.get_item_metadata(i));refresh(true))
 	var row:=HBoxContainer.new();col.add_child(row)
@@ -33,7 +40,16 @@ func refresh(force:bool=false)->void:
 	var box:Dictionary=world.resources[uid].building.storage
 	var bag:Dictionary=world.trainers.get(world.Trainer.PLAYER,{}).get("bag",{})
 	var wear:Dictionary=world.resources[uid].building.get("wear",{})
-	var key:=str(box)+str(bag)+str(wear)+str(game.player_equipment.wear)+str(game.build_pending)
+	var reserved:Dictionary={}
+	for id in world.HumanNPC.Brain.WAGE_GOODS:
+		var n:int=world.HumanNPC.reserved_wages(world,world.resources[uid],"",id)
+		if n>0:reserved[id]=n
+	var r:Dictionary=world.resources[uid]
+	var retail:bool=B.TYPES[B.type_of(r)].get("setting_group","")=="retail" and r.building.get("builder","")==world.Trainer.PLAYER
+	var balance:int=world.Trainer.money(world,world.Trainer.PLAYER)
+	var account:Dictionary=world.LegacyWorld.Accounts.report(world,uid)
+	var tail:String=str(account)
+	var key:=str(box)+str(bag)+str(wear)+str(game.player_equipment.wear)+str(game.build_pending)+str(reserved)+str(r.building.get("setting",0))+str(balance)+tail
 	if not force and stamp==key:return
 	stamp=key
 	var ids:=bag.keys().filter(func(id):return B.accepts_storage(world,world.resources[uid],id))
@@ -54,7 +70,32 @@ func refresh(force:bool=false)->void:
 	title=B.TYPES[B.type_of(world.resources[uid])].name
 	status.text="%s  %d / %d 类 · 保留装备原耐久"%[title,box.size(),B.storage_capacity(B.type_of(world.resources[uid]))]
 	deposit.disabled=item_id=="" or not B.accepts_storage(world,world.resources[uid],item_id) or int(bag.get(item_id,0))<int(amount.value) or not game.build_pending.is_empty()
-	withdraw.disabled=item_id=="" or int(box.get(item_id,0))<int(amount.value) or not game.build_pending.is_empty()
+	accounts.visible=retail or account.deliveries>0 or account.purchases>0 or account.has("production");operation.visible=retail
+	if retail:
+		operation.clear()
+		for opt in B.settings(r):operation.add_item(str(opt.label))
+		operation.select(int(r.building.get("setting",0)))
+		if item_id!="" and B.setting(r).get("retail",false):
+			status.text+=" | 单价 "+str(world.Trainer.trade_price(world,item_id,false))
+	if accounts.visible:
+		accounts.text="实收 %d | 实付 %d | 净现金流 %d\n售出 %d 件 / %d 单 · 供货结算 %d 次"%[account.cash_in,account.cash_out,int(account.cash_in)-int(account.cash_out),account.sold,account.sales,account.deliveries]
+		if not account.wages.is_empty():
+			var paid:Array=[]
+			for id in account.wages:paid.append(world.individual.catalog.display_name("items",id)+" x"+str(account.wages[id]))
+			accounts.text+="\n实物工资 "+", ".join(paid)
+		if account.has("production"):
+			var production:Dictionary=account.production
+			accounts.text+="\n生产批次 "+str(production.cycles)
+			for k in ["inputs","outputs"]:
+				var goods:Array=[]
+				for id in production[k]:goods.append(world.individual.catalog.display_name("items",id)+" x"+str(production[k][id]))
+				accounts.text+="\n"+("实耗 " if k=="inputs" else "产出 ")+", ".join(goods)
+		accounts.text+="\n钱包 "+str(world.Trainer.money(world,world.Trainer.PLAYER))+" · 仅统计启用后实收实付，不等于完整利润"
+	if not reserved.is_empty():
+		var parts:Array=[]
+		for id in reserved:parts.append(world.individual.catalog.display_name("items",id)+" x"+str(reserved[id]))
+		status.text+=" | \u9884\u7559 "+", ".join(parts)
+	withdraw.disabled=item_id=="" or int(box.get(item_id,0))<int(amount.value) or not world.HumanNPC.wage_withdrawal(world,world.resources[uid],item_id,int(amount.value),world.Trainer.PLAYER) or not game.build_pending.is_empty()
 func _process(delta:float)->void:
 	if not visible:return
 	elapsed+=delta

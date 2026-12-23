@@ -1,6 +1,7 @@
 class_name NextGenPokemonIndividual
 extends RefCounted
 const Catalog = preload("res://runtime/pokemon_catalog.gd")
+const BattleForms=preload("res://runtime/ecology/ecology_battle_form_data.gd")
 ## Species/form ID is authoritative; no fallback from an unknown form to its base.
 const STATS := ["HP","ATTACK","DEFENSE","SPECIAL_ATTACK","SPECIAL_DEFENSE","SPEED"]
 const NATURE_STATS := ["ATTACK","DEFENSE","SPEED","SPECIAL_ATTACK","SPECIAL_DEFENSE"]
@@ -53,7 +54,9 @@ static func hp_for(s:Dictionary,species:Dictionary)->int:
 	return floori((2*base+int(s.iv.get("HP",0))+floori(int(s.ev.get("HP",0))/4.0))*level/100.0)+level+10
 
 func stats_for(s: Dictionary) -> Dictionary:
-	var species := catalog.get_record("species",str(s.get("species_id","")))
+	return stats_for_species(s,catalog.get_record("species",str(s.get("species_id",""))))
+
+static func stats_for_species(s:Dictionary,species:Dictionary)->Dictionary:
 	if species.is_empty(): return {}
 	var result: Dictionary = {}
 	var nature_index := NATURES.find(str(s.get("stat_nature",s.get("nature","HARDY"))))
@@ -79,6 +82,7 @@ func stats() -> Dictionary:
 	return stats_for(state)
 
 func create(exact_id: String, level: int, uid: String, rng: RandomNumberGenerator, options: Dictionary = {}) -> bool:
+	if BattleForms.ROWS.has(exact_id):return false
 	var species := catalog.get_record("species",exact_id)
 	if species.is_empty() or uid.is_empty() or level<1 or level>MAX_LEVEL or rng==null: return false
 	var growth := str(species.get("growth_rate",""))
@@ -111,6 +115,13 @@ func create(exact_id: String, level: int, uid: String, rng: RandomNumberGenerato
 	return restore(candidate)
 
 func validate(s: Dictionary) -> bool:
+	if BattleForms.ROWS.has(s.get("species_id","")):return false
+	if s.has("special_form_id") and BattleForms.ROWS.get(s.special_form_id,{}).get("species","")!=s.get("species_id"):return false
+	if s.has("gigantamax_factor") and (s.gigantamax_factor!=true or not BattleForms.ROWS.get(str(s.get("species_id",""))+"_900",{}).has("gmax_move")):return false
+	if s.has("dynamax_level") and (not integral(s.dynamax_level) or s.dynamax_level<0 or s.dynamax_level>10 or s.get("species_id")=="HUMAN"):return false
+	if s.has("dynamax_scale") and (s.dynamax_scale not in [1.5,2.0,2.5,3.0] or s.get("species_id")=="HUMAN"):return false
+	if s.has("tera_type") and s.tera_type not in ["NORMAL","FIRE","WATER","ELECTRIC","GRASS","ICE","FIGHTING","POISON","GROUND","FLYING","PSYCHIC","BUG","ROCK","GHOST","DRAGON","DARK","STEEL","FAIRY","STELLAR"]:return false
+	if s.has("tera_orb_spent") and (s.tera_orb_spent!=true or s.get("species_id")!="HUMAN"):return false
 	var progress:Variant=s.get("evolution_progress",{"steps":0,"moves":{}})
 	if not progress is Dictionary or not integral(progress.get("steps")) or progress.steps<0 or not progress.get("moves") is Dictionary: return false
 	for move in progress.moves:

@@ -1,5 +1,6 @@
 extends "res://tools/qa_ecology_skill_capability112.gd"
 func run()->void:
+	var legacy:bool="--base-generator" in OS.get_cmdline_user_args()
 	var w:=new_model(); w.setup(20261203); w.animals.clear(); w.tribes.clear(); w.activities.clear(); w.space_segments.clear()
 	for r in w.resources.values(): r.occupants.clear()
 	w.minute=420
@@ -32,7 +33,7 @@ func run()->void:
 	print("LINKED ",linked," body=",body_linked," ranged=",ranged_linked)
 	check(compounds>0 and dependencies>0,"autonomous grammar generates independent and event-dependent actuators")
 	print("COMPOUND_GENERATED ",compounds," dependencies=",dependencies," modes=",modes," reflections=",reflections)
-	check(["pulse","attach","pierce","sequence"].all(func(x):return modes.has(x)) and reflections>0,"all new compound delivery modes and reflection generated")
+	if not legacy:check(["pulse","attach","pierce","sequence"].all(func(x):return modes.has(x)) and reflections>0,"all new compound delivery modes and reflection generated")
 	var raw:Dictionary={"carrier":"part_contact","part":"mouth","mix":{"ELECTRIC":100},"vm":[{"op":"contact_off"},{"op":"remember","slot":"r0","value":{"op":"min","left":{"metric":"self_hp"},"right":{"metric":"material_conductivity"}}},{"op":"wait","ticks":2},{"op":"if","when":{"op":"gte","metric":"r0","value":50},"then":[{"op":"actuate","part":"tail"},{"op":"motion","param":"extension","value":{"metric":"r0"}},{"op":"contact_on"}],"else":[{"op":"anchor"}]}],"payload":[{"kind":"damage","share":75,"when":{"op":"eq","metric":"body_part","value":5}},{"kind":"bind","technique":"CAPABILITY_BIND_CHARGE","share":25,"when":{"op":"gte","metric":"r0","value":50}}]}
 	var p:=P.compile(raw)
 	check(not p.is_empty() and P.knows(w,a,p) and P.same_recipe(P.invention_graph(raw),p),"one paid program can switch anatomical actuator")
@@ -61,16 +62,17 @@ func run()->void:
 	check(not receipt.is_empty() and receipt.damage>0 and receipt.rt.body.part=="tail" and receipt.rt.has("payload_bind"),"real tail contact drives damage and charge binding from mouth-root invention")
 	if not receipt.is_empty():
 		check(Stamina.valid_cost(receipt,p.base) and copy!=null and norm(copy.snapshot())==norm(w.snapshot()) and clone(w)!=null,"one native SP charge, exact multi-part replay")
-		var performance:Dictionary=P.records(a).get(P.recipe_key(p),{}).get("performance",{})
-		check(not performance.is_empty() and performance.serial==receipt.serial and performance.damage==receipt.damage and performance.cost==receipt.stamina_cost,"actual paid damage retained as research observation")
-		if not performance.is_empty():
-			var forged:=w.snapshot()
-			forged.animals[a.uid].skill_research.performance.damage+=1
-			check(not new_model().restore(forged),"forged retained performance rejected")
+		if not legacy:
+			var performance:Dictionary=P.records(a).get(P.recipe_key(p),{}).get("performance",{})
+			check(not performance.is_empty() and performance.serial==receipt.serial and performance.damage==receipt.damage and performance.cost==receipt.stamina_cost,"actual paid damage retained as research observation")
+			if not performance.is_empty():
+				var forged:=w.snapshot()
+				forged.animals[a.uid].skill_research.performance.damage+=1
+				check(not new_model().restore(forged),"forged retained performance rejected")
 		var bad:=w.snapshot()
 		for e in bad.events:
 			if e.uid==a.uid and e.kind=="battle_action" and e.data.get("move")==p.base and e.data.rt.reason=="contact":
 				e.data.rt.body.part="mouth"; break
 		check(not new_model().restore(bad),"forged original body part receipt rejected")
-	print("SCOPE234_GENERATOR_QA ",checks," failed=",failures)
+	print("SCOPE2_GENERATOR_QA " if legacy else "SCOPE234_GENERATOR_QA ",checks," failed=",failures)
 	quit(0 if failures.is_empty() else 1)

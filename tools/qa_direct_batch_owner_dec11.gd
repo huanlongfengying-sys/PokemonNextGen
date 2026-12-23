@@ -1,4 +1,4 @@
-﻿extends SceneTree
+extends SceneTree
 # Small isolated submission fixture, deliberately no world generation or save.
 const D=preload("res://runtime/ecology/ecology_orbit_depth.gd")
 const W=preload("res://runtime/ecology/caterpie_world.gd")
@@ -23,7 +23,7 @@ func run()->void:
 	var d:=D.new();owner.add_child(d);d.view=owner;d.space=owner;d.active=true;d.pitch=0.74
 	d.buffer=SubViewport.new();d.buffer.size=Vector2i(320,240);d.buffer.own_world_3d=true;d.add_child(d.buffer)
 	d.solar=D.Solar.new();d.add_child(d.solar);d.solar.initialize();d.solar.state={"strength":0.8,"direction":Vector3.UP}
-	d.batch=D.Batch.new();d.add_child(d.batch)
+	d.batch=D.Batch.new();d.add_child(d.batch);d.batch.retain_idle_groups=false
 	d.pose_image=Image.create(4,1,false,Image.FORMAT_RGBAF);d.pose_packet=ImageTexture.create_from_image(d.pose_image)
 	d.transparent_shader=Shader.new();d.transparent_shader.code=D.ShaderSource.code
 	d.additive_shader=d.transparent_shader
@@ -67,6 +67,12 @@ func run()->void:
 	ck(d.batch.instances==1 and d.batch.groups.size()==1 and d.proxies.size()==3,"singleton and removals use the same exclusive route")
 	sprites[23].hide();submit(d,sprites)
 	ck(d.batch.groups.is_empty() and d.proxies.size()==2,"empty groups removed, no hidden resident mesh")
+	d.batch.retain_idle_groups=true;sprites[23].show();submit(d,sprites)
+	var resident:Dictionary=d.batch.groups.values()[0];var resident_id:int=resident.main.get_instance_id()
+	sprites[23].hide();submit(d,sprites)
+	ck(d.batch.instances==0 and not resident.main.visible and not resident.shadow.visible,"resident empty group draws neither main nor shadow")
+	sprites[23].show();submit(d,sprites)
+	ck(d.batch.instances==1 and d.batch.groups.values()[0].main.get_instance_id()==resident_id,"resident group reentry reuses sole GPU owner")
 	await process_frame
 	print("DIRECT_OWNER_RESULT ",JSON.stringify({"checks":checks,"failures":failures,"corner_samples":samples,"corner_errors":errors,"reference_errors":bad,"display":DisplayServer.get_name()}))
 	root.remove_child(owner);owner.free();quit(0 if failures.is_empty() else 1)

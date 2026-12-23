@@ -24,8 +24,21 @@ func run()->void:
 		if parents.size()<10: parents.append(p)
 	print("GENERATION valid=",valid," unique=",unique.size()," ops=",operations.keys()," nested=",nested)
 	check(valid>=100 and unique.size()>=90 and operations.size()>=10 and nested>=20,"many distinct legal generated and recombined programs")
-	check(P.prepare_autonomous(w,a) and P.same_recipe(a.skill_research.recipe,plan) and a.skill_research.hits==0 and a.skill_research.trials==0,"ordinary autonomous selection never grants mastery")
-	var s:=start(w,a,b); check(not s.is_empty(),"real generated recipe enters native battle")
+	var scheduler:bool="--scheduler" in OS.get_cmdline_user_args()
+	var s:Dictionary
+	if scheduler:
+		w.minute=480
+		Combat.tick(w)
+		var id:String=w.duel_of(a.uid)
+		check(id!="" and a.has("skill_research") and P.same_recipe(a.skill_research.recipe,plan) and a.skill_research.hits==0 and a.skill_research.trials==0,"ordinary ecological invitation discovers grammar without manual configuration")
+		s=w.duels.get(id,{})
+		for i in range(10):
+			if s.is_empty() or s.phase=="realtime": break
+			w.advance_realtime(0.8)
+		check(not s.is_empty() and s.phase=="realtime","actual ordinary invitation enters native realtime battle")
+	else:
+		check(P.prepare_autonomous(w,a) and P.same_recipe(a.skill_research.recipe,plan) and a.skill_research.hits==0 and a.skill_research.trials==0,"ordinary autonomous selection never grants mastery")
+		s=start(w,a,b); check(not s.is_empty(),"real generated recipe enters native battle")
 	if s.is_empty(): quit(1); return
 	for i in range(1200):
 		if not w.duels.has(s.id) or a.skill_research.trials>0: break
@@ -54,5 +67,5 @@ func run()->void:
 	var forged:=w.snapshot()
 	forged.animals[a.uid].skill_research.erase("origin")
 	check(not Model.new().restore(forged),"forged research provenance rejected")
-	print("FRAMEWORK160_FEEDBACK_QA ",checks," failed=",failures)
+	print("FRAMEWORK161_SCHEDULER_QA " if scheduler else "FRAMEWORK160_FEEDBACK_QA ",checks," failed=",failures)
 	quit(0 if failures.is_empty() else 1)

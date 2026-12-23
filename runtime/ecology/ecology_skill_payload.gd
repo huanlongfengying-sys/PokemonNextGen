@@ -82,6 +82,13 @@ static func profile_rows_valid(profile:Dictionary,p:Dictionary)->bool:
 static func rows_for(p:Dictionary,branch:int)->Array:
 	var children:Array=p.get("split",[])
 	return children[branch].get("payload",p.get("payload",[])) if branch>=0 and branch<children.size() else p.get("payload",[])
+## Status classification follows the same admitted physical lane as damage.
+## The parent compound is not itself a damaging/status allocation.
+static func status_impact(p:Dictionary,c:Dictionary)->Dictionary:
+	var branch:=int(c.get("branch",0))
+	var leaf:=Capability.compound_leaf(p,branch) if p.get("carrier")=="compound" else p.duplicate(false)
+	leaf.payload=rows_for(p,branch)
+	return Chemistry.damage_recipe(leaf,c.get("native",c))
 ## Contact event context is derived from validated swept geometry and
 ## canonical trace, not from an arbitrary player-supplied event payload.
 static func local_context(c:Dictionary,r:Dictionary,a:Dictionary,p:Dictionary)->Dictionary:
@@ -317,18 +324,29 @@ static func effect_status(x:Dictionary)->void:
 	var status_row:Dictionary=x.row
 	if b.hp>0 and not status_row.is_empty():
 		var spec:=Status.spec(w,status_row.technique)
-		var share:int=int(Chemistry.damage_recipe(p,x.get("carrier",{})).mix.get(spec.type,0))
+		var impact:=status_impact(p,x.get("carrier",{}))
+		var share:int=int(impact.mix.get(spec.type,0))
 		var chance:=floori(float(spec.chance)*share*contact_share*int(status_row.share)/1000000.0)
-		var ability:String=w.Realtime.TransformSkill.ability(b); var types:Array=w.Realtime.TransformSkill.types(w,b)
-		var blocked:bool=Status.immune(spec.status,status_row.technique,types,ability,b.held_item) or (spec.status=="PARALYSIS" and spec.type=="ELECTRIC" and "GROUND" in types)
-		var guard:Dictionary=w.Realtime.Program.EnvironmentSkill.status_guard(w,b,spec.status)
+		var ability:String=w.Realtime.Program.AbilityEffects.defender_ability(w,a,b); var types:Array=w.Realtime.TransformSkill.types(w,b)
+		var suppressed:=""
+		var serene:bool=false
+		if w.Realtime.Program.AbilityEffects.payload_secondary(impact):
+			if w.Realtime.TransformSkill.ability(a,w)=="SHEERFORCE":suppressed="SHEERFORCE"
+			elif ability=="SHIELDDUST":suppressed="SHIELDDUST"
+			serene=w.Realtime.TransformSkill.ability(a,w)=="SERENEGRACE"
+		chance=w.Realtime.Program.AbilityEffects.secondary_chance(chance,serene)
+		var item:String=w.Realtime.Items.active_item(w,b)
+		var blocked:bool=Status.immune(spec.status,status_row.technique,types,ability,item) or (spec.status=="PARALYSIS" and spec.type=="ELECTRIC" and "GROUND" in types)
+		var guard:Dictionary=w.Realtime.Program.EnvironmentSkill.status_guard(w,b,spec.status,a)
 		blocked=blocked or not guard.is_empty()
 		var roll:int=w.rng.randi_range(1,100); var before:String=b.status
-		var applied:bool=not blocked and before=="NONE" and roll<=chance
+		var applied:bool=not blocked and suppressed=="" and before=="NONE" and roll<=chance
 		if applied: b.status=spec.status; b.status_turns=spec.duration
-		proof.payload_status={"technique":status_row.technique,"status":spec.status,"share":share,"chance":chance,"roll":roll,"immune":blocked,"before":before,"applied":applied,"duration":spec.duration,"ability":ability,"item":b.held_item}
+		proof.payload_status={"technique":status_row.technique,"status":spec.status,"share":share,"chance":chance,"roll":roll,"immune":blocked,"before":before,"applied":applied,"duration":spec.duration,"ability":ability,"item":item}
 		if not guard.is_empty():proof.payload_status.field_guard=guard
 		if b.has("battle_trait"):proof.payload_status.trait_types=types.duplicate()
+		if suppressed!="":proof.payload_status.suppressed=suppressed
+		if serene:proof.payload_status.serene_grace=true
 		if applied and x.effect=="immune": x.effect="status"
 static func execute_status_group(x:Dictionary,group:Array)->void:
 	var proof:Dictionary=x.proof
@@ -420,7 +438,7 @@ static func effect_fortify(x:Dictionary)->void:
 	var fortify:Dictionary=x.row
 	if not fortify.is_empty() and a.hp>0:
 		var scale:=support_scale(p,fortify,contact_share)
-		var result:=Boost.effect(s,m,support_recipe(p,fortify),scale)
+		var result:=Boost.effect(s,m,support_recipe(p,fortify),scale,x.w)
 		if not result.is_empty():
 			proof.payload_fortify=result
 			if x.effect=="immune": x.effect="defense"
@@ -470,7 +488,7 @@ static func valid(w,d:Dictionary,types:Array,damage_hit:bool,a:Dictionary={})->b
 	if d.has("attacker"): return damage_hit and not r.has("payload_bind") and not r.has("payload_bind_parts") and not r.has("payload_status") and not r.has("payload_status_attempts") and not r.has("payload_heal") and not r.has("payload_heal_parts") and not r.has("payload_fortify") and not r.has("payload_guard") and not r.has("payload_perception")
 	var alive:bool=d.get("hp_after",0)>0
 	if not valid_bind_group(r,p,contact,rows,share,alive): return false
-	if not valid_status_group(w,r,Chemistry.damage_recipe(p,contact),rows,share,types,alive): return false
+	if not valid_status_group(w,r,status_impact(p,contact),rows,share,types,alive): return false
 	if not valid_heal_group(r,p,rows,share) or not valid_fortify_group(r,p,rows,share): return false
 	var guard_row:=aggregate_row(rows,"guard")
 	var expected_guard:=Guard.grant(p,contact,guard_row,int(d.get("stamina_cost",0)),int(r.tick),int(r.attack)) if not guard_row.is_empty() else {}
@@ -482,17 +500,21 @@ static func valid(w,d:Dictionary,types:Array,damage_hit:bool,a:Dictionary={})->b
 	return d.get("effect")==("damage" if damage_hit else "speed" if r.has("payload_bind") else "status" if r.get("payload_status",{}).get("applied",false) else "heal" if r.has("payload_heal") else "defense" if r.has("payload_fortify") or r.has("payload_guard") else "status" if r.has("payload_perception") else "immune")
 
 static func valid_status_row(w,x:Variant,p:Dictionary,status:Dictionary,share:int,types:Array)->bool:
-	if not x is Dictionary or x.size()!=11+int(x.has("field_guard"))+int(x.has("trait_types")) or x.technique!=status.technique or not x.get("applied") is bool or not x.get("immune") is bool or not x.get("before") is String or not x.get("ability") is String or not x.get("item") is String or not Stamina.integer(x.get("roll")) or x.roll<1 or x.roll>100: return false
+	if not x is Dictionary or x.size()!=11+int(x.has("field_guard"))+int(x.has("trait_types"))+int(x.has("suppressed"))+int(x.has("serene_grace")) or x.technique!=status.technique or not x.get("applied") is bool or not x.get("immune") is bool or not x.get("before") is String or not x.get("ability") is String or not x.get("item") is String or not Stamina.integer(x.get("roll")) or x.roll<1 or x.roll>100: return false
 	var spec:=Status.spec(w,status.technique)
-	if spec.is_empty() or x.status!=spec.status or x.share!=p.mix.get(spec.type,0) or x.chance!=floori(float(spec.chance)*x.share*share*int(status.share)/1000000.0) or x.duration!=spec.duration: return false
+	if spec.is_empty() or x.status!=spec.status or x.share!=p.mix.get(spec.type,0) or x.duration!=spec.duration: return false
+	if x.has("serene_grace") and (x.serene_grace!=true or not w.Realtime.Program.AbilityEffects.payload_secondary(p)):return false
+	if x.chance!=w.Realtime.Program.AbilityEffects.secondary_chance(floori(float(spec.chance)*x.share*share*int(status.share)/1000000.0),x.has("serene_grace")):return false
 	if x.has("trait_types"):
 		if not w.Realtime.TransformSkill.valid_types(x.trait_types):return false
 		types=x.trait_types
 	var blocked:bool=Status.immune(x.status,x.technique,types,x.ability,x.item) or (x.status=="PARALYSIS" and spec.type=="ELECTRIC" and "GROUND" in types)
 	if x.has("field_guard"):
 		if not w.Realtime.Program.EnvironmentSkill.valid_guard(x.field_guard,x.status):return false
+		if x.field_guard.kind=="sun" and x.ability!="LEAFGUARD":return false
 		blocked=true
-	return x.immune==blocked and x.applied==(not blocked and x.before=="NONE" and x.roll<=x.chance)
+	if x.has("suppressed") and (not w.Realtime.Program.AbilityEffects.payload_secondary(p) or x.suppressed not in ["SHEERFORCE","SHIELDDUST"] or x.suppressed=="SHIELDDUST" and x.ability!="SHIELDDUST"):return false
+	return x.immune==blocked and x.applied==(not blocked and not x.has("suppressed") and x.before=="NONE" and x.roll<=x.chance)
 
 static func same_data(a:Variant,b:Variant)->bool:
 	return JSON.stringify(JSON.parse_string(JSON.stringify(a)),"",true)==JSON.stringify(JSON.parse_string(JSON.stringify(b)),"",true)

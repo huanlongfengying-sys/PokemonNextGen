@@ -97,6 +97,13 @@ class Ledger:
 	var blocked_stages:Dictionary={}
 	var resource_kind_index:Dictionary={};var geometry_shape_cache:Dictionary={};var tribes:Dictionary={};var cave_player:Dictionary={}
 	var native_ground_static_epoch:=0
+	var task_calendar=preload("res://runtime/ecology/ecology_task_calendar.gd").new()
+	var facility_calendar:Array=[[],[],[]]
+	var facility_membership:Dictionary={}
+	var facility_pending:Dictionary={}
+	# The live world owns the same derived route table as its near motors.
+	# Detached transactions use an ordinary local table, never a save field.
+	var journey_paths:Dictionary={}
 	var player_previous:=Vector2i(-1,-1);var size_variation_enabled:=true;var kanto_test_profile:=true
 	var realtime_combat_enabled:=true
 	var spatial_motion_enabled:=true
@@ -112,6 +119,7 @@ class Ledger:
 		next_uid=int(s.next_uid);next_tribe=int(s.get("next_tribe",1))
 		resources=s.resources;soil=s.soil;animals=s.animals;water_cells=s.water_cells;caves=s.get("caves",{});totals=s.totals;events=s.events;minute=int(s.minute)
 		tribes=s.get("tribes",{});set_meta("region_id",id)
+		if live_source!=null:set_meta("regional_migration_enabled",live_source.get_meta("regional_migration_enabled",false))
 		trainers=s.get("trainers",{})
 		set_meta("exact_shared_admission",false);set_meta("exact_branch_search_context",false)
 		ambient_energy=s.get("ambient_energy",{});ambient_minute=int(s.get("ambient_minute",-1))
@@ -125,6 +133,7 @@ class Ledger:
 		if id!=Atlas.ANCHOR:
 			set_meta("regional_climate",live_source.get_meta("regional_climate",{}) if same_source else Atlas.tile(id,Atlas.SEED,totals.get(Atlas.GEOGRAPHY,false),totals.get(Atlas.PlanGeo.VERSION,false),totals.get(Atlas.PlanGeo.COAST_REVISION,false)))
 		if same_source:
+			journey_paths=live_source.journey_paths
 			for cache_name in ["surface_height_cache","marine_column_cache","planned_road_index"]:
 				if live_source.has_meta(cache_name):set_meta(cache_name,live_source.get_meta(cache_name))
 			if not live_source.get_meta("water_basin_index",{}).is_empty():
@@ -147,8 +156,12 @@ class Ledger:
 	func distance(p:Vector2i,q:Vector2i)->int:return absi(p.x-q.x)+absi(p.y-q.y)
 	func resource_at(p:Vector2i)->String:return str(cells.get(p,""))
 	func duel_of(_uid:String)->String:return ""
+	func need_factor()->float:return 0.55 if kanto_test_profile else 1.0
 	func biology_pending()->bool:return false
 	func region_id(p:Vector2i)->int:return 290001 if p.x<32 else 290002
+	func supply_path(a:Dictionary,stands:Array,radius:int)->Array:
+		var macro=load("res://runtime/ecology/ecology_snapshot_cohorts.gd")
+		return macro.physical_supply_path(self,a,stands,radius,macro.movement_context(self,a))
 	func coarse_human_move(a:Dictionary,p:Vector2i,radius:int)->bool:
 		return human_move.is_valid() and bool(human_move.call(a,p,radius))
 	func indexed_resource_ids(kind:String,p:Vector2i,radius:int)->Array:
@@ -156,7 +169,7 @@ class Ledger:
 		var out:Array=[]
 		var candidates:Array=owner.indexed_resource_ids(kind,p,radius) if owner!=null else resource_kind_index.get(kind,[])
 		for id in candidates:
-			if resources.has(id) and distance(p,pos(resources[id].cell))<=radius:out.append(id)
+			if resources.has(id) and (radius<0 or distance(p,pos(resources[id].cell))<=radius):out.append(id)
 		return out
 	func indexed_banks(center:Vector2i,limit:int)->Array:
 		var owner=geometry_owner.get_ref() if geometry_owner!=null else null
@@ -189,6 +202,9 @@ class Ledger:
 		return geometry_owner.get_ref() if geometry_owner!=null else null
 	func borrow_geometry(owner)->void:
 		cells=owner.cell_index;resource_kind_index=owner.resource_kind_index
+		task_calendar=owner.task_calendar
+		facility_calendar=owner.facility_calendar;facility_membership=owner.facility_membership;facility_pending=owner.facility_pending
+		journey_paths=owner.journey_paths
 		crown_cell_index.clear()
 		native_ground_static_epoch+=1
 		if has_meta("building_rooms"):remove_meta("building_rooms")
@@ -215,9 +231,23 @@ class Ledger:
 			if r.kind=="leaf":
 				if str(r.get("carrier",""))=="":leaves.append(r)
 			elif r.kind!="water":Entities.Buildings.choose_primary(self,cells,r)
+		Entities.Buildings.facility_rebuild(self)
 		for r in leaves:
 			var p:=pos(r.cell)
 			if not cells.has(p):cells[p]=r.id
+	# Detached regions read sparse height edits directly. No AStar graph
+	# exists there; invalidate only the existing geometry query epoch.
+	func commit_height_geometry(changed:Dictionary)->void:
+		var owner=geometry_owner.get_ref() if geometry_owner!=null else null
+		if owner!=null:
+			owner.commit_height_geometry(changed);borrow_geometry(owner)
+		else:
+			native_ground_static_epoch+=1;geometry_shape_cache.clear()
+	func commit_structure_geometry(ids:Array)->void:
+		var owner=geometry_owner.get_ref() if geometry_owner!=null else null
+		if owner!=null:
+			owner.commit_structure_geometry(ids);borrow_geometry(owner)
+		else:_rebuild_geometry()
 	func reindex_leaf_at(p:Vector2i)->void:
 		var owner=geometry_owner.get_ref() if geometry_owner!=null else null
 		if owner!=null:
@@ -242,9 +272,12 @@ class Ledger:
 	func visible_body(a:Dictionary)->bool:return not a.has("containment") and not a.has("underground") and not a.get("predation_consumed",false) and (a.alive or int(a.get("corpse_until",-1))>minute)
 	func branch_slot(a:Dictionary)->int:return int(a.get("branch_slot",-1))
 	func event(kind:String,uid:String,details:Dictionary={})->void:
+		var owner=geometry_owner.get_ref() if geometry_owner!=null else null
+		if owner!=null:owner.note_structure_event(kind,details)
 		var e:Dictionary={"minute":minute,"kind":kind,"uid":uid,"data":details.duplicate(true)}
 		events.append(e)
 		preload("res://runtime/ecology/ecology_world_legacy.gd").record(totals,e,animals)
+		HumanNPC.notify_change(self,kind,uid,details)
 		if LegacyWorld.EXPOSURE_RULES.has(kind):LegacyWorld.expose(self,e)
 		if kind in ["egg_laid","hatch","evolution","courtship_completed"] and animals.has(uid):Relations.remember(animals[uid],e)
 		if kind=="wound_healed" and animals.has(uid):Experience.lived_event(self,animals[uid],kind,details)
@@ -291,6 +324,7 @@ class Ledger:
 		Entities.make(self,resources[id],true);cells[p]=id
 		if not resource_kind_index.has(kind):resource_kind_index[kind]=[]
 		resource_kind_index[kind].append(id)
+		if kind=="structure":facility_pending[id]=true
 		native_ground_static_epoch+=1
 
 # A dormant event has no continuous body path, but its endpoint uses the
@@ -346,18 +380,83 @@ static func movement_context(w:Ledger,a:Dictionary)->Array:
 	return rows
 static func swept_prefix(w:Ledger,a:Dictionary,path:Array,context:Array)->int:
 	var from:=Space.current_point(w,a);var count:=0
+	# Reuse the same exact per-edge broadphase already used by migration.
+	# The rows include nearby detailed bodies and remain unchanged until
+	# this query returns. Never retain the derived bounds after movement.
+	var scoped:bool=w.get_meta("remote_scoped_sweeps",true) and context.size()>4
+	var prepared:Array=Space.prepare_local_context(context) if scoped else []
 	for step in path:
 		var to:=Vector3(step.x*32.0,step.y*32.0,0.0)
-		if not Space.permits(w,a,from,to,context):break
+		var rows:Array=Space.local_context(a,from,to,context,prepared) if scoped else context
+		if not Space.permits(w,a,from,to,rows):break
 		from=to;count+=1
 	return count
+
+# One elapsed movement primitive for remote resource and migration jobs.
+# A route is not an arrival or an intake. Only its legal, paid prefix is
+# executed; the unchanged remainder remains the actual next job.
+static func route_record(w:Ledger,a:Dictionary,action:String,goal:Vector2i,path:Array,resource:String="",source:Vector2i=Vector2i(-1,-1))->Dictionary:
+	var row:Dictionary={"action":action,"goal":goal,"resource":resource,"source":source,"at":cell(a.cell),"points":path,"cursor":0}
+	w.journey_paths[a.uid]=row
+	return row
+static func current_route(w:Ledger,a:Dictionary,action:String)->Dictionary:
+	var row:Dictionary=w.journey_paths.get(a.uid,{})
+	if row.get("action","")!=action:return {}
+	if row.get("at")!=cell(a.cell) or int(row.cursor)>=row.points.size():
+		w.journey_paths.erase(a.uid);return {}
+	return row
+static func execute_route(w:Ledger,a:Dictionary,row:Dictionary,minutes:int,context:Variant=null)->Dictionary:
+	var from:=cell(a.cell);var cursor:int=row.cursor
+	var count:=mini(row.points.size()-cursor,int(minutes/2))
+	if count<=0:return {}
+	var unit_cost:=0.16*Size.inertia(a,Profiles.get_profile(a))*w.movement_energy_factor()
+	while count>0 and float(a.energy)<float(count)*unit_cost+8.0:count-=1
+	if count<=0:return {}
+	var path:Array=row.points.slice(cursor,cursor+count)
+	if w.distance(from,path[0])!=1:
+		w.journey_paths.erase(a.uid);return {}
+	if context==null:context=movement_context(w,a)
+	var n:=swept_prefix(w,a,path,context)
+	while n>0 and not stage_site(w,a,path[n-1],true):n-=1
+	if n<=0:
+		# Actual obstruction, not a periodic expiry, invalidates the route.
+		w.journey_paths.erase(a.uid);return {}
+	return commit_route(w,a,row,n,count,float(n)*unit_cost)
+static func commit_route(w:Ledger,a:Dictionary,row:Dictionary,n:int,limit:int,cost:float)->Dictionary:
+	var from:=cell(a.cell);var cursor:int=row.cursor;var dest:Vector2i=row.points[cursor+n-1]
+	Size.pay_energy(a,float(a.energy)-cost);a.cell=w.xy(dest);a.erase("rt_position");a.target="";a.activity="rest"
+	Entity.Next.step(w,a);w.last_supply_minutes=n*2
+	row.cursor=cursor+n;row.at=dest
+	if int(row.cursor)>=row.points.size() or n<limit:w.journey_paths.erase(a.uid)
+	return {"from":w.xy(from),"to":a.cell,"cells":n,"energy":cost}
+static func route_receipt(s:Dictionary,w:Ledger,a:Dictionary,row:Dictionary,paid:Dictionary,water:bool)->void:
+	w.last_supply_water=water;inc(s,"steps",int(paid.cells))
+	var data:Dictionary={"resource":row.get("receipt_resource",row.resource),"from":paid.from,"to":paid.to,"path_cells":paid.cells,"water":water,"energy":paid.energy}
+	if row.get("regional_water",false):data.regional_water=true
+	receipt(s,a.uid,"remote_supply_approach",data)
+static func supply_route_valid(s:Dictionary,w:Ledger,a:Dictionary,row:Dictionary,water:bool)->bool:
+	var source:Vector2i=row.source
+	if water:
+		var rid:=Entity.Basins.id_at(w,source)
+		return rid!="" and row.resource.begins_with(rid+":") and w.resources.has(rid) and int(w.resources[rid].stock)>0 and Entity.potable_at(w,source) and w.distance(row.goal,source)<=1
+	var r:Dictionary=w.resources.get(row.resource,{})
+	if r.is_empty() or cell(r.cell)!=source:return false
+	if Profiles.get_profile(a).diet=="mineral" and r.kind in ["ore","rock"]:return w.Materials.source_stock(w,r,"stone")>0
+	var f:=food_row(s,a,r,true,false)
+	return not f.is_empty() and int(f.stock)>0
 
 ## The same physical BFS used for live interaction approaches. It is
 ## invoked only on a rejected coarse path, with one scoped body view.
 static func physical_supply_path(w:Ledger,a:Dictionary,goals:Array,steps:int,context:Array)->Array:
 	var here:=cell(a.cell);var origin:=Space.current_point(w,a)
+	var scoped:bool=w.get_meta("remote_scoped_sweeps",true) and context.size()>4
+	var prepared:Array=Space.prepare_local_context(context) if scoped else []
 	return Reach.physical_path(w,here,goals,steps,{},func(f:Vector2i,t:Vector2i):
-		return Entity.surface_passable(w,a,t) and Space.permits(w,a,origin if f==here else Vector3(f.x*32.0,f.y*32.0,0),Vector3(t.x*32.0,t.y*32.0,0),context))
+		if not Entity.surface_passable(w,a,t):return false
+		var from:Vector3=origin if f==here else Vector3(f.x*32.0,f.y*32.0,0)
+		var to:=Vector3(t.x*32.0,t.y*32.0,0)
+		var rows:Array=Space.local_context(a,from,to,context,prepared) if scoped else context
+		return Space.permits(w,a,from,to,rows))
 
 # Same vacancy decision as the detailed motor. The dormant transaction
 # consumes elapsed work and energy and may only settle a clear endpoint.
@@ -897,6 +996,7 @@ static func breed_special(s:Dictionary,w:Ledger,id:String,idx:Dictionary,budgets
 
 static func hourly(s:Dictionary,id:String,at:int)->bool:
 	var w:=Ledger.new(s,id);w.minute=at
+	Entity.Buildings.advance_jobs(w)
 	for k in w.soil.keys():Entity.soil_hourly_one(w,k)
 	Entity.SpringSoil.step(w)
 	Climate.freeze_hourly(w)
@@ -932,6 +1032,7 @@ static func boundary(s:Dictionary)->String:
 			continue
 		if a.get("custody","wild")!="wild" or a.has("trainer_id") or a.has("quest_id") or str(a.get("nickname",""))!="":return "protected_actor"
 		if not a.get("human_job",{}).is_empty():return "human_job"
+		if HumanNPC.native_goal(a,s.get("trainers",{})):return "protected_actor"
 		for f in ["rt_walk","rt_space","rt_air","bird_hunt","bird_carry","meat_carry","material_job","containment","space_destination","body_shape","corpse_height","rodent_visit","burrow_pair","surface_dig","exit_dig"]:
 			if a.has(f):return f
 		if (a.has("material_carry") or a.has("cave_food")) and (not a.has("underground") or not Profiles.rodent(a)):return "cargo"
@@ -1345,6 +1446,7 @@ static func human_paid_move(s:Dictionary,w:Ledger,a:Dictionary,goal:Vector2i,rad
 		if a.energy>=(8.0 if survival else 50.0)+cost and stage_site(w,a,dest,true):
 			var minutes:=maxi(5,n*2)
 			Size.pay_energy(a,float(a.energy)-cost);a.cell=w.xy(dest);a.erase("rt_position");a.target="";a.activity="rest"
+			Settlement.contact_moved(w,a,here)
 			Entity.Next.step(w,a)
 			FoodSearch.abandon(a)
 			budgets[a.uid]=remaining-minutes
@@ -1372,11 +1474,7 @@ static func human_survival_work(s:Dictionary,w:Ledger,a:Dictionary,minutes:int)-
 		var carried:=Settlement.carried_supply(w,a,before)
 		if carried>0:
 			budgets[a.uid]=before-carried;continue
-		var ok:bool=HumanNPC.retail_need(w,a,need=="water")
-		if not ok:ok=HumanNPC.water_source(w,a,false) if need=="water" else HumanNPC.food_source(w,a)
-		if not ok:
-			if need=="water" and a.hunger>=35:ok=HumanNPC.food_source(w,a)
-			elif need=="food" and a.thirst>=30:ok=HumanNPC.water_source(w,a,false)
+		var ok:bool=HumanNPC.seek_supply(w,a,need,false)
 		if not ok:break
 		if int(budgets[a.uid])==before:budgets[a.uid]=before-5
 		query.clear()
@@ -1391,16 +1489,17 @@ static func human_survival_work(s:Dictionary,w:Ledger,a:Dictionary,minutes:int)-
 		if w.changed_record.is_valid():w.changed_record.call(a.uid)
 	return spent
 
-static func human_need_work(w:Ledger,budgets:Dictionary)->void:
-	# Only humans whose original remaining ecological labor budget is due.
-	# Trade and meal cost one shared five-minute slice for both actors.
+static func due_residents(w:Ledger,budgets:Dictionary)->Array:
 	var ids:Array=[]
-	for who in w.trainers:
-		if not who.begins_with("trainer:human:"):continue
-		var uid:String=who.trim_prefix("trainer:human:")
-		if int(budgets.get(uid,0))>=5 and w.animals.has(uid):ids.append(uid)
-	if ids.size()<2:return
+	for uid in budgets:
+		if int(budgets[uid])<5:continue
+		var a:Dictionary=w.animals.get(uid,{})
+		if a.has("human_mind") and not a.get("player_avatar",false) and w.trainers.has(HumanNPC.owner(a)):ids.append(uid)
 	ids.sort()
+	return HumanNPC.work_order(w,ids)
+
+static func human_need_work(w:Ledger,budgets:Dictionary,ids:Array)->void:
+	if ids.size()<2:return
 	for uid in ids:
 		if int(budgets.get(uid,0))<5:continue
 		var a:Dictionary=w.animals[uid]
@@ -1408,207 +1507,131 @@ static func human_need_work(w:Ledger,budgets:Dictionary)->void:
 		var need:String=HumanNPC.Brain.need_goal(a)
 		if need=="" or not w.load_identity():continue
 		var thirst:bool=need=="water"
-		var carried:String=HumanNPC.Brain.bag_food(w,Settlement.inventory(w,a),HumanNPC.E.GOODS,thirst)
+		var carried:String=HumanNPC.Brain.bag_food(w,Settlement.inventory(w,a),HumanNPC.E.GOODS,thirst,a)
 		if Settlement.consumable_ready(w,a,carried) and Settlement.need_gain(w,a,carried,thirst):continue
 		var offer:=Settlement.need_exchange(w,a,thirst,budgets)
 		if offer.is_empty():continue
-		budgets[uid]=int(budgets[uid])-5
-		budgets[offer.uid]=int(budgets[offer.uid])-5
-		a.human_due=w.minute+5
+		HumanNPC.pay_peer(w,budgets,offer.uid)
 		var eaten:bool=HumanNPC.consume(w,a,offer.item)
-		Needs.normalize(a)
-		Needs.normalize(w.animals[offer.uid])
+		HumanNPC.settle_work(w,budgets,a)
 		w.event("remote_human_need_trade",uid,{"seller":offer.uid,"item":offer.item,"minutes":5,"consumed":eaten})
-		if w.changed_record.is_valid():
-			w.changed_record.call(uid);w.changed_record.call(offer.uid)
 
 static func human_settlement_work(s:Dictionary,w:Ledger,budgets:Dictionary)->void:
 	if budgets.is_empty():return
-	human_need_work(w,budgets)
-	if w.minute%60==0 and w.load_identity():
+	w.set_meta("labor_budget",budgets)
+	settle_residents(s,w,budgets)
+	w.remove_meta("labor_budget")
+
+static func settle_residents(s:Dictionary,w:Ledger,budgets:Dictionary)->void:
+	var residents:=due_residents(w,budgets)
+	var Family=preload("res://runtime/ecology/ecology_human_family.gd")
+	var household:={"pending":[],"peers":[]}
+	for uid in residents:
+		var worker:Dictionary=w.animals[uid]
+		if worker.get("human_mind",{}).has("employment"):HumanNPC.expire_order(w,worker)
+		Family.admit(w,worker,household)
+	human_need_work(w,budgets,residents)
+	if not household.pending.is_empty() and w.load_identity():
 		var family_query:Dictionary={}
 		w.human_move=func(a,p,radius):return human_paid_move(s,w,a,p,radius,budgets,false,family_query)
-		var Family=load("res://runtime/ecology/ecology_human_family.gd")
 		Family.tick(w,budgets,func(a,b,site):
 			var uid:="wild:caterpie:%06d"%int(s.next_uid)
-			return uid if spawn_egg(s,w,str(w.get_meta("region_id",Atlas.ANCHOR)),"HUMAN",site,[a,b],{}, {}, {},null,true) else "",true)
+			return uid if spawn_egg(s,w,str(w.get_meta("region_id",Atlas.ANCHOR)),"HUMAN",site,[a,b],{}, {}, {},null,true) else "",true,household)
 		w.human_move=Callable()
-	if not w.tribes.values().any(func(g):return g.family=="human") or not w.load_identity():
-		human_farm_work(s,w,budgets)
+	if residents.is_empty():return
+	var groups:Array=[]
+	var assigned:Dictionary={}
+	for id in w.tribes:
+		var group:Dictionary=w.tribes[id]
+		if group.family!="human":continue
+		groups.append(id)
+		var active:Dictionary=group.get("human_work",{})
+		if active.has("progress"):assigned[active.worker]=active
+	if groups.is_empty() or not w.load_identity():
+		human_farm_work(s,w,budgets,residents,assigned)
 		return
 	var project_query:Dictionary={}
 	w.human_move=func(a,p,radius):return human_paid_move(s,w,a,p,radius,budgets,false,project_query)
-	var groups:Array=w.tribes.keys();groups.sort()
+	groups.sort()
 	for id in groups:
 		var g:Dictionary=w.tribes[id]
-		if g.family!="human" or not g.members.keys().all(func(uid):return w.animals.has(uid)):continue
+		if not g.members.keys().all(func(uid):return w.animals.has(uid)):continue
 		var ids:Array=[]
 		for uid in g.members:
-			if int(budgets.get(uid,0))>=5 and Settlement.eligible(w,w.animals[uid]) and not HumanNPC.provision_blocked(w,w.animals[uid]) and not w.animals[uid].human_mind.has("personal_work"):ids.append(uid)
+			if int(budgets.get(uid,0))>=5 and Settlement.project_ready(w,w.animals[uid]):ids.append(uid)
 		if ids.is_empty():continue
 		var prior:Dictionary=g.get("human_work",{})
-		if int(prior.get("last",-20))+20>w.minute:continue
+		if prior.has("worker") and prior.worker not in ids:
+			var worker:Dictionary=w.animals.get(prior.worker,{})
+			if not worker.is_empty() and worker.alive and worker.hp>0 and (worker.human_due>w.minute or not worker.human_job.is_empty()):continue
 		var j:=Settlement.plan(w,g,ids)
-		if w.minute%60==0:
-			for uid in ids:
-				var explorer:Dictionary=w.animals[uid]
-				if uid==j.get("worker","") or int(budgets.get(uid,0))<5 or w.minute<int(explorer.human_due) or not explorer.human_job.is_empty() or explorer.human_mind.traits.curiosity<0.57:continue
-				var before_explore:int=budgets[uid]
-				if HumanNPC.prospect(w,explorer):
-					if int(budgets[uid])==before_explore:budgets[uid]=before_explore-5
-					explorer.human_due=w.minute+60
-					if w.changed_record.is_valid():w.changed_record.call(uid)
-					break
-		if j.is_empty():continue
+		if prior.has("worker"):assigned.erase(prior.worker)
+		if j.has("worker"):assigned[j.worker]=j
+		elif g.has("human_work"):assigned[g.human_work.worker]=g.human_work
+		if j.is_empty() or j.worker not in ids:continue
 		var a:Dictionary=w.animals[j.worker]
 		if not a.human_job.is_empty():continue
 		j.last=w.minute
-		var bag:=HumanNPC.E.counts(w,HumanNPC.owner(a))
-		var here:=cell(a.cell);var B=w.Entities.Buildings
-		var step:=Settlement.next_step(w,a,j.goal,Settlement.offers(w,g,a,ids))
 		var before:int=budgets[a.uid]
-		var ok:=false
-		if j.has("progress") and (step.kind!="craft" or step.recipe!=j.recipe or j.cell!=a.cell):Settlement.clear_progress(j)
-		var donor:=Settlement.donate(w,g,a,ids,step)
-		if donor!="":
-			budgets[donor]=int(budgets[donor])-5;budgets[a.uid]=before-5
-			ok=true
-		elif step.kind=="power_wait":
-			a.human_due=w.minute+15
-			continue
-		elif step.kind in ["place_power","power_fuel"]:
-			ok=HumanNPC.power_step(w,a,step)
-		elif step.kind=="ready" or step.kind=="place":
-			var item:String=j.goal if step.kind=="ready" else step.item
-			if B.TYPES.has(item):ok=HumanNPC.place(w,a,item)
-		elif step.kind=="collect":
-			var available:Array=budgets.keys().filter(func(uid):return uid!=a.uid and int(budgets[uid])>=5 and w.animals.has(uid) and w.animals[uid].species_id=="HUMAN")
-			var seller:=Settlement.market(w,a,step.item,available)
-			if seller!="":
-				budgets[seller]=int(budgets[seller])-5
-				w.animals[seller].human_due=w.minute+5
-				if w.changed_record.is_valid():w.changed_record.call(seller)
-				ok=true
-			else:ok=HumanNPC.collect(w,a,step.item)
-		elif step.kind in ["craft","fuel"]:
-			var station:String=step.item if step.kind=="fuel" else step.station
-			var site:Dictionary=B.nearby(w,here,station) if station!="" else {}
-			if station!="" and site.is_empty():
-				var facilities:=Settlement.facilities(w,here)
-				if facilities.has(station):ok=HumanNPC.approach_site(w,a,w.pos(w.resources[facilities[station].uid].cell))
-			elif step.kind=="fuel":
-				ok=B.operate(w,a,site,here,"extinguish" if B.lit(w,site) else "fuel",HumanNPC.owner(a))
-			else:
-				var spend:=Settlement.advance_paid_craft(w,a,j,step.recipe,site,before,id)
-				if spend>0:
-					budgets[a.uid]=before-spend;ok=true
-		if ok and int(budgets[a.uid])==before:budgets[a.uid]=before-5
-		if ok:
-			a.human_due=w.minute+5
-			Needs.normalize(a)
+		var effort:=Settlement.resume_paid(w,a,j,before,id)
+		if effort==0 and j.has("progress"):continue
+		var kind:="craft"
+		if effort==0:
+			var facilities:Dictionary=w.Entities.Buildings.station_catalog(w,cell(a.cell),24,false,a)
+			var step:=Settlement.next_step(w,a,j.goal,Settlement.offers(w,g,a,ids),24,1,{},facilities)
+			kind=step.kind
+			if kind=="power_wait":
+				HumanNPC.wait_for_change(w,a)
+				if w.changed_record.is_valid():w.changed_record.call(a.uid)
+				continue
+			var donor:=Settlement.donate(w,g,a,ids,step)
+			if donor!="":
+				HumanNPC.pay_peer(w,budgets,donor)
+				effort=5
+			else:effort=HumanNPC.project_step(w,a,j.goal,step,facilities,id,budgets)
+		var ok:=effort>0
+		if ok:HumanNPC.settle_work(w,budgets,a,effort,before)
+		elif int(budgets[a.uid])==before:
+			HumanNPC.wait_for_change(w,a)
 			if w.changed_record.is_valid():w.changed_record.call(a.uid)
-		w.event("remote_human_project",a.uid,{"tribe":id,"goal":j.goal,"step":step.kind,"minutes":before-int(budgets[a.uid]),"ok":ok})
+		w.event("remote_human_project",a.uid,{"tribe":id,"goal":j.goal,"step":kind,"minutes":before-int(budgets[a.uid]),"ok":ok})
 	w.human_move=Callable()
-	human_farm_work(s,w,budgets)
+	human_farm_work(s,w,budgets,residents,assigned)
 
-static func human_farm_work(s:Dictionary,w:Ledger,budgets:Dictionary)->void:
+static func human_farm_work(s:Dictionary,w:Ledger,budgets:Dictionary,residents:Variant=null,assigned:Variant=null)->void:
 	# Use the already granted ecological work interval. human_due and
 	# the shared remaining budget prevent duplicate or unpaid actions.
 	# An hourly-only gate stranded workers between actual due events.
 	if budgets.is_empty():return
-	var assigned:Dictionary={}
-	for g in w.tribes.values():
-		var worker:String=g.get("human_work",{}).get("worker","")
-		if worker!="" and g.get("human_work",{}).has("progress"):assigned[worker]=true
+	if assigned==null:
+		assigned={}
+		for g in w.tribes.values():
+			var job:Dictionary=g.get("human_work",{})
+			if job.has("progress"):assigned[job.worker]=job
 	var work_query:Dictionary={}
 	w.human_move=func(a,p,radius):return human_paid_move(s,w,a,p,radius,budgets,false,work_query)
-	var owners:Array=w.trainers.keys();owners.sort()
-	for who in owners:
-		if not who.begins_with("trainer:human:"):continue
-		var uid:String=who.trim_prefix("trainer:human:")
+	var occupants:Dictionary={}
+	if residents==null:residents=due_residents(w,budgets)
+	for uid in residents:
 		if int(budgets.get(uid,0))<5 or not w.animals.has(uid):continue
 		var a:Dictionary=w.animals[uid]
 		work_query.clear()
 		if w.minute<int(a.human_due) or not Settlement.eligible(w,a) or not a.human_job.is_empty() or not w.load_identity():continue
-		if assigned.has(uid) and not HumanNPC.provision_blocked(w,a):continue
-		var lesson:Dictionary={} if HumanNPC.provision_blocked(w,a) else HumanNPC.study_offer(w,a,budgets)
-		if not lesson.is_empty():
-			budgets[uid]=int(budgets[uid])-5
-			budgets[lesson.teacher]=int(budgets[lesson.teacher])-5
-			Needs.normalize(a);Needs.normalize(w.animals[lesson.teacher])
-			if w.changed_record.is_valid():
-				w.changed_record.call(uid);w.changed_record.call(lesson.teacher)
-			continue
-		var industrial_before:int=budgets[uid]
-		var livelihood_time:int=HumanNPC.livelihood_work(w,a,industrial_before,budgets)
-		if livelihood_time>0:
-			if int(budgets[uid])==industrial_before:budgets[uid]=industrial_before-livelihood_time
-			a.human_due=w.minute+livelihood_time;Needs.normalize(a)
-			if w.changed_record.is_valid():w.changed_record.call(uid)
-			continue
-		var provision:=Settlement.household_provision(w,a,budgets)
-		if not provision.is_empty():
-			budgets[uid]=industrial_before-5;budgets[provision.recipient]=int(budgets[provision.recipient])-5
-			a.human_due=w.minute+5
-			Needs.normalize(a);Needs.normalize(w.animals[provision.recipient])
-			if w.changed_record.is_valid():
-				w.changed_record.call(uid);w.changed_record.call(provision.recipient)
-			continue
-		# No discretionary production, study or procurement while basic
-		# supplies are missing. Any real foraging journey charges the same
-		# remaining five-minute budget as other resident work.
-		if HumanNPC.provision_blocked(w,a):
-			if HumanNPC.provision_work(w,a):
-				if int(budgets[uid])==industrial_before:budgets[uid]=industrial_before-5
-				a.human_due=w.minute+5;Needs.normalize(a)
-				if w.changed_record.is_valid():w.changed_record.call(uid)
-			continue
-		var sale:=Settlement.commercial_exchange(w,a,budgets)
-		if not sale.is_empty():
-			budgets[uid]=industrial_before-5;budgets[sale.seller]=int(budgets[sale.seller])-5
-			a.human_due=w.minute+5
-			Needs.normalize(a);Needs.normalize(w.animals[sale.seller])
-			if w.changed_record.is_valid():
-				w.changed_record.call(uid);w.changed_record.call(sale.seller)
-			continue
-		if HumanNPC.employment_work(w,a):
-			if int(budgets[uid])==industrial_before:budgets[uid]=industrial_before-5
-			a.human_due=w.minute+5
-			Needs.normalize(a)
-			if w.changed_record.is_valid():w.changed_record.call(uid)
-			continue
-		if HumanNPC.vacant_work(w,a):
-			if int(budgets[uid])==industrial_before:budgets[uid]=industrial_before-5
-			a.human_due=w.minute+5
-			Needs.normalize(a)
-			if w.changed_record.is_valid():w.changed_record.call(uid)
-			continue
-		var craft_time:int=HumanNPC.merchant_craft(w,a,industrial_before)
-		if craft_time>0:
-			budgets[uid]=industrial_before-craft_time
-			a.human_due=w.minute+craft_time
-			Needs.normalize(a)
-			if w.changed_record.is_valid():w.changed_record.call(uid)
-			continue
-		var serviced:bool=HumanNPC.service_work(w,a)
-		if serviced and w.changed_record.is_valid():
-			for uid_ in w.Trainer.team(w,HumanNPC.owner(a)):w.changed_record.call(uid_)
-		if serviced or HumanNPC.merchant_work(w,a) or HumanNPC.urban_work(w,a) or HumanNPC.industry_work(w,a):
-			if int(budgets[uid])==industrial_before:budgets[uid]=industrial_before-5
-			a.human_due=w.minute+5
-			Needs.normalize(a)
-			if w.changed_record.is_valid():w.changed_record.call(uid)
-			continue
-
-		var inventory:=Settlement.inventory(w,a)
-		if a.human_mind.get("crops",[]).is_empty() and not inventory.keys().any(func(id):return w.Entities.Berries.plantable(id)):continue
+		if assigned.has(uid) and assigned[uid].has("progress") and not HumanNPC.provision_blocked(w,a):continue
+		w.set_meta("human_contacts",{"occupancy":occupants})
 		var before:int=budgets[uid]
-		if not HumanNPC.farm(w,a):continue
-		if int(budgets[uid])==before:budgets[uid]=before-5
-		a.human_due=w.minute+5
-		Needs.normalize(a)
-		w.event("remote_human_farm",uid,{"minutes":before-int(budgets[uid]),"region":str(w.get_meta("region_id","local"))})
-		if w.changed_record.is_valid():w.changed_record.call(uid)
+		a.human_mind.erase("idle_review")
+		var effort:int=HumanNPC.resident_work(w,a,budgets)
+		if effort<0:continue
+		if effort==0:
+			if Settlement.unassigned(a) and not assigned.has(uid) and int(budgets[uid])==before:
+				var group:String=Tribes.group_of(w,uid)
+				var shared:bool=group!="" and w.tribes[group].members.size()>=2
+				effort=HumanNPC.project_work(w,a,"",Settlement.PUBLIC if shared else [],budgets)
+				if effort<=0 and w.changed_record.is_valid():w.changed_record.call(uid)
+			if effort<=0:continue
+		HumanNPC.settle_work(w,budgets,a,effort,before)
+	if w.has_meta("human_contacts"):w.remove_meta("human_contacts")
 	w.human_move=Callable()
 
 static func strategic_withdraw(s:Dictionary,w:Ledger,a:Dictionary,b:Dictionary)->bool:
@@ -1788,11 +1811,25 @@ static func freshwater_approach(s:Dictionary,w:Ledger,a:Dictionary,idx:Dictionar
 		var dest:Vector2i=route.back()
 		var cost:=float(route.size())*0.16*Size.inertia(a,p)*w.movement_energy_factor()
 		if a.energy>=cost+8 and stage_site(w,a,dest,true):
-			Size.pay_energy(a,float(a.energy)-cost);a.cell=w.xy(dest);a.erase("rt_position");a.target="";a.activity="rest"
-			Entity.Next.step(w,a)
-			w.last_supply_minutes=route.size()*2;w.last_supply_water=true
-			inc(s,"steps",route.size())
-			receipt(s,a.uid,"remote_supply_approach",{"resource":field.sources[dest],"from":w.xy(here),"to":a.cell,"path_cells":route.size(),"water":true,"energy":cost,"regional_water":true})
+			# Keep the remaining downhill distance-field route as one job.
+			# Future edges are checked only when they are actually traversed.
+			var full:Array=route.duplicate();var goal:=dest
+			while int(dist.get(goal,0))>0:
+				var next:=goal
+				for d in w.DIRS:
+					var p0:Vector2i=goal+d
+					if int(dist.get(p0,2147483647))==int(dist[goal])-1 and int(w.resources[field.sources[p0]].stock)>0:next=p0;break
+				if next==goal:break
+				full.append(next);goal=next
+			var source:=Vector2i(-1,-1);var basin:String=field.sources.get(goal,"")
+			if int(dist.get(goal,-1))==0:
+				for d in w.DIRS:
+					var p0:Vector2i=goal+d
+					if Entity.Basins.id_at(w,p0)==basin and Entity.potable_at(w,p0):source=p0;break
+			if not w.inside(source):full=route;goal=dest
+			var job:=route_record(w,a,"remote_water",goal,full,basin+":"+key(source),source)
+			job.regional_water=true;job.receipt_resource=basin if w.inside(source) else field.sources[dest]
+			route_receipt(s,w,a,job,commit_route(w,a,job,route.size(),route.size(),cost),true)
 			return true
 		route.pop_back()
 	return false
@@ -1814,6 +1851,14 @@ static func seek_supply(s:Dictionary,w:Ledger,a:Dictionary,idx:Dictionary,minute
 	var here:=cell(a.cell);var wet:=Profiles.aquatic_resident(a);var water:bool=a.thirst>=48 and not wet and (need_kind=="water" or need_kind=="" and (a.hunger<55 or FoodSearch.water_first(w,a)))
 	if need_kind=="water" and not water:return false
 	if not water and not (More.water_food_due(w,a) if wet else a.hunger>=55):return false
+	var action:="remote_water" if water else "remote_food"
+	var continuing:=current_route(w,a,action)
+	if not continuing.is_empty():
+		if supply_route_valid(s,w,a,continuing,water):
+			var paid:=execute_route(w,a,continuing,minutes)
+			if not paid.is_empty():route_receipt(s,w,a,continuing,paid,water);return true
+			if w.journey_paths.has(a.uid):return false
+		else:w.journey_paths.erase(a.uid)
 	var p:=Profiles.get_profile(a);var choices:Array=[]
 	var radius:=mini(48, maxi(20,int(minutes/2)*3));var max_steps:=mini(radius,int(minutes/2))
 	if water:
@@ -1868,11 +1913,13 @@ static func seek_supply(s:Dictionary,w:Ledger,a:Dictionary,idx:Dictionary,minute
 			var path:Array=Reach.water_path(w,here,q,a,radius) if open_water else route_to(dist,here,q,wet)
 			if path.is_empty():continue
 			if wet and supply_trip_gain(w,a,row.get("food",{}),path.size(),p)<=0:continue
+			var full_path:=path
 			path=path.slice(0,max_steps)
 			if motion==null:motion=movement_context(w,a)
 			var n:=swept_prefix(w,a,path,motion)
 			if n<=0 and not wet and w.distance(here,q)<=mini(12,max_steps):
 				path=physical_supply_path(w,a,[q],mini(12,max_steps),motion)
+				full_path=path
 				n=path.size()
 			if n<=0:
 				FoodSearch.reject(w,a,row.id,q,"coarse_swept_route");continue
@@ -1880,10 +1927,10 @@ static func seek_supply(s:Dictionary,w:Ledger,a:Dictionary,idx:Dictionary,minute
 			while n>0:
 				var dest:Vector2i=path[n-1];var cost:=float(n)*0.16*Size.inertia(a,p)*w.movement_energy_factor()
 				if a.energy>=cost+8 and stage_site(w,a,dest,true):
-					Size.pay_energy(a,float(a.energy)-cost);a.cell=w.xy(dest);a.erase("rt_position");a.target="";a.activity="rest"
-					Entity.Next.step(w,a)
-					w.last_supply_minutes=n*2;w.last_supply_water=water
-					inc(s,"steps",n);receipt(s,a.uid,"remote_supply_approach",{"resource":row.id,"from":w.xy(here),"to":a.cell,"path_cells":n,"water":water,"energy":cost})
+					var job:=route_record(w,a,action,q,full_path,row.id,source)
+					# The prefix was already proven by the original choice pass.
+					# Commit it once, retaining only the still-valid continuation.
+					route_receipt(s,w,a,job,commit_route(w,a,job,n,n,cost),water)
 					return true
 				n-=1
 			FoodSearch.reject(w,a,row.id,q,"coarse_contact_blocked")
@@ -2083,7 +2130,7 @@ static func root_intake(s:Dictionary,w:Ledger,a:Dictionary,minutes:int)->bool:
 	receipt(s,a.uid,"remote_root_intake",{"nutrient":n,"moisture":n,"minutes":w.last_supply_minutes})
 	return true
 
-static func habitat_candidates(s:Dictionary,idx:Dictionary,sector_id:String)->Array:
+static func habitat_sector_members(s:Dictionary,idx:Dictionary)->Dictionary:
 	if not idx.has("members_by_sector"):
 		idx.members_by_sector={}
 		for a in s.animals.values():
@@ -2091,12 +2138,44 @@ static func habitat_candidates(s:Dictionary,idx:Dictionary,sector_id:String)->Ar
 			var k:=key(sector(cell(a.cell)))
 			if not idx.members_by_sector.has(k):idx.members_by_sector[k]=[]
 			idx.members_by_sector[k].append(a.uid)
+	return idx.members_by_sector
+
+static func habitat_candidates(s:Dictionary,idx:Dictionary,sector_id:String)->Array:
+	var members:Dictionary=habitat_sector_members(s,idx)
 	var out:Array=[]
-	for uid in idx.members_by_sector.get(sector_id,[]):
+	for uid in members.get(sector_id,[]):
 		if s.animals.has(uid):
 			var a:Dictionary=s.animals[uid]
 			if key(sector(cell(a.cell)))==sector_id:out.append(a)
 	return out
+
+# The original 3x3-sector threat collection repeated the same nine
+# habitat_candidates() scans for every species in one spatial sector.
+# Preserve its exact (sector order, member order) snapshot and re-evaluate
+# mutable position, life, HP and hunting species on EVERY encounter.
+# No position, evolution, death, or new admission is guessed from a cache.
+# The source index is already fixed at its first event read; a late move
+# into a different sector remains excluded exactly as in habitat_candidates.
+static func habitat_neighborhood_hunters(s:Dictionary,idx:Dictionary,anchor:Vector2i)->Array:
+	if not idx.has("neighborhood_member_rows"):idx.neighborhood_member_rows={}
+	var slot:String=key(anchor)
+	if not idx.neighborhood_member_rows.has(slot):
+		var members:Dictionary=habitat_sector_members(s,idx)
+		var rows:Array=[]
+		for dy in range(-1,2):
+			for dx in range(-1,2):
+				var sector_id:String=key(anchor+Vector2i(dx,dy))
+				for uid in members.get(sector_id,[]):
+					rows.append([uid,sector_id])
+		idx.neighborhood_member_rows[slot]=rows
+	var threats:Array=[]
+	for entry in idx.neighborhood_member_rows[slot]:
+		var uid:String=entry[0]
+		if not s.animals.has(uid):continue
+		var a:Dictionary=s.animals[uid]
+		if key(sector(cell(a.cell)))!=str(entry[1]):continue
+		if a.alive and a.hp>0 and not a.is_egg and Profiles.hunts(a):threats.append(a)
+	return threats
 
 ## An inland resident cannot prove an entire border route in one habitat
 ## interval. After local supply fails, pay for a bounded connected prefix
@@ -2125,7 +2204,7 @@ static func risk_retreat(s:Dictionary,w:Ledger,a:Dictionary,threat:Vector2i,minu
 			w.Experience.overcome(w,a,source,"escape")
 		return true
 	return false
-static func interior_approach(s:Dictionary,w:Ledger,a:Dictionary,minutes:int,seasonal:bool,preferred:String)->bool:
+static func interior_approach(s:Dictionary,w:Ledger,a:Dictionary,minutes:int,seasonal:bool,preferred:String,directed:bool=false)->bool:
 	var here:=cell(a.cell);var from:String=w.get_meta("region_id")
 	var wet:=Profiles.aquatic_resident(a)
 	if wet and Entity.Basins.medium(w,here)!="marine":return false
@@ -2135,6 +2214,7 @@ static func interior_approach(s:Dictionary,w:Ledger,a:Dictionary,minutes:int,sea
 	var directions:Array=[]
 	for d in w.DIRS:
 		var to:=Atlas.neighbor(from,d)
+		if directed and to!=preferred:continue
 		if to=="" or Migration.reverse_edge(w,a,to):continue
 		var spec:=Atlas.tile(to,Atlas.SEED,w.totals.get(Atlas.GEOGRAPHY,false),w.totals.get(Atlas.PlanGeo.VERSION,false))
 		if wet and spec.biome not in ["coast","ocean"]:continue
@@ -2180,10 +2260,20 @@ static func interior_approach(s:Dictionary,w:Ledger,a:Dictionary,minutes:int,sea
 			return true
 	return false
 
+static func departure_due(w:Ledger,a:Dictionary)->bool:
+	return a.has("region_journey") or a.hunger>=70 or a.thirst>=75 or Migration.seasonal_due(w,a) or w.Defense.relocation_due(w,a) or a.species_id=="HUMAN" and Migration.market_due(w,a,true,true,true)
+
 static func migrate(s:Dictionary,w:Ledger,a:Dictionary,minutes:int,preferred:String="")->bool:
+	var starting:bool=a.species_id=="HUMAN" and not a.has("region_journey")
+	var previous:String=a.human_mind.aim if starting else ""
+	var moved:=migration_step(s,w,a,minutes,preferred)
+	if starting and not a.has("region_journey"):a.human_mind.aim=previous
+	return moved
+
+static func migration_step(s:Dictionary,w:Ledger,a:Dictionary,minutes:int,preferred:String)->bool:
 	var committed:Dictionary=a.get("region_journey",{});var from:String=w.get_meta("region_id")
 	var seasonal:=Migration.seasonal_due(w,a)
-	var merchant:bool=a.get("species_id","")=="HUMAN" and (not committed.is_empty() and a.get("human_mind",{}).get("aim")=="market_travel" or committed.is_empty() and Migration.market_start(w,a))
+	var merchant:bool=a.get("species_id","")=="HUMAN" and (not committed.is_empty() and a.get("human_mind",{}).get("aim")=="market_travel" or committed.is_empty() and Migration.market_start(w,a,true))
 	if merchant and (a.hunger>=45 or a.thirst>=45 or a.energy<25 or Climate.rest_window(w,a)):return false
 	var danger:=w.Defense.relocation_due(w,a)
 	var pursuit:=Migration.pursuit_memory(a)
@@ -2193,7 +2283,7 @@ static func migrate(s:Dictionary,w:Ledger,a:Dictionary,minutes:int,preferred:Str
 	if Migration.expire(w,a):return false
 	if not Migration.portable(w,a):return false
 	if not committed.is_empty() and Migration.ready(w,a):return true
-	if committed.is_empty() and (a.energy<25 or (a.hunger<70 and a.thirst<75 and not seasonal and not danger and not merchant) or int(a.get("last_region_move",-1440))+360>w.minute):return false
+	if committed.is_empty() and not merchant and (a.energy<25 or (a.hunger<70 and a.thirst<75 and not seasonal and not danger) or int(a.get("last_region_move",-1440))+360>w.minute):return false
 	if not committed.is_empty() and not merchant and pursuit.is_empty() and a.hunger<55 and a.thirst<60 and not danger and Migration.climate_advantage(w,a,committed.to)<1.0:
 		a.erase("region_journey");w.event("regional_migration_reconsidered",a.uid,{"to":committed.to,"supply":"cohort_intake"});return false
 	if minutes<2 or a.energy<18:return false
@@ -2201,6 +2291,12 @@ static func migrate(s:Dictionary,w:Ledger,a:Dictionary,minutes:int,preferred:Str
 	if not committed.is_empty() and here==cell(committed.goal):return true
 	# Inland scarcity may require several real habitat intervals before an
 	# edge is within the native proof radius. Do not trap residents inland.
+	if committed.is_empty() and merchant and Migration.market_distance(w,a)>48:
+		var destination:String=Migration.travel_exit(w,a)
+		if destination=="":destination=Migration.inland_exit(w,a)
+		a.human_mind.aim=""
+		if destination=="" or not HumanNPC.Brain.travel_ready(w,a,Migration.travel_stock(w,a),mini(12,int(minutes/2))+10):return false
+		return interior_approach(s,w,a,minutes,false,destination,true)
 	if committed.is_empty() and mini(mini(here.x,here.y),mini(w.map_width-1-here.x,w.map_height-1-here.y))>49:
 		return interior_approach(s,w,a,minutes,seasonal,preferred)
 	var medium:=Entity.Basins.medium(w,here) if wet else "";var options:Array=[]
@@ -2209,8 +2305,11 @@ static func migrate(s:Dictionary,w:Ledger,a:Dictionary,minutes:int,preferred:Str
 	if committed.is_empty():
 		var edges:Array=[]
 		var goals:Array=[]
+		var stock:Dictionary=Migration.travel_stock(w,a) if merchant else {}
+		var destination:String=Migration.travel_exit(w,a) if merchant else ""
 		for d in w.DIRS:
 			var to:=Atlas.neighbor(from,d)
+			if destination!="" and to!=destination:continue
 			if to=="" or Migration.reverse_edge(w,a,to):continue
 			var along:int=here.y if d.x!=0 else here.x
 			# The nearest body-safe edge center bounds every lateral candidate.
@@ -2219,6 +2318,7 @@ static func migrate(s:Dictionary,w:Ledger,a:Dictionary,minutes:int,preferred:Str
 			var spec:=Atlas.tile(to,Atlas.SEED,w.totals.get(Atlas.GEOGRAPHY,false),w.totals.get(Atlas.PlanGeo.VERSION,false))
 			var warmth:=Migration.climate_advantage(w,a,to) if seasonal else 0.0
 			if seasonal and a.hunger<70 and a.thirst<75 and warmth<1.0:continue
+			var bonus:float=warmth*3.0+(Migration.market_preference(w,a,to) if merchant else 0.0)
 			if wet and medium=="fresh":
 				var fraction:=Channels.border_fraction(from,d,w.totals.get(Atlas.PlanGeo.VERSION,false))
 				if fraction<0:continue
@@ -2227,7 +2327,7 @@ static func migrate(s:Dictionary,w:Ledger,a:Dictionary,minutes:int,preferred:Str
 			for offset in ([0,-1,1] if wet and medium=="fresh" else [0,-2,2,-5,5,-9,9]):
 				var q:=Vector2i(closest.x,along+int(offset)) if d.x!=0 else Vector2i(along+int(offset),closest.y)
 				if not w.inside(q) or w.distance(here,q)>48 or (wet and not Migration.wet_edge(w,a,q,d,medium)):continue
-				edges.append({"q":q,"d":d,"to":to,"spec":spec,"warmth":warmth});goals.append(q)
+				edges.append({"q":q,"d":d,"to":to,"spec":spec,"bonus":bonus});goals.append(q)
 		# The emergency return uses the same geometric search, only if it
 		# is actually an eligible fallback. No duplicate full-radius scan.
 		if Migration.needs_arrival_survey(w,a) and (a.hunger>=95 or a.thirst>=95):
@@ -2235,11 +2335,12 @@ static func migrate(s:Dictionary,w:Ledger,a:Dictionary,minutes:int,preferred:Str
 			goals.append(Migration.edge_cell(w,a,d,here.y if d.x!=0 else here.x))
 		routes=Reach.routes_to(w,here,goals,48,wet,a)
 		for edge in edges:
-			var q:Vector2i=edge.q;var d:Vector2i=edge.d;var to:String=edge.to;var spec:Dictionary=edge.spec;var warmth:float=edge.warmth
+			var q:Vector2i=edge.q;var d:Vector2i=edge.d;var to:String=edge.to;var spec:Dictionary=edge.spec
 			if not routes.has(q) or not stage_site(w,a,q,true,sites_context):continue
 			var path:=route_to(routes,here,q,wet)
 			if path.is_empty() and q!=here:continue
-			var score:=float(path.size())-warmth*3.0+Migration.return_penalty(w,a,to)-(3.0 if preferred==to else 0.0)
+			if merchant and not HumanNPC.Brain.travel_ready(w,a,stock,path.size()+10):continue
+			var score:=float(path.size())-float(edge.bonus)+Migration.return_penalty(w,a,to)-(3.0 if preferred==to else 0.0)
 			if danger:score+=w.Defense.departure_risk(w,a,here,d)+w.Defense.risk_cost(w,a,q)
 			score-=Migration.water_preference(w,a,spec)
 			if p.diet=="tree":score-=float(spec.trees)*0.12
@@ -2283,6 +2384,16 @@ static func migrate(s:Dictionary,w:Ledger,a:Dictionary,minutes:int,preferred:Str
 					if q==here or not path.is_empty():options.append({"id":old+":"+key(q),"distance":0.0,"to":old,"goal":q,"route":path})
 	else:
 		var goal:=cell(committed.goal)
+		var continuation:=current_route(w,a,"remote_migration")
+		if not continuation.is_empty():
+			if continuation.goal==goal and continuation.resource==committed.to:
+				var paid:=execute_route(w,a,continuation,minutes)
+				if not paid.is_empty():
+					a.erase("forage_search");inc(s,"steps",int(paid.cells))
+					w.event("remote_migration_progress",a.uid,{"from":paid.from,"to":paid.to,"target":committed.to,"cells":paid.cells,"energy":paid.energy})
+					return true
+				if w.journey_paths.has(a.uid):return false
+			else:w.journey_paths.erase(a.uid)
 		routes=Reach.routes_to(w,here,[goal],48,wet,a)
 		var path:=route_to(routes,here,goal,wet)
 		if path.is_empty():return false
@@ -2305,9 +2416,9 @@ static func migrate(s:Dictionary,w:Ledger,a:Dictionary,minutes:int,preferred:Str
 			w.event("regional_migration_started",a.uid,a.region_journey)
 			if danger:w.Defense.remember_relocation(w,a,a.region_journey)
 		if walked>0:
+			var job:=route_record(w,a,"remote_migration",row.goal,route,row.to)
 			var cost:=float(walked)*0.16*inertia*energy_factor
-			Size.pay_energy(a,float(a.energy)-cost);a.cell=w.xy(route[walked-1]);a.erase("rt_position");a.target="";a.erase("forage_search");a.activity="rest"
-			Entity.Next.step(w,a)
+			a.erase("forage_search");commit_route(w,a,job,walked,walked,cost)
 			inc(s,"steps",walked);w.last_supply_minutes=walked*2
 			w.event("remote_migration_progress",a.uid,{"from":w.xy(here),"to":a.cell,"target":row.to,"cells":walked,"energy":cost})
 		return true
@@ -2819,6 +2930,7 @@ static func advance(s:Dictionary,goal:int,id:String="7,5")->Dictionary:
 		if not hourly(out,id,at):return {"ok":false,"reason":"structure_due"}
 	idx=index(out)
 	var ledger:=Ledger.new(out,id)
+	Entity.Buildings.advance_jobs(ledger)
 	# Reuse the sparse, finite weather/energy owner at actual due times.
 	for at in range(old_minute+5,int(out.minute)+1,5):
 		ledger.minute=at;Entity.thaw(ledger);ledger.AmbientTransport.advance(ledger);ledger.AmbientTransport.storm(ledger)
@@ -2933,7 +3045,7 @@ static func advance(s:Dictionary,goal:int,id:String="7,5")->Dictionary:
 				if water_route and a.has("region_journey"):
 					ledger.event("regional_migration_reconsidered",a.uid,{"to":a.region_journey.to,"supply":"freshwater_route"});a.erase("region_journey")
 			if not water_route:available=maxi(0,available-stage_yield(out,ledger,a,available))
-			if not water_route and (a.has("region_journey") or (a.hunger>=70 or a.thirst>=75) or Migration.seasonal_due(ledger,a) or ledger.Defense.relocation_due(ledger,a) or a.species_id=="HUMAN" and Migration.market_due(ledger,a)):
+			if not water_route and departure_due(ledger,a):
 				if migrate(out,ledger,a,available):available=0
 			budgets[uid]=available
 			if a.hunger>=60 or a.thirst>=65:
@@ -2954,7 +3066,9 @@ static func advance(s:Dictionary,goal:int,id:String="7,5")->Dictionary:
 	if int(old_minute/60)!=int(out.minute/60):
 		Tribes.cohort_tick(ledger,budgets);out.next_tribe=ledger.next_tribe
 		strategic_work(out,ledger,budgets)
+	ledger.set_meta("work_interval",{"minutes":minutes,"used":{}})
 	human_settlement_work(out,ledger,budgets)
+	ledger.remove_meta("work_interval")
 	if ledger.ambient_energy.is_empty():out.erase("ambient_energy");out.erase("ambient_minute")
 	else:out.ambient_energy=ledger.ambient_energy;out.ambient_minute=ledger.ambient_minute
 	out.rng_state=str(ledger.rng.state)

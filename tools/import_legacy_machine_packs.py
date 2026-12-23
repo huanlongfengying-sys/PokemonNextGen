@@ -1,7 +1,7 @@
-﻿from pathlib import Path
+from pathlib import Path
 import re,json,hashlib
 root=Path(__file__).resolve().parents[1]
-source=root.parent/'mkxp-z/dm_traits/reports/static_sa_native_source_20261128/native_404_000______.txt'
+source=root.parent/'宝可梦超世代/dm_traits/reports/static_sa_native_source_20261128/native_404_000______.txt'
 data=json.loads((root/'runtime/ecology/data/legacy_items.json').read_text(encoding='utf8'))['items']
 raw=json.loads((root/'imported_database_v2/database/moves.dat.json').read_text(encoding='utf8'))
 moves={v['id']['$symbol']:v['type']['$symbol'] for _,v in raw['data']['$hash']}

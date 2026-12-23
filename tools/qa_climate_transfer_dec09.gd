@@ -16,21 +16,22 @@ func run():
 	var source:="";var target:="";var direction:=Vector2i.ZERO
 	for y in range(-5,3):
 		for x in range(-5,10):
-			var id:=A.key(Vector2i(x,y));var r:=A.tile(id)
+			var id:=A.key(Vector2i(x,y));var r:=A.tile(id,A.SEED,true,true,true)
 			var cold:Dictionary=C.day_data(r,int(r.seed),90)
-			if id==A.ANCHOR or float(cold.temperature)>=16.4:continue
+			if id==A.ANCHOR or float(cold.temperature)>=16.4 or r.biome=="ocean":continue
 			for d in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
 				var to:=A.neighbor(id,d)
 				if to==A.ANCHOR or to=="":continue
-				var spec:=A.tile(to);var mild:=C.day_data(spec,int(spec.seed),90)
-				if float(mild.temperature)-float(cold.temperature)<1.0:continue
+				var spec:=A.tile(to,A.SEED,true,true,true);var mild:=C.day_data(spec,int(spec.seed),90)
+				if spec.biome=="ocean" or float(mild.temperature)-float(cold.temperature)<1.0:continue
 				source=id;target=to;direction=d;break
 			if source!="":break
 		if source!="":break
 	if not ck(source!="","actual adjacent atlas region with colder seasonal climate"):quit(1);return
-	var spec:=A.tile(source);var at:int=90*1440+int(C.day_data(spec,int(spec.seed),90).dawn)+15
+	var spec:=A.tile(source,A.SEED,true,true,true);var at:int=90*1440+int(C.day_data(spec,int(spec.seed),90).dawn)+15
 	var w:=S.create_at_epoch(source,at*96)
 	if not ck(w!=null,"real native winter region"):quit(1);return
+	print("SEASONAL_FIXTURE ",source," -> ",target," biome ",spec.biome)
 	var uid:="";var blockers:Dictionary=w.ground_blockers("")
 	for ratio in [0.5,0.25,0.75,0.15,0.85]:
 		# Atlas.boundary_entry is an arrival edge, hence negative direction.
@@ -61,6 +62,10 @@ func run():
 	print("SEASONAL_DIAG ",JSON.stringify({"from":source,"expected":target,"journey":rec.get("region_journey",{}),"old":[old.x,old.y],"now":rec.cell,"paid":paid,"warmth":M.climate_advantage(l,rec,rec.get("region_journey",{}).get("to",""))}))
 	ck(rec.has("region_journey") and M.climate_advantage(l,rec,rec.region_journey.to)>=1.0 and w.pos(rec.cell)!=old and paid>0,"remote seasonal migration selects warmer neighbor and pays real movement")
 	ck(M.ready(l,rec),"arrives at physical border under canonical migration contract")
+	if "--expired-arrival" in OS.get_cmdline_user_args():
+		# Arrived migrant remains ready while destination synchronizes past deadline.
+		snap.minute=int(rec.region_journey.until)+5;l.minute=snap.minute
+		ck(M.ready(l,rec),"completed journey retains transfer readiness after travel deadline")
 	snap.rng_state=str(l.rng.state)
 	var restored:=S.restore_native(source,JSON.parse_string(JSON.stringify(snap)))
 	if not ck(restored!=null,"seasonal journey preserves canonical identity and restore"):quit(1);return

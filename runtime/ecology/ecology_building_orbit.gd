@@ -15,10 +15,10 @@ static func kind(r:Dictionary)->String:
 	if s.get("deck",false):return "access" if s.get("access","")!="" else "deck"
 	if B.layer(t)==1 and not s.get("planter",false):return "ground"
 	if s.get("roof_cover",false) or s.has("shade") or s.get("span_support",false):return "roof"
-	if s.get("boundary",false) or s.get("support",false) or t in ["ECO_BUILD_FENCE","ECO_BUILD_FENCE_GATE","ECO_BUILD_RAILING","ECO_BUILD_SLUICE"]:return "wall"
+	if s.get("boundary",false) or s.get("support",false) or B.base_type(r) in ["ECO_BUILD_FENCE","ECO_BUILD_FENCE_GATE","ECO_BUILD_RAILING","ECO_BUILD_SLUICE"]:return "wall"
 	if s.is_empty():return ""
 	if s.get("art","") in SURFACE_ART and not s.get("solid",false):return "low_surface"
-	if s.get("art","") in TABLE_ART:return "supported_surface"
+	if s.get("base_art",s.get("art","")) in TABLE_ART:return "supported_surface"
 	# Fire and other animated/cutout art is still genuine depth-bearing
 	# 2.5D; do not stretch a flame or a wheel onto a solid box.
 	if s.has("lit_art") or s.get("art","").begins_with("item:"):return ""
@@ -78,7 +78,10 @@ static func geometry(w,r:Dictionary,tex:Texture2D,profile:PackedFloat32Array=Pac
 	var out:Array=[];var t:=B.type_of(r);var s:Dictionary=B.TYPES[t];var typ:=kind(r)
 	if profile.is_empty():profile=ground_profile(w,r)
 	var upper:=32.0 if B.upper(r) else 0.0
-	var floor_tex:=B.texture("floor");var wall_tex:=B.texture("wall")
+	var storeys:=preload("res://runtime/ecology/ecology_kanto_floors.gd").height_for(w,r)
+	var material:String=s.get("material","wood")
+	var floor_tex:=B.texture(material+"_floor" if material in ["stone","brick","steel","glass"] else "floor")
+	var wall_tex:=B.texture(material+"_wall" if material in ["stone","brick","steel","glass"] else "wall")
 	match typ:
 		"low_surface":
 			var span:=Vector2(s.size)*0.5;var z:=upper+1.0
@@ -97,19 +100,40 @@ static func geometry(w,r:Dictionary,tex:Texture2D,profile:PackedFloat32Array=Pac
 			# floor/foundation/road tiles meet on walkable inclines without
 			# lifting the physical ground or inventing a separate collision map.
 			var dims:=Vector2(tex.get_size());var base:=H.display_elevation(profile[0])
-			for i in range(1,9):
-				var ids:=[0,i,i%8+1];var points:Array=[];var uv:=PackedVector2Array()
+			# A single material, one center fan, exactly the same eight
+			# triangles in the same order. Keep explicit indices for Canvas2D.
+			var merge:bool=w.get_meta("exact_ground_face_merge",true)
+			var fans:Array=[]
+			if merge:fans.append([0,1,2,3,4,5,6,7,8,1])
+			else:
+				for i in range(1,9):fans.append([0,i,i%8+1])
+			for ids in fans:
+				var points:Array=[];var uv:=PackedVector2Array()
 				for j in ids:
 					var p:Vector2=H.SURFACE_POINTS[j]
 					points.append(v(p,H.display_elevation(profile[j])-base))
 					uv.append((p+Vector2(16,16))/32.0*dims)
-				out.append({"points":points,"normal":Vector2.ZERO,"texture":tex,"uv":uv,"shade":1.0})
+				out.append({"points":points,"normal":Vector2.ZERO,"texture":tex,"uv":uv,"shade":1.0,"ground_fan":merge})
 		"roof":
 			# Roofs are shelter, not walkable upper decks. Align with the full
 			# standard wall collision height; walkable platforms remain at 32.
 			var span:=Vector2(s.size)*0.5
-			box(out,tex,tex,span,ROOF_LEVEL-3.0,ROOF_LEVEL,Vector2.ZERO,true)
-			# Keep the original full roof image on the horizontal face.
+			var rise:Array=r.building.get("roof_rise",[])
+			if rise.size()==4:
+				var c:=corners(span)
+				for i in range(4):
+					var j:=(i+1)%4;var a:Vector2=c[i];var b:Vector2=c[j]
+					var n:=Vector2(b.y-a.y,a.x-b.x).normalized()
+					var rim:=B.layer_at(w,w.pos(r.cell)+Vector2i(n.round()),0).is_empty()
+					var lower_a:float=ROOF_LEVEL-3.0 if rim else ROOF_LEVEL+rise[i]-3.0
+					var lower_b:float=ROOF_LEVEL-3.0 if rim else ROOF_LEVEL+rise[j]-3.0
+					face(out,tex,[v(a,ROOF_LEVEL+rise[i]),v(b,ROOF_LEVEL+rise[j]),v(b,lower_b),v(a,lower_a)],n,0.72,true)
+				var points:Array=[]
+				for i in range(4):points.append(v(c[i],ROOF_LEVEL+rise[i]))
+				face(out,tex,points,Vector2.ZERO,1.0)
+			else:
+				box(out,tex,tex,span,ROOF_LEVEL-3.0,ROOF_LEVEL,Vector2.ZERO,true)
+			# Keep the original full roof image on the roof face.
 			out[-1].uv=PackedVector2Array([Vector2.ZERO,Vector2(tex.get_width(),0),Vector2(tex.get_size()),Vector2(0,tex.get_height())])
 		"deck":
 			box(out,wall_tex,floor_tex,Vector2(16,16),28.0,32.0,Vector2.ZERO,false)
@@ -138,6 +162,14 @@ static func geometry(w,r:Dictionary,tex:Texture2D,profile:PackedFloat32Array=Pac
 					face(out,wall_tex,[v(a,front_z),v(e,z1),v(e,0),v(a,0)],-tangent,0.68)
 					face(out,wall_tex,[v(c,z1),v(b,front_z),v(b,0),v(c,0)],tangent,0.68)
 					if i==steps-1:face(out,wall_tex,[v(e,z1),v(c,z1),v(c,0),v(e,0)],d,0.72)
+	if typ=="roof" and storeys>0:
+		for row in out:
+			for i in range(row.points.size()):
+				var point:Vector3=row.points[i];point.z+=48.0*storeys;row.points[i]=point
+	elif typ=="wall" and storeys>0:
+		var wall_side:=B.texture("city_window_blue") if s.get("boundary",false) and (s.get("daylight",0.0)>0.0 or B.gate(t)) else tex
+		for level in range(1,storeys+1):
+			box(out,wall_side,wall_tex,Vector2(16,16),48.0*level,48.0*(level+1),Vector2.ZERO,true)
 	# Join structural bases to the existing support profile rather than
 	# leaving a floating strip above lower ground on slopes. Their upper
 	# planes and the collision/route heights are unchanged.
@@ -155,28 +187,54 @@ static func sync(w,r:Dictionary,s:Sprite2D,node:Node2D,native:bool=false)->bool:
 	if group==null:
 		group=Node2D.new();group.name="BuildingVolume";node.add_child(group)
 	group.show();s.hide()
-	var revision:int=w.totals.get("surface_height_revision",0)
-	if group.get_meta("support_revision",-1)!=revision:
+	var revision:Array=[w.get_instance_id(),w.pos(r.cell),w.presentation_height_at(w.pos(r.cell),true)]
+	if group.get_meta("support_revision",[])!=revision:
 		group.set_meta("support_revision",revision);group.set_meta("support_profile",ground_profile(w,r))
 	var profile:PackedFloat32Array=group.get_meta("support_profile")
-	var key:=[B.type_of(r),s.texture.get_instance_id(),r.building.get("open",false),B.upper(r),access_direction(w,r) if typ=="access" else Vector2.ZERO,profile]
+	var rise:Array=r.building.get("roof_rise",[])
+	var rim:=0
+	if typ=="roof" and rise.size()==4:
+		var at:Vector2i=w.pos(r.cell)
+		var roof_stamp:Array=[w.get_instance_id(),at,B.topology_epoch(w)]
+		if group.get_meta("roof_rim_stamp",[])!=roof_stamp:
+			for i in range(CARDINAL.size()):
+				if B.layer_at(w,at+CARDINAL[i],0).is_empty():rim|=1<<i
+			group.set_meta("roof_rim_stamp",roof_stamp);group.set_meta("roof_rim",rim)
+		else:rim=int(group.get_meta("roof_rim",0))
+	var key:=[B.type_of(r),s.texture.get_instance_id(),r.building.get("open",false),B.upper(r),access_direction(w,r) if typ=="access" else Vector2.ZERO,profile,rise.duplicate(),preload("res://runtime/ecology/ecology_kanto_floors.gd").height_for(w,r),typ=="ground" and w.get_meta("exact_ground_face_merge",true),rim]
 	if group.get_meta("geometry_key",[])!=key:
 		for child in group.get_children():group.remove_child(child);child.queue_free()
-		var rows:=geometry(w,r,s.texture,profile)
-		for row in rows:
-			var poly:=Polygon2D.new();poly.texture=row.texture;poly.uv=row.uv
-			poly.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST;poly.color=Color(row.shade,row.shade,row.shade,1.0);poly.set_meta("world_face",row.points);poly.set_meta("normal",row.normal);poly.set_meta("shade",row.shade);group.add_child(poly)
+		group.set_meta("face_rows",geometry(w,r,s.texture,profile))
 		group.set_meta("geometry_key",key)
+		group.set_meta("geometry_generation",int(group.get_meta("geometry_generation",0))+1)
 		group.set_meta("projected_pose",Vector2(INF,INF))
-	var alpha:=s.self_modulate.a if typ=="roof" else 1.0
+	var alpha:=s.self_modulate.a if typ=="roof" else float(B.TYPES[B.type_of(r)].get("visual_alpha",1.0))
 	group.modulate=Color(s.modulate.r,s.modulate.g,s.modulate.b,alpha)
 	group.set_meta("native_faces",native)
-	if not native:project_faces(w,group)
+	# Opaque native volumes are data, not a second scene graph of faces.
+	# Only the actual compatibility/transparent executor needs polygons.
+	var direct:bool=native and alpha>=0.99
+	group.set_meta("direct_faces",direct)
+	if direct:
+		for child in group.get_children():group.remove_child(child);child.queue_free()
+	else:
+		ensure_polygons(group)
+		if not native:project_faces(w,group)
 	return true
+
+static func ensure_polygons(group:Node2D)->void:
+	if group.get_child_count()>0:return
+	for row in group.get_meta("face_rows",[]):
+		var poly:=Polygon2D.new();poly.texture=row.texture;poly.uv=row.uv
+		poly.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST;poly.color=Color(row.shade,row.shade,row.shade,1.0);poly.set_meta("world_face",row.points);poly.set_meta("normal",row.normal);poly.set_meta("shade",row.shade);group.add_child(poly)
+		if row.get("ground_fan",false):poly.set_meta("ground_fan",true)
+		if group.get_meta("direct_faces",false):poly.visibility_layer=1<<19
+	group.set_meta("projected_pose",Vector2(INF,INF))
 
 # Compatibility polygon projection is only needed for flat rendering
 # and legacy on-demand picking. Native depth consumes world_face directly.
 static func project_faces(w,group:Node2D)->void:
+	ensure_polygons(group)
 	var pose:=Vector2(H.view_yaw(w),H.view_pitch(w))
 	if group.get_meta("projected_pose",Vector2(INF,INF))==pose:return
 	group.set_meta("projected_pose",pose)
@@ -189,6 +247,10 @@ static func project_faces(w,group:Node2D)->void:
 			# Building support is the center cell's actual level, not a new terrain owner.
 			var q:=H.plane_project(w,Vector2(p.x,p.y));points.append(q-Vector2(0,p.z+H.foot_offset(w)));depth+=q.y
 		poly.polygon=points;var shade:float=poly.get_meta("shade");poly.color=Color(shade,shade,shade,1.0)
+		if poly.get_meta("ground_fan",false):
+			var triangles:Array[PackedInt32Array]=[]
+			for i in range(1,9):triangles.append(PackedInt32Array([0,i,i+1]))
+			poly.polygons=triangles
 		order.append([poly,depth/float(points.size())])
 	# Back-to-front faces within each volume; the existing world y-sort owns actors.
 	order.sort_custom(func(a,b):return a[1]<b[1])

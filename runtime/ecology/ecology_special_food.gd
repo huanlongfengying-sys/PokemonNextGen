@@ -15,7 +15,7 @@ static func ordinary_value(a:Dictionary,kind:String,p:Dictionary={})->float:
 	match kind:
 		"grass":return Profiles.grass_nutrition(a,p)
 		"tree":return 3.0 if p.diet=="tree" and not Profiles.aquatic_resident(a,p) else 0.0
-		"seed","flower":return 8.0 if p.diet==kind and not Profiles.aquatic_resident(a,p) else 0.0
+		"seed","flower":return 8.0 if (p.diet==kind or kind=="seed" and p.get("edible_seed",false)) and not Profiles.aquatic_resident(a,p) else 0.0
 		"fruit":return 10.0 if p.diet=="seed" else 16.0
 		"aquatic":return 4.0
 	return 0.0
@@ -59,10 +59,19 @@ static func ordinary_debit(w,a:Dictionary,r:Dictionary,kind:String,limit:int=214
 		if a.pollination_pollen and a.last_flower!=r.id:
 			r.pollinated+=1;w.totals.pollinations+=1;w.event("pollinate",a.uid,{"flower":r.id,"from":a.last_flower})
 		a.pollination_pollen=true;a.last_flower=r.id
-	w.Experience.nutrition(w,a,xp,float(n)/Profiles.Size.demand(a,p))
+	w.Experience.nutrition(w,a,xp,float(n)/Profiles.Size.demand(a,p),0,before-a.hunger)
 	return n
+## One medium rule for native movement, dormant cohorts and migration.
+## A submerged resident in its supported habitat can osmoregulate; an
+## ordinary land creature (including a surface swimmer) cannot drink sea water.
+static func water_compatible(w,a:Dictionary,r:Dictionary)->bool:
+	if r.get("kind")!="water":return false
+	if r.get("environment",{}).get("water_medium","fresh")=="fresh":return true
+	if r.environment.water_medium!="marine" or not Profiles.aquatic_resident(a):return false
+	var here:Vector2i=w.pos(a.cell)
+	return w.Entities.liquid_at(w,here) and w.Entities.Basins.id_at(w,here)==r.id and w.Entities.Basins.supports(w,a,here)
 static func water_debit(w,a:Dictionary,r:Dictionary)->int:
-	if r.get("kind")!="water" or r.get("environment",{}).get("water_medium","fresh")!="fresh" or not a.alive or a.is_egg or a.hp<=0 or a.thirst<=0.0 or not w.animals.has(a.uid) or not is_same(w.animals[a.uid],a) or not w.resources.has(r.id) or not is_same(w.resources[r.id],r):return 0
+	if not water_compatible(w,a,r) or not a.alive or a.is_egg or a.hp<=0 or a.thirst<=0.0 or not w.animals.has(a.uid) or not is_same(w.animals[a.uid],a) or not w.resources.has(r.id) or not is_same(w.resources[r.id],r):return 0
 	var p:=Profiles.get_profile(a);var n:=mini(int(r.stock),Profiles.Size.meal(a,5,p))
 	if n<=0:return 0
 	r.stock-=n
@@ -213,7 +222,7 @@ static func root_debit(w,a:Dictionary,windows:int)->int:
 	a.thirst=maxf(0.0,float(a.thirst)-12.0*n)
 	settle(w,a,"root_light",2*n,here,{"nutrient":n,"moisture":n})
 	return n
-static func approach_source(w,a:Dictionary,source:Vector2i)->bool:
+static func approach_source(w,a:Dictionary,source:Vector2i,resource:String="",query:Dictionary={})->bool:
 	if not Profiles.mobile(a): return false
 	var here:Vector2i=w.pos(a.cell)
 	var options:Array=[source]
@@ -221,12 +230,12 @@ static func approach_source(w,a:Dictionary,source:Vector2i)->bool:
 	options.sort_custom(func(x,y):return w.distance(here,x)<w.distance(here,y))
 	for q in options:
 		if Profiles.aquatic_resident(a):
-			if q!=here and w.Entities.liquid_at(w,q) and w.Entities.Basins.supports(w,a,q) and w.FoodSearch.navigate_to(w,a,q):return true
+			if q!=here and w.Entities.liquid_at(w,q) and w.Entities.Basins.supports(w,a,q) and w.FoodSearch.navigate_to(w,a,q,resource):return true
 			continue
 		if q==here or not w.walkable(q) or w.FoodSearch.rejected(w,a,"",q): continue
 		if w.expanded_formal_kanto:
 			if not w.SpatialMotion.landing_clear(w,a,q):continue
-			if w.FoodSearch.navigate_to(w,a,q):return true
+			if w.FoodSearch.navigate_to(w,a,q,resource,query):return true
 		else:
 			if w.route(here,q,false,w.ground_blockers(a.uid)).is_empty():continue
 			w.approach(a,{"id":"","goal":q},"crawl")
@@ -296,10 +305,12 @@ static func root_light(w,a:Dictionary)->bool:
 static func fruit(w,a:Dictionary,alternative:Dictionary={})->bool:
 	if w.Entities.Berries.forage(w,a):return true
 	return ordinary_fruit(w,a,alternative,24 if a.hunger>=70 else 12)
-static func ordinary_fruit(w,a:Dictionary,alternative:Dictionary={},radius:int=12,contact_only:bool=false)->bool:
+static func ordinary_fruit(w,a:Dictionary,alternative:Dictionary={},radius:int=12,contact_only:bool=false,query:Dictionary={})->bool:
 	if not ready(w,a) or a.hunger<20 or int(a.get("special_food_minute",-1))==w.minute:return false
 	var here:Vector2i=w.pos(a.cell);var options:Array=[]
 	var profile:Dictionary=Profiles.get_profile(a)
+	var rejects:Dictionary=w.FoodSearch.rejection_index(w,a)
+	var per:float=ordinary_value(a,"fruit")
 	var best_seed:float=-1.0
 	if not alternative.is_empty() and w.resources.has(alternative.id):
 		var r:Dictionary=w.resources[alternative.id]
@@ -314,8 +325,7 @@ static func ordinary_fruit(w,a:Dictionary,alternative:Dictionary={},radius:int=1
 			var d:int=w.distance(here,q)
 			if d>radius:continue
 			if contact_only and not nearby(w,a,q):continue
-			if w.FoodSearch.rejected(w,a,id,q):continue
-			var per:float=ordinary_value(a,"fruit")
+			if w.FoodSearch.indexed_rejected(rejects,id,q):continue
 			var value:float=minf(40.0,Profiles.Size.food_satiation(a,float(e.products.fruit),per,profile))/(1.0+float(d))
 			if value<=best_seed:continue
 			options.append({"id":id,"score":value,"distance":d})
@@ -329,11 +339,11 @@ static func ordinary_fruit(w,a:Dictionary,alternative:Dictionary={},radius:int=1
 				for q in opt.shore_goals:
 					if q!=here and w.FoodSearch.navigate_to(w,a,q):return true
 				continue
-			if approach_source(w,a,source):return true
+			if approach_source(w,a,source,"",query):return true
 			continue
 		if profile.diet=="seed":
 			if w.Entities.reachable(w,a,best) and w.Entities.work(w,a,best,"fruit"):return true
-			if approach_source(w,a,source):return true
+			if approach_source(w,a,source,"",query):return true
 			continue
 		var e:Dictionary=best.environment
 		var old:float=a.hunger
